@@ -53,6 +53,7 @@ Your keys and everything Ava knows about you — profile, personality, settings 
 
 - **She remembers you.** A layered memory system learns your style, conventions, decisions, and the bugs you've fixed before — curated by a dedicated Memory Agent so context stays lean and recall stays sharp. Local-first, opt-in semantic recall.
 - **She knows when your life is relevant.** A short index of what you're studying, how you train, how you eat and what you're building stays in view; she looks up the detail only when the conversation touches it. The Profile page shows exactly what she sees, with a switch to keep any area to its own room.
+- **She reuses what you've made.** In every mode she can look through your Library (images, logos, icons, video and voice, 3D models, GIMP designs) by name and folder, and bring a piece into your project instead of making a new one. Everything she makes in the Creative Studio gets a name she suggests, and she renames anything when you ask.
 - **She thinks before she builds.** 24 specialist personas across her modes and rooms plan, verify, and challenge before executing. Simple questions skip orchestration entirely — zero overhead.
 - **She won't fake a "done."** A built-in honesty gate checks every claim of completion or success — "it's fixed", "tests pass", "deployed" — against the tools she actually ran that turn, and flags any it can't back with evidence. A guess never stands as fact. Always on, no off-switch.
 - **She picks the right fleet for the work.** You pick the job; the right multi-model fleet falls out of it (see [Models & Fleets](#models--fleets)).
@@ -153,7 +154,7 @@ On first launch, Ava runs a short setup: pick a provider and paste your key (or 
 
 ## Tools
 
-**100+ tools.** Ava decides which to use, runs them, reads the results, and keeps reasoning. Each mode carries the tools its work needs.
+**80+ tools.** Ava decides which to use, runs them, reads the results, and keeps reasoning. Each mode carries the tools its work needs.
 
 | Category | Tools |
 |---|---|
@@ -161,7 +162,7 @@ On first launch, Ava runs a short setup: pick a provider and paste your key (or 
 | **Shell & testing** | `bash`, `test_run`, `test_generate`, `benchmark`, `debug_logs` |
 | **Git** | `git_status`, `git_diff`, `git_commit`, `git_create_pr`, `rollback` |
 | **Web & research** | `web_search`, `http_request`, `browser`, `news`, `weather`, `release_notes`, `paper_fetch_full_text` |
-| **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `open_design_studio` |
+| **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `library_rename`, `open_design_studio` |
 | **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_api_lookup`, `design_read_docs` |
 | **Brand kits, fonts & folders** | `design_propose_kit`, `design_save_to_kit`, `design_fonts`, `design_install_font`, `design_folder` |
 | **Documents & tasks** | `document_author`, `document_manage`, `email_draft`, `report_generate`, `doc_generate`, `todo_write`, `task_manage`, `task_suggest`, `journal_write` |

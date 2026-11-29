@@ -187,7 +187,7 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 
 **Brand kits** hold each project's look and voice — colours, fonts and pairings, logo, image style and rules. Link a kit to a project and everything Ava makes for it follows the kit.
 
-Every asset is tracked in the **Library** tab — grid or list view, filter by type, preview, copy paths, and reuse across projects. A full logo system saves as one grouped card, so all its variants stay together. **Folders** gather a set together, Ava can plan a whole pack with you piece by piece, and a folder downloads ready for your game engine or prepared for a store (Unity Asset Store, Fab, itch.io, Gumroad, Superhive), with a record of how each piece was made. Declaring AI use to a store stays yours to do.
+Every asset is tracked in the **Library** tab — grid or list view, filter by type, preview, copy paths, and reuse across projects. A full logo system saves as one grouped card, so all its variants stay together. Everything Ava makes is saved under a name she suggests from what you asked for, and she renames anything when you ask. In every mode she can look through the whole Library, 3D models and GIMP work included, and bring a piece into your project by its real path. **Folders** gather a set together, Ava can plan a whole pack with you piece by piece, and a folder downloads ready for your game engine or prepared for a store (Unity Asset Store, Fab, itch.io, Gumroad, Superhive), with a record of how each piece was made. Declaring AI use to a store stays yours to do.
 
 </details>
 
@@ -335,7 +335,7 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 
 ## Tools
 
-**90+ tools**, grouped for the work you actually do. Ava decides which to use, runs them, reads the results, and keeps reasoning. Each mode carries the tools its work needs.
+**70+ tools**, grouped for the work you actually do. Ava decides which to use, runs them, reads the results, and keeps reasoning. Each mode carries the tools its work needs.
 
 | Category | Tools |
 |---|---|
@@ -343,7 +343,7 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 | **Shell & testing** | `bash`, `test_run`, `test_generate`, `benchmark`, `debug_logs` |
 | **Git** | `git_status`, `git_diff`, `git_commit`, `git_create_pr`, `rollback` |
 | **Web & research** | `web_search`, `http_request`, `browser`, `weather`, `news`, `release_notes`, `paper_fetch_full_text` |
-| **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `open_design_studio` |
+| **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `library_rename`, `open_design_studio` |
 | **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_api_lookup`, `design_read_docs` |
 | **Brand kits, fonts & folders** | `design_propose_kit`, `design_save_to_kit`, `design_fonts`, `design_install_font`, `design_folder` |
 | **Office & Authoring** | `document_author`, `document_manage`, `email_draft`, `report_generate`, `doc_generate` |
