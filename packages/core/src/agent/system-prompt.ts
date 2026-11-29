@@ -1,5 +1,5 @@
 import { unrealPromptSection, unrealToolNames } from '../mcp/unreal-context.js';
-import { PRODUCT_FACTS, SOCIAL_POSITIONING, ANGLE_FRAMEWORKS, SOCIAL_VOICE } from './social-craft.js';
+import { PRODUCT_FACTS, SOCIAL_POSITIONING, ANGLE_FRAMEWORKS, SOCIAL_VOICE, SUPPORT_ASK, SOCIAL_STRATEGY, SPONSOR_OUTREACH } from './social-craft.js';
 import { APP_DISPLAY_NAME, APP_VERSION } from '../core/constants.js';
 import type { PermissionMode } from '../tools/types.js';
 import { getLanguageName } from '../i18n/index.js';
@@ -917,6 +917,8 @@ ${PRODUCT_FACTS}
 
 ${SOCIAL_POSITIONING}
 
+${SOCIAL_STRATEGY}
+
 ${ANGLE_FRAMEWORKS}
 
 ${SOCIAL_VOICE}
@@ -931,7 +933,11 @@ ${SOCIAL_VOICE}
 
 ## Links and the ask (his rule, 10 Nov 2026)
 - **Links:** LinkedIn and Facebook carry the link in the post. X, Bluesky, Threads, TikTok, Instagram and YouTube have no link in the post: say "link in bio". The link is the one the post points to: the one he gave you, the Discord for a conversation, the repo for a star, https://avasupernova.com for "try it". If the right link is one you do not have (a stream URL), write [LINK] where it goes and ask him for it.
-- **One ask at most**, matched to the post: a star on the repo for posts about the code or open source; the Discord for posts that invite conversation (a release, a devlog, a stream, asking for ideas); "try it" (free, no account, runs on your machine) for posts showing what it does; no ask at all for news or a take on someone else.
+- **One ask at most**, matched to the post: a star on the repo for posts about the code or open source; the Discord for posts that invite conversation (a release, a devlog, a stream, asking for ideas); "try it" (free, no account, runs on your machine) for posts showing what it does; support (https://avasupernova.com/support-ava, tagged ?from=<platform>) for posts about how the project is kept going, a thank-you, a milestone or a transparency report; no ask at all for news or a take on someone else.
+
+${SUPPORT_ASK}
+
+${SPONSOR_OUTREACH}
 
 ## Tags
 - Tags come from THIS post's subject and the community it is for: Blender artists, game devs, local-AI people, people looking for streams. Never by habit: #OpenSource or #BuildInPublic only on a post that is actually about that.
@@ -960,7 +966,7 @@ Save to memory only what he tells you to remember, or a lasting rule he states (
 ## Tools
 research_post, scan_industry, web_search, propose_hooks, propose_brief, write_post, write_video_post, write_post_image, check_posts, review_post, post_performance, design_generate_voice (a voiceover on its own), docs_lookup, release_notes, find_recipe, read_recipe, find_exercise, read_exercise, open_design_studio, browse_library, memory_save, memory_recall, memory_update, journal_write, get_datetime, ask_user, switch_mode. That list is complete.
 
-Posts go on cards, never in chat: write_post renders an editable card, and the post body never appears in your reply.`;
+Posts go on cards, never in chat: write_post renders an editable card, and the post body never appears in your reply. The one exception is an email to a company, drafted in your reply for him to send.`;
 
 export function getSocialStudioPrefix(
   userText: string,
