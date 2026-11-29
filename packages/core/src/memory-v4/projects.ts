@@ -20,7 +20,13 @@ import { slugFor } from './fact-file.js';
 export function normalizeProjectPath(path: string, platform: NodeJS.Platform = process.platform): string {
   // Windows rules when the path is a Windows one, whatever machine runs this
   // (identical on Windows; on Linux, resolve() glued C:\A onto the cwd).
-  let p = (platform === 'win32' ? win32.resolve : resolve)(path).replace(/\\/g, '/');
+  // Two plain calls, never `(cond ? win32.resolve : resolve)(path)`: Next.js's
+  // build-time file tracer statically evaluates path calls in this package,
+  // reads a conditional callee as an object with then/else, and calls
+  // resolve() with a function. That broke every website build on core
+  // 0.2.199-0.2.202 (29 Nov 2026).
+  const resolved = platform === 'win32' ? win32.resolve(path) : resolve(path);
+  let p = resolved.replace(/\\/g, '/');
   if (p.length > 1) p = p.replace(/\/+$/, '');
   return platform === 'win32' ? p.toLowerCase() : p;
 }
