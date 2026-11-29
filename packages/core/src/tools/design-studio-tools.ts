@@ -64,6 +64,32 @@ const NO_CANVAS =
 // ── design_find_shape ────────────────────────────────────────────────────────
 // Discovery step — pull the Lucide armature(s) that match a subject. The shape
 // is the stick-man; Ava picks one, then generates onto it.
+// ── Names (29 Nov 2026, his call) ────────────────────────────────────────────
+// Everything made here is saved to the Library under a name Ava suggests from
+// the brief, instead of the first words of the prompt or "camera-metal". She
+// tells them the name; library_rename changes it if they want another.
+const NAME_PARAM = {
+  type: 'string',
+  description:
+    'The name it is saved under in their Library. Suggest it yourself, from what they asked for: two to five words a person ' +
+    'would use, e.g. "Tavern sign, hand-painted" or "Launch trailer". Never a filename or an id. Say the name when you show ' +
+    'it to them; if they want another, rename it with library_rename.',
+};
+
+/** A name from the tool args: one line, at most 80 characters, or undefined. */
+function pieceName(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const n = v.replace(/\s+/g, ' ').trim().slice(0, 80);
+  return n || undefined;
+}
+
+/** What she tells them about where it went. */
+function savedAs(name: string | undefined): string {
+  return name
+    ? `Saved to their Library as "${name}". Tell them the name; they can ask for a different one.`
+    : 'Saved to their Library, named from the prompt. Suggest a proper name, and rename it with library_rename if they like it.';
+}
+
 export class DesignFindShapeTool implements Tool {
   readonly name = 'design_find_shape';
   readonly description =
@@ -163,6 +189,7 @@ export class DesignGenerateIconTool implements Tool {
           enum: [1024, 512, 256, 128, 64, 32],
           description: 'Export size in px (generated at a 1024 master). Optional — defaults to the current canvas size.',
         },
+        name: NAME_PARAM,
       },
       required: ['shape'],
     },
@@ -182,13 +209,14 @@ export class DesignGenerateIconTool implements Tool {
         material: args.material,
         colour: args.colour,
         size: args.size,
+        name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Generation failed.' };
       const d = res.data as { label?: string; material?: string; credits?: number } | undefined;
       const label = d?.label || shape;
       return {
         success: true,
-        output: `Generated a ${d?.material || ''} "${label}" icon — it's on the canvas, matted clean. Ask if they want it saved or tweaked.`.replace(/\s+/g, ' ').trim(),
+        output: `Generated a ${d?.material || ''} "${label}" icon — it's on the canvas, matted clean. ${savedAs(pieceName(args.name))}`.replace(/\s+/g, ' ').trim(),
         metadata: d,
       };
     } catch (err) {
@@ -238,6 +266,10 @@ export class DesignGenerateSetTool implements Tool {
           type: 'string',
           description: 'One primary hex colour for the whole set. Omit to use the brand-kit colour.',
         },
+        name: {
+          type: 'string',
+          description: 'A name for the set that you suggest, e.g. "Tavern icons". Each icon is saved to their Library as "<name> — <subject>". Say it when you show them; they can ask for another.',
+        },
       },
       required: ['shapes'],
     },
@@ -252,13 +284,16 @@ export class DesignGenerateSetTool implements Tool {
     if (shapes.length === 0) return { success: false, output: 'Missing `shapes` — the list of subjects for the set.' };
     if (shapes.length > 12) return { success: false, output: 'A set is capped at 12 icons. Split larger runs into batches so the cost stays legible.' };
     try {
-      const res = await control('generate_set', { shapes, art_direction: args.art_direction, material: args.material, colour: args.colour });
+      const res = await control('generate_set', { shapes, art_direction: args.art_direction, material: args.material, colour: args.colour, name: pieceName(args.name) });
       if (!res.ok) return { success: false, output: res.error || 'Set generation failed.' };
       const d = res.data as { made?: number; failed?: string[]; credits?: number } | undefined;
       const made = d?.made ?? 0;
       const parts = [`Made ${made} of ${shapes.length} icons as a matched set.`];
       if (d?.failed?.length) parts.push(`Couldn't place: ${d.failed.join(', ')}.`);
-      parts.push('They\'re on the canvas; ask if they want the set saved.');
+      const setName = pieceName(args.name);
+      parts.push(setName
+        ? `They're on the canvas, and saved to their Library as "${setName} — <subject>". Tell them; they can ask for different names.`
+        : 'They\'re on the canvas and saved to their Library, named by subject. Suggest a name for the set if they want one.');
       return { success: true, output: parts.join(' '), metadata: d };
     } catch (err) {
       return { success: false, output: `Set generation failed: ${err instanceof Error ? err.message : String(err)}` };
@@ -650,6 +685,7 @@ export class DesignGenerateVideoTool implements Tool {
           enum: ['720p', '1080p'],
           description: 'Output resolution. Default 1080p.',
         },
+        name: NAME_PARAM,
       },
       required: ['prompt'],
     },
@@ -668,13 +704,14 @@ export class DesignGenerateVideoTool implements Tool {
         duration: args.duration,
         aspect: args.aspect,
         resolution: args.resolution,
+        name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Video generation failed.' };
       const d = res.data as { duration?: string; credits?: number } | undefined;
       const secs = d?.duration ? `${d.duration}s ` : '';
       return {
         success: true,
-        output: `Generated a ${secs}clip — it's playing on the canvas. Ask if they want it saved or a different take.`.replace(/\s+/g, ' ').trim(),
+        output: `Generated a ${secs}clip — it's playing on the canvas. ${savedAs(pieceName(args.name))} Ask if they want a different take.`.replace(/\s+/g, ' ').trim(),
         metadata: d,
       };
     } catch (err) {
@@ -718,6 +755,7 @@ export class DesignGenerateImageTool implements Tool {
           enum: ['1024*1024', '1280*720', '720*1280'],
           description: 'Output dimensions. 1024*1024 square, 1280*720 landscape (16:9), 720*1280 portrait (9:16). Default 1024*1024.',
         },
+        name: NAME_PARAM,
       },
       required: ['prompt'],
     },
@@ -732,12 +770,13 @@ export class DesignGenerateImageTool implements Tool {
       const res = await control('generate_image', {
         prompt,
         size: args.size,
+        name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Image generation failed.' };
       const d = res.data as { credits?: number } | undefined;
       return {
         success: true,
-        output: `Generated the image — it's on the canvas. Ask if they want it saved or a different take.`.replace(/\s+/g, ' ').trim(),
+        output: `Generated the image — it's on the canvas. ${savedAs(pieceName(args.name))} Ask if they want a different take.`.replace(/\s+/g, ' ').trim(),
         metadata: d,
       };
     } catch (err) {
@@ -1017,6 +1056,7 @@ export class DesignGenerateVoiceTool implements Tool {
             'How loud, 0-100. MEASURED as linear, and the DEFAULT is 75 — so sending 50 makes it quieter, ' +
             'not neutral. 100 does not clip. Omit it unless the user asked for a change.',
         },
+        name: NAME_PARAM,
       },
       required: ['script'],
     },
@@ -1036,12 +1076,13 @@ export class DesignGenerateVoiceTool implements Tool {
         language: args.language,
         speech_rate: args.speech_rate,
         volume: args.volume,
+        name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Voice generation failed.' };
       const d = res.data as { voice?: string; credits?: number } | undefined;
       return {
         success: true,
-        output: `Voiced it — it's on the canvas. Ask if they want it saved or a different read.`.replace(/\s+/g, ' ').trim(),
+        output: `Voiced it — it's on the canvas. ${savedAs(pieceName(args.name))} Ask if they want a different read.`.replace(/\s+/g, ' ').trim(),
         metadata: d,
       };
     } catch (err) {

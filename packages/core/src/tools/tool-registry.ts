@@ -129,6 +129,7 @@ import { NewsTool } from './news.js';
 // is the supported replacement for desktop automation.
 import { SwitchModeTool } from './switch-mode.js';
 import { BrowseLibraryTool } from './browse-library.js';
+import { LibraryRenameTool } from './library-rename.js';
 import { CuratorTool } from './curator.js';
 import { SecretRequestTool } from './secret-request.js';
 import { EnvWriteTool } from './env-write.js';
@@ -604,6 +605,7 @@ export class ToolRegistry {
       new RemoveBackgroundTool(),
       new SwitchModeTool(allowDesktopMode),
       new BrowseLibraryTool(),
+      new LibraryRenameTool(),
       new CuratorTool(),
       new SecretRequestTool(),
       new EnvWriteTool(),

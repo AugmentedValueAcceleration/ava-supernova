@@ -1003,12 +1003,14 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     // the clip lands - neither may depend on this component still holding the
     // resolver ref minutes later. See the note on the host handler.
     designRequestId?: string,
+    // The name Ava gave it, for the Library. Absent = derived from the prompt.
+    name?: string,
   ): Promise<VideoOutcome> => {
     return new Promise<VideoOutcome>((resolve) => {
       // Persist the finished clip to the local gallery before resolving, so every
       // caller (Ava's tool + the UI Generate button) saves it — video is costly
       // and used to evaporate on navigation. Lands in the Library's Video section.
-      const title = deriveMediaTitle(prompt, 'Video');
+      const title = name || deriveMediaTitle(prompt, 'Video');
       lastVideoTitleRef.current = title;
       // NO library save here any more. The host does it the moment the poll
       // finishes, because this ref is asked to survive minutes of waiting and
@@ -1043,11 +1045,11 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
   // Park a resolver + raise pendingImageRef, then post an asset_forge_generate
   // with matte:false and NO referenceImage (free-form, no armature, no matte).
   // The shared asset_forge_result listener above routes the result back here.
-  const runImageGeneration = (prompt: string, size: string): Promise<ImageOutcome> => {
+  const runImageGeneration = (prompt: string, size: string, name?: string): Promise<ImageOutcome> => {
     return new Promise<ImageOutcome>((resolve) => {
       // Auto-save to the local library on success, like video/voice — every caller
       // (Ava's tool + the UI Generate button) persists it into creative/images/.
-      const title = deriveMediaTitle(prompt, 'Image');
+      const title = name || deriveMediaTitle(prompt, 'Image');
       lastImageTitleRef.current = title;
       imageResolverRef.current = (r) => {
         if (r.ok && r.dataUrl) saveToLibrary(r.dataUrl, title, 'image', r.model);
@@ -1182,6 +1184,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     // The design tool call this read answers, when there is one. The host
     // resolves it directly — see the note below.
     designRequestId?: string,
+    // The name Ava gave it, for the Library. Absent = derived from the script.
+    name?: string,
   ): Promise<VoiceOutcome> => {
     return new Promise<VoiceOutcome>((resolve) => {
       // NO Library save here — same reason as video. This ref is read AFTER the
@@ -1195,7 +1199,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       post({
         type: 'asset_forge_voice',
         body: { text: script, voice, language_type: language, speech_rate: speechRate, volume },
-        designRequestId, title: deriveVoiceTitle(script),
+        designRequestId, title: name || deriveVoiceTitle(script),
       } as any);
     });
   };
@@ -1287,6 +1291,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         return;
       }
       if (m.command === 'generate_icon') {
+        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
+        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
         const resolved = resolveShape(String(args.shape ?? ''));
         if (!resolved) { reply(false, undefined, `No shape matches "${String(args.shape ?? '')}".`); return; }
         const artDir = typeof args.art_direction === 'string' ? args.art_direction.trim() : '';
@@ -1300,12 +1306,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         const out = await runGeneration(resolved, look, col);
         if (out.ok && out.dataUrl) {
           // Auto-save to the Library, like every other lane (the set already does).
-          saveToLibrary(out.dataUrl, `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-'), 'icon', out.model);
-          reply(true, { label: resolved.label, material: artDir ? 'custom-direction' : mat.label });
+          const title = name || `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-');
+          saveToLibrary(out.dataUrl, title, 'icon', out.model);
+          reply(true, { label: resolved.label, material: artDir ? 'custom-direction' : mat.label, title });
         } else reply(false, undefined, out.error || 'Generation failed.');
         return;
       }
       if (m.command === 'generate_set') {
+        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
+        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
         const list = Array.isArray(args.shapes) ? (args.shapes as unknown[]).map(String) : [];
         const artDir = typeof args.art_direction === 'string' ? args.art_direction.trim() : '';
         const matArg = MATERIALS.find((x) => x.id === args.material);
@@ -1319,7 +1328,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
           if (!resolved) { failed.push(s); continue; }
           setShapeId(resolved.id);
           const out = await runGeneration(resolved, look, col);
-          if (out.ok && out.dataUrl) { made++; saveToLibrary(out.dataUrl, `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-'), 'icon', out.model); }
+          if (out.ok && out.dataUrl) { made++; saveToLibrary(out.dataUrl, name ? `${name} — ${resolved.label}` : `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-'), 'icon', out.model); }
           else failed.push(resolved.label);
         }
         reply(true, { made, failed });
@@ -1435,6 +1444,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         return;
       }
       if (m.command === 'generate_video') {
+        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
+        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
         const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         if (!prompt) { reply(false, undefined, 'A prompt is required to generate a video.'); return; }
         setView('video');
@@ -1451,23 +1462,27 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
           : videoResolution;
         setVideoResolution(resArg);
         const wanRes = resArg === '1080p' ? '1080P' : '720P'; // route: '480P' | '720P' | '1080P'
-        const out = await runVideoGeneration(prompt, dur, asp, wanRes, m.requestId);
+        const out = await runVideoGeneration(prompt, dur, asp, wanRes, m.requestId, name);
         if (out.ok) reply(true, { duration: Number(dur) });
         else reply(false, undefined, out.error || 'Video generation failed.');
         return;
       }
       if (m.command === 'generate_image') {
+        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
+        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
         const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         if (!prompt) { reply(false, undefined, 'A prompt is required to generate an image.'); return; }
         setView('image');
         const size = typeof args.size === 'string' && ['1024*1024', '1280*720', '720*1280'].includes(args.size) ? args.size : imageSize;
         setImageSize(size);
-        const out = await runImageGeneration(prompt, size);
+        const out = await runImageGeneration(prompt, size, name);
         if (out.ok) reply(true, {});
         else reply(false, undefined, out.error || 'Image generation failed.');
         return;
       }
       if (m.command === 'generate_voice') {
+        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
+        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
         const script = typeof args.script === 'string' ? args.script.trim() : '';
         if (!script) { reply(false, undefined, 'A script is required to generate a voiceover.'); return; }
         setView('voice');
@@ -1475,7 +1490,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         const voice = typeof args.voice === 'string' && VOICES.includes(args.voice) ? args.voice : voiceName;
         setVoiceName(voice);
         setVoiceUsed(voice);          // freeze the voice shown in the player
-        setVoiceTitle(deriveVoiceTitle(script)); // name the voiceover from its script
+        setVoiceTitle(name || deriveVoiceTitle(script)); // her name for it, or one from its script
         setVoiceScript(script);                  // and keep the words themselves
         const language = typeof args.language === 'string' && args.language.trim() ? args.language.trim() : voiceLanguage;
         setVoiceLanguage(language);
@@ -1484,7 +1499,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         // never steer one control at once.
         const rate = typeof args.speech_rate === 'number' ? args.speech_rate : voiceSpeechRate(voiceSpeed);
         const vol = typeof args.volume === 'number' ? args.volume : voiceVolume(voiceLoudness);
-        const out = await runVoiceGeneration(script, voice, language, rate, vol, m.requestId);
+        const out = await runVoiceGeneration(script, voice, language, rate, vol, m.requestId, name);
         if (out.ok) reply(true, { voice });
         else reply(false, undefined, out.error || 'Voice generation failed.');
         return;

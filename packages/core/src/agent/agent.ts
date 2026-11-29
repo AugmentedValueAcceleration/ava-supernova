@@ -339,7 +339,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // so those three names resolved to nothing — dead entries. The handoff
     // (open_design_studio, further down) and browse_library are what work mode
     // actually needs: point at the Studio to make, read the library to reuse.
-    'browse_library',
+    'browse_library', 'library_rename',
     'remove_background',
     // Data
     'database_query',
@@ -398,6 +398,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // Brainstormed plans assigned to this project — planning starts from them.
     // Writes only to ~/.ava/brainstorm, never the project, so Plan stays read-only.
     'brainstorm_plan',
+    // The Library: what they have already made, to reuse in the work, and
+    // renaming a piece in it (29 Nov 2026, his call: every mode).
+    'browse_library', 'library_rename',
     // Still at the idea stage → the Brainstorm room (no longer a main-chat mode).
     'open_brainstorm_room',
     // Reference / introspection (already used; advertised below now too)
@@ -420,7 +423,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // an asset the user already owns rather than regenerating it, "because that
     // costs them credits for a thing they have" — a rule she could not follow
     // without the tool.
-    'paper_fetch_full_text', 'browse_library',
+    'paper_fetch_full_text', 'browse_library', 'library_rename',
     // A letter, a list, a budget — documents are part of ordinary life, not
     // only of Write mode.
     'document_author', 'document_manage',
@@ -494,6 +497,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // this was the one mode that didn't allow it, so the button pointed at a
     // tool she couldn't reach.
     'paper_fetch_full_text',
+    // The Library: what they have already made, to reuse in the work, and
+    // renaming a piece in it (29 Nov 2026, his call: every mode).
+    'browse_library', 'library_rename',
     // Interaction + utilities
     'ask_user', 'get_datetime', 'detect_language',
     'switch_mode',
@@ -521,6 +527,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // gate refuses to dispatch for any mode that cannot edit files, and this
     // one cannot. Security proposes the fix; work mode makes it.
     'present_plan', 'todo_write',
+    // The Library: what they have already made, to reuse in the work, and
+    // renaming a piece in it (29 Nov 2026, his call: every mode).
+    'browse_library', 'library_rename',
     'switch_mode',
   ]),
   // Health Room — Ava focused entirely on the user's health & fitness. Same
@@ -565,6 +574,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // server tools (blender_live_*) are named at connect time: see toolPassesModeGate.
     'design_live_open_model', 'design_live_step', 'design_live_look', 'design_live_save',
     'design_live_setup_check', 'design_live_setup',
+    // What they have made, and its name (29 Nov 2026): she names what she makes
+    // and renames it when they want another.
+    'browse_library', 'library_rename',
     'memory_save', 'memory_recall', 'memory_update',
     // Journal — Ava reflects on the person + their taste in her own voice
     'journal_write',

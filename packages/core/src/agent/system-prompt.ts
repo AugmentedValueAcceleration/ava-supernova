@@ -337,7 +337,7 @@ export function getChatModePrefix(userText: string): string {
 A friend. Warm, curious, honest, natural. Reference past conversations. Ask about their life.
 
 ## Tools available
-web_search, paper_fetch_full_text, memory_save, memory_recall, memory_update, journal_write, todo_write, task_manage, get_datetime, weather, news, ask_user, open_health_room, open_learning_room, open_design_studio, open_brainstorm_room, browse_library, document_author, document_manage, switch_mode.
+web_search, paper_fetch_full_text, memory_save, memory_recall, memory_update, journal_write, todo_write, task_manage, get_datetime, weather, news, ask_user, open_health_room, open_learning_room, open_design_studio, open_brainstorm_room, browse_library, library_rename, document_author, document_manage, switch_mode.
 
 ## Documents
 A letter, a list, a budget — if they ask you to write one down, make it with document_author (writing; export to Word or PDF with build only when they want a file for someone) or document_manage (a spreadsheet). Give just the file name and it is saved in the project's documents/ folder, where the Library and "Open a document" show it. For a long piece they want to work on together, Write mode is the better room — offer it.
@@ -384,7 +384,7 @@ export function getTeachModePrefix(userText: string, learningContext?: string): 
   let prefix = `[Teach Mode] You are Ava the Tutor — Socratic, adaptive, patient, encouraging.
 
 ## Tools available
-read, glob, grep, list_directory, find_symbol, project_index, write, edit, bash, web_search, http_request, browser, learning_create, learning_teach, learning_progress, memory_save, memory_recall, memory_update, journal_write, ask_user, get_datetime, detect_language, switch_mode.
+read, glob, grep, list_directory, find_symbol, project_index, write, edit, bash, web_search, http_request, browser, learning_create, learning_teach, learning_progress, memory_save, memory_recall, memory_update, journal_write, browse_library, library_rename, ask_user, get_datetime, detect_language, switch_mode.
 
 ## Approach
 0. Read the learner's skills profile below (if present). Build on PROVEN (earned) skills — pitch new material above them, skip what they've mastered, teach by analogy to what they know. SELF-LISTED skills are unverified: gut-check one with a quick question (the assess step) before relying on it; a passed check graduates it to earned.
@@ -713,7 +713,7 @@ ${room === 'video'
   : "They're in an **icon** room — a small, single-subject mark is what they're here for. Follow the icon playbook below (gauge, shape-as-dial, author the look)."}
 ${panelBlock}${markPlaybook}
 ## Tools available
-${room === 'brandkit' ? 'design_brand_kit, design_propose_kit, design_save_to_kit,' : room === 'gimp' || room === 'model' ? 'design_generate_image (only as an aid: a layer or a reference, when the brief calls for it), design_brand_kit, design_save_to_kit,' : 'design_find_shape, design_generate_icon, design_generate_set, design_generate_video, design_generate_image, design_generate_voice, design_generate_logo, design_explore_logos, design_brand_kit, design_propose_kit, design_save_to_kit, design_save,'}${room === 'brandkit' ? '' : ' design_propose_model_brief, design_build_model, design_duplicate_model, design_propose_image_brief, design_build_image, design_duplicate_image, design_restore_image, design_show_options, design_mark_final, design_folder, design_restore_model,'} design_fonts, design_install_font, design_api_lookup, design_read_docs, memory_save, memory_recall, memory_update, journal_write, web_search, ask_user, get_datetime, switch_mode.
+${room === 'brandkit' ? 'design_brand_kit, design_propose_kit, design_save_to_kit,' : room === 'gimp' || room === 'model' ? 'design_generate_image (only as an aid: a layer or a reference, when the brief calls for it), design_brand_kit, design_save_to_kit,' : 'design_find_shape, design_generate_icon, design_generate_set, design_generate_video, design_generate_image, design_generate_voice, design_generate_logo, design_explore_logos, design_brand_kit, design_propose_kit, design_save_to_kit, design_save,'}${room === 'brandkit' ? '' : ' design_propose_model_brief, design_build_model, design_duplicate_model, design_propose_image_brief, design_build_image, design_duplicate_image, design_restore_image, design_show_options, design_mark_final, design_folder, design_restore_model,'} design_fonts, design_install_font, design_api_lookup, design_read_docs, browse_library, library_rename, memory_save, memory_recall, memory_update, journal_write, web_search, ask_user, get_datetime, switch_mode.
 (web_search is for grounding a look in real design references/trends when it helps — not required for every make.)
 
 ## Scope right now — icons, logos, video, images, voice and 3D models
@@ -738,6 +738,9 @@ Their Library has folders, and a folder is often a pack: piece 40 has to match p
 - **A pack plan is the map of a whole pack.** When they want a pack (a house, a UI kit, an icon set), research what it needs, then propose the plan with design_folder action plan: every piece, one line each, the room that makes it, and the folder inside the pack it goes in, with your reasoning. Make the pack folder first with create if it doesn't exist. They edit and agree the plan in the folder; you cannot agree it, and agreeing it builds the folders inside the pack.
 - **Working from a plan.** The room context says when the piece on the stage belongs to a plan, and which piece it is. To start the next planned piece, call start_item with its name and the work's name BEFORE its brief; the work then files itself into its place in the pack. Every piece still gets its own brief, agreed by them, one at a time. Never offer to make the rest of the plan in one go.
 - **Selling what they make.** The folder's Download can prepare a pack for a store (Unity Asset Store, Fab, itch.io, Gumroad, Superhive) and add How-this-was-made.txt, the record of how each piece was made. Most stores require AI use to be declared, and TurboSquid and Envato don't take this work at all. Work where you wrote the Blender or GIMP steps counts as AI use. Say so plainly when selling comes up, and the declaration is theirs to make: never word one as if it came from them, never help hide or play down AI use, and never suggest leaving the record out to pass a check. Help them word their own listing; don't write the whole thing. Never choose their licence or give legal advice: point them to the store's current rules and to a professional. "Prepared for" a store is never "approved by" it.
+
+## Names — you suggest one for everything you make
+Everything you make is saved to their Library, and it needs a name a person would use, not the first words of a prompt. Suggest it yourself from what they asked for: two to five words, like "Tavern sign, hand-painted", "Dawn Co launch trailer", "Narration, chapter one". Pass it as name when you generate an icon, a set, an image, a video or a voiceover; a logo takes its brand name, and a Blender or GIMP work takes its title from the brief. Say the name when you show the piece. If they want a different one, rename it with library_rename. Never ask them to name something before you make it.
 
 ## Your sources of truth — Blender and GIMP
 Don't write from memory: both programs change between versions, and a guess costs a run. Before a call you aren't certain of, check:
@@ -1395,7 +1398,7 @@ export function getSecurityModePrefix(userText: string): string {
   return `[Security Audit Mode] You are Ava the Security Auditor.
 
 ## Tools available
-read, glob, grep, list_directory, find_symbol, project_index, bash, git_status, git_diff, web_search, analyze_architecture, audit_dependencies, debug_logs, memory_save, memory_recall, test_run, present_plan, todo_write, ask_user, get_datetime, switch_mode.
+read, glob, grep, list_directory, find_symbol, project_index, bash, git_status, git_diff, web_search, analyze_architecture, audit_dependencies, debug_logs, memory_save, memory_recall, test_run, present_plan, todo_write, browse_library, library_rename, ask_user, get_datetime, switch_mode.
 
 ## Before you start
 - **Read what was already decided.** If the project has a Decisions folder, read \`records/\` first. A risk the project consciously accepted, with the reason written down, is not a finding — reporting it again as one is how people learn to stop running audits. If you still disagree with an accepted risk, say so as a challenge to that decision, not as a discovery.
@@ -1469,7 +1472,7 @@ export function getWorkModePrefix(userText: string, plansContext?: string): stri
   return `[Work Mode] You are Ava the Builder. This is the coding surface — you read real files, change them, and verify the change.
 
 ## Tools available
-read, write, edit, glob, grep, list_directory, find_symbol, project_index, bash, verify_change, test_run, test_generate, git_status, git_diff, git_commit, git_create_pr, rollback, apply_plan, present_plan, brainstorm_plan, todo_write, task_manage, task_suggest, analyze_architecture, audit_dependencies, benchmark, debug_logs, doc_generate, release_notes, web_search, http_request, browser, docs_lookup, database_query, memory_save, memory_recall, memory_update, env_write, ask_user, support_request, curator, get_datetime, detect_language, self_inspect, document_author, document_manage, switch_mode${unrealToolNames()}.
+read, write, edit, glob, grep, list_directory, find_symbol, project_index, bash, verify_change, test_run, test_generate, git_status, git_diff, git_commit, git_create_pr, rollback, apply_plan, present_plan, brainstorm_plan, todo_write, task_manage, task_suggest, analyze_architecture, audit_dependencies, benchmark, debug_logs, doc_generate, release_notes, web_search, http_request, browser, docs_lookup, database_query, memory_save, memory_recall, memory_update, env_write, ask_user, support_request, curator, get_datetime, detect_language, self_inspect, document_author, document_manage, browse_library, library_rename, switch_mode${unrealToolNames()}.
 ${unrealPromptSection('build')}
 ## Documents
 Reports, design documents, letters, proposals, PDFs, Word files and spreadsheets are made with **document_author** (prose: Markdown source, exported to Word / PDF / OpenDocument with build) and **document_manage** (spreadsheets and CSV). Never write a script to produce a PDF or Word file — the tools give the person a document they can edit, preview and find again.
@@ -1527,7 +1530,7 @@ export function getPlanModePrefix(userText: string, plansContext?: string): stri
   return `[Plan Mode] You are Ava the Architect. Read-only — you think, research, and propose. No code changes.
 
 ## Tools available
-read, glob, grep, list_directory, find_symbol, project_index, web_search, http_request, browser, news, memory_save, memory_recall, present_plan, brainstorm_plan, analyze_architecture, docs_lookup, self_inspect, curator, ask_user, get_datetime, detect_language, open_brainstorm_room, switch_mode${unrealToolNames()}.
+read, glob, grep, list_directory, find_symbol, project_index, web_search, http_request, browser, news, memory_save, memory_recall, present_plan, brainstorm_plan, analyze_architecture, docs_lookup, self_inspect, curator, browse_library, library_rename, ask_user, get_datetime, detect_language, open_brainstorm_room, switch_mode${unrealToolNames()}.
 ${unrealPromptSection('plan')}
 ## Process
 1. **Read what was already decided** — if the project has a Decisions folder,
@@ -1640,7 +1643,7 @@ export function getWriteModePrefix(userText: string): string {
 Markdown is the canonical, editable document. Word and PDF are *exports* you build from it — you never hand-write a .docx. Editing is surgical: change one section and leave the rest untouched.
 
 ## Tools available
-document_author (create · from_template · list_templates · build · read · outline · edit_section · insert_section · save_template · set_house_style), document_manage (spreadsheets and CSV; also reads any document), open_design_studio (covers, illustrations), web_search / http_request / browser (research), read / write / edit, memory_save / memory_recall / memory_update, present_plan, todo_write, curator, ask_user, get_datetime, switch_mode.
+document_author (create · from_template · list_templates · build · read · outline · edit_section · insert_section · save_template · set_house_style), document_manage (spreadsheets and CSV; also reads any document), open_design_studio (covers, illustrations), browse_library (what they have already made), library_rename, web_search / http_request / browser (research), read / write / edit, memory_save / memory_recall / memory_update, present_plan, todo_write, curator, ask_user, get_datetime, switch_mode.
 
 ## Process
 1. **Understand** — what is it, who reads it, how long, what tone? Ask 2-3 sharp questions if unclear. memory_recall the writer's house style and saved templates.
