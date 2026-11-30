@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **30 Nov:** an approved plan becomes a task tree for your project, steps in order; I ask before I add a task or tick a step, in every mode; your project's tasks and your own are two lists; chat times carry the date ("15:00 30 Nov") and a reopened chat keeps them.
 - **29 Nov:** I can look through your whole Library from every mode (images, logos, video, voice, 3D models, GIMP work) and bring a piece into your project; I name what I make in the Creative Studio and rename anything on request.
 - **28 Nov:** the Profile page: a short index of what you study, how you train and eat and what you build, which I look at only when a conversation touches it. Nemotron 3.5 Super VL, NVIDIA's open model that reads images, joins the model list.
 - **22 Nov:** the Usage tab is a timeline of what you have spent, in money and tokens, at the providers' real rates.

@@ -242,7 +242,7 @@ The work that isn't code, but still has to happen:
   - **Reports** (`.docx`) — board briefs, sprint reviews, weekly status pulled from your tasks, journal, memory, and git history
   - **Documents & spreadsheets** (`.docx`, `.xlsx`, `.pdf`, `.csv`, `.md`)
 - **Browser automation** — drives a headless Chromium via Playwright when a task needs real-world interaction: navigate, click, fill forms, screenshot, extract text, run JavaScript. Fully opt-in, approved on first use. Desktop-level automation (app control, screen capture) lives in the dedicated Ava IDE, not this extension.
-- **Tasks** — track work across global and project scopes, shown on the dashboard
+- **Tasks** — your project's tasks and your own, as two lists you switch between. Approve a plan and Ava offers it as a task tree for the project, its steps in order; mention something with a day and she offers it as a task for that day. She asks before adding anything and before ticking a step off, never ticks one herself. Times, reminders, steps, and repeating tasks that repeat. A project's tasks are kept in `~/.ava` under the same id as its memory, so they follow the project if it moves
 - **Usage** — a timeline of what you've spent over any period, money and tokens side by side, day by day, by model, room and mode, with a CSV export. Kept on your machine and shared with the Ava IDE
 - **Journal** — your entry and Ava's, side by side, with mood tracking and streaks
 - **Daily briefing** — a proactive morning check-in: today's tasks, overdue items, journal streak, learning progress
