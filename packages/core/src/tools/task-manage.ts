@@ -34,16 +34,17 @@ export class TaskManageTool implements Tool {
     description:
       'Manage the user\'s personal task list. Use this to help users organize their work and life — ' +
       'coding tasks, meetings, personal errands, anything. This is their persistent task system, not your session progress. ' +
-      'Actions: list (view tasks), create (add a task), complete (mark done), update (change details), delete (remove). ' +
+      'Actions: list (view tasks), create (add a task), complete (mark a whole task done), complete_step (tick one step of a task), update (change details), delete (remove). ' +
       'Tasks persist across sessions, stored locally on this machine. ' +
-      'Proactive use: when the user mentions an obligation, deadline, or thing-to-do in conversation, offer to capture it ' +
-      '("Want me to add that as a task?") and only create on explicit yes. Don\'t silently create tasks the user didn\'t agree to.',
+      'Something you merely NOTICED in conversation is offered with task_suggest (a tap-to-add card), not created here; create only when they tell you to add it. ' +
+      'complete and complete_step ALWAYS show them a card first — they say yes or not yet; you never tick anything yourself. ' +
+      'Pass the task\'s title with complete, and the step\'s title as step with complete_step, so the card names it.',
     parameters: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['list', 'create', 'complete', 'update', 'delete'],
+          enum: ['list', 'create', 'complete', 'complete_step', 'update', 'delete'],
           description: 'The action to perform',
         },
         // For create
@@ -92,10 +93,15 @@ export class TaskManageTool implements Tool {
           enum: ['project', 'global'],
           description: 'Where to store: project (this workspace) or global (all projects). Default: project',
         },
-        // For complete, update, delete
+        // For complete, complete_step, update, delete
         task_id: {
           type: 'string',
-          description: 'Task ID (required for complete, update, delete)',
+          description: 'Task ID (required for complete, complete_step, update, delete)',
+        },
+        // For complete_step
+        step: {
+          type: 'string',
+          description: 'complete_step: the step to tick — its title exactly as listed (or its step id).',
         },
         // For list
         status_filter: {
@@ -123,6 +129,8 @@ export class TaskManageTool implements Tool {
         return this.handleCreate(taskManager, args);
       case 'complete':
         return this.handleComplete(taskManager, args);
+      case 'complete_step':
+        return this.handleCompleteStep(taskManager, args);
       case 'update':
         return this.handleUpdate(taskManager, args);
       case 'delete':
@@ -216,6 +224,37 @@ export class TaskManageTool implements Tool {
     }
 
     return { success: true, output: `Task completed: "${entry.title}"` };
+  }
+
+  /**
+   * Tick one step of a task (30 Nov 2026, his call: when she sees a step is
+   * done she ASKS; the registry shows him the card before this runs). Says
+   * what is left, so the last step leads to asking about the whole task.
+   */
+  private async handleCompleteStep(tm: TaskManager, args: Record<string, unknown>): Promise<ToolResult> {
+    const taskId = args.task_id as string | undefined;
+    const step = String(args.step ?? '').trim();
+    if (!taskId) return { success: false, output: 'Missing required field: task_id' };
+    if (!step) return { success: false, output: 'Missing required field: step (the step\'s title or id)' };
+
+    const task = await tm.getTask(taskId);
+    if (!task) return { success: false, output: `Task not found: ${taskId}` };
+    const norm = (s: string) => s.trim().toLowerCase();
+    const target = task.subtasks.find(s => s.id === step) ?? task.subtasks.find(s => norm(s.title) === norm(step));
+    if (!target) {
+      return { success: false, output: `"${task.title}" has no step "${step}". Its steps: ${task.subtasks.map(s => `"${s.title}"`).join(', ') || 'none'}.` };
+    }
+    if (target.done) return { success: true, output: `"${target.title}" was already ticked.` };
+
+    const updated = await tm.toggleSubtask(task.id, target.id, true);
+    if (!updated) return { success: false, output: `Task not found: ${taskId}` };
+    const left = updated.subtasks.filter(s => !s.done);
+    return {
+      success: true,
+      output: left.length
+        ? `Ticked "${target.title}" on "${updated.title}". ${left.length} step${left.length === 1 ? '' : 's'} left; next: "${left[0].title}".`
+        : `Ticked "${target.title}" — every step of "${updated.title}" is done. Ask them once whether to mark the whole task complete (task_manage complete).`,
+    };
   }
 
   private async handleUpdate(tm: TaskManager, args: Record<string, unknown>): Promise<ToolResult> {

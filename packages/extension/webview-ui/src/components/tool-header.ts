@@ -112,6 +112,9 @@ export function getToolHeader(name: string, argsJson: string | undefined): ToolH
     case 'todo_write':
       return { verb: 'Update todos', target: '' };
     case 'task_manage':
+      // Ticking asks first (30 Nov 2026): the card names what it marks done.
+      if (args.action === 'complete_step') return { verb: 'Mark step complete', target: truncate(String(args.step ?? ''), 80) };
+      if (args.action === 'complete') return { verb: 'Mark task complete', target: truncate(String(args.title ?? args.task_id ?? ''), 80) };
       return { verb: 'Task', target: truncate((args.action as string) || '', 80) };
     case 'apply_plan':
       return { verb: 'Apply plan', target: '' };

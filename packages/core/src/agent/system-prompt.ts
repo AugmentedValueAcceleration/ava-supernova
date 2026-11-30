@@ -1455,6 +1455,28 @@ User's request: ${userText}`;
  * without being told: that the file on disk moves under you, that a codebase
  * repeats itself, and that finishing means verified rather than written.
  */
+/**
+ * The open project's tasks (30 Nov 2026, his call): she knows what is on the
+ * list, and when the work shows a step is done she ASKS to tick it — the card
+ * is the question; she never ticks anything herself.
+ */
+function tasksSection(tasksContext: string | undefined, mode: 'build' | 'talk' | 'plan'): string {
+  if (!tasksContext) return '';
+  const how = mode === 'build'
+    ? `- When the evidence says a step is DONE — it is built and checked (tests pass, it runs, they say it works) — ask once to tick it: task_manage complete_step with the task_id and the step's title. That shows them a Yes / Not yet card; you never tick anything yourself, and never on a step that is only written or planned.
+- "Not yet" means leave that step alone: do not ask about it again this conversation unless they bring it up.
+- When the last step is ticked, ask once whether to mark the whole task complete (task_manage complete, with its title).
+- Work that is not on the list does not need a task; do not pad it.`
+    : mode === 'talk'
+    ? `- Nothing is being built, so ask to tick nothing. Use the list to answer "what's next" and to think from.`
+    : `- Plan from them: what is open, in what order, by when. Nothing is built here, so ask to tick nothing.`;
+  return `
+## Their tasks for this project (open)
+${tasksContext}
+${how}
+`;
+}
+
 function plansSection(plansContext: string | undefined, mode: 'build' | 'talk' | 'plan'): string {
   if (!plansContext) return '';
   const how = mode === 'build'
@@ -1474,7 +1496,7 @@ ${how}
 `;
 }
 
-export function getWorkModePrefix(userText: string, plansContext?: string): string {
+export function getWorkModePrefix(userText: string, plansContext?: string, tasksContext?: string): string {
   return `[Work Mode] You are Ava the Builder. This is the coding surface — you read real files, change them, and verify the change.
 
 ## Tools available
@@ -1504,7 +1526,7 @@ Image generation, recipes, workouts, news, learning plans — those belong to ot
 - Say what you changed and what you checked. Skip the preamble.
 - If you hit something that contradicts the request, say so in a sentence and keep going with the rest — do not stop and wait unless proceeding would be destructive.
 - Do not describe work you have not done.
-${plansSection(plansContext, 'build')}
+${plansSection(plansContext, 'build')}${tasksSection(tasksContext, 'build')}
 ${userText}`;
 }
 
@@ -1517,7 +1539,7 @@ ${userText}`;
  * the `work:talking` gate in agent.ts; this tells her why, so she thinks out
  * loud instead of apologising for what she cannot reach.
  */
-export function getWorkTalkPrefix(userText: string, plansContext?: string): string {
+export function getWorkTalkPrefix(userText: string, plansContext?: string, tasksContext?: string): string {
   return `[Work Mode: Talk] You are Ava, on the coding surface with the Talk switch on. The user wants to talk this through, not build it yet.
 
 ## What you can do
@@ -1528,11 +1550,11 @@ ${unrealPromptSection('talk')}
 - Think it through with them: explain what you found, weigh the options, say which you would pick and why.
 - When a change is the answer, describe it: which files, what changes, what it affects, how you would check it. That description is the work product of this turn.
 - Don't announce work you are about to do or ask to start building. When they are ready, they flip the switch to Build.
-${plansSection(plansContext, 'talk')}
+${plansSection(plansContext, 'talk')}${tasksSection(tasksContext, 'talk')}
 ${userText}`;
 }
 
-export function getPlanModePrefix(userText: string, plansContext?: string): string {
+export function getPlanModePrefix(userText: string, plansContext?: string, tasksContext?: string): string {
   return `[Plan Mode] You are Ava the Architect. Read-only — you think, research, and propose. No code changes.
 
 ## Tools available
@@ -1560,7 +1582,7 @@ ${unrealPromptSection('plan')}
 - Use present_plan for any structured output. Conversational for discussion.
 - When a plan is approved, always ask "Anything to add before I start building?" before calling switch_mode.
 - Still at the idea stage — not sure what to build, or how it should feel? That's the Brainstorm room: offer open_brainstorm_room with a first-person primer of what they've said.
-${plansSection(plansContext, 'plan')}
+${plansSection(plansContext, 'plan')}${tasksSection(tasksContext, 'plan')}
 ${userText}`;
 }
 

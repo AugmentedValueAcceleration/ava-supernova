@@ -774,7 +774,9 @@ export class ToolRegistry {
     // the short-circuit below returned false before anything looked at the
     // action. Same args-based shape as the two rules above.
     if (tool.name === 'task_manage' && args && typeof args.action === 'string') {
-      if (['create', 'update', 'delete'].includes(args.action)) return true;
+      // complete / complete_step too (30 Nov 2026, his call): she ASKS before
+      // marking anything done — the card is the question, never a silent tick.
+      if (['create', 'update', 'delete', 'complete', 'complete_step'].includes(args.action)) return true;
     }
 
     // Safe tools never require confirmation — they have no real-world side effects.

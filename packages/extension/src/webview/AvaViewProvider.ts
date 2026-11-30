@@ -85,6 +85,7 @@ import {
   localYmd,
   // One wording for an approved plan, shared with the IDE.
   formatPlanDecision,
+  openTasksContext,
   writePlanRecord,
   listPlanRecords,
 } from '@ava/core';
@@ -4252,9 +4253,14 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     const plans = (mode === 'plan' || mode === 'code')
       ? await assignedPlansContext(this.projectRoot).catch(() => undefined)
       : undefined;
+    // The open project's open tasks, read fresh each turn (30 Nov 2026): she
+    // asks to tick a step when the work shows it is done.
+    const tasks = (mode === 'plan' || mode === 'code')
+      ? await openTasksContext(this.taskManager).catch(() => undefined)
+      : undefined;
     switch (mode) {
       case 'plan':
-        prefixed = getPlanModePrefix(text || 'What should we focus on next?', plans); break;
+        prefixed = getPlanModePrefix(text || 'What should we focus on next?', plans, tasks); break;
       case 'chat':
         prefixed = getChatModePrefix(text); break;
       case 'teach':
@@ -4275,7 +4281,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       // spelling split is why this fell through to `default` and shipped
       // without a prompt while every other mode had one.
       case 'code':
-        prefixed = talk ? getWorkTalkPrefix(text, plans) : getWorkModePrefix(text, plans); break;
+        prefixed = talk ? getWorkTalkPrefix(text, plans, tasks) : getWorkModePrefix(text, plans, tasks); break;
       case 'health':
         prefixed = getHealthRoomPrefix(text || 'Help me with a plan.', this.getHealthProfileSummary(), this.getHealthPlansSummary(), this.getTrainingLogSummary()); break;
       case 'design': {
