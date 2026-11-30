@@ -37,7 +37,15 @@ export function formatPlanDecision(decision: PlanDecision = {}): string {
     );
   }
   if (note) parts.push(`They added: "${note}"`);
-  parts.push(selection ? 'Execute its steps.' : 'Execute the steps.');
+  // His call (30 Nov 2026): an approved plan is offered as a task tree straight
+  // away, so the work in order outlives this conversation and is ticked off
+  // as it gets done. One card, before the work; he decides.
+  parts.push(
+    'Before you start, offer it as a task tree: call task_suggest ONCE with the plan\'s title as the title, ' +
+    (selection ? 'that approach\'s steps' : 'its steps') + ' in order as subtasks (short titles), for_project: true, ' +
+    'and a due_date only if they named a day for it (never invent one). Whether they add it or not, then',
+  );
+  parts.push(selection ? 'execute its steps.' : 'execute the steps.');
   return parts.join(' ');
 }
 

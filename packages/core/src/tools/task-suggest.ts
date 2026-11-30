@@ -60,7 +60,11 @@ export class TaskSuggestTool implements Tool {
         subtasks: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional checklist of subtask titles if the task naturally breaks into steps.',
+          description: 'Optional checklist of subtask titles if the task naturally breaks into steps. For a task tree (an approved plan, an agreed build order) these are the steps, in order.',
+        },
+        for_project: {
+          type: 'boolean',
+          description: 'true when this is work on the project that is open (a plan, a build order, a fix): it goes on the project\'s list. Leave it off for personal things — those go on their personal list.',
         },
       },
       required: ['title'],

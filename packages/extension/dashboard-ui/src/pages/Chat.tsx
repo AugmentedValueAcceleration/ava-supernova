@@ -8,6 +8,7 @@ import type {
   AvaMode,
 } from '../types/messages';
 import { ChatContainer } from '../chat/components/ChatContainer';
+import { setOpenTaskProject } from '../chat/task-project';
 import { ContextBar } from '../chat/components/ContextBar';
 import { InputArea } from '../chat/components/InputArea';
 import type { ImageAttachment } from '../chat/components/InputArea';
@@ -639,6 +640,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, todayTasks: action.tasks };
 
     case 'all_tasks':
+      setOpenTaskProject(action.projectName ?? null);
       return { ...state, allTasks: action.tasks, taskProject: action.projectName ?? null };
 
     // Replaced wholesale, never merged: a record deleted or renamed by hand

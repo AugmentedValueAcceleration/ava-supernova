@@ -2548,8 +2548,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     } catch { /* best-effort */ }
   }
 
-  /** Create a task the user accepted from a task_suggest card. Global scope,
-   *  source 'ava' (she proposed it, they accepted). Refreshes the panel. */
+  /** Create a task the user accepted from a task_suggest card. On the open
+   *  project's list when she marked it project work (a plan's task tree, a
+   *  build order), otherwise the personal list. Source 'ava' (she proposed
+   *  it, they accepted). Refreshes the panel. */
   private async createSuggestedTask(p: Record<string, unknown>): Promise<string> {
     if (!this.taskManager) return 'Task manager unavailable.';
     const title = String(p.title ?? '').trim();
@@ -2567,7 +2569,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       subtasks: Array.isArray(p.subtasks)
         ? (p.subtasks as string[]).map((t) => ({ id: crypto.randomUUID(), title: t, done: false }))
         : undefined,
-      scope: 'global',
+      scope: p.for_project === true ? 'project' : 'global',
       source: 'ava',
     });
     await this.sendTodayTasks();

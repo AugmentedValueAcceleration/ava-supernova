@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ToolCallDisplay } from '../../types/messages';
-import { tt, useLocale } from '../../i18n';
+import { t, tt, useLocale } from '../../i18n';
+import { getOpenTaskProject } from '../task-project';
 import { Icon } from '../../components/Icon';
 
 /**
@@ -59,6 +60,10 @@ export function TaskSuggestCard({ toolCall, onConfirmation }: Props) {
   );
   const note = typeof proposed.note === 'string' ? proposed.note : undefined;
   const subtasks = Array.isArray(proposed.subtasks) ? (proposed.subtasks as unknown[]).map(String) : [];
+  // Where it lands, said on the card (30 Nov 2026): the open project's list
+  // for project work (a plan's task tree), otherwise the personal list.
+  const projectName = getOpenTaskProject();
+  const forProject = proposed.for_project === true && !!projectName;
 
   const isPending = toolCall.status === 'pending_confirmation' && !!toolCall.confirmationId;
   const isCompleted = toolCall.status === 'success';
@@ -75,6 +80,7 @@ export function TaskSuggestCard({ toolCall, onConfirmation }: Props) {
       reminder_lead: reminderLead >= 0 ? reminderLead : undefined,
       recurrence: recurrence !== 'none' ? recurrence : undefined,
       subtasks: subtasks.length ? subtasks : undefined,
+      for_project: forProject || undefined,
     }));
   };
   const dismiss = () => onConfirmation(toolCall.confirmationId!, false, false);
@@ -105,8 +111,10 @@ export function TaskSuggestCard({ toolCall, onConfirmation }: Props) {
         <>
           <p className="text-sm font-medium text-[var(--text-primary)]">{title || String(proposed.title ?? '')}</p>
           {note && <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{note}</p>}
-          {(dueDate || dueTime || recurrence !== 'none' || reminderLead >= 0 || subtasks.length > 0 || category) && (
+          {/* Always shown: at least where it lands. */}
+          {(
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Chip>→ {forProject ? projectName : t('tasks.personal')}</Chip>
               {category && <Chip>{category}</Chip>}
               {priority !== 'medium' && <Chip>{tt(`tasks.priority_${priority}`, priority)}</Chip>}
               {dueDate && <Chip>{dueDate}{dueTime ? ` · ${dueTime}` : ''}</Chip>}

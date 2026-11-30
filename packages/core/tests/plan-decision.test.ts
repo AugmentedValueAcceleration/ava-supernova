@@ -34,7 +34,28 @@ describe('a plan approved without alternatives', () => {
     // A single-path plan never asked a question; a sentence about approaches
     // would invent one.
     const out = formatPlanDecision();
-    expect(out).toBe('Plan approved. Execute the steps.');
+    expect(out).toMatch(/^Plan approved\. /);
+    expect(out).toMatch(/execute the steps\.$/);
+    expect(out).not.toMatch(/approach/i);
+  });
+});
+
+describe('an approved plan is offered as a task tree (30 Nov 2026, his call)', () => {
+  it('asks for one task_suggest card, for the project, steps in order, before the work', () => {
+    const out = formatPlanDecision();
+    expect(out).toMatch(/Before you start, offer it as a task tree/);
+    expect(out).toMatch(/task_suggest ONCE/);
+    expect(out).toMatch(/steps in order as subtasks/);
+    expect(out).toMatch(/for_project: true/);
+    expect(out.indexOf('task_suggest')).toBeLessThan(out.indexOf('execute the steps'));
+  });
+
+  it('never invents a day', () => {
+    expect(formatPlanDecision()).toMatch(/due_date only if they named a day for it \(never invent one\)/);
+  });
+
+  it("with a chosen approach, the tree is that approach's steps", () => {
+    expect(formatPlanDecision({ selection: 'Minimal First' })).toMatch(/that approach's steps in order/);
   });
 });
 
@@ -53,7 +74,7 @@ describe('the note rides along with the decision', () => {
 
   it('ignores whitespace-only input rather than quoting it', () => {
     expect(formatPlanDecision({ selection: '  ', note: '\n ' }))
-      .toBe('Plan approved. Execute the steps.');
+      .toBe(formatPlanDecision());
   });
 
   it('trims what it quotes', () => {

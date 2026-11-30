@@ -394,7 +394,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // His MCP servers — looking only (Plan changes nothing)
     'connection_search', 'connection_list',
     // Memory + planning + analysis
-    'memory_save', 'memory_recall', 'present_plan', 'analyze_architecture',
+    'memory_save', 'memory_recall', 'present_plan', 'task_suggest', 'analyze_architecture',
+    // task_suggest (30 Nov 2026): an approved plan is offered as a task tree;
+    // it writes nothing unless he taps Add, so Plan stays read-only.
     // Brainstormed plans assigned to this project — planning starts from them.
     // Writes only to ~/.ava/brainstorm, never the project, so Plan stays read-only.
     'brainstorm_plan',
@@ -470,7 +472,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // this holds the thinking.
     'brainstorm_session',
     // Output shape
-    'present_plan', 'journal_write', 'todo_write',
+    'present_plan', 'task_suggest', 'journal_write', 'todo_write',
     // Taste specialist for naming/voice/microcopy decisions
     'curator',
     'ask_user', 'get_datetime',
@@ -526,7 +528,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // todo_write is safe here despite feeding the Builder hand-off: the mode
     // gate refuses to dispatch for any mode that cannot edit files, and this
     // one cannot. Security proposes the fix; work mode makes it.
-    'present_plan', 'todo_write',
+    'present_plan', 'task_suggest', 'todo_write',
     // The Library: what they have already made, to reuse in the work, and
     // renaming a piece in it (29 Nov 2026, his call: every mode).
     'browse_library', 'library_rename',
@@ -735,7 +737,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // Memory — house style, saved templates, continuity across a long piece
     'memory_save', 'memory_recall', 'memory_update',
     // Light planning for long documents
-    'present_plan', 'todo_write',
+    'present_plan', 'task_suggest', 'todo_write',
     // Utility + interaction
     'get_datetime', 'detect_language', 'ask_user', 'support_request',
     'docs_lookup', 'curator',
