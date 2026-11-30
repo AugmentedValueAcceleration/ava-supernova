@@ -44,6 +44,8 @@ interface PlannerProps {
    *  Each sub-tab skeletons until its own data is in. */
   tasksLoaded: boolean;
   journalLoaded: boolean;
+  /** The open project's name, or null with none open. */
+  taskProject?: string | null;
   // Multi-week Health plans — the "Plans" tab. Threaded straight
   // through to the HealthPlans surface.
   healthPlans: HealthPlanSummary[];
@@ -84,7 +86,7 @@ export function Planner({
   tasks, sessionTasks,
   journalDate, journalNavTick,
   journalYear, journalMonth, journalMonthEntries, journalKinds, journalSearchHits, journalYearSummaries, onChangeJournalMonth, onClearJournalSearch,
-  tasksLoaded, journalLoaded,
+  tasksLoaded, journalLoaded, taskProject = null,
   healthPlans, activeHealthPlans, healthPlanOpen, onOpenHealthPlan, onSaveHealthPlan, onDeleteHealthPlan, onCloseHealthPlan,
   planExerciseResults, planRecipeResults, planCatalogSearching, planExerciseTotal, planRecipeTotal,
   onSearchPlanExercises, onSearchPlanRecipes,
@@ -138,7 +140,7 @@ export function Planner({
 
       {/* Tab content */}
       {activeTab === 'tasks' && (
-        <Tasks tasks={tasks} sessionTasks={sessionTasks} selectedDate={journalDate} loaded={tasksLoaded} />
+        <Tasks tasks={tasks} sessionTasks={sessionTasks} selectedDate={journalDate} loaded={tasksLoaded} projectName={taskProject} />
       )}
 
       {activeTab === 'journal' && (

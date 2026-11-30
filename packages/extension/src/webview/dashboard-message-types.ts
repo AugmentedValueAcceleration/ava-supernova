@@ -132,6 +132,8 @@ export interface DashboardTaskEntry {
   category: string;
   source: 'user' | 'ava';
   project: string;
+  /** Memory's id for the project, on the open project's tasks only. */
+  projectId?: string;
   recurrence: 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
   subtasks: { id: string; title: string; done: boolean }[];
   created_at: string;
@@ -1225,6 +1227,8 @@ export interface TodayTaskUI {
   reminderLead?: number;
   subtasks?: TaskSubtaskUI[];
   context?: TaskContextUI;
+  /** The open project's name, on that project's tasks only (unset = personal). */
+  projectName?: string;
 }
 
 export interface SessionTaskUI {
@@ -1284,6 +1288,8 @@ export interface ChatState {
   tasksOpen: boolean;
   todayTasks: TodayTaskUI[];
   allTasks: TodayTaskUI[];
+  /** The open project's folder name (from all_tasks), or null with none open. */
+  taskProject?: string | null;
   sessionTasks: SessionTaskUI[];
   avaCompletedTasks: AvaCompletedTaskUI[];
   tasksPanelWidth: number;
@@ -1514,7 +1520,7 @@ export type ExtToDashboardMessage =
   | { type: 'usage_ledger_loaded'; requestId?: number; entries: UsageEntry[] }
   | { type: 'usage_ledger_changed' }
   // Task messages
-  | { type: 'tasks_loaded'; tasks: DashboardTaskEntry[] }
+  | { type: 'tasks_loaded'; tasks: DashboardTaskEntry[]; projectName?: string | null }
   | { type: 'task_upserted'; task: DashboardTaskEntry }
   | { type: 'task_deleted'; id: string }
   // Journal messages
@@ -1751,7 +1757,7 @@ export type ExtToDashboardMessage =
   | { type: 'focus_input' }
   | { type: 'interjection_ack'; content: string }
   | { type: 'today_tasks'; tasks: TodayTaskUI[] }
-  | { type: 'all_tasks'; tasks: TodayTaskUI[] }
+  | { type: 'all_tasks'; tasks: TodayTaskUI[]; projectName?: string | null }
   | { type: 'plan_records'; records: PlanRecordUI[] }
   | { type: 'document_list'; documents: DocumentCandidateUI[] }
   // Answer to browse_document. `doc` is null when the dialog was cancelled.
@@ -1881,7 +1887,7 @@ export type DashboardToExtMessage =
   | { type: 'delete_all_local_memories' }
   // Task messages
   | { type: 'load_tasks' }
-  | { type: 'create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string }
+  | { type: 'create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string; scope?: 'project' | 'personal' }
   | { type: 'update_task'; id: string; title?: string; description?: string; priority?: string; status?: string; category?: string; due_date?: string; recurrence?: string; subtasks?: { id: string; title: string; done: boolean }[] }
   | { type: 'delete_task'; id: string }
   | { type: 'clear_all_tasks' }
@@ -2126,7 +2132,7 @@ export type DashboardToExtMessage =
   | { type: 'set_open_document'; path: string | null }
   | { type: 'read_document'; path: string }
   | { type: 'write_document'; path: string; content: string }
-  | { type: 'panel_create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[] }
+  | { type: 'panel_create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[]; scope?: 'project' | 'personal' }
   | { type: 'panel_update_task'; taskId: string; updates: { title?: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number } }
   | { type: 'toggle_subtask'; taskId: string; subtaskId: string }
   | { type: 'open_tasks_folder' }

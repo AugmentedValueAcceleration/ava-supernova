@@ -275,6 +275,8 @@ export function App() {
   });
   const [conversations, setConversations] = useState<ConversationEntry[]>([]);
   const [, setConversationsLoading] = useState(false);
+  /** The open project's name, for the Tasks page's Project / Personal switch. */
+  const [taskProject, setTaskProject] = useState<string | null>(null);
   const [tasks, setTasks] = useState<DashboardTaskEntry[]>(() => {
     try { const saved = localStorage.getItem('ava-dash-tasks'); return saved ? JSON.parse(saved) : []; } catch { return []; }
   });
@@ -996,6 +998,7 @@ export function App() {
         // the store was emptied the stale entries lived forever as ghosts that
         // couldn't be deleted (not in the store) or cleared.
         setTasks(msg.tasks);
+        setTaskProject(msg.projectName ?? null);
         break;
       case 'session_tasks_updated':
         setSessionTasks(msg.tasks);
@@ -1672,6 +1675,7 @@ export function App() {
         return (
           <Planner
             tasks={tasks}
+            taskProject={taskProject}
             sessionTasks={sessionTasks}
             journalDate={selectedJournalDate}
             journalNavTick={plannerJournalNavTick}

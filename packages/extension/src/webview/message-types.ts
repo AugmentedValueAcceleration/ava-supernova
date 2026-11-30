@@ -128,7 +128,7 @@ export type ExtToWebviewMessage =
   | { type: 'ping' }
   | { type: 'interjection_ack'; content: string }
   | { type: 'today_tasks'; tasks: TodayTaskUI[] }
-  | { type: 'all_tasks'; tasks: TodayTaskUI[] }
+  | { type: 'all_tasks'; tasks: TodayTaskUI[]; projectName?: string | null }
   | { type: 'session_tasks'; tasks: SessionTaskUI[] }
   | { type: 'ava_completed_tasks'; tasks: AvaCompletedTaskUI[] }
   | { type: 'conductor_status'; active: boolean; mode?: string }
@@ -204,6 +204,8 @@ export interface TodayTaskUI {
   status: 'todo' | 'in-progress' | 'done' | string;
   dueDate?: string;
   category: string;
+  /** The open project's name, on that project's tasks only (unset = personal). */
+  projectName?: string;
 }
 
 /** Session task from Ava's active work. */
@@ -336,7 +338,7 @@ export type WebviewToExtMessage =
   | { type: 'request_today_tasks' }
   | { type: 'request_all_tasks' }
   | { type: 'toggle_task'; taskId: string }
-  | { type: 'panel_create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[] }
+  | { type: 'panel_create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[]; scope?: 'project' | 'personal' }
   | { type: 'panel_update_task'; taskId: string; updates: { title?: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number } }
   | { type: 'toggle_subtask'; taskId: string; subtaskId: string }
   | { type: 'open_tasks_folder' }
@@ -501,6 +503,8 @@ export interface ChatState {
   tasksOpen: boolean;
   todayTasks: TodayTaskUI[];
   allTasks: TodayTaskUI[];
+  /** The open project's folder name (from all_tasks), or null with none open. */
+  taskProject?: string | null;
   sessionTasks: SessionTaskUI[];
   avaCompletedTasks: AvaCompletedTaskUI[];
   tasksPanelWidth: number;

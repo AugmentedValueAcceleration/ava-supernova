@@ -186,6 +186,8 @@ export class DashboardPanel {
   private readonly secrets: vscode.SecretStorage;
   private disposables: vscode.Disposable[] = [];
   private taskManager?: TaskManager;
+  /** Stops watching the task files (started with the task manager). */
+  private stopTaskWatch?: () => void;
   private journalManager?: JournalManager;
   private viewProvider?: AvaViewProvider;
 
@@ -3331,6 +3333,8 @@ export class DashboardPanel {
     // Drop every cached handle that points at data which no longer exists,
     // or the panel keeps serving the deleted account's content from memory —
     // the same stale-handle trap disconnect_account already guards against.
+    this.stopTaskWatch?.();
+    this.stopTaskWatch = undefined;
     this.taskManager = undefined;
     this.journalManager = undefined;
 
@@ -3592,6 +3596,11 @@ export class DashboardPanel {
       migrateGlobalTasksToSubfolder(scopedRoot);
       const projectRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
       this.taskManager = new TaskManager({ globalDir: path.join(scopedRoot, 'tasks'), projectRoot });
+      // The Tasks page refreshes whenever the task files change on disk —
+      // Ava adding one in the chat, the sidebar, the IDE (30 Nov 2026). It
+      // used to show what it loaded until the page was reopened.
+      this.stopTaskWatch?.();
+      this.stopTaskWatch = this.taskManager.watch(() => { void this.loadTasks(); });
     }
     return this.taskManager;
   }
@@ -3607,6 +3616,7 @@ export class DashboardPanel {
       category: entry.category,
       source: entry.source,
       project: entry.project,
+      ...(entry.projectId ? { projectId: entry.projectId } : {}),
       recurrence: entry.recurrence,
       subtasks: entry.subtasks,
       created_at: entry.createdAt,
@@ -3619,10 +3629,16 @@ export class DashboardPanel {
     try {
       const mgr = this.getTaskManager();
       const tasks = await mgr.listTasks({ includeArchived: true });
-      this.post({ type: 'tasks_loaded', tasks: tasks.map(t => this.coreToDisplayTask(t)) });
+      this.post({ type: 'tasks_loaded', tasks: tasks.map(t => this.coreToDisplayTask(t)), projectName: this.openProjectName() });
     } catch {
-      this.post({ type: 'tasks_loaded', tasks: [] });
+      this.post({ type: 'tasks_loaded', tasks: [], projectName: this.openProjectName() });
     }
+  }
+
+  /** The open workspace folder's name, for the Tasks page's Project / Personal switch. */
+  private openProjectName(): string | null {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return root ? path.basename(root) : null;
   }
 
   private async loadTaskDates(): Promise<void> {
@@ -3888,7 +3904,7 @@ export class DashboardPanel {
     return null;
   }
 
-  private async createTask(msg: { title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string }): Promise<void> {
+  private async createTask(msg: { title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string; scope?: 'project' | 'personal' }): Promise<void> {
     try {
       const mgr = this.getTaskManager();
       const entry = await mgr.addTask({
@@ -3898,13 +3914,11 @@ export class DashboardPanel {
         category: (msg.category as CoreTaskEntry['category']) ?? 'personal',
         dueDate: msg.due_date,
         recurrence: (msg.recurrence as CoreTaskEntry['recurrence']) ?? 'none',
-        // Planner tasks are personal productivity — store them GLOBALLY
-        // (~/.ava/tasks.json), not per-workspace. Project scope writes to
-        // <workspace>/.ava and, with no workspace open, can't persist or be
-        // found again — so every later toggle/complete/delete returned
-        // "Task not found". Global persists without a workspace and is where
-        // update/delete look first.
-        scope: 'global',
+        // The list the page is showing (30 Nov 2026): the open project's when
+        // he has Project selected, otherwise his personal list. With no
+        // project open TaskManager puts it on the personal list itself, so
+        // the old "Task not found" orphan cannot happen.
+        scope: msg.scope === 'project' ? 'project' : 'global',
       });
       this.post({ type: 'task_upserted', task: this.coreToDisplayTask(entry) });
     } catch {
@@ -5360,6 +5374,7 @@ export class DashboardPanel {
     DashboardPanel.currentPanel = undefined;
     DashboardPanel.onDisposeCallback?.();
     if (this.announcementTimer) { clearInterval(this.announcementTimer); this.announcementTimer = null; }
+    this.stopTaskWatch?.();
     this.panel.dispose();
     for (const d of this.disposables) d.dispose();
     this.disposables = [];

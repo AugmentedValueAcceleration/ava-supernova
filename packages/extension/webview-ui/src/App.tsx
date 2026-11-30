@@ -792,7 +792,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, todayTasks: action.tasks };
 
     case 'all_tasks':
-      return { ...state, allTasks: action.tasks };
+      return { ...state, allTasks: action.tasks, taskProject: action.projectName ?? null };
 
     // Replaced wholesale, never merged: a record the user deleted or renamed by
     // hand must disappear from the tab the same way one Ava wrote appears in it.
@@ -1482,7 +1482,7 @@ export function App() {
   );
 
   const handleCreateTask = useCallback(
-    (task: { title: string; priority?: string; category?: string; due_date?: string }) => {
+    (task: { title: string; priority?: string; category?: string; due_date?: string; scope?: 'project' | 'personal' }) => {
       postMessage({ type: 'panel_create_task', ...task });
     },
     [postMessage],
@@ -1710,6 +1710,7 @@ export function App() {
           <TasksPanel
             todayTasks={state.todayTasks}
             allTasks={state.allTasks}
+            projectName={state.taskProject ?? null}
             onClose={handleCloseTasks}
             onToggleTask={handleToggleTask}
             onCreateTask={handleCreateTask}

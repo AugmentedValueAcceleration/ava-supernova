@@ -237,8 +237,10 @@ export { loadStore as loadSelfImprovementStore, saveStore as saveSelfImprovement
 export type { SelfImprovement, SelfImprovementStore } from './memory/self-improvement.js';
 
 // Tasks
-export { TaskManager, migrateGlobalTasksToSubfolder, reminderFireTimeMs } from './tasks/task-manager.js';
+export { TaskManager, TaskStoreUnreadableError, migrateGlobalTasksToSubfolder, reminderFireTimeMs } from './tasks/task-manager.js';
 export type { TaskCreateOptions, TaskUpdateOptions } from './tasks/task-manager.js';
+export { runTaskOp, taskManagerFor } from './tasks/task-ops.js';
+export type { ScreenTaskInput } from './tasks/task-ops.js';
 export type {
   TaskEntry,
   TaskStore,

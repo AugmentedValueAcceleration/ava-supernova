@@ -131,10 +131,33 @@ interface TasksProps {
   selectedDate?: string;
   /** True once the tasks list's first load has landed. */
   loaded: boolean;
+  /** The open project's name, or null with none open. */
+  projectName?: string | null;
 }
 
-export function Tasks({ tasks, sessionTasks = [], selectedDate, loaded }: TasksProps) {
+type PlannerSide = 'all' | 'project' | 'personal';
+const PLANNER_SIDE_KEY = 'ava-planner-side';
+
+export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, loaded, projectName = null }: TasksProps) {
   useLocale();
+  // Everything / Project / Personal (30 Nov 2026, his call). The planner
+  // can show both lists together; the chat's panel shows one at a time. A new
+  // task goes on the list showing — his personal list when it is Everything.
+  const [sideChoice, setSideChoice] = useState<PlannerSide>(() => {
+    try {
+      const v = localStorage.getItem(PLANNER_SIDE_KEY);
+      return v === 'project' || v === 'personal' ? v : 'all';
+    } catch { return 'all'; }
+  });
+  const side: PlannerSide = projectName ? sideChoice : 'all';
+  const chooseSide = (s: PlannerSide) => {
+    setSideChoice(s);
+    try { localStorage.setItem(PLANNER_SIDE_KEY, s); } catch { /* a convenience */ }
+  };
+  const tasks = useMemo(
+    () => side === 'all' ? storeTasks : storeTasks.filter(x => (side === 'project') === !!x.projectId),
+    [storeTasks, side],
+  );
   const [viewTab, setViewTab] = useState<ViewTab>('active');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -257,6 +280,7 @@ export function Tasks({ tasks, sessionTasks = [], selectedDate, loaded }: TasksP
         category: formCategory,
         due_date: formDueDate || undefined,
         recurrence: formRecurrence,
+        scope: side === 'project' ? 'project' : 'personal',
       });
     }
     resetForm();
@@ -308,6 +332,26 @@ export function Tasks({ tasks, sessionTasks = [], selectedDate, loaded }: TasksP
           </button>
         </div>
       </div>
+
+      {/* Everything / Project / Personal — only with a project open. */}
+      {projectName && (
+        <div className="flex items-center gap-1 rounded-md border border-[var(--border-card)] bg-[var(--bg-input)] p-0.5 self-start">
+          {(['all', 'project', 'personal'] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => chooseSide(s)}
+              title={s === 'project' ? projectName : undefined}
+              className={`max-w-[220px] truncate rounded px-3 py-1 text-[11px] transition border-none cursor-pointer ${
+                side === s
+                  ? 'bg-[var(--accent)]/20 text-[var(--accent)]'
+                  : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {s === 'all' ? t('tasks.filter_all') : s === 'project' ? projectName : t('tasks.personal')}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Date scope — shows the day picked on the sidebar mini-calendar
           and lets the operator switch to "all" when they want every task

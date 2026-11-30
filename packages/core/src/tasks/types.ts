@@ -66,8 +66,12 @@ export interface TaskEntry {
   category: TaskCategory;
   /** Who created this task. */
   source: TaskSource;
-  /** Which workspace this belongs to, or 'global'. */
+  /** Which workspace this belongs to, or 'global'. The folder's NAME, for display. */
   project: string;
+  /** The project's id — the one memory gives it (memory-v4/projects.ts). Set on
+   *  project tasks; it is what ties a task to its project when names clash or
+   *  the folder moves. */
+  projectId?: string;
   /** Recurrence pattern. */
   recurrence: TaskRecurrence;
   /** Subtasks for breaking down work. */

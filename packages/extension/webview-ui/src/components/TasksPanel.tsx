@@ -10,6 +10,8 @@ export interface CreateTaskInput {
   priority?: string;
   category?: string;
   due_date?: string;
+  /** Which list it goes on: the open project's, or his own. */
+  scope?: 'project' | 'personal';
 }
 
 /** Preset categories that seed the picker. Default is neutral, not coding —
@@ -36,6 +38,43 @@ interface TasksPanelProps {
   onCreateTask: (task: CreateTaskInput) => void;
   width: number;
   onWidthChange: (width: number) => void;
+  /** The open project's folder name, or null with none open. */
+  projectName?: string | null;
+}
+
+/* ── Project / Personal ──────────────────────────────────────────────── */
+
+export type TaskSide = 'project' | 'personal';
+const SIDE_KEY = 'ava-tasks-side';
+
+/** The side he last looked at; a convenience, so storage may fail. */
+function loadSide(): TaskSide {
+  try { return localStorage.getItem(SIDE_KEY) === 'personal' ? 'personal' : 'project'; } catch { return 'project'; }
+}
+
+/**
+ * Project / Personal (30 Nov 2026, his call). The open project's tasks and his
+ * own are two lists, chosen here, and "Add a task" adds to the one showing —
+ * so where a task goes is never a hidden rule. With no project open there is
+ * only the personal list, and no switch.
+ */
+function SideSwitch({ projectName, side, onChange }: { projectName: string; side: TaskSide; onChange: (s: TaskSide) => void }) {
+  return (
+    <div className="flex items-center gap-1 px-3 pt-2 pb-2">
+      {(['project', 'personal'] as const).map(s => (
+        <button
+          key={s}
+          onClick={() => onChange(s)}
+          title={s === 'project' ? projectName : t('tasks.personal')}
+          className={`flex-1 min-w-0 truncate px-2 py-1 rounded-md text-[10px] font-medium border cursor-pointer transition-all
+            ${side === s ? 'text-white border-transparent' : 'text-[var(--text-secondary)] opacity-60 hover:opacity-90 bg-transparent border-[var(--accent)]/20'}`}
+          style={side === s ? { background: 'var(--accent)' } : undefined}
+        >
+          {s === 'project' ? projectName : t('tasks.personal')}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function TasksPanel({
@@ -49,8 +88,21 @@ export function TasksPanel({
   onCreateTask,
   width,
   onWidthChange,
+  projectName = null,
 }: TasksPanelProps) {
   useLocale();
+  // Project / Personal. Without a project open there is only Personal.
+  const [sideChoice, setSideChoice] = useState<TaskSide>(loadSide);
+  const side: TaskSide = projectName ? sideChoice : 'personal';
+  const chooseSide = useCallback((s: TaskSide) => {
+    setSideChoice(s);
+    try { localStorage.setItem(SIDE_KEY, s); } catch { /* a convenience */ }
+  }, []);
+  const onSide = (x: TodayTaskUI) => (side === 'project' ? !!x.projectName : !x.projectName);
+  const sideToday = todayTasks.filter(onSide);
+  const sideAll = allTasks.filter(onSide);
+  const createOnSide = useCallback((task: CreateTaskInput) => onCreateTask({ ...task, scope: side }), [onCreateTask, side]);
+
   // Your tasks are the whole view now — her live band was removed with the
   // rest of her work, so this panel is only ever "what I have to do".
   const [filter, setFilter] = useState<PersonalFilter>('today');
@@ -205,7 +257,8 @@ export function TasksPanel({
       {/* Quick-add belongs to your task list, not to the plan history. */}
       {filter !== 'plans' && (
         <div className="flex-shrink-0">
-          <QuickAdd onCreate={onCreateTask} defaultDueToday={filter === 'today'} />
+          {projectName && <SideSwitch projectName={projectName} side={side} onChange={chooseSide} />}
+          <QuickAdd onCreate={createOnSide} defaultDueToday={filter === 'today'} />
         </div>
       )}
 
@@ -214,8 +267,8 @@ export function TasksPanel({
       <div className="flex-1 overflow-y-auto">
 
         <YourTasks
-          todayTasks={todayTasks}
-          allTasks={allTasks}
+          todayTasks={sideToday}
+          allTasks={sideAll}
           filter={filter}
           onFilterChange={setFilter}
           onToggleTask={onToggleTask}

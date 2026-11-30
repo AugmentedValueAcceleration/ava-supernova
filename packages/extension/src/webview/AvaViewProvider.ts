@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as crypto from 'node:crypto';
-import { join, extname, relative } from 'node:path';
+import { join, extname, relative, basename } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import {
   Agent,
@@ -608,7 +608,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
     // Tasks are local only — there is no cloud copy.
     migrateGlobalTasksToSubfolder(AVA_HOME);
-    this.taskManager = new TaskManager({ globalDir: join(AVA_HOME, 'tasks'), projectRoot: this.projectRoot });
+    this.bindTaskManager(new TaskManager({ globalDir: join(AVA_HOME, 'tasks'), projectRoot: this.projectRoot }));
     // Reminders fire host-side, independent of the panel being open.
     this.startReminderScheduler();
 
@@ -763,7 +763,24 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
   /** Set the shared TaskManager instance. */
   setTaskManager(manager: TaskManager): void {
+    this.bindTaskManager(manager);
+  }
+
+  /** Stops watching the task files (set by bindTaskManager). */
+  private stopTaskWatch?: () => void;
+
+  /**
+   * Use this manager, and refresh the chat's task sidebar whenever the task
+   * files change on disk (30 Nov 2026) — Ava's own writes, the Tasks page, the
+   * IDE, the CLI. The sidebar used to refresh only after its own clicks.
+   */
+  private bindTaskManager(manager: TaskManager): void {
+    this.stopTaskWatch?.();
     this.taskManager = manager;
+    this.stopTaskWatch = manager.watch(() => {
+      void this.sendTodayTasks();
+      void this.sendAllTasks();
+    });
   }
 
   /** Set the shared JournalManager instance. */
@@ -989,6 +1006,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           recurrence: msg.recurrence as string | undefined,
           reminder_lead: msg.reminder_lead as number | undefined,
           subtasks: msg.subtasks as string[] | undefined,
+          scope: msg.scope === 'personal' ? 'personal' : 'project',
         };
         break;
       case 'panel_update_task':
@@ -1297,6 +1315,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     this.cancelIdleReflection();
     this.stopHeartbeat();
     this.stopReminderScheduler();
+    this.stopTaskWatch?.();
     killBackgroundProcesses();
     this.settingsListener?.dispose();
     this.statusBar.dispose();
@@ -2510,9 +2529,11 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       this.postMessage({
         type: 'all_tasks',
         tasks: all.map(t => this.toTodayTaskUI(t)),
+        // The panel's Project / Personal switch names the open project.
+        projectName: this.projectRoot ? basename(this.projectRoot) : null,
       });
     } catch {
-      this.postMessage({ type: 'all_tasks', tasks: [] });
+      this.postMessage({ type: 'all_tasks', tasks: [], projectName: this.projectRoot ? basename(this.projectRoot) : null });
     }
   }
 
@@ -2569,6 +2590,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       reminderLead: t.reminderLead,
       subtasks: t.subtasks?.map(s => ({ id: s.id, title: s.title, done: s.done })),
       context: t.context,
+      // Set only on the open project's tasks: the panel lists them first,
+      // under the project's name, then the personal ones.
+      ...(t.projectId ? { projectName: t.project } : {}),
     };
   }
 
@@ -3022,11 +3046,11 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
             reminderLead: message.reminder_lead as AddOpts['reminderLead'],
             subtasks: message.subtasks?.map((title: string) => ({ id: crypto.randomUUID(), title, done: false })),
             recurrence: (message.recurrence as AddOpts['recurrence']) ?? 'none',
-            // Personal tasks from the Tasks panel go GLOBAL (~/.ava/tasks.json),
-            // not per-workspace — same fix as the dashboard Planner. Project
-            // scope orphans tasks when no workspace is open, causing later
-            // toggle/complete/delete to fail with "Task not found".
-            scope: 'global',
+            // The list his panel is showing (30 Nov 2026): Project or Personal.
+            // With no project open it goes to the personal list either way —
+            // TaskManager does that itself, so nothing is orphaned (the reason
+            // this used to be forced global).
+            scope: message.scope === 'personal' ? 'global' : 'project',
             source: 'user',
           });
           await this.sendTodayTasks();

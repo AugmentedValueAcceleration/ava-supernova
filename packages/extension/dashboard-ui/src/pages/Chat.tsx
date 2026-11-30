@@ -639,7 +639,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, todayTasks: action.tasks };
 
     case 'all_tasks':
-      return { ...state, allTasks: action.tasks };
+      return { ...state, allTasks: action.tasks, taskProject: action.projectName ?? null };
 
     // Replaced wholesale, never merged: a record deleted or renamed by hand
     // must leave the tab the same way one Ava wrote appears in it.
@@ -1272,7 +1272,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     post({ type: 'toggle_task', taskId });
   }, []);
 
-  const handleCreateTask = useCallback((task: { title: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[] }) => {
+  const handleCreateTask = useCallback((task: { title: string; priority?: string; category?: string; due_date?: string; due_time?: string; recurrence?: string; reminder_lead?: number; subtasks?: string[]; scope?: 'project' | 'personal' }) => {
     post({ type: 'panel_create_task', ...task });
   }, []);
 
@@ -1582,6 +1582,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
           <TasksPanel
             todayTasks={state.todayTasks}
             allTasks={state.allTasks}
+            projectName={state.taskProject ?? null}
             onClose={handleCloseTasks}
             onToggleTask={handleToggleTask}
             onCreateTask={handleCreateTask}
