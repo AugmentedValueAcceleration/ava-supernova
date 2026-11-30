@@ -536,8 +536,8 @@ importers:
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@project-ava-supernova/core':
-        specifier: 0.2.203
-        version: 0.2.203(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@22.19.11))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)
+        specifier: 0.2.204
+        version: 0.2.204(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@22.19.11))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)
       '@supabase/ssr':
         specifier: ^0.6.0
         version: 0.6.1(@supabase/supabase-js@2.97.0)
@@ -2225,8 +2225,8 @@ packages:
       screenshot-desktop:
         optional: true
 
-  '@project-ava-supernova/core@0.2.203':
-    resolution: {integrity: sha512-MIoqrJ6wYBb0UUMr0gfr7Z3AQw5bWO7P/kXajAsFmrLh7xE2PfGlkEbxOJdxQ6Ki6mUn0RknCrzer24J5h/51w==}
+  '@project-ava-supernova/core@0.2.204':
+    resolution: {integrity: sha512-zyClg5g+O/ao4ssCuftpv8tlAZvBA7ZjSAfVW58njvhPpxy/v0LTR1QXB/nrgEK7ssEp/BIpS3DqnjP9A6g/FQ==}
     peerDependencies:
       better-sqlite3: '>=9.0.0'
       docx: '>=9.0.0'
@@ -8020,7 +8020,7 @@ snapshots:
       - '@napi-rs/canvas'
       - supports-color
 
-  '@project-ava-supernova/core@0.2.203(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@22.19.11))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)':
+  '@project-ava-supernova/core@0.2.204(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@22.19.11))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.3.6)
       '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)
