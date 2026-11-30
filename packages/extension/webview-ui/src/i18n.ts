@@ -51,6 +51,11 @@ export function loadStrings(locale: string, strings: Record<string, string>): vo
 }
 
 /** React hook — forces re-render when locale changes */
+/** The app's language now (for dates and times). */
+export function getLocale(): string {
+  return currentLocale;
+}
+
 export function useLocale(): string {
   const [, setVersion] = useState(localeVersion);
   useEffect(() => {

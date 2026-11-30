@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import type { UIMessage, MessageEvent, ToolCallDisplay } from '../../types/messages';
 import { getMessageText } from '../../types/messages';
-import { t, useLocale } from '../../i18n';
+import { t, useLocale, getLocale } from '../../i18n';
+import { messageStamp } from '../message-stamp';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { stripChangesSummary } from '@ava/core/changes-summary';
 import { ThinkingBlock } from './ThinkingBlock';
@@ -184,7 +185,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
     // Mirrors IDE chat user-message at DashboardPages.tsx:4330-4400 —
     // see webview-ui/src/components/MessageBubble.tsx for the matching
     // shape rationale. Both extension copies edited in lockstep.
-    const ts = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    const ts = messageStamp(message.timestamp, getLocale());
     return (
       <div className="flex justify-end items-start" style={{ marginBottom: 8 }}>
         <div style={{ maxWidth: '85%', position: 'relative' }}>
@@ -314,7 +315,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
   }
 
   const lastSegmentIdx = segments.length - 1;
-  const headerTs = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const headerTs = messageStamp(message.timestamp, getLocale());
 
   return (
     <div className="flex items-start w-full" style={{ marginBottom: 8 }}>
@@ -453,7 +454,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
                     )}
                     {message.timestamp && (
                       <div className="text-[11px] opacity-40 text-right flex-shrink-0 ml-auto">
-                        {new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                        {messageStamp(message.timestamp, getLocale())}
                       </div>
                     )}
                   </div>
@@ -509,7 +510,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
                 )}
                 {message.timestamp && (
                   <div className="text-[11px] opacity-40 text-right flex-shrink-0 ml-auto">
-                    {new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                    {messageStamp(message.timestamp, getLocale())}
                   </div>
                 )}
               </div>

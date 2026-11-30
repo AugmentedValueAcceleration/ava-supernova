@@ -83,6 +83,11 @@ export class HistoryManager {
       // reloaded conversation is not re-summarised from the top on its first
       // turn back.
       ...(conversation.getCompaction() ? { compaction: conversation.getCompaction()! } : {}),
+      // When each message was said, so a reopened chat shows its real times.
+      ...(() => {
+        const times = conversation.getMessageTimes();
+        return times.some((t) => t !== null) ? { times } : {};
+      })(),
     };
 
     await this.storage.save(record);

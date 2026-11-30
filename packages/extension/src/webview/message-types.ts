@@ -104,6 +104,8 @@ export type ExtToWebviewMessage =
       messages: Array<{
         role: 'user' | 'assistant';
         content: string;
+        /** When it was said (epoch ms), when the transcript kept it. */
+        timestamp?: number;
         toolCalls?: Array<{
           id: string;
           name: string;

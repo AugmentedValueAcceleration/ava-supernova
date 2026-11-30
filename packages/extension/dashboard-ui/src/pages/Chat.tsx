@@ -9,6 +9,7 @@ import type {
 } from '../types/messages';
 import { ChatContainer } from '../chat/components/ChatContainer';
 import { setOpenTaskProject } from '../chat/task-project';
+import { ALL_SCAFFOLD_TAGS } from '@ava/core/mode-tags';
 import { ContextBar } from '../chat/components/ContextBar';
 import { InputArea } from '../chat/components/InputArea';
 import type { ImageAttachment } from '../chat/components/InputArea';
@@ -28,8 +29,11 @@ import { post } from '../vscode';
 
 function stripModePrefix(content: string): string {
   if (typeof content !== 'string') return content;
-  const prefixes = ['[Chat Mode]', '[Teach Mode]', '[Plan Mode]', '[Security Mode]', '[Brainstorm Mode]', '[Brainstorm Room]', '[Work Mode]'];
-  for (const p of prefixes) {
+  // Core's own list of every tag a prompt opens with (30 Nov 2026). This was
+  // a hand list of seven that knew neither '[Work Mode: Talk]' nor Write,
+  // Security Audit, Health or Design — so a reopened chat showed him Ava's
+  // whole internal briefing in place of his own message.
+  for (const p of ALL_SCAFFOLD_TAGS) {
     if (content.startsWith(p)) {
       const lastBlankIdx = content.lastIndexOf('\n\n');
       if (lastBlankIdx > 0) return content.slice(lastBlankIdx + 2).trim();
@@ -584,6 +588,8 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const restoredMessages: UIMessage[] = action.messages.map((m) => ({
         id: nextId(),
         role: m.role,
+        // When it was said, when the transcript kept it (30 Nov 2026).
+        ...(m.timestamp ? { timestamp: m.timestamp } : {}),
         content: m.role === 'user' ? stripModePrefix(m.content) : m.content,
         // Rebuild the tool chips from the transcript. This was hardcoded to []
         // — so a reopened conversation lost every tool call, because the live

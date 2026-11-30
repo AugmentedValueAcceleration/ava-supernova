@@ -3,7 +3,7 @@
 // export, restore-last) without the rest of AvaViewProvider having to know about them.
 
 import * as vscode from 'vscode';
-import { Conversation, deriveConversationSurface } from '@ava/core';
+import { Conversation, deriveConversationSurface, recordMessageTimes } from '@ava/core';
 import type { HistoryManager, ConversationSurface } from '@ava/core';
 import type { ExtToWebviewMessage } from './message-types.js';
 import { buildUIMessages, isInternalPrimer } from './helpers.js';
@@ -61,11 +61,13 @@ export class HistoryCoordinator {
     if (current) {
       const msgs = current.getMessages();
       if (msgs.length > 1) {
+        const times = current.getMessageTimes();
+        const timeOf = new Map(msgs.map((m, i) => [m, times[i]] as const));
         this.deps.postMessage({
           type: 'conversation_loaded',
           conversationId: current.id,
           title: '',
-          messages: buildUIMessages(msgs),
+          messages: buildUIMessages(msgs, (m) => timeOf.get(m)),
         });
         return;
       }
@@ -89,10 +91,13 @@ export class HistoryCoordinator {
     // reads them back as things the operator said. A fresh brief is generated for
     // the next turn anyway, so the stale ones are pure noise (and pure token cost).
     const messages = record.messages.filter((m) => !isInternalPrimer(m));
+    // The time each message was said, saved with the transcript (30 Nov 2026).
+    const savedTimes = recordMessageTimes(record);
     if (messages.length > 0 && messages[0].role === 'system') {
       messages[0] = { role: 'system' as const, content: await this.deps.buildSystemPrompt() };
     }
     conversation.setMessages(messages);
+    for (const m of messages) conversation.setMessageTime(m, savedTimes.get(m));
     // The compaction boundary indexes the transcript AS SAVED; the primers
     // dropped above shift everything after them, so the index is adjusted by
     // how many were removed before it. Without this a reloaded conversation
@@ -117,7 +122,7 @@ export class HistoryCoordinator {
       type: 'conversation_loaded',
       conversationId: record.id,
       title: record.title,
-      messages: buildUIMessages(messages),
+      messages: buildUIMessages(messages, (m) => savedTimes.get(m)),
       // Tags the payload so the dashboard renders it in that room's chat
       // rather than the main one. Without it the thread lands host-side in the
       // right lane and visibly in the wrong one.
@@ -161,6 +166,8 @@ export class HistoryCoordinator {
     // so the model doesn't read old [Memory Brief] blobs back as operator speech
     // and the chat doesn't render them as "You" bubbles.
     const messages = record.messages.filter((m) => !isInternalPrimer(m));
+    // The time each message was said, saved with the transcript (30 Nov 2026).
+    const savedTimes = recordMessageTimes(record);
     if (messages.length > 0 && messages[0].role === 'system') {
       // Refresh the system prompt, but never let a failure here abort the load
       // — a thrown buildSystemPrompt() used to swallow the whole click, so the
@@ -172,6 +179,7 @@ export class HistoryCoordinator {
       }
     }
     conversation.setMessages(messages);
+    for (const m of messages) conversation.setMessageTime(m, savedTimes.get(m));
 
     // INTO THE ROOM IT CAME FROM. This is the path a History click takes; the
     // reload path (restoreLast, above) does the same. Getting it into only one
@@ -194,7 +202,7 @@ export class HistoryCoordinator {
       type: 'conversation_loaded',
       conversationId: record.id,
       title: record.title,
-      messages: buildUIMessages(messages),
+      messages: buildUIMessages(messages, (m) => savedTimes.get(m)),
       // Without this the dashboard has no way to know which chat to render it
       // in, and every restore falls through to the main one.
       surface,

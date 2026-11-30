@@ -28,6 +28,13 @@ export class Conversation {
   private messages: Message[] = [];
   private compaction: Compaction | null = null;
   private _id: string;
+  /**
+   * When each message joined the conversation (30 Nov 2026, his ask: a
+   * reopened chat shows its real times). Kept BESIDE the messages, keyed by
+   * the message object, never on them: the messages go to the model as they
+   * are, and a provider can refuse a field it does not know.
+   */
+  private readonly times = new WeakMap<Message, number>();
 
   constructor(id?: string) {
     this._id = id ?? randomUUID();
@@ -46,7 +53,19 @@ export class Conversation {
   }
 
   addUserMessage(content: string | ContentPart[]): void {
-    this.messages.push({ role: 'user', content });
+    const m: Message = { role: 'user', content };
+    this.messages.push(m);
+    this.times.set(m, Date.now());
+  }
+
+  /** When each message joined, in getMessages() order; null for one from before times were kept. */
+  getMessageTimes(): (number | null)[] {
+    return this.messages.map((m) => this.times.get(m) ?? null);
+  }
+
+  /** Give a message its saved time (a conversation reopened from disk). */
+  setMessageTime(message: Message, at: number | null | undefined): void {
+    if (typeof at === 'number' && Number.isFinite(at)) this.times.set(message, at);
   }
 
   setMessages(messages: Message[]): void {
@@ -60,6 +79,15 @@ export class Conversation {
       && messages.length >= this.messages.length
       && c.keptFrom <= messages.length
       && this.messages.slice(0, c.keptFrom).every((m, i) => messages[i] === m);
+    // The append-in-disguise case: the new tail joined now. A real replace
+    // (a load from disk) is left untimed — the loader sets the saved times.
+    // An EMPTY conversation being filled is a load, not an append: stamping
+    // it would give a transcript saved before times were kept today's time.
+    const isAppend = this.messages.length > 0 && messages.length > this.messages.length && this.messages.every((m, i) => messages[i] === m);
+    if (isAppend) {
+      const now = Date.now();
+      for (const m of messages.slice(this.messages.length)) if (!this.times.has(m)) this.times.set(m, now);
+    }
     this.messages = [...messages];
     if (!stillValid) this.compaction = null;
   }
@@ -119,6 +147,8 @@ export class Conversation {
    */
   appendMessages(messages: Message[]): void {
     if (messages.length === 0) return;
+    const now = Date.now();
+    for (const m of messages) if (!this.times.has(m)) this.times.set(m, now);
     this.messages.push(...messages);
   }
 

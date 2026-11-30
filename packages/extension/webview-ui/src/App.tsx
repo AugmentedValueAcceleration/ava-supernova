@@ -685,6 +685,8 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const restoredMessages: UIMessage[] = action.messages.map((m) => ({
         id: nextId(),
         role: m.role,
+        // When it was said, when the transcript kept it (30 Nov 2026).
+        ...(m.timestamp ? { timestamp: m.timestamp } : {}),
         content: m.role === 'user' ? stripModePrefix(m.content) : m.content,
         // Rebuild the tool chips from the transcript. This was hardcoded to []
         // — so even once the host started sending them, a reopened conversation

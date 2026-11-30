@@ -15,6 +15,25 @@ export interface ConversationRecord {
   projectPath?: string;
   /** The model's compaction boundary — see Conversation. Absent on older records. */
   compaction?: Compaction;
+  /**
+   * When each message was said, epoch ms, in `messages` order (30 Nov 2026);
+   * null where it is not known. Absent on records saved before then.
+   */
+  times?: (number | null)[];
+}
+
+/**
+ * The saved time of each message in a record, by message object — so a loader
+ * that filters or replaces some messages still finds the rest's times.
+ */
+export function recordMessageTimes(record: { messages: Message[]; times?: (number | null)[] }): Map<Message, number> {
+  const out = new Map<Message, number>();
+  const times = Array.isArray(record.times) ? record.times : [];
+  record.messages.forEach((m, i) => {
+    const at = times[i];
+    if (typeof at === 'number' && Number.isFinite(at)) out.set(m, at);
+  });
+  return out;
 }
 
 /** A conversation as it appears in the list — no messages, plus the room it

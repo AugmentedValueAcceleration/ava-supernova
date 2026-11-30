@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import type { UIMessage, MessageEvent, ToolCallDisplay } from '../types/messages';
 import { getMessageText } from '../types/messages';
-import { t, useLocale } from '../i18n';
+import { t, useLocale, getLocale } from '../i18n';
+import { messageStamp } from '../utils/message-stamp';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { stripChangesSummary } from '@ava-core/changes-summary';
 import { ThinkingBlock } from './ThinkingBlock';
@@ -181,7 +182,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
     // circular avatar to the RIGHT of the bubble (gradient
     // #b4befe → #89b4fa default), bubble background #7c3aed, corners
     // 16/16/4/16 (bottom-right squared, "tail" pointing TO user).
-    const ts = message.timestamp ? new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    const ts = messageStamp(message.timestamp, getLocale());
     return (
       <div className="flex justify-end items-start" style={{ marginBottom: 8 }}>
         <div style={{ maxWidth: '85%', position: 'relative' }}>
@@ -340,7 +341,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
   // ABOVE the bubble, then the bubble itself. Replaces the previous
   // "Ava SUPERNOVA" inline lockup INSIDE the first bubble. SUPERNOVA tag
   // dropped to match the IDE.
-  const headerTs = message.timestamp ? new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const headerTs = messageStamp(message.timestamp, getLocale());
 
   return (
     <div className="flex items-start w-full" style={{ marginBottom: 8 }}>
@@ -490,7 +491,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
                     )}
                     {message.timestamp && (
                       <div className="text-[11px] opacity-40 text-right flex-shrink-0 ml-auto">
-                        {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {messageStamp(message.timestamp, getLocale())}
                       </div>
                     )}
                   </div>
@@ -531,7 +532,7 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
                 )}
                 {message.timestamp && (
                   <div className="text-[11px] opacity-40 text-right flex-shrink-0 ml-auto">
-                    {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {messageStamp(message.timestamp, getLocale())}
                   </div>
                 )}
               </div>

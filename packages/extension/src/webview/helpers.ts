@@ -127,6 +127,8 @@ export interface RestoredToolCall {
 export interface RestoredMessage {
   role: 'user' | 'assistant';
   content: string;
+  /** When it was said (epoch ms), when the transcript kept it (30 Nov 2026). */
+  timestamp?: number;
   toolCalls?: RestoredToolCall[];
 }
 
@@ -148,7 +150,7 @@ export interface RestoredMessage {
  * are internal primers ([Memory Brief], [Memory pointer]) and were never the
  * operator's words.
  */
-export function buildUIMessages(messages: Message[]): RestoredMessage[] {
+export function buildUIMessages(messages: Message[], timeOf?: (m: Message) => number | null | undefined): RestoredMessage[] {
   // Tool results are separate `role: 'tool'` messages keyed by tool_call_id —
   // index them first so each call can be reunited with its output.
   const resultsByCallId = new Map<string, string>();
@@ -186,9 +188,11 @@ export function buildUIMessages(messages: Message[]): RestoredMessage[] {
       };
     });
 
+    const at = timeOf?.(m);
     out.push({
       role: m.role,
       content: text || (calls.length > 0 ? '' : '[image]'),
+      ...(typeof at === 'number' ? { timestamp: at } : {}),
       ...(toolCalls.length > 0 ? { toolCalls } : {}),
     });
   }
