@@ -40,9 +40,25 @@ const STATUS_ICONS: Record<string, string> = {
 
 type ViewTab = 'active' | 'done' | 'archived';
 type PriorityFilter = 'all' | 'low' | 'medium' | 'high' | 'urgent';
-type CategoryFilter = 'all' | 'coding' | 'personal' | 'admin' | 'meeting' | 'custom';
+/** 'all', or one of the categories his tasks actually use (30 Nov 2026: it
+ *  was a fixed five, so health, finance, study… could never be picked). */
+type CategoryFilter = string;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Today as YYYY-MM-DD where he is. toISOString() is UTC, so late in the
+ *  evening west of Greenwich "today" was tomorrow and "overdue" was early. */
+function localIso(d = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A category's name: the translated one when it has one, else his own label. */
+function categoryLabel(c: string): string {
+  const key = CATEGORY_KEYS[c];
+  if (key) return t(key);
+  return c ? c.charAt(0).toUpperCase() + c.slice(1) : t('dash.tasks.cat_custom');
+}
 
 function formatDate(dateStr: string | undefined): string {
   if (!dateStr) return '';
@@ -51,12 +67,12 @@ function formatDate(dateStr: string | undefined): string {
 
 function isOverdue(task: DashboardTaskEntry): boolean {
   if (!task.due_date || task.status === 'done' || task.status === 'archived') return false;
-  return task.due_date < new Date().toISOString().slice(0, 10);
+  return task.due_date < localIso();
 }
 
 function isDueToday(task: DashboardTaskEntry): boolean {
   if (!task.due_date) return false;
-  return task.due_date === new Date().toISOString().slice(0, 10);
+  return task.due_date === localIso();
 }
 
 // ── Sub-components ───────────────────────────────────────────────────────────
@@ -95,7 +111,7 @@ function CategoryBadge({ category }: { category: string }) {
   const colors = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.custom;
   return (
     <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium ${colors}`}>
-      {t(CATEGORY_KEYS[category] ?? 'dash.tasks.cat_custom')}
+      {categoryLabel(category)}
     </span>
   );
 }
@@ -172,7 +188,7 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
   // overdue / undated work. Defaults to "selected" so the calendar
   // click has immediate visible effect.
   const [dateScope, setDateScope] = useState<'selected' | 'all'>('selected');
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localIso();
   const activeDate = selectedDate ?? todayIso;
 
   // Form state
@@ -181,11 +197,24 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
   const [formPriority, setFormPriority] = useState<string>('medium');
   const [formCategory, setFormCategory] = useState<string>('personal');
   const [formDueDate, setFormDueDate] = useState('');
+  const [formDueTime, setFormDueTime] = useState('');
+  /** Minutes before due; -1 = no reminder. */
+  const [formReminder, setFormReminder] = useState<number>(-1);
+  /** One step per line. */
+  const [formSteps, setFormSteps] = useState('');
   const [formRecurrence, setFormRecurrence] = useState<string>('none');
+
+  // The categories his tasks actually use, presets first.
+  const usedCategories = useMemo(() => {
+    const seen = new Set(tasks.map(x => x.category).filter(Boolean));
+    const presets = ['coding', 'personal', 'admin', 'meeting'].filter(c => seen.has(c));
+    const rest = [...seen].filter(c => !presets.includes(c)).sort();
+    return [...presets, ...rest];
+  }, [tasks]);
 
   // Stats
   const stats = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localIso();
     return {
       active: tasks.filter(t => t.status === 'todo' || t.status === 'in-progress').length,
       today: tasks.filter(t => (t.due_date === today && t.status !== 'done' && t.status !== 'archived') || t.status === 'in-progress').length,
@@ -252,10 +281,15 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
     setFormPriority('medium');
     setFormCategory('personal');
     setFormDueDate('');
+    setFormDueTime('');
+    setFormReminder(-1);
+    setFormSteps('');
     setFormRecurrence('none');
     setShowForm(false);
     setEditingId(null);
   }
+
+  const stepTitles = () => formSteps.split('\n').map(x => x.trim()).filter(Boolean);
 
   function handleSubmitTask() {
     if (!formTitle.trim()) return;
@@ -268,8 +302,15 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
         description: formDesc.trim() || undefined,
         priority: formPriority,
         category: formCategory,
-        due_date: formDueDate || undefined,
+        due_date: formDueDate,
+        due_time: formDueDate ? formDueTime : '',
+        reminder_lead: formDueDate ? formReminder : -1,
         recurrence: formRecurrence,
+        // Steps kept by title, so a ticked step stays ticked when the list is edited.
+        subtasks: stepTitles().map(title => {
+          const had = tasks.find(x => x.id === editingId)?.subtasks.find(s => s.title === title);
+          return had ?? { id: crypto.randomUUID(), title, done: false };
+        }),
       });
     } else {
       post({
@@ -279,6 +320,9 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
         priority: formPriority,
         category: formCategory,
         due_date: formDueDate || undefined,
+        due_time: formDueDate && formDueTime ? formDueTime : undefined,
+        reminder_lead: formDueDate && formReminder >= 0 ? formReminder : undefined,
+        subtasks: stepTitles(),
         recurrence: formRecurrence,
         scope: side === 'project' ? 'project' : 'personal',
       });
@@ -293,6 +337,9 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
     setFormPriority(task.priority);
     setFormCategory(task.category);
     setFormDueDate(task.due_date ?? '');
+    setFormDueTime(task.due_time ?? '');
+    setFormReminder(typeof task.reminder_lead === 'number' ? task.reminder_lead : -1);
+    setFormSteps((task.subtasks ?? []).map(s => s.title).join('\n'));
     setFormRecurrence(task.recurrence);
     setShowForm(true);
   }
@@ -553,6 +600,39 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
                     { value: 'monthly', label: tt('dash.tasks.recurrence_monthly', 'Monthly') },
                   ]} />
                 </div>
+                {/* Time and reminder — only with a due date to hang them on. */}
+                <div>
+                  <label className="mb-1 block text-[10px] text-[var(--text-muted)]">{t('tasks.due_time')}</label>
+                  <input
+                    type="time"
+                    value={formDueTime}
+                    disabled={!formDueDate}
+                    onChange={e => setFormDueTime(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)] px-3 py-2 text-sm text-white outline-none focus:border-[var(--accent)]/50 disabled:opacity-40"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10px] text-[var(--text-muted)]">{t('tasks.reminder')}</label>
+                  <Select value={String(formDueDate ? formReminder : -1)} onChange={v => setFormReminder(Number(v))} options={[
+                    { value: '-1', label: t('tasks.reminder_none') },
+                    { value: '0', label: t('tasks.reminder_0') },
+                    { value: '10', label: t('tasks.reminder_10') },
+                    { value: '30', label: t('tasks.reminder_30') },
+                    { value: '60', label: t('tasks.reminder_60') },
+                    { value: '1440', label: t('tasks.reminder_1440') },
+                  ]} />
+                </div>
+              </div>
+              {/* Steps — one per line; a ticked step stays ticked when edited. */}
+              <div>
+                <label className="mb-1 block text-[10px] text-[var(--text-muted)]">{t('tasks.subtasks')}</label>
+                <textarea
+                  placeholder={t('tasks.add_step')}
+                  value={formSteps}
+                  onChange={e => setFormSteps(e.target.value)}
+                  rows={3}
+                  className="w-full rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-white placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)]/50 resize-none"
+                />
               </div>
               <div className="flex gap-2 pt-2">
                 <button
@@ -641,17 +721,17 @@ export function Tasks({ tasks: storeTasks, sessionTasks = [], selectedDate, load
 
         {/* Category pills */}
         <div className="flex gap-1">
-          {(['all', 'coding', 'personal', 'admin', 'meeting', 'custom'] as CategoryFilter[]).map(c => (
+          {['all', ...usedCategories].map(c => (
             <button
               key={c}
               onClick={() => setCategoryFilter(c)}
               className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition ${
                 categoryFilter === c
-                  ? c === 'all' ? 'bg-white/15 text-white' : CATEGORY_COLORS[c]
+                  ? c === 'all' ? 'bg-white/15 text-white' : (CATEGORY_COLORS[c] ?? CATEGORY_COLORS.custom)
                   : 'text-[var(--text-muted)] hover:bg-white/5'
               }`}
             >
-              {c === 'all' ? t('dash.tasks.filter_all') : t(CATEGORY_KEYS[c] ?? 'dash.tasks.cat_custom')}
+              {c === 'all' ? t('dash.tasks.filter_all') : categoryLabel(c)}
             </button>
           ))}
         </div>

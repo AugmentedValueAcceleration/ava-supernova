@@ -128,6 +128,10 @@ export interface DashboardTaskEntry {
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'todo' | 'in-progress' | 'done' | 'archived' | 'blocked';
   due_date?: string;
+  /** 'HH:MM', with a due_date. */
+  due_time?: string;
+  /** Minutes before due for the reminder (unset = none). */
+  reminder_lead?: number;
   // Free-form — common presets exist but any custom label is valid.
   category: string;
   source: 'user' | 'ava';
@@ -1887,8 +1891,8 @@ export type DashboardToExtMessage =
   | { type: 'delete_all_local_memories' }
   // Task messages
   | { type: 'load_tasks' }
-  | { type: 'create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string; scope?: 'project' | 'personal' }
-  | { type: 'update_task'; id: string; title?: string; description?: string; priority?: string; status?: string; category?: string; due_date?: string; recurrence?: string; subtasks?: { id: string; title: string; done: boolean }[] }
+  | { type: 'create_task'; title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; reminder_lead?: number; subtasks?: string[]; recurrence?: string; scope?: 'project' | 'personal' }
+  | { type: 'update_task'; id: string; title?: string; description?: string; priority?: string; status?: string; category?: string; due_date?: string; due_time?: string; reminder_lead?: number; recurrence?: string; subtasks?: { id: string; title: string; done: boolean }[] }
   | { type: 'delete_task'; id: string }
   | { type: 'clear_all_tasks' }
   | { type: 'complete_task'; id: string }

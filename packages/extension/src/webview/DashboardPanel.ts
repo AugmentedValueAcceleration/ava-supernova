@@ -3613,6 +3613,8 @@ export class DashboardPanel {
       priority: entry.priority,
       status: entry.status,
       due_date: entry.dueDate,
+      due_time: entry.dueTime,
+      reminder_lead: entry.reminderLead,
       category: entry.category,
       source: entry.source,
       project: entry.project,
@@ -3904,7 +3906,7 @@ export class DashboardPanel {
     return null;
   }
 
-  private async createTask(msg: { title: string; description?: string; priority?: string; category?: string; due_date?: string; recurrence?: string; scope?: 'project' | 'personal' }): Promise<void> {
+  private async createTask(msg: { title: string; description?: string; priority?: string; category?: string; due_date?: string; due_time?: string; reminder_lead?: number; subtasks?: string[]; recurrence?: string; scope?: 'project' | 'personal' }): Promise<void> {
     try {
       const mgr = this.getTaskManager();
       const entry = await mgr.addTask({
@@ -3913,6 +3915,11 @@ export class DashboardPanel {
         priority: (msg.priority as CoreTaskEntry['priority']) ?? 'medium',
         category: (msg.category as CoreTaskEntry['category']) ?? 'personal',
         dueDate: msg.due_date,
+        // Time, reminder and steps (30 Nov 2026): the form had none of them,
+        // though the sidebar and Ava could set all three.
+        dueTime: msg.due_date && msg.due_time ? msg.due_time : undefined,
+        reminderLead: msg.due_date && [0, 10, 30, 60, 1440].includes(msg.reminder_lead ?? -1) ? msg.reminder_lead as CoreTaskEntry['reminderLead'] : undefined,
+        subtasks: (msg.subtasks ?? []).map(s => s.trim()).filter(Boolean).map(title => ({ id: crypto.randomUUID(), title, done: false })),
         recurrence: (msg.recurrence as CoreTaskEntry['recurrence']) ?? 'none',
         // The list the page is showing (30 Nov 2026): the open project's when
         // he has Project selected, otherwise his personal list. With no
@@ -3926,7 +3933,7 @@ export class DashboardPanel {
     }
   }
 
-  private async updateTaskEntry(msg: { id: string; title?: string; description?: string; priority?: string; status?: string; category?: string; due_date?: string; recurrence?: string; subtasks?: { id: string; title: string; done: boolean }[] }): Promise<void> {
+  private async updateTaskEntry(msg: { id: string; title?: string; description?: string; priority?: string; status?: string; category?: string; due_date?: string; due_time?: string; reminder_lead?: number; recurrence?: string; subtasks?: { id: string; title: string; done: boolean }[] }): Promise<void> {
     try {
       const mgr = this.getTaskManager();
       const updates: Record<string, unknown> = {};
@@ -3935,7 +3942,17 @@ export class DashboardPanel {
       if (msg.priority !== undefined) updates.priority = msg.priority;
       if (msg.status !== undefined) updates.status = msg.status;
       if (msg.category !== undefined) updates.category = msg.category;
-      if (msg.due_date !== undefined) updates.dueDate = msg.due_date;
+      // An emptied date or reminder is CLEARED (an undefined field means "leave it").
+      if (msg.due_date !== undefined) {
+        if (msg.due_date) updates.dueDate = msg.due_date; else updates.clearDue = true;
+      }
+      if (msg.due_time !== undefined && msg.due_date !== '') {
+        // '' clears the time and keeps the day (the reminder then fires at 09:00).
+        updates.dueTime = msg.due_time;
+      }
+      if (msg.reminder_lead !== undefined) {
+        if ([0, 10, 30, 60, 1440].includes(msg.reminder_lead)) updates.reminderLead = msg.reminder_lead; else updates.clearReminder = true;
+      }
       if (msg.recurrence !== undefined) updates.recurrence = msg.recurrence;
       if (msg.subtasks !== undefined) updates.subtasks = msg.subtasks;
 

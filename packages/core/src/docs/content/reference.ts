@@ -116,7 +116,7 @@ export const REFERENCE_PAGES: DocPage[] = [
       { type: 'list', ordered: false, items: [
         'settings.json — model preferences, permission mode, personality, language.',
         'memory/ — Ava\'s memory, as plain text files: core.md (the core page), facts/, pending/ (waiting for your yes), history/, threads.md and episodes/ (the days). Every project\'s facts live here too.',
-        'tasks.json — cross-project task list.',
+        'tasks/ — your tasks: tasks.json is your personal list, and projects/<id>/tasks.json is each project\'s list, named by the same id memory gives the project, so a project you move keeps its tasks.',
         'journal/ — daily journal entries, date-organised.',
       ]},
       { type: 'heading', level: 3, text: 'Project — .ava/' },
