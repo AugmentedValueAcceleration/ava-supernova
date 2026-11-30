@@ -492,6 +492,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'memory_save', 'memory_recall', 'memory_update',
     // Journal — Ava reflects on the learner + their progress in her own voice
     'journal_write',
+    // "Revise chapter 3 by Friday" is a task too (30 Nov 2026: asking before
+    // adding a task is the same in every mode). Writes only on his Add.
+    'task_suggest',
     // Learning subsystem
     'learning_create', 'learning_teach', 'learning_progress',
     // Scientific Papers library — "Read with Ava" hands her an arXiv/DOI paper
