@@ -72,6 +72,8 @@ Switch roles in a click. Same brain. Same memory. Different mindset.
 
 Every claim of completion — "it's fixed", "tests pass", "deployed" — is checked against the tools Ava actually ran that turn. If a claim isn't backed by evidence, a built-in **honesty gate** flags it rather than letting it stand as fact. Same discipline a good engineer uses on a junior's PR — review, don't merge on trust — built into the agent itself. Always on; not a setting you can switch off.
 
+**Long chats stay light.** A long chat is summarised once and stays that way, and a reopened chat keeps its summary. A tool result over 60,000 characters keeps its start and end in the chat, with the full output saved for Ava to read in parts, and pictures a tool sends as text (like Unreal's viewport captures) reach her as real pictures. The context bar shows the provider's real count after each reply.
+
 ---
 
 ## Three fleets — or any single model you like
