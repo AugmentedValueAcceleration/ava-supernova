@@ -97,13 +97,9 @@ export function formatToolSummary(toolName: string, args: Record<string, unknown
  * content marker instead. Without this, reopening any older chat resurrects a
  * raw `[Memory Brief]` blob as a "You" bubble the operator never typed.
  */
-const INTERNAL_PRIMER_RE = /^\s*\[(Memory Brief|Memory pointer|Project Brain)\]/;
-
-/** True when a message is a host-injected primer rather than real conversation. */
-export function isInternalPrimer(m: Message): boolean {
-  const text = contentToText(m.content);
-  return INTERNAL_PRIMER_RE.test(text);
-}
+// One copy, in core, shared with the IDE (1 Dec 2026).
+import { isInternalPrimer } from '@ava/core';
+export { isInternalPrimer };
 
 /** Flatten a core message's content (string | ContentPart[]) to display text. */
 function contentToText(content: Message['content']): string {

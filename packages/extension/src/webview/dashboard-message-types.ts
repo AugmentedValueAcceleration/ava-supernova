@@ -1757,6 +1757,8 @@ export type ExtToDashboardMessage =
   | { type: 'context_usage'; used: number; limit: number; percent: number }
   | { type: 'compression_start' }
   | { type: 'compression_end'; originalTokens: number; compressedTokens: number }
+  /** A compression that could not shorten the chat — said once per conversation. */
+  | { type: 'compression_failed' }
   | { type: 'memory_content'; global: MemoryEntryUI[]; project: MemoryEntryUI[] }
   | { type: 'system_message'; content: string }
   | { type: 'ping' }

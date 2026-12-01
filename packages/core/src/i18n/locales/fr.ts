@@ -2026,6 +2026,7 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Plan combiné',
   'app.model_switched': 'Passé à {model}',
   'app.context_compressed': 'Contexte compressé : ~{original} → ~{compressed} jetons',
+  'app.context_compress_failed': 'Je n\'ai pas pu raccourcir cette conversation, elle continue donc en entier pour l\'instant. Je réessaierai quand elle aura grandi.',
   'app.continue': 'Reprendre là où vous en étiez.',
   'dash.article.ai_curated': 'Curaté par IA',
   'dash.article.at': 'à',

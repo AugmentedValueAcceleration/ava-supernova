@@ -85,6 +85,8 @@ import {
   localYmd,
   // One wording for an approved plan, shared with the IDE.
   formatPlanDecision,
+  setLogSink,
+  describeCompressionReport,
   openTasksContext,
   writePlanRecord,
   listPlanRecords,
@@ -499,6 +501,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     this.providerRegistry = new ProviderRegistry();
     this.healthTracker = new ProviderHealthTracker();
     this.outputChannel = vscode.window.createOutputChannel('Ava Supernova');
+    // Core's warnings and errors land here too (1 Dec 2026): they went to a
+    // console nobody keeps, so a failed compression never said why.
+    setLogSink((level, message) => this.log(`[core ${level}] ${message}`));
     this.statusBar = new StatusBar('ava-supernova.switchModel');
 
     // Detect project and load instructions (also creates historyManager)
@@ -2236,10 +2241,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     if (!this.agent || !this.conversation) return;
     // The bar reports the model's view. Measuring the transcript is what
     // made it jump back to the full count after every compaction.
-    const messages = this.conversation.getContextMessages();
-    const used = this.agent.estimateTokenCount(messages);
-    const limit = this.activeModelDef?.contextWindow ?? 128000;
-    const percent = limit > 0 ? Math.round((used / limit) * 100) : 0;
+    // The agent's own count and window — the same pair its compression
+    // trigger uses (1 Dec 2026), never a second sum here.
+    const { used, limit, percent } = this.agent.getContextUsage(this.conversation.getContextMessages());
     this.postMessage({
       type: 'context_usage',
       used,
@@ -3549,6 +3553,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           this.log(`Tool result: ${event.toolCall.function.name} → ${event.success ? 'ok' : 'FAIL'}`);
           break;
         }
+        case 'context_compression_report':
+          this.log(describeCompressionReport(event.report));
+          break;
         case 'usage': {
           // Tokens and the provider's own price — there are no credits.
           this.postMessage({
@@ -3616,6 +3623,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           this.log(`Loop refund-eligible flagged — ${event.reason} (~${event.tokensInRecovery} tokens in recovery)`);
           break;
         case 'context_usage':
+          // The bar's number beside the provider's real "Usage:" line, so a
+          // wrong bar shows itself in the log.
+          this.log(`Context bar: ${event.context.measured ? '' : '~'}${event.context.used} of ${event.context.limit} tokens (${event.context.percent}%)${event.context.measured ? ' — measured by the provider' : ' — estimated'}`);
           this.postMessage({
             type: 'context_usage',
             used: event.context.used,
@@ -3834,14 +3844,21 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       // conversation — the transcript the user scrolls is untouched, and the
       // next turn starts from summary + tail. The in-turn pass remains as
       // the emergency net for one enormous turn.
-      if (this.agent && this.agent.shouldCompact(this.conversation.getContextMessages())) {
+      const viewNow = this.conversation.getContextMessages();
+      const viewTokens = this.agent ? this.agent.estimateTokenCount(viewNow) : 0;
+      if (this.agent && this.agent.shouldCompact(viewNow) && !this.conversation.mayTryCompaction(viewTokens)) {
+        this.log(`Compaction waiting: the last one failed and the chat has not grown enough since (~${viewTokens} tokens)`);
+      } else if (this.agent && this.agent.shouldCompact(viewNow)) {
         try {
-          const { compaction } = await this.agent.compact(this.conversation.getContextMessages(), onEvent, this.runAbortController.signal);
+          const { compaction } = await this.agent.compact(viewNow, onEvent, this.runAbortController.signal);
           if (compaction) {
             this.conversation.applyCompaction(compaction);
             this.log(`Compacted between turns: boundary at transcript index ${this.conversation.getCompaction()?.keptFrom}`);
           } else {
-            this.log('Between-turn compaction produced no boundary — the summary call failed (see [agent] compression FAILED above); the turn runs uncompacted');
+            // Wait before trying again (1 Dec 2026) — it used to retry on the
+            // very next message, every message — and tell him once.
+            if (this.conversation.compactionFailed(viewTokens)) this.postMessage({ type: 'compression_failed' });
+            this.log('Between-turn compaction produced no boundary — see the Compression line above; the turn runs uncompacted and the next try waits');
           }
         } catch (err) {
           this.log(`Between-turn compaction failed (continuing uncompacted): ${err instanceof Error ? err.message : String(err)}`);
@@ -4066,10 +4083,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       // whole (scrollback and conversation_recall keep everything), only the
       // model's view is compacted. Previously this REPLACED the conversation.
       const messages = this.conversation.getContextMessages();
-      let compressedTokenCount = 0;
       const { compaction } = await this.agent.compact(messages, (event) => {
+        if (event.type === 'context_compression_report') this.log(describeCompressionReport(event.report));
         if (event.type === 'context_compression_end') {
-          compressedTokenCount = event.compressedTokens;
           this.postMessage({
             type: 'compression_end',
             originalTokens: event.originalTokens,
@@ -4077,19 +4093,19 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           });
         }
       });
-      if (compaction) this.conversation.applyCompaction(compaction);
-      this.log('Context compressed successfully');
+      // Said as it is: this used to log "compressed successfully" even when
+      // the summary failed and nothing changed.
+      if (compaction) {
+        this.conversation.applyCompaction(compaction);
+        this.log('Context compressed: boundary kept');
+      } else {
+        this.conversation.compactionFailed(this.agent.estimateTokenCount(messages));
+        this.postMessage({ type: 'compression_failed' });
+        this.log('Context NOT compressed (see the Compression line above)');
+      }
 
-      // Update the context bar with post-compression token count
-      const limit = this.activeModelDef?.contextWindow ?? 128000;
-      const used = compressedTokenCount || 0;
-      const percent = limit > 0 ? Math.round((used / limit) * 100) : 0;
-      this.postMessage({
-        type: 'context_usage',
-        used,
-        limit,
-        percent: Math.min(percent, 100),
-      });
+      // The bar after compressing: what the model will now be sent.
+      this.emitContextUsageFromCurrent();
     } catch (err) {
       this.postMessage({
         type: 'compression_end',

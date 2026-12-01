@@ -301,6 +301,7 @@ export const esStrings: Record<StringKey, string> = {
   // App-level
   'app.model_switched': 'Cambiado a {model}',
   'app.context_compressed': 'Contexto comprimido: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'No pude acortar esta conversación, así que por ahora sigue completa. Lo intentaré de nuevo cuando haya crecido.',
   'app.continue': 'Contin\u00faa donde lo dejaste.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Lluvia de ideas',

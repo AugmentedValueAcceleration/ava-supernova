@@ -303,6 +303,7 @@ export const jaStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': '{model} に切り替えました',
   'app.context_compressed': 'コンテキストを圧縮しました：~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'この会話を短くできなかったので、今はそのままの長さで続けます。会話が伸びたら、もう一度試します。',
   'app.continue': '中断したところから続けます。',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'ブレインストーミング',

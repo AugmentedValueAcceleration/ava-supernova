@@ -303,6 +303,7 @@ export const deStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Gewechselt zu {model}',
   'app.context_compressed': 'Kontext komprimiert: ~{original} \u2192 ~{compressed} Tokens',
+  'app.context_compress_failed': 'Ich konnte dieses Gespräch nicht kürzen, also läuft es vorerst in voller Länge weiter. Ich versuche es erneut, sobald es gewachsen ist.',
   'app.continue': 'Mach dort weiter, wo du aufgeh\u00f6rt hast.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Brainstorming',

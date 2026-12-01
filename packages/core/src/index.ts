@@ -412,6 +412,7 @@ export {
 export { HistoryManager } from './history/history-manager.js';
 export type { ConversationRecord } from './history/storage.js';
 export { recordMessageTimes } from './history/storage.js';
+export { conversationFromRecord, isInternalPrimer } from './history/restore.js';
 // Which room a conversation belongs to, derived from the scaffold tag its
 // messages already carry. Exported so the surfaces can restore a thread into
 // the room it came from rather than always into the main chat.
@@ -564,7 +565,9 @@ export {
 } from './core/constants.js';
 export { acquireLock, withLock } from './core/file-lock.js';
 export { AvaError, ProviderError, StreamError, ToolExecutionError, ConfigError } from './core/errors.js';
-export { logger, setLogLevel } from './core/logger.js';
+export { logger, setLogLevel, setLogSink } from './core/logger.js';
+export { describeCompressionReport } from './agent/compression-report.js';
+export type { CompressionReport } from './agent/compression-report.js';
 export type { LogLevel } from './core/logger.js';
 
 // Library — Scientific Papers

@@ -35,6 +35,16 @@ export class Conversation {
    * are, and a provider can refuse a field it does not know.
    */
   private readonly times = new WeakMap<Message, number>();
+  /** His turns so far (addUserMessage calls) — the clock the compaction back-off counts on. */
+  private userTurns = 0;
+  /**
+   * The last failed compaction (1 Dec 2026). A failure left nothing behind,
+   * so the very next turn tried again, failed again, and so on: 22 failed
+   * attempts in a row one night, each a "compressing" spinner. Now a failure
+   * waits until the conversation has grown by a tenth, or five more turns.
+   */
+  private compactionBackoff: { tokens: number; atTurn: number } | null = null;
+  private compactionFailures = 0;
 
   constructor(id?: string) {
     this._id = id ?? randomUUID();
@@ -56,6 +66,21 @@ export class Conversation {
     const m: Message = { role: 'user', content };
     this.messages.push(m);
     this.times.set(m, Date.now());
+    this.userTurns++;
+  }
+
+  /** Record a compaction that produced nothing. Returns true the FIRST time in this conversation (tell him once). */
+  compactionFailed(tokensNow: number): boolean {
+    this.compactionBackoff = { tokens: tokensNow, atTurn: this.userTurns };
+    this.compactionFailures++;
+    return this.compactionFailures === 1;
+  }
+
+  /** May a compaction be tried now? Always, unless the last one failed and the conversation has barely moved since. */
+  mayTryCompaction(tokensNow: number): boolean {
+    const b = this.compactionBackoff;
+    if (!b) return true;
+    return tokensNow >= b.tokens * 1.1 || this.userTurns - b.atTurn >= 5;
   }
 
   /** When each message joined, in getMessages() order; null for one from before times were kept. */
@@ -127,6 +152,7 @@ export class Conversation {
     const tailStartInTranscript = prev ? prev.keptFrom : (hasSystem ? 1 : 0);
     const keptFrom = tailStartInTranscript + Math.max(0, c.keptFromContext - headLen);
     if (keptFrom <= 0 || keptFrom > this.messages.length) return;
+    this.compactionBackoff = null;
     this.compaction = {
       middle: [...c.middle],
       // Notes accumulate only if they differ — the pinned request is the

@@ -2002,6 +2002,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Plan combinado',
   'app.model_switched': 'Cambiado a {model}',
   'app.context_compressed': 'Contexto comprimido: ~{original} → ~{compressed} tokens',
+  'app.context_compress_failed': 'No pude acortar esta conversación, así que por ahora sigue completa. Lo intentaré de nuevo cuando haya crecido.',
   'app.continue': 'Continuar donde lo dejaste.',
   'dash.article.ai_curated': 'Curado por IA',
   'dash.article.at': 'en',

@@ -303,6 +303,7 @@ export const plStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Przełączono na {model}',
   'app.context_compressed': 'Kontekst skompresowany: ~{original} \u2192 ~{compressed} tokenów',
+  'app.context_compress_failed': 'Nie udało mi się skrócić tej rozmowy, więc na razie toczy się w całości. Spróbuję ponownie, gdy się wydłuży.',
   'app.continue': 'Kontynuuj od miejsca, w którym skończyłeś.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Burza mózgów',

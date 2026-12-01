@@ -2030,6 +2030,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'संयुक्त योजना',
   'app.model_switched': '{model} पर स्विच किया गया',
   'app.context_compressed': 'संदर्भ संपीड़ित: ~{original} → ~{compressed} टोकन',
+  'app.context_compress_failed': 'मैं इस बातचीत को छोटा नहीं कर सकी, इसलिए अभी यह पूरी लंबाई में चल रही है। जब यह और बढ़ेगी, मैं फिर कोशिश करूँगी।',
   'app.continue': 'जहाँ आप रुके थे, वहाँ से जारी रखें।',
   'dash.article.ai_curated': 'एआई-संपादित',
   'dash.article.at': 'पर',

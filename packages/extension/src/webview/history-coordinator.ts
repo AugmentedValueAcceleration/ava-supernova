@@ -3,10 +3,10 @@
 // export, restore-last) without the rest of AvaViewProvider having to know about them.
 
 import * as vscode from 'vscode';
-import { Conversation, deriveConversationSurface, recordMessageTimes } from '@ava/core';
+import { Conversation, deriveConversationSurface, recordMessageTimes, conversationFromRecord } from '@ava/core';
 import type { HistoryManager, ConversationSurface } from '@ava/core';
 import type { ExtToWebviewMessage } from './message-types.js';
-import { buildUIMessages, isInternalPrimer } from './helpers.js';
+import { buildUIMessages } from './helpers.js';
 
 export interface HistoryCoordinatorDeps {
   context: vscode.ExtensionContext;
@@ -84,28 +84,13 @@ export class HistoryCoordinator {
       return;
     }
 
-    const conversation = new Conversation(record.id);
-    // Drop stale host-injected primers ([Memory Brief] / [Memory pointer]) before
-    // rehydrating. One is appended EVERY turn, so a long conversation accumulates
-    // them — and older transcripts saved them as role:'user', which means the model
-    // reads them back as things the operator said. A fresh brief is generated for
-    // the next turn anyway, so the stale ones are pure noise (and pure token cost).
-    const messages = record.messages.filter((m) => !isInternalPrimer(m));
-    // The time each message was said, saved with the transcript (30 Nov 2026).
+    // Stale primers dropped, system prompt refreshed, saved times and the
+    // compaction boundary kept — in core, the same way the IDE restores
+    // (1 Dec 2026). The stale [Memory Brief] blobs were saved as role:'user'
+    // on older transcripts; a fresh one is made next turn anyway.
+    const conversation = conversationFromRecord(record, await this.deps.buildSystemPrompt());
+    const messages = conversation.getMessages();
     const savedTimes = recordMessageTimes(record);
-    if (messages.length > 0 && messages[0].role === 'system') {
-      messages[0] = { role: 'system' as const, content: await this.deps.buildSystemPrompt() };
-    }
-    conversation.setMessages(messages);
-    for (const m of messages) conversation.setMessageTime(m, savedTimes.get(m));
-    // The compaction boundary indexes the transcript AS SAVED; the primers
-    // dropped above shift everything after them, so the index is adjusted by
-    // how many were removed before it. Without this a reloaded conversation
-    // would be re-summarised from the top on its first turn back.
-    if (record.compaction) {
-      const removedBefore = record.messages.slice(0, record.compaction.keptFrom).filter((m) => isInternalPrimer(m)).length;
-      conversation.setCompaction({ ...record.compaction, keptFrom: record.compaction.keptFrom - removedBefore });
-    }
 
     // INTO THE ROOM IT CAME FROM, not the main chat.
     //
@@ -161,25 +146,21 @@ export class HistoryCoordinator {
     // into memory before swapping it out.
     this.deps.reflectOutgoing?.();
 
-    const conversation = new Conversation(record.id);
-    // Same as restoreLast: strip stale host-injected primers before rehydrating,
-    // so the model doesn't read old [Memory Brief] blobs back as operator speech
-    // and the chat doesn't render them as "You" bubbles.
-    const messages = record.messages.filter((m) => !isInternalPrimer(m));
-    // The time each message was said, saved with the transcript (30 Nov 2026).
-    const savedTimes = recordMessageTimes(record);
-    if (messages.length > 0 && messages[0].role === 'system') {
-      // Refresh the system prompt, but never let a failure here abort the load
-      // — a thrown buildSystemPrompt() used to swallow the whole click, so the
-      // chat appeared to do nothing. Fall back to the stored system message.
-      try {
-        messages[0] = { role: 'system' as const, content: await this.deps.buildSystemPrompt() };
-      } catch (err) {
-        console.warn(`[history] load: buildSystemPrompt failed, keeping stored system message: ${err instanceof Error ? err.message : err}`);
-      }
+    // Refresh the system prompt, but never let a failure here abort the load
+    // — a thrown buildSystemPrompt() used to swallow the whole click, so the
+    // chat appeared to do nothing. Fall back to the stored system message.
+    let systemPrompt: string | undefined;
+    try {
+      systemPrompt = await this.deps.buildSystemPrompt();
+    } catch (err) {
+      console.warn(`[history] load: buildSystemPrompt failed, keeping stored system message: ${err instanceof Error ? err.message : err}`);
     }
-    conversation.setMessages(messages);
-    for (const m of messages) conversation.setMessageTime(m, savedTimes.get(m));
+    // Same restore as restoreLast and the IDE (core, 1 Dec 2026). This path
+    // used to drop the compaction boundary, so a chat opened from History was
+    // summarised again from the top on its first turn.
+    const conversation = conversationFromRecord(record, systemPrompt);
+    const messages = conversation.getMessages();
+    const savedTimes = recordMessageTimes(record);
 
     // INTO THE ROOM IT CAME FROM. This is the path a History click takes; the
     // reload path (restoreLast, above) does the same. Getting it into only one

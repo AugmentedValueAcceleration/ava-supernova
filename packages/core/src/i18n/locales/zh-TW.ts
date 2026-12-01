@@ -2031,6 +2031,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': '綜合計劃',
   'app.model_switched': '已切換至 {model}',
   'app.context_compressed': '上下文已壓縮：~{original} → ~{compressed} 詞元',
+  'app.context_compress_failed': '我沒能縮短這段對話，所以暫時以完整長度繼續。等對話變長後我會再試一次。',
   'app.continue': '從中斷處繼續。',
   'dash.article.ai_curated': 'AI 精選',
   'dash.article.at': '於',

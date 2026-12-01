@@ -303,6 +303,7 @@ export const ukStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Переключено на {model}',
   'app.context_compressed': 'Контекст стиснуто: ~{original} \u2192 ~{compressed} токенів',
+  'app.context_compress_failed': 'Мені не вдалося скоротити цю розмову, тож поки вона триває повністю. Я спробую знову, коли вона стане довшою.',
   'app.continue': 'Продовжити з того місця, де зупинились.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Мозковий штурм',

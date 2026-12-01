@@ -2028,6 +2028,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Rencana gabungan',
   'app.model_switched': 'Beralih ke {model}',
   'app.context_compressed': 'Konteks dikompresi: ~{original} → ~{compressed} token',
+  'app.context_compress_failed': 'Saya tidak bisa memperpendek percakapan ini, jadi untuk sementara percakapan berlanjut dengan panjang penuh. Saya akan mencoba lagi setelah percakapan bertambah panjang.',
   'app.continue': 'Lanjutkan dari mana Anda berhenti.',
   'dash.article.ai_curated': 'Dikurasi AI',
   'dash.article.at': 'di',

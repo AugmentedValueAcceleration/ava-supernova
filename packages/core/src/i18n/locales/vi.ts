@@ -2030,6 +2030,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Kế hoạch kết hợp',
   'app.model_switched': 'Đã chuyển sang {model}',
   'app.context_compressed': 'Nén ngữ cảnh: ~{original} → ~{compressed} token',
+  'app.context_compress_failed': 'Tôi chưa rút gọn được cuộc trò chuyện này, nên tạm thời nó tiếp tục với độ dài đầy đủ. Tôi sẽ thử lại khi nó dài thêm.',
   'app.continue': 'Tiếp tục từ nơi bạn dừng lại.',
   'dash.article.ai_curated': 'AI chọn lọc',
   'dash.article.at': 'tại',

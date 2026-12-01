@@ -1058,11 +1058,15 @@ Should these tasks be executed as a plan? Output yes or no.`;
 
     // Wrap onEvent to track context and proxy events
     const wrappedOnEvent: AgentEventHandler = (event) => {
-      // Track context usage
       if (event.type === 'context_usage') {
-        tracker.update((event as any).context?.usedTokens || 0);
+        // `used` — it read `usedTokens`, which never existed, so the tracker
+        // always saw 0 and its wrap-up warning never fired (1 Dec 2026).
+        tracker.update(event.context.used || 0);
+        // NOT forwarded: this agent works from a fresh, short conversation of
+        // its own, and its number on the person's context bar made the bar
+        // jump to a fraction of the real chat mid-turn.
+        return;
       }
-      // Forward all events to the user
       onEvent(event);
     };
 

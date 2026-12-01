@@ -903,6 +903,15 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, isCompressing: false, messages: [...state.messages, sysMsg] };
     }
 
+    case 'compression_failed':
+      // Said once per conversation (1 Dec 2026): before, a failed compression
+      // showed nothing, and the next message simply tried again.
+      return {
+        ...state,
+        isCompressing: false,
+        messages: [...state.messages, { id: nextId(), role: 'system', content: t('app.context_compress_failed'), toolCalls: [], isStreaming: false }],
+      };
+
     case 'compression_end': {
       if (action.originalTokens > 0) {
         const sysMsg: UIMessage = {

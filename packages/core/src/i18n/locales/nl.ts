@@ -2030,6 +2030,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Gecombineerd plan',
   'app.model_switched': 'Overschakeld naar {model}',
   'app.context_compressed': 'Context gecomprimeerd: ~{original} → ~{compressed} tekens',
+  'app.context_compress_failed': 'Ik kon dit gesprek niet inkorten, dus het gaat voorlopig in volle lengte verder. Ik probeer het opnieuw zodra het gegroeid is.',
   'app.continue': 'Ga waar je gebleven was verder.',
   'dash.article.ai_curated': 'AI-geselecteerd',
   'dash.article.at': 'op',

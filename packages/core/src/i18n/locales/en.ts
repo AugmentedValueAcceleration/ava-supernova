@@ -3529,6 +3529,7 @@ export const enStrings = {
   'palette.plans.combined': 'Combined plan',
   'app.model_switched': 'Switched to {model}',
   'app.context_compressed': 'Context compressed: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'I couldn\'t shorten this conversation, so it carries on at full length for now. I\'ll try again once it has grown.',
   'app.continue': 'Continue where you left off.',
 
   // ── Dashboard pages (extracted hardcoded strings) ──────────────────────

@@ -2030,6 +2030,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'แผนรวม',
   'app.model_switched': 'เปลี่ยนไปใช้ {model}',
   'app.context_compressed': 'บริบทถูกบีบอัด: ~{original} → ~{compressed} โทเค็น',
+  'app.context_compress_failed': 'ฉันย่อบทสนทนานี้ไม่ได้ ตอนนี้จึงดำเนินต่อแบบเต็มความยาวไปก่อน ฉันจะลองอีกครั้งเมื่อบทสนทนายาวขึ้น',
   'app.continue': 'ดำเนินการต่อจากจุดที่ค้างไว้.',
   'dash.article.ai_curated': 'คัดสรรโดย AI',
   'dash.article.at': 'ที่',

@@ -312,6 +312,7 @@ export const enStrings = {
   // App-level
   'app.model_switched': 'Switched to {model}',
   'app.context_compressed': 'Context compressed: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'I couldn\'t shorten this conversation, so it carries on at full length for now. I\'ll try again once it has grown.',
   'app.continue': 'Continue where you left off.',
 
   // Brand wordmarks (kept English in every locale — see keep-english.ts)

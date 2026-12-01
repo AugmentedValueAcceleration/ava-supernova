@@ -303,6 +303,7 @@ export const koStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': '{model}(으)로 전환되었습니다',
   'app.context_compressed': '컨텍스트 압축 완료: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': '이 대화를 줄이지 못해서 지금은 전체 길이로 계속됩니다. 대화가 더 길어지면 다시 시도할게요.',
   'app.continue': '중단된 곳에서 계속합니다.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': '브레인스토밍',

@@ -303,6 +303,7 @@ export const thStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'เปลี่ยนเป็น {model} แล้ว',
   'app.context_compressed': 'บีบอัดบริบทแล้ว: ~{original} \u2192 ~{compressed} โทเค็น',
+  'app.context_compress_failed': 'ฉันย่อบทสนทนานี้ไม่ได้ ตอนนี้จึงดำเนินต่อแบบเต็มความยาวไปก่อน ฉันจะลองอีกครั้งเมื่อบทสนทนายาวขึ้น',
   'app.continue': 'ดำเนินการต่อจากที่ค้างไว้',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'ระดมสมอง',

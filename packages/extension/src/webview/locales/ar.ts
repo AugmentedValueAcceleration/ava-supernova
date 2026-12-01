@@ -303,6 +303,7 @@ export const arStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'تم التبديل إلى {model}',
   'app.context_compressed': 'تم ضغط السياق: ~{original} \u2192 ~{compressed} رمز',
+  'app.context_compress_failed': 'لم أتمكن من اختصار هذه المحادثة، لذا تستمر بطولها الكامل حاليًا. سأحاول مجددًا عندما تطول.',
   'app.continue': 'تابع من حيث توقفت.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'عصف ذهني',

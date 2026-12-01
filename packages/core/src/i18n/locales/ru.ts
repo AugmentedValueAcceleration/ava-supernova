@@ -2030,6 +2030,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Комбинированный план',
   'app.model_switched': 'Переключено на {model}',
   'app.context_compressed': 'Контекст сжат: ~{original} → ~{compressed} токенов',
+  'app.context_compress_failed': 'Мне не удалось сократить этот разговор, поэтому пока он продолжается целиком. Я попробую снова, когда он станет длиннее.',
   'app.continue': 'Продолжить с того места, где остановились.',
   'dash.article.ai_curated': 'Подобрано ИИ',
   'dash.article.at': 'в',

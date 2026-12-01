@@ -2010,6 +2010,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Połączony plan',
   'app.model_switched': 'Przełączono na {model}',
   'app.context_compressed': 'Kontekst skompresowany: ~{original} → ~{compressed} tokenów',
+  'app.context_compress_failed': 'Nie udało mi się skrócić tej rozmowy, więc na razie toczy się w całości. Spróbuję ponownie, gdy się wydłuży.',
   'app.continue': 'Kontynuuj tam, gdzie przerwałeś.',
   'dash.article.ai_curated': 'Selekcja AI',
   'dash.article.at': 'w',

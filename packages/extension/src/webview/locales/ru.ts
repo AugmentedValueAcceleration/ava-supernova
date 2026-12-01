@@ -303,6 +303,7 @@ export const ruStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Переключено на {model}',
   'app.context_compressed': 'Контекст сжат: ~{original} \u2192 ~{compressed} токенов',
+  'app.context_compress_failed': 'Мне не удалось сократить этот разговор, поэтому пока он продолжается целиком. Я попробую снова, когда он станет длиннее.',
   'app.continue': 'Продолжить с того места, где остановились.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Мозговой штурм',

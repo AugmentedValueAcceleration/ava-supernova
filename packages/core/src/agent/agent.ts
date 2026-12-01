@@ -1,4 +1,10 @@
 import type { Provider, ChatCompletionRequest, ToolSchema } from '../providers/types.js';
+import { shrinkForSummary } from './summary-input.js';
+import { capToolOutput, defaultToolOutputDir } from './tool-output-cap.js';
+import { extractInlineImages, mergeImagesIntoMetadata } from './inline-images.js';
+import { estimateImageTokens } from './image-tokens.js';
+import { isDeepSeekTarget } from '../providers/request-shaping/messages.js';
+import type { CompressionReport } from './compression-report.js';
 import { recoverWrittenToolCalls, WrittenCallStreamFilter } from './recover-written-calls.js';
 import type {
   Message,
@@ -80,6 +86,9 @@ import { isUserMcpTool, mcpToolInMode } from '../mcp/permissions.js';
 // the byte cost by 60-80%. Nearest-neighbor sampling is fine — this is not
 // photo restoration, it's context for reasoning.
 const IMAGE_MAX_DIMENSION = 1024;
+
+/** Tools that show the person's own files: their text is never rewritten (pictures stay as text). */
+const TOOLS_THAT_READ_FILES = new Set(['file_read', 'grep']);
 
 function downsampleScreenshotBase64(base64: string): string {
   try {
@@ -984,6 +993,8 @@ export interface ContextUsage {
   used: number;
   limit: number;
   percent: number;
+  /** True when `used` is the provider's own count (prompt + reply), not an estimate. */
+  measured?: boolean;
 }
 
 export type AgentEvent =
@@ -1005,6 +1016,8 @@ export type AgentEvent =
   | { type: 'context_usage'; context: ContextUsage }
   | { type: 'context_compression_start' }
   | { type: 'context_compression_end'; originalTokens: number; compressedTokens: number }
+  /** One per compression attempt, success or not — the app writes it to its log. */
+  | { type: 'context_compression_report'; report: CompressionReport }
   | { type: 'context_truncated'; droppedCount: number }
   /** The provider refused the conversation and we repaired it rather than
    *  ending the turn. NEVER silent: a quiet repair hides the bug that made
@@ -2204,7 +2217,10 @@ export class Agent {
       // conversation is long enough that compression has something to
       // work with (< 6 messages means there's nothing meaningful to
       // summarise — just skip).
-      if (estimatedTotal > maxInputTokens && messages.length >= 6) {
+      // Not again right after a failure: each iteration of each turn used to
+      // retry the same failing summary (1 Dec 2026). Truncation below still runs.
+      const backedOff = this.compressionBackoffTokens !== null && estimatedTotal < this.compressionBackoffTokens * 1.1;
+      if (estimatedTotal > maxInputTokens && messages.length >= 6 && !backedOff) {
         // Destructive transform — absorb any real events added since the
         // last snapshot point BEFORE the transform mutates messages, then
         // reset the offset so further additions are tracked from the new
@@ -3428,6 +3444,14 @@ export class Agent {
           (usage.completion_tokens / 1_000_000) * this.model.pricing.outputPerMillion;
       }
       onEvent({ type: 'usage', usage, cost });
+      // The bar shows the provider's own count after each reply (1 Dec 2026):
+      // what was sent plus the reply now in the chat. The estimate stands in
+      // only until the first real number arrives.
+      if (usage.prompt_tokens > 0) {
+        const used = usage.prompt_tokens + (usage.completion_tokens ?? 0);
+        const limit = this.model.contextWindow;
+        onEvent({ type: 'context_usage', context: { used, limit, percent: Math.round((used / limit) * 100), measured: true } });
+      }
     }
 
     // A cut-off is reported, always. When it lands mid tool call the call is
@@ -3562,8 +3586,34 @@ export class Agent {
       recordEditFromTool(traj, toolName, args, result.success);
     }
 
+    // ── Pictures inside text become real pictures (1 Dec 2026, step 4) ──
+    // Unreal's capture came back as PNG inside JSON: 5 MB of text she could
+    // not see, re-sent every turn. Taken out here, resized like a screenshot,
+    // and passed on the way screenshots are. Not for reads of the person's own
+    // files: there the text is what she edits, so it stays exactly as it is.
+    if (!TOOLS_THAT_READ_FILES.has(toolName)) {
+      const found = extractInlineImages(result.output);
+      if (found.images.length) {
+        const resized = found.images.map((i) => ({ ...i, data: i.mimeType === 'image/png' ? downsampleScreenshotBase64(i.data) : i.data }));
+        logger.info(`[agent] ${toolName}: ${found.images.length} picture(s) taken out of the text (${result.output.length} → ${found.text.length} characters)`);
+        result = { ...result, output: found.text, metadata: mergeImagesIntoMetadata(result.metadata, resized) };
+      }
+    }
+
+    // ── No single result floods the chat (1 Dec 2026, compression step 3) ──
+    // Above 60,000 characters the chat keeps the start and the end, and the
+    // full output is saved for Ava to read in parts. Every tool, MCP included.
+    const capped = capToolOutput(result.output, toolName, this.toolOutputDir, undefined, args);
+    if (capped.output !== result.output) {
+      logger.warn(`[agent] ${toolName} output was ${result.output.length} characters — kept ${capped.output.length} in the chat${capped.savedTo ? `, full output saved at ${capped.savedTo}` : ''}`);
+      result = { ...result, output: capped.output };
+    }
+
     return result;
   }
+
+  /** Where over-long tool outputs are saved. Tests never write to the real ~/.ava. */
+  toolOutputDir: string = defaultToolOutputDir();
 
   private async executeToolCall(
     toolCall: ToolCall,
@@ -3701,12 +3751,13 @@ export class Agent {
           role: 'user' as const,
           content: [
             { type: 'text' as const, text: `[Image captured by ${toolCall.function.name}]` },
+            // Resized as in the batch path (1 Dec 2026): this path sent full size.
             { type: 'image_url' as const, image_url: {
-              url: `data:${(result.metadata.mime_type as string) || 'image/png'};base64,${result.metadata.base64_image}`,
+              url: `data:${(result.metadata.mime_type as string) || 'image/png'};base64,${downsampleScreenshotBase64(result.metadata.base64_image as string)}`,
             }},
             ...((result.metadata.more_images as string[] | undefined) ?? []).map((b64, i) => ({
               type: 'image_url' as const,
-              image_url: { url: `data:${(result.metadata!.more_mime_types as string[] | undefined)?.[i] || (result.metadata!.mime_type as string) || 'image/png'};base64,${b64}` },
+              image_url: { url: `data:${(result.metadata!.more_mime_types as string[] | undefined)?.[i] || (result.metadata!.mime_type as string) || 'image/png'};base64,${downsampleScreenshotBase64(b64)}` },
             })),
           ],
         },
@@ -3928,10 +3979,17 @@ export class Agent {
     signal?: AbortSignal,
   ): Promise<{ result: Message[]; compaction: { middle: Message[]; systemNote: string; keptFromContext: number } | null }> {
     this.lastCompaction = null;
-    const result = await this.compressContext(messages, onEvent, signal);
+    const result = await this.compressContext(messages, onEvent, signal, 'between');
     return { result, compaction: this.lastCompaction };
   }
   private lastCompaction: { middle: Message[]; systemNote: string; keptFromContext: number } | null = null;
+  /**
+   * The estimated size when a compression last failed (1 Dec 2026). The
+   * agent's own safety net waits until the context has grown by a tenth
+   * before trying again — it used to retry on every iteration of every turn,
+   * the same failing summary each time. Cleared by a success.
+   */
+  private compressionBackoffTokens: number | null = null;
 
   /** Manually compress context — triggered by user clicking the context bar. */
   async manualCompress(
@@ -3939,7 +3997,7 @@ export class Agent {
     onEvent: AgentEventHandler,
     signal?: AbortSignal,
   ): Promise<Message[]> {
-    return this.compressContext(messages, onEvent, signal);
+    return this.compressContext(messages, onEvent, signal, 'manual');
   }
 
   // ── Context compression ──────────────────────────────────────────────────
@@ -3954,8 +4012,32 @@ export class Agent {
     messages: Message[],
     onEvent: AgentEventHandler,
     signal?: AbortSignal,
+    source: CompressionReport['source'] = 'in-turn',
   ): Promise<Message[]> {
     onEvent({ type: 'context_compression_start' });
+    const started = Date.now();
+    const tokensBefore = this.estimateTokenCount(messages);
+    const report = (r: Partial<CompressionReport> & { ok: boolean }) => {
+      try {
+        onEvent({
+          type: 'context_compression_report',
+          report: {
+            source,
+            model: this.model.id,
+            window: this.model.contextWindow,
+            threshold: Math.min(Math.floor(this.model.contextWindow * 0.7), 400_000),
+            tokensBefore,
+            tokensAfter: tokensBefore,
+            messages: messages.length,
+            summarised: 0,
+            chunks: 0,
+            largestMessage: messages.reduce((mx, m) => Math.max(mx, this.estimateMessageTokens(m)), 0),
+            ms: Date.now() - started,
+            ...r,
+          },
+        });
+      } catch { /* the report must never break compression */ }
+    };
 
     const systemMsg = messages[0]?.role === 'system' ? messages[0] : null;
     const rest = systemMsg ? messages.slice(1) : [...messages];
@@ -3964,6 +4046,7 @@ export class Agent {
     const KEEP_RECENT = 8;
     if (rest.length <= KEEP_RECENT) {
       onEvent({ type: 'context_compression_end', originalTokens: 0, compressedTokens: 0 });
+      report({ ok: false, reason: `nothing to summarise: ${rest.length} messages, and the last ${KEEP_RECENT} are always kept` });
       return messages;
     }
 
@@ -4004,7 +4087,9 @@ export class Agent {
     let cur: string[] = [];
     let curTokens = 0;
     for (const m of toCompress) {
-      const line = `[${m.role}]: ${getTextContent(m.content) || '(no text)'}`;
+      // Picture bytes out and a size cap on each message (1 Dec 2026): one
+      // message bigger than a chunk made every summary fail.
+      const line = `[${m.role}]: ${shrinkForSummary(getTextContent(m.content) || '(no text)')}`;
       const t = Agent.estimateTextTokens(line);
       if (cur.length && curTokens + t > CHUNK_TOKENS) { chunks.push(cur.join('\n')); cur = []; curTokens = 0; }
       cur.push(line); curTokens += t;
@@ -4186,6 +4271,8 @@ ${transcript}`;
       const originalTokens = this.estimateTokenCount(messages);
       const compressedTokens = this.estimateTokenCount(result);
       onEvent({ type: 'context_compression_end', originalTokens, compressedTokens });
+      report({ ok: true, tokensAfter: compressedTokens, summarised: toCompress.length, chunks: chunks.length });
+      this.compressionBackoffTokens = null;
 
       // Emit updated context usage so UI bars refresh after compression
       const newPercent = Math.round((compressedTokens / this.model.contextWindow) * 100);
@@ -4201,6 +4288,8 @@ ${transcript}`;
       // compresses" went undiagnosed.
       logger.warn(`[agent] compression FAILED (${toCompress.length} messages, ~${compressedTokens} tokens, ${chunks.length} chunk(s)): ${err instanceof Error ? err.message : String(err)}`);
       onEvent({ type: 'context_compression_end', originalTokens: 0, compressedTokens: 0 });
+      report({ ok: false, summarised: toCompress.length, chunks: chunks.length, reason: `the summary call failed: ${err instanceof Error ? err.message : String(err)}` });
+      this.compressionBackoffTokens = tokensBefore;
       return messages;
     }
   }
@@ -4224,8 +4313,19 @@ ${transcript}`;
     } else {
       for (const part of content) {
         if (part.type === 'text') tokens += Agent.estimateTextTokens(part.text);
-        else if (part.type === 'image_url') tokens += 85;
+        // By the picture's size (1 Dec 2026): a flat 85 counted a 1024-pixel
+        // screenshot at a tenth of what it costs.
+        else if (part.type === 'image_url') tokens += estimateImageTokens(part.image_url?.url);
       }
+    }
+
+    // DeepSeek's reasoning on a tool-calling turn is sent back on every later
+    // request (request-shaping keeps it there), so it is part of the context.
+    // Everywhere else it is stripped before sending and costs nothing.
+    const rc = (msg as { reasoning_content?: unknown }).reasoning_content;
+    if (typeof rc === 'string' && rc && msg.role === 'assistant' && (msg as { tool_calls?: unknown[] }).tool_calls?.length
+      && isDeepSeekTarget(this.provider.name, this.model.id)) {
+      tokens += Agent.estimateTextTokens(rc);
     }
 
     // Count tool calls in assistant messages (function name + JSON arguments)

@@ -303,6 +303,7 @@ export const frStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Basculé sur {model}',
   'app.context_compressed': 'Contexte comprim\u00e9 : ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'Je n\'ai pas pu raccourcir cette conversation, elle continue donc en entier pour l\'instant. Je réessaierai quand elle aura grandi.',
   'app.continue': 'Reprenez l\u00e0 o\u00f9 vous en \u00e9tiez.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Idéation',

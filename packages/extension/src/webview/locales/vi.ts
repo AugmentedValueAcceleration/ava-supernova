@@ -303,6 +303,7 @@ export const viStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Đã chuyển sang {model}',
   'app.context_compressed': 'Ngữ cảnh đã nén: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'Tôi chưa rút gọn được cuộc trò chuyện này, nên tạm thời nó tiếp tục với độ dài đầy đủ. Tôi sẽ thử lại khi nó dài thêm.',
   'app.continue': 'Tiếp tục từ nơi bạn đã dừng lại.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Động não',

@@ -303,6 +303,7 @@ export const hiStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': '{model} पर स्विच किया गया',
   'app.context_compressed': 'कॉन्टेक्स्ट संपीड़ित: ~{original} \u2192 ~{compressed} टोकन',
+  'app.context_compress_failed': 'मैं इस बातचीत को छोटा नहीं कर सकी, इसलिए अभी यह पूरी लंबाई में चल रही है। जब यह और बढ़ेगी, मैं फिर कोशिश करूँगी।',
   'app.continue': 'जहाँ छोड़ा था वहाँ से जारी रखें।',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'ब्रेनस्टॉर्म',

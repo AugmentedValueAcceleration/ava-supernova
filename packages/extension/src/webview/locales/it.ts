@@ -303,6 +303,7 @@ export const itStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Passato a {model}',
   'app.context_compressed': 'Contesto compresso: ~{original} \u2192 ~{compressed} token',
+  'app.context_compress_failed': 'Non sono riuscita ad accorciare questa conversazione, quindi per ora prosegue per intero. Riproverò quando sarà cresciuta.',
   'app.continue': 'Riprendi da dove avevi lasciato.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Brainstorming',

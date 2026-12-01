@@ -303,6 +303,7 @@ export const ptStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Alterado para {model}',
   'app.context_compressed': 'Contexto comprimido: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'Não consegui encurtar esta conversa, então por enquanto ela continua completa. Vou tentar de novo quando ela crescer.',
   'app.continue': 'Continue de onde parou.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Tempestade de Ideias',

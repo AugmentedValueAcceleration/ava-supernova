@@ -2030,6 +2030,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Piano combinato',
   'app.model_switched': 'Passato a {model}',
   'app.context_compressed': 'Contesto compresso: ~{original} → ~{compressed} token',
+  'app.context_compress_failed': 'Non sono riuscita ad accorciare questa conversazione, quindi per ora prosegue per intero. Riproverò quando sarà cresciuta.',
   'app.continue': 'Continua da dove hai interrotto.',
   'dash.article.ai_curated': 'Curato dall\'IA',
   'dash.article.at': 'presso',

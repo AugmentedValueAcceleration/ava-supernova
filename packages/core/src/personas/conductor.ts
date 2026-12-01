@@ -18,6 +18,8 @@ import { MODE_PERSONAS, MODE_PERSONAS_LIGHT } from './definitions.js';
 // A read-only mode's ceiling — no persona may be handed more than its mode has.
 import { readOnlyModeToolCeiling } from '../agent/agent.js';
 import { bridgeImagesForTextModel } from '../agent/vision-bridge.js';
+import { capToolOutput, defaultToolOutputDir } from '../agent/tool-output-cap.js';
+import { extractInlineImages } from '../agent/inline-images.js';
 
 /**
  * How much of the persona pipeline to run.
@@ -893,10 +895,15 @@ export class Conductor {
             onEvent({ type: 'persona_tool_call', persona: persona.id, tool: tc.function.name, args });
 
             // Execute with scoped context
-            const result = await this.toolRegistry.execute(tc.function.name, args, {
+            const raw = await this.toolRegistry.execute(tc.function.name, args, {
               ...this.toolContext,
               signal,
             });
+            // Same 60,000-character cap as the main agent (1 Dec 2026).
+            // Pictures carried as text are taken out first (step 4): a persona
+            // works from text, and 5 MB of picture bytes would only be cut.
+            const text = tc.function.name === 'file_read' || tc.function.name === 'grep' ? raw.output : extractInlineImages(raw.output).text;
+            const result = { ...raw, output: capToolOutput(text, tc.function.name, defaultToolOutputDir(), undefined, args).output };
 
             state.toolCalls.push({ tool: tc.function.name, args, result: result.output });
 

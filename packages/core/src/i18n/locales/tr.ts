@@ -2030,6 +2030,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Birleştirilmiş plan',
   'app.model_switched': '{model} modeline geçildi',
   'app.context_compressed': 'Bağlam sıkıştırıldı: ~{original} → ~{compressed} token',
+  'app.context_compress_failed': 'Bu konuşmayı kısaltamadım, bu yüzden şimdilik tam uzunlukta devam ediyor. Biraz daha uzadığında tekrar deneyeceğim.',
   'app.continue': 'Bıraktığınız yerden devam edin.',
   'dash.article.ai_curated': 'Yapay Zeka Kuratörlü',
   'dash.article.at': 'kaynak',

@@ -303,6 +303,7 @@ export const trStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': '{model} modeline geçildi',
   'app.context_compressed': 'Bağlam sıkıştırıldı: ~{original} \u2192 ~{compressed} token',
+  'app.context_compress_failed': 'Bu konuşmayı kısaltamadım, bu yüzden şimdilik tam uzunlukta devam ediyor. Biraz daha uzadığında tekrar deneyeceğim.',
   'app.continue': 'Kaldığınız yerden devam edin.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Beyin Fırtınası',

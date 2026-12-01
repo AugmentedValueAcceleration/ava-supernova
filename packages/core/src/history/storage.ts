@@ -1,6 +1,7 @@
 import { readFile, writeFile, rename, readdir, mkdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HISTORY_DIR } from '../core/constants.js';
+import { repairSavedChats } from './repair.js';
 import type { Message } from '../core/types.js';
 import type { Compaction } from '../agent/conversation.js';
 import { deriveConversationTitle, isJunkTitle, deriveConversationSurface, type ConversationSurface } from './conversation-title.js';
@@ -63,6 +64,17 @@ export class HistoryStorage {
     this.dir = historyDir;
   }
 
+  /**
+   * The one-time repair of oversized saved chats (1 Dec 2026), started by
+   * init. Every read and write waits for it, so no chat is opened with its old
+   * 5 MB tool result and then saved straight back over the repair.
+   */
+  private repairing: Promise<unknown> = Promise.resolve();
+  private repairStarted = false;
+  private async ready(): Promise<void> {
+    await this.repairing.catch(() => {});
+  }
+
   async init(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     // Clean up orphaned temp files from interrupted writes
@@ -74,9 +86,16 @@ export class HistoryStorage {
         }
       }
     } catch { /* directory might not exist yet */ }
+    // Never the real ~/.ava/history from a test run.
+    // Started once per storage: list() calls init() on every use.
+    if (!this.repairStarted && !(process.env.VITEST && this.dir === HISTORY_DIR)) {
+      this.repairStarted = true;
+      this.repairing = repairSavedChats(this.dir);
+    }
   }
 
   async save(record: ConversationRecord): Promise<void> {
+    await this.ready();
     const path = join(this.dir, `${record.id}.json`);
     const tmpPath = join(this.dir, `.${record.id}.tmp`);
     const data = JSON.stringify(record, null, 2);
@@ -105,6 +124,7 @@ export class HistoryStorage {
   }
 
   async load(id: string): Promise<ConversationRecord | null> {
+    await this.ready();
     const path = join(this.dir, `${id}.json`);
     try {
       const raw = await readFile(path, 'utf-8');
@@ -118,6 +138,7 @@ export class HistoryStorage {
 
   async list(): Promise<ConversationSummary[]> {
     await this.init();
+    await this.ready();
     const files = await readdir(this.dir);
     const summaries: ConversationSummary[] = [];
 
@@ -155,6 +176,7 @@ export class HistoryStorage {
   }
 
   async delete(id: string): Promise<boolean> {
+    await this.ready();
     const path = join(this.dir, `${id}.json`);
     try {
       await unlink(path);

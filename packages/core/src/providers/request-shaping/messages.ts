@@ -73,7 +73,7 @@ function keepsReasoning(m: LooseMessage): boolean {
  * error read "Custom Provider API error", not "deepseek". So the model id is
  * checked too, which is the thing that actually decides who serves the call.
  */
-function isDeepSeekTarget(provider: string, model?: string): boolean {
+export function isDeepSeekTarget(provider: string, model?: string): boolean {
   if (provider.toLowerCase() === 'deepseek') return true;
   return typeof model === 'string' && /deepseek/i.test(model);
 }

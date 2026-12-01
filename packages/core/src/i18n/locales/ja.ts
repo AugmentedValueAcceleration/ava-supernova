@@ -2032,6 +2032,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': '統合プラン',
   'app.model_switched': '{model} に切り替えました',
   'app.context_compressed': 'コンテキスト圧縮：~{original} → ~{compressed} トークン',
+  'app.context_compress_failed': 'この会話を短くできなかったので、今はそのままの長さで続けます。会話が伸びたら、もう一度試します。',
   'app.continue': '中断した場所から続行',
   'dash.article.ai_curated': 'AI 選定',
   'dash.article.at': 'にて',

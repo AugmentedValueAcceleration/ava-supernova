@@ -2030,6 +2030,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': '통합 계획',
   'app.model_switched': '{model}으로 전환됨',
   'app.context_compressed': '컨텍스트 압축됨: ~{original} → ~{compressed} 토큰',
+  'app.context_compress_failed': '이 대화를 줄이지 못해서 지금은 전체 길이로 계속됩니다. 대화가 더 길어지면 다시 시도할게요.',
   'app.continue': '이전 작업에서 계속하세요.',
   'dash.article.ai_curated': 'AI 큐레이션',
   'dash.article.at': '에',

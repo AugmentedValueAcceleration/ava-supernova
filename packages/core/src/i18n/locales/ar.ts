@@ -2030,6 +2030,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'خطة مدمجة',
   'app.model_switched': 'تم التبديل إلى {model}',
   'app.context_compressed': 'تم ضغط السياق: ~{original} → ~{compressed} رمزًا',
+  'app.context_compress_failed': 'لم أتمكن من اختصار هذه المحادثة، لذا تستمر بطولها الكامل حاليًا. سأحاول مجددًا عندما تطول.',
   'app.continue': 'استمر من حيث توقفت.',
   'dash.article.ai_curated': 'محرر بالذكاء الاصطناعي',
   'dash.article.at': 'في',

@@ -303,6 +303,7 @@ export const nlStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': 'Overgeschakeld naar {model}',
   'app.context_compressed': 'Context gecomprimeerd: ~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': 'Ik kon dit gesprek niet inkorten, dus het gaat voorlopig in volle lengte verder. Ik probeer het opnieuw zodra het gegroeid is.',
   'app.continue': 'Ga verder waar je gebleven was.',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': 'Brainstorm',

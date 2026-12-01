@@ -2010,6 +2010,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': '综合计划',
   'app.model_switched': '已切换至 {model}',
   'app.context_compressed': '上下文已压缩：~{original} → ~{compressed} tokens',
+  'app.context_compress_failed': '我没能缩短这段对话，所以暂时按完整长度继续。等对话变长后我会再试一次。',
   'app.continue': '继续您之前的操作。',
   'dash.article.ai_curated': 'AI 精选',
   'dash.article.at': '于',

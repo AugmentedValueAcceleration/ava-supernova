@@ -303,6 +303,7 @@ export const zhCNStrings: Record<StringKey, string> = {
     // App-level
   'app.model_switched': '已切换至 {model}',
   'app.context_compressed': '上下文已压缩：~{original} \u2192 ~{compressed} tokens',
+  'app.context_compress_failed': '我没能缩短这段对话，所以暂时按完整长度继续。等对话变长后我会再试一次。',
   'app.continue': '从上次中断处继续。',
   // ── Backfilled (needs translation) ──
   'welcome.mode.brainstorm': '头脑风暴',

@@ -2010,6 +2010,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'palette.plans.combined': 'Комбінований план',
   'app.model_switched': 'Перемкнено на {model}',
   'app.context_compressed': 'Контекст стиснуто: ~{original} → ~{compressed} токенів',
+  'app.context_compress_failed': 'Мені не вдалося скоротити цю розмову, тож поки вона триває повністю. Я спробую знову, коли вона стане довшою.',
   'app.continue': 'Продовжити з того місця, де ви зупинилися.',
   'dash.article.ai_curated': 'Відібрано ШІ',
   'dash.article.at': 'у',

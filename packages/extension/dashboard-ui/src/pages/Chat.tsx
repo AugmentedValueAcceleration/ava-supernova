@@ -746,6 +746,15 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case 'compression_start':
       return { ...state, isCompressing: true };
 
+    case 'compression_failed':
+      // Said once per conversation (1 Dec 2026): before, a failed compression
+      // showed nothing, and the next message simply tried again.
+      return {
+        ...state,
+        isCompressing: false,
+        messages: [...state.messages, { id: nextId(), role: 'system', content: t('app.context_compress_failed'), toolCalls: [], isStreaming: false }],
+      };
+
     case 'compression_end': {
       if (action.originalTokens > 0) {
         const sysMsg: UIMessage = {
@@ -845,7 +854,7 @@ const CHAT_MESSAGE_TYPES = new Set([
   'tool_call_start', 'tool_call_end', 'tool_confirmation_request',
   'usage', 'done', 'model_switched',
   'history_list', 'history_search_results', 'conversation_loaded', 'chat_cleared',
-  'context_usage', 'compression_start', 'compression_end',
+  'context_usage', 'compression_start', 'compression_end', 'compression_failed',
   'memory_content', 'system_message', 'ping', 'focus_input', 'interjection_ack',
   'today_tasks', 'all_tasks', 'session_tasks', 'ava_completed_tasks',
   'conductor_status', 'persona_status', 'persona_tool_call', 'persona_tool_result',
