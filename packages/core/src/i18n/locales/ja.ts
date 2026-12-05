@@ -1615,6 +1615,8 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': '運動を検索 — 名前（例：\'スクワット\'）',
   'health.browse.search_recipes_placeholder': 'レシピを検索 — 名前（例：\'チキン\'）',
   'health.browse.filter.all': 'すべて',
+  'health.browse.role.warmup': 'ウォームアップ',
+  'health.browse.role.cooldown': 'クールダウン',
   'health.browse.no_exercises_match_q': '「{q}」に一致する運動はありません。',
   'health.browse.no_exercises_match': '一致する運動はありません。',
   'health.browse.no_recipes_match_q': '「{q}」に一致するレシピはありません。',

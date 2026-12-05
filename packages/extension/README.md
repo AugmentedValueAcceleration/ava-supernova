@@ -269,9 +269,9 @@ A dedicated **Write** mode for anyone who writes — reports, proposals, letters
 
 Ava's care goes past the codebase. Health mode adds a full fitness and nutrition arm — same free-for-everyone posture as the rest of Ava.
 
-**A real catalogue.** Exercises across every style — strength, hypertrophy, conditioning, HIIT, mobility, yoga, pilates, recovery, running, cycling, hybrid — and recipes across every course: breakfast, mains, starters, sides, snacks, desserts. Search, filter, open any entry for full detail. Submit your own, too.
+**A real catalogue.** Exercises across every style — strength, hypertrophy, conditioning, HIIT, mobility, yoga, pilates, recovery, running, cycling, hybrid — and recipes across every course: breakfast, mains, starters, sides, snacks, desserts. Search, filter, open any entry for full detail, or filter straight to the warm-ups and cool-downs. Submit your own, too.
 
-**Plans built around you.** Tell Ava your goal and she builds a fitness, meal, or combined plan — shaped by your profile: level, goals, injuries, dietary needs, equipment, and how much time you actually have on a weekday versus a Sunday. Plans run 1, 3 or 7 days, composed from the catalogue rather than invented, so every movement and meal carries its technique guide and its real nutrition.
+**Plans built around you.** Tell Ava your goal and she builds a fitness, meal, or combined plan — shaped by your profile: level, goals, injuries, dietary needs, equipment, and how much time you actually have on a weekday versus a Sunday. Plans run 1, 3 or 7 days, composed from the catalogue rather than invented, so every movement and meal carries its technique guide and its real nutrition. Every training day opens with a warm-up and closes with a cool-down: the plan cannot be saved without them.
 
 **Ready-made plans, on the days you choose.** A shelf of professionally built starters you can read in full before committing — every movement with its picture, its cue and its sets. Start one and you place each session on a date yourself; the days you leave between them become rest, because that is what they are. Three sessions across a week make a week-long plan, and it says so before you begin rather than after.
 

@@ -1,6 +1,7 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { screenPlanDays } from '../health/safety.js';
+import { checkSessionBookends } from '../health/session-bookends.js';
 import type {
   HealthPlanStore,
   HealthPlanCreateInput,
@@ -178,6 +179,9 @@ export class HealthPlanCreateTool implements Tool {
     if (days?.length) {
       const screen = await screenPlanDays(days, { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
       if (!screen.ok) return { ok: false, output: `${screen.message}\n(They have not seen this plan: it was stopped before it reached them.)` };
+      // Every training day: warm-up first, cool-down last (5 Dec 2026).
+      const ends = await checkSessionBookends(days, { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
+      if (!ends.ok) return { ok: false, output: `${ends.message}\n(They have not seen this plan: it was stopped before it reached them.)` };
       const r = screen.report;
       if (r) {
         review.cautions = r.warnings.map((w) => ({ slug: w.slug, name: w.name ?? w.slug, reasons: w.reasons, alternatives: w.alternatives ?? [] }));
@@ -275,6 +279,9 @@ export class HealthPlanCreateTool implements Tool {
       const screen = await screenPlanDays(days, { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
       if (!screen.ok) return { success: false, output: screen.message };
       safetyNote = screen.message;
+      const ends = await checkSessionBookends(days, { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
+      if (!ends.ok) return { success: false, output: ends.message };
+      if (ends.message) safetyNote = [safetyNote, ends.message].filter(Boolean).join('\n');
     }
 
     const input: HealthPlanCreateInput = { type, title, goal, duration_days, status, days, start_date };

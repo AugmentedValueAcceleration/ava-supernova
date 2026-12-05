@@ -45,7 +45,9 @@ import type {
 type PlanSearch = (o: { q: string; offset: number; category: string | null }) => void;
 
 /** Category chips — exercises filter by workout type, recipes by course. */
-const EXERCISE_CATEGORIES = ['strength', 'hypertrophy', 'conditioning', 'mobility', 'hybrid', 'yoga', 'pilates', 'running', 'cycling', 'recovery', 'hiit'];
+// 'warmup' / 'cooldown' are session roles (the host sends them as session_role):
+// every training day has both, so the picker can find them directly.
+const EXERCISE_CATEGORIES = ['warmup', 'strength', 'hypertrophy', 'conditioning', 'mobility', 'hybrid', 'yoga', 'pilates', 'running', 'cycling', 'recovery', 'hiit', 'cooldown'];
 const RECIPE_CATEGORIES = ['breakfast', 'starter', 'main', 'side', 'dessert', 'snack', 'beverage', 'sauce', 'bread'];
 const PICKER_PAGE_SIZE = 24;
 
@@ -2644,7 +2646,7 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
         />
         <div className="flex flex-wrap gap-1.5">
           {chip(t('health.plans.all'), null)}
-          {categories.map(c => chip(c, c))}
+          {categories.map(c => chip(c === 'warmup' || c === 'cooldown' ? t(`health.browse.role.${c}`) : c, c))}
         </div>
       </div>
 

@@ -1613,6 +1613,8 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'ค้นหาการออกกำลังกาย — ชื่อ เช่น \'squat\'',
   'health.browse.search_recipes_placeholder': 'ค้นหาสูตรอาหาร — ชื่อ เช่น \'chicken\'',
   'health.browse.filter.all': 'ทั้งหมด',
+  'health.browse.role.warmup': 'วอร์มอัพ',
+  'health.browse.role.cooldown': 'คูลดาวน์',
   'health.browse.no_exercises_match_q': 'ไม่พบการออกกำลังกายที่ตรงกับ "{q}"',
   'health.browse.no_exercises_match': 'ไม่พบการออกกำลังกาย',
   'health.browse.no_recipes_match_q': 'ไม่พบสูตรอาหารที่ตรงกับ "{q}"',

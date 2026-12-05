@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **5 Dec:** every training day in a health plan opens with a warm-up and closes with a cool-down, and a plan can't be saved without them; Warm-up and Cool-down filters on the Exercises tab; new warm-up moves and stretches in the library.
 - **1 Dec:** long chats are shortened once and stay that way; a huge tool result keeps its start and end in the chat with the full output saved for me; pictures a tool sends as text (like Unreal viewport captures) reach me as real pictures; the context bar shows the real count after each reply.
 - **30 Nov:** an approved plan becomes a task tree for your project, steps in order; I ask before I add a task or tick a step, in every mode; your project's tasks and your own are two lists; chat times carry the date ("15:00 30 Nov") and a reopened chat keeps them.
 - **29 Nov:** I can look through your whole Library from every mode (images, logos, video, voice, 3D models, GIMP work) and bring a piece into your project; I name what I make in the Creative Studio and rename anything on request.
@@ -48,7 +49,6 @@ All of these are released in the VS Code extension, so people can use them today
 - **15 Nov:** Word, Excel and PDF files that work everywhere, viewable inside me.
 - **14 Nov:** health plans that fit you, follow you to the gym and step up when you are ready.
 - **11 Nov:** I make 2D work in GIMP and 3D models in Blender with you, free, on your own computer, brief first.
-- **2 Nov:** free for everyone: no accounts, plans or credits, on your own keys.
 For anything older, or the detail of one of these, call release_notes.
 
 ## How we are kept going (checked 29 Nov 2026 against the live site)

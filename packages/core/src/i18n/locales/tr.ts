@@ -1613,6 +1613,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Egzersiz ara — isim, örn. \'squat\'',
   'health.browse.search_recipes_placeholder': 'Tarif ara — isim, örn. \'tavuk\'',
   'health.browse.filter.all': 'Tümü',
+  'health.browse.role.warmup': 'Isınma',
+  'health.browse.role.cooldown': 'Soğuma',
   'health.browse.no_exercises_match_q': '“{q}” ile eşleşen egzersiz yok.',
   'health.browse.no_exercises_match': 'Eşleşen egzersiz yok.',
   'health.browse.no_recipes_match_q': '“{q}” ile eşleşen tarif yok.',

@@ -3,6 +3,7 @@ import type { FunctionSchema } from '../providers/types.js';
 import type { HealthPlanStore, HealthPlanDay } from '../health/index.js';
 import { normaliseDay } from './health-plan-create.js';
 import { screenPlanDays } from '../health/safety.js';
+import { checkSessionBookends } from '../health/session-bookends.js';
 
 /**
  * Update or fill one day of an existing health plan. Used after
@@ -122,6 +123,9 @@ export class HealthPlanUpdateDayTool implements Tool {
       // Their hard rules, checked in code before the day is saved (Part 1).
       const screen = await screenPlanDays([day], { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
       if (!screen.ok) return { success: false, output: screen.message };
+      // Every training day: warm-up first, cool-down last (5 Dec 2026).
+      const ends = await checkSessionBookends([day], { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined, resave: 'day' });
+      if (!ends.ok) return { success: false, output: ends.message };
 
       const result = await store.updateDay(plan_id, day);
       if (!result) return { success: false, output: `Plan not found: ${plan_id}` };

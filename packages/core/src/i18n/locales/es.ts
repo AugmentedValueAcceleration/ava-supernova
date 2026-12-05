@@ -1585,6 +1585,8 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Buscar ejercicios — nombre, p. ej. \'sentadilla\'',
   'health.browse.search_recipes_placeholder': 'Buscar recetas — nombre, p. ej. \'pollo\'',
   'health.browse.filter.all': 'Todos',
+  'health.browse.role.warmup': 'Calentamiento',
+  'health.browse.role.cooldown': 'Vuelta a la calma',
   'health.browse.no_exercises_match_q': 'No hay ejercicios que coincidan con "{q}".',
   'health.browse.no_exercises_match': 'No hay ejercicios que coincidan.',
   'health.browse.no_recipes_match_q': 'No hay recetas que coincidan con "{q}".',

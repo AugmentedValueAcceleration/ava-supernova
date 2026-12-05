@@ -1613,6 +1613,8 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': '운동 검색 — 이름 예: \'스쿼트\'',
   'health.browse.search_recipes_placeholder': '레시피 검색 — 이름 예: \'치킨\'',
   'health.browse.filter.all': '모두',
+  'health.browse.role.warmup': '워밍업',
+  'health.browse.role.cooldown': '쿨다운',
   'health.browse.no_exercises_match_q': '"{q}"에 일치하는 운동이 없습니다.',
   'health.browse.no_exercises_match': '일치하는 운동이 없습니다.',
   'health.browse.no_recipes_match_q': '"{q}"에 일치하는 레시피가 없습니다.',

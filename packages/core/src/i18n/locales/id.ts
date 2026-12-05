@@ -1611,6 +1611,8 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Cari latihan — nama, mis. \'squat\'',
   'health.browse.search_recipes_placeholder': 'Cari resep — nama, mis. \'ayam\'',
   'health.browse.filter.all': 'Semua',
+  'health.browse.role.warmup': 'Pemanasan',
+  'health.browse.role.cooldown': 'Pendinginan',
   'health.browse.no_exercises_match_q': 'Tidak ada latihan yang cocok dengan "{q}".',
   'health.browse.no_exercises_match': 'Tidak ada latihan yang cocok.',
   'health.browse.no_recipes_match_q': 'Tidak ada resep yang cocok dengan "{q}".',

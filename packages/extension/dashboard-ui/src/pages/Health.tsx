@@ -43,6 +43,11 @@ import type {
 const workoutTypeLabel = (type: HealthWorkoutType): string => t(`health.browse.workout.${type}`);
 const exerciseTypeLabel = (type: string): string => t(`health.submit.ex_type.${type}`);
 
+/** The Exercises tab filters on workout type OR on session role. Warm-up and
+ *  Cool-down are roles (every training day now has both), so they sit either
+ *  side of the workout types: All · Warm-up · Strength … Hybrid · Cool-down. */
+type ExerciseFilter = 'all' | HealthWorkoutType | 'warmup' | 'cooldown';
+
 const WORKOUT_TYPE_ORDER: HealthWorkoutType[] = [
   'strength', 'hypertrophy', 'conditioning', 'hiit',
   'mobility', 'yoga', 'pilates', 'recovery',
@@ -265,7 +270,7 @@ export function Health({
     verdicts: rules ? fitState.results : {},
   });
 
-  const [exerciseFilter, setExerciseFilter] = useState<'all' | HealthWorkoutType>('all');
+  const [exerciseFilter, setExerciseFilter] = useState<ExerciseFilter>('all');
   const [recipeFilter, setRecipeFilter] = useState<'all' | string>('all');
   // Structured recipe filters. Collections + course are the always-on Tier-1
   // chips; diets / dietary-flags (free-from) / cuisines / max-time / sort live
@@ -323,7 +328,7 @@ export function Health({
 
   // Filter change resets to page 0 + refetches with the new filter +
   // current search query.
-  const handleExerciseFilterChange = (next: 'all' | HealthWorkoutType) => {
+  const handleExerciseFilterChange = (next: ExerciseFilter) => {
     setExerciseFilter(next);
     onLoadExercises(PAGE_SIZE, 0, next === 'all' ? undefined : next, exerciseSearch.trim() || undefined);
   };
@@ -807,8 +812,8 @@ interface ExercisesGridProps {
   fit?: GridFit;
   total: number;
   offset: number;
-  filter: 'all' | HealthWorkoutType;
-  onFilter: (f: 'all' | HealthWorkoutType) => void;
+  filter: ExerciseFilter;
+  onFilter: (f: ExerciseFilter) => void;
   onPage: (newOffset: number) => void;
   loading: boolean;
   error: boolean;
@@ -859,11 +864,13 @@ function ExercisesGrid({ items, fit, total, offset, filter, onFilter, onPage, lo
       </div>
       <FilterRow>
         <FilterChip active={filter === 'all'} onClick={() => onFilter('all')}>{t('health.browse.filter.all')}</FilterChip>
+        <FilterChip active={filter === 'warmup'} onClick={() => onFilter('warmup')}>{t('health.browse.role.warmup')}</FilterChip>
         {WORKOUT_TYPE_ORDER.map((wt) => (
           <FilterChip key={wt} active={filter === wt} onClick={() => onFilter(wt)}>
             {workoutTypeLabel(wt)}
           </FilterChip>
         ))}
+        <FilterChip active={filter === 'cooldown'} onClick={() => onFilter('cooldown')}>{t('health.browse.role.cooldown')}</FilterChip>
       </FilterRow>
       {!error && fit?.bar}
 

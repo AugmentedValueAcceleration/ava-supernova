@@ -1253,7 +1253,9 @@ export class DashboardPanel {
         const seq = msg.seq;
         const t0 = Date.now();
         const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-        if (msg.workoutType) params.set('workout_type', msg.workoutType);
+        // Warm-up / Cool-down chips are session ROLES, not workout types.
+        if (msg.workoutType === 'warmup' || msg.workoutType === 'cooldown') params.set('session_role', msg.workoutType);
+        else if (msg.workoutType) params.set('workout_type', msg.workoutType);
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.locale && msg.locale !== 'en') params.set('locale', msg.locale);
         try {
@@ -1850,7 +1852,8 @@ export class DashboardPanel {
         const seq = msg.seq;
         const params = new URLSearchParams({ limit: '24', offset: String(msg.offset ?? 0) });
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
-        if (msg.workoutType) params.set('workout_type', msg.workoutType);
+        if (msg.workoutType === 'warmup' || msg.workoutType === 'cooldown') params.set('session_role', msg.workoutType);
+        else if (msg.workoutType) params.set('workout_type', msg.workoutType);
         try {
           const res = await apiFetch(`/health/exercises?${params.toString()}`, { method: 'GET', timeoutMs: 8000 });
           const data = (res.ok ? res.data : {}) as { exercises?: HealthExerciseSummary[]; total?: number };

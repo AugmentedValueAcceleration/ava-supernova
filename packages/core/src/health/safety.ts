@@ -159,6 +159,9 @@ export interface ExerciseFacts {
   equipment: string[];
   /** Easier versions, for "try this instead". */
   regressions?: Array<{ slug: string; name: string }>;
+  /** warmup / main / accessory / finisher / cooldown / mobility — read by the
+   *  warm-up / cool-down check (session-bookends.ts). */
+  session_role?: string | null;
 }
 
 export type SafetyVerdict = 'ok' | 'warn' | 'blocked';

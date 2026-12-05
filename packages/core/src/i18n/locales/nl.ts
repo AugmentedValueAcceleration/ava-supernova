@@ -1613,6 +1613,8 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Zoek oefeningen — naam, bijv. \'squats\'',
   'health.browse.search_recipes_placeholder': 'Zoek recepten — naam, bijv. \'kip\'',
   'health.browse.filter.all': 'Alles',
+  'health.browse.role.warmup': 'Warming-up',
+  'health.browse.role.cooldown': 'Cooling-down',
   'health.browse.no_exercises_match_q': 'Geen oefeningen komen overeen met "{q}".',
   'health.browse.no_exercises_match': 'Geen oefeningen komen overeen.',
   'health.browse.no_recipes_match_q': 'Geen recepten komen overeen met "{q}".',

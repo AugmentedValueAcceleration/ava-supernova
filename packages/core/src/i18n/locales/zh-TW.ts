@@ -1614,6 +1614,8 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': '搜尋運動 — 名稱，例如 \'深蹲\'',
   'health.browse.search_recipes_placeholder': '搜尋食譜 — 名稱，例如 \'雞肉\'',
   'health.browse.filter.all': '全部',
+  'health.browse.role.warmup': '熱身',
+  'health.browse.role.cooldown': '緩和運動',
   'health.browse.no_exercises_match_q': '沒有運動符合 "{q}"。',
   'health.browse.no_exercises_match': '沒有運動符合。',
   'health.browse.no_recipes_match_q': '沒有食譜符合 "{q}"。',

@@ -1593,6 +1593,8 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': '搜索锻炼 — 名称，例如 \'深蹲\'',
   'health.browse.search_recipes_placeholder': '搜索食谱 — 名称，例如 \'鸡肉\'',
   'health.browse.filter.all': '全部',
+  'health.browse.role.warmup': '热身',
+  'health.browse.role.cooldown': '放松整理',
   'health.browse.no_exercises_match_q': '没有匹配 "{q}" 的锻炼.',
   'health.browse.no_exercises_match': '没有匹配的锻炼.',
   'health.browse.no_recipes_match_q': '没有匹配 "{q}" 的食谱.',

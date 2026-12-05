@@ -1593,6 +1593,8 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Пошук вправ — назва, напр. \'присідання\'',
   'health.browse.search_recipes_placeholder': 'Пошук рецептів — назва, напр. \'курка\'',
   'health.browse.filter.all': 'Усі',
+  'health.browse.role.warmup': 'Розминка',
+  'health.browse.role.cooldown': 'Заминка',
   'health.browse.no_exercises_match_q': 'Немає вправ, що відповідають "{q}".',
   'health.browse.no_exercises_match': 'Немає вправ.',
   'health.browse.no_recipes_match_q': 'Немає рецептів, що відповідають "{q}".',

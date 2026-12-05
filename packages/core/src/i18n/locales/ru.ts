@@ -1613,6 +1613,8 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Поиск упражнений — название, например \'приседание\'',
   'health.browse.search_recipes_placeholder': 'Поиск рецептов — название, например \'курица\'',
   'health.browse.filter.all': 'Все',
+  'health.browse.role.warmup': 'Разминка',
+  'health.browse.role.cooldown': 'Заминка',
   'health.browse.no_exercises_match_q': 'Нет упражнений, соответствующих "{q}".',
   'health.browse.no_exercises_match': 'Нет упражнений.',
   'health.browse.no_recipes_match_q': 'Нет рецептов, соответствующих "{q}".',

@@ -1613,6 +1613,8 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'ابحث عن التمارين — الاسم، مثلاً \'سكوات\'',
   'health.browse.search_recipes_placeholder': 'ابحث عن الوصفات — الاسم، مثلاً \'دجاج\'',
   'health.browse.filter.all': 'الكل',
+  'health.browse.role.warmup': 'الإحماء',
+  'health.browse.role.cooldown': 'التهدئة',
   'health.browse.no_exercises_match_q': 'لا توجد تمارين تطابق "{q}".',
   'health.browse.no_exercises_match': 'لا توجد تمارين مطابقة.',
   'health.browse.no_recipes_match_q': 'لا توجد وصفات تطابق "{q}".',

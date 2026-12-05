@@ -1613,6 +1613,8 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'व्यायाम खोजें — नाम, उदाहरण \'स्क्वाट\'',
   'health.browse.search_recipes_placeholder': 'नुस्खे खोजें — नाम, उदाहरण \'चिकन\'',
   'health.browse.filter.all': 'सभी',
+  'health.browse.role.warmup': 'वार्म-अप',
+  'health.browse.role.cooldown': 'कूल-डाउन',
   'health.browse.no_exercises_match_q': 'कोई भी व्यायाम "{q}" से मेल नहीं खाता।',
   'health.browse.no_exercises_match': 'कोई व्यायाम मेल नहीं खाता।',
   'health.browse.no_recipes_match_q': 'कोई नुस्खा "{q}" से मेल नहीं खाता।',

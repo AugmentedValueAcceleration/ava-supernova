@@ -1593,6 +1593,8 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Übungen suchen – Name, z. B. \'Kniebeuge\'',
   'health.browse.search_recipes_placeholder': 'Rezepte suchen – Name, z. B. \'Hähnchen\'',
   'health.browse.filter.all': 'Alle',
+  'health.browse.role.warmup': 'Aufwärmen',
+  'health.browse.role.cooldown': 'Abwärmen',
   'health.browse.no_exercises_match_q': 'Keine Übungen passen zu „{q}".',
   'health.browse.no_exercises_match': 'Keine Übungen passen.',
   'health.browse.no_recipes_match_q': 'Keine Rezepte passen zu „{q}".',

@@ -1613,6 +1613,8 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Tìm bài tập — tên, ví dụ \'squat\'',
   'health.browse.search_recipes_placeholder': 'Tìm công thức — tên, ví dụ \'gà\'',
   'health.browse.filter.all': 'Tất cả',
+  'health.browse.role.warmup': 'Khởi động',
+  'health.browse.role.cooldown': 'Thả lỏng',
   'health.browse.no_exercises_match_q': 'Không có bài tập nào khớp "{q}".',
   'health.browse.no_exercises_match': 'Không có bài tập nào khớp.',
   'health.browse.no_recipes_match_q': 'Không có công thức nào khớp "{q}".',

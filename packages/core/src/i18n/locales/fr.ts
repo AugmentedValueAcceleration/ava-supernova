@@ -1609,6 +1609,8 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'health.browse.search_exercises_placeholder': 'Rechercher des exercices — nom, ex. \'squats\'',
   'health.browse.search_recipes_placeholder': 'Rechercher des recettes — nom, ex. \'poulet\'',
   'health.browse.filter.all': 'Tout',
+  'health.browse.role.warmup': 'Échauffement',
+  'health.browse.role.cooldown': 'Retour au calme',
   'health.browse.no_exercises_match_q': 'Aucun exercice ne correspond à « {q} ».',
   'health.browse.no_exercises_match': 'Aucun exercice ne correspond.',
   'health.browse.no_recipes_match_q': 'Aucune recette ne correspond à « {q} ».',

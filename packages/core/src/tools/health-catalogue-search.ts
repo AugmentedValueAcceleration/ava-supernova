@@ -80,7 +80,8 @@ export class HealthCatalogueSearchTool implements Tool {
           description:
             'Optional category filter. For kind=exercise this maps to workout_type (e.g. strength, ' +
             'hypertrophy, conditioning, mobility, hybrid, yoga, pilates, running, cycling, recovery, ' +
-            'hiit). For kind=recipe this maps to course (e.g. breakfast, starter, main, side, ' +
+            'hiit), or to a session role: warmup or cooldown — use those to find the warm-up and ' +
+            'cool-down every training day needs. For kind=recipe this maps to course (e.g. breakfast, starter, main, side, ' +
             'dessert, snack, beverage, sauce, bread).',
         },
         exercise_type: {
@@ -165,7 +166,9 @@ export class HealthCatalogueSearchTool implements Tool {
     if (category) {
       // Endpoint param names differ — exercises filter by workout_type,
       // recipes by course.
-      url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
+      // Warm-up / cool-down are session roles, not workout types.
+      if (kind === 'exercise' && (category === 'warmup' || category === 'cooldown')) url.searchParams.set('session_role', category);
+      else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
     if (equipment.length) url.searchParams.set('equipment', equipment.join(','));
