@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **5 Dec (later):** warm-ups and cool-downs need no equipment, for everyone, gym or home; an exercise that needs kit you haven't listed now says what it needs ("Needs a bench") instead of "Doesn't fit", with "I have this now" to add it to your profile in one tap; a mat no longer counts as kit you have to own.
 - **5 Dec:** every training day in a health plan opens with a warm-up and closes with a cool-down, and a plan can't be saved without them; Warm-up and Cool-down filters on the Exercises tab; new warm-up moves and stretches in the library.
 - **1 Dec:** long chats are shortened once and stay that way; a huge tool result keeps its start and end in the chat with the full output saved for me; pictures a tool sends as text (like Unreal viewport captures) reach me as real pictures; the context bar shows the real count after each reply.
 - **30 Nov:** an approved plan becomes a task tree for your project, steps in order; I ask before I add a task or tick a step, in every mode; your project's tasks and your own are two lists; chat times carry the date ("15:00 30 Nov") and a reopened chat keeps them.
@@ -45,7 +46,6 @@ All of these are released in the VS Code extension, so people can use them today
 - **22 Nov:** the Usage tab is a timeline of what you have spent, in money and tokens, at the providers' real rates.
 - **20 Nov:** I work inside your open Unreal Engine 5.8 project, asking you first. New models: Qwen 4 Max, Kimi K3.1 Pro, Hunyuan Hy4.
 - **17 Nov:** the Brainstorm room, from part of an idea to a plan. Connections: plug your own tools in through MCP servers.
-- **16 Nov:** a new memory: I remember you properly, and the Memory page shows everything I know, to edit or forget. I can work in your open Blender while you watch.
 - **15 Nov:** Word, Excel and PDF files that work everywhere, viewable inside me.
 - **14 Nov:** health plans that fit you, follow you to the gym and step up when you are ready.
 - **11 Nov:** I make 2D work in GIMP and 3D models in Blender with you, free, on your own computer, brief first.

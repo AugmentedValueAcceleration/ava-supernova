@@ -90,3 +90,30 @@ describe('health_catalogue_search — equipment', () => {
     expect(r.output).toMatch(/equipment/);
   });
 });
+
+describe('health_catalogue_search — warm-ups and cool-downs need no kit (5 Dec 2026)', () => {
+  it('asks only for bodyweight/mat moves, even for a gym member', async () => {
+    const calls = stubFetch();
+    await new HealthCatalogueSearchTool().execute(
+      { kind: 'exercise', category: 'cooldown', equipment: ['gym_full'] }, ctx(),
+    );
+    expect(calls[0]).toContain('session_role=cooldown');
+    expect(calls[0]).toContain('equipment=bodyweight%2Cmat');
+  });
+
+  it('uses their kit when they asked for it (with_kit)', async () => {
+    const calls = stubFetch();
+    await new HealthCatalogueSearchTool().execute(
+      { kind: 'exercise', category: 'warmup', equipment: ['resistance_bands'], with_kit: true }, ctx(),
+    );
+    expect(calls[0]).toContain('equipment=resistance_bands');
+  });
+
+  it('leaves the main work alone', async () => {
+    const calls = stubFetch();
+    await new HealthCatalogueSearchTool().execute(
+      { kind: 'exercise', category: 'strength', equipment: ['dumbbells'] }, ctx(),
+    );
+    expect(calls[0]).toContain('equipment=dumbbells');
+  });
+});

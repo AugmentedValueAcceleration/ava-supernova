@@ -21,6 +21,28 @@ export interface FitVerdict {
   verdict: 'ok' | 'warn' | 'blocked';
   reasons: string[];
   unverified?: string[];
+  /** Kit it needs that the profile does not list (slugs). */
+  missingKit?: string[];
+}
+
+/**
+ * Blocked ONLY because of kit (5 Dec 2026). That is not a fault in the
+ * exercise and not a rule they set against it: it may be kit they own and
+ * never listed. Screens label it "Needs …" and offer "I have this now"
+ * instead of "Doesn't fit".
+ */
+export function kitOnly(fit: FitVerdict | undefined): boolean {
+  return !!fit && fit.verdict === 'blocked' && !!fit.missingKit?.length
+    && fit.reasons.every((r) => r.startsWith('needs '));
+}
+
+/** The profile with this kit added — what "I have this now" saves. */
+export function withKit<P extends ProfileLike>(profile: P, slugs: string[]): P {
+  const have = profile.constraints?.equipment_available ?? [];
+  return {
+    ...profile,
+    constraints: { ...(profile.constraints ?? {}), equipment_available: [...new Set([...have, ...slugs])] },
+  };
 }
 
 export interface FitState {

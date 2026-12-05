@@ -375,6 +375,7 @@ export {
   ownedEquipmentSlugs,
   canPerformWithEquipment,
   missingEquipmentNames,
+  missingEquipmentSlugs,
 } from './health/equipment.js';
 export type { EquipmentDef } from './health/equipment.js';
 

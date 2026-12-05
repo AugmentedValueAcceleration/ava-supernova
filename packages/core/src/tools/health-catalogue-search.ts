@@ -115,6 +115,14 @@ export class HealthCatalogueSearchTool implements Tool {
             'they cannot perform, and a plan built from those is one they cannot do. Leave it ' +
             'out only when their profile genuinely does not say.',
         },
+        with_kit: {
+          type: 'boolean',
+          description:
+            'kind=exercise, category warmup or cooldown only. Warm-ups and cool-downs are ' +
+            'equipment-free for everyone, gym or home, so by default only bodyweight/mat moves ' +
+            'come back. Set true ONLY when the person has asked for kit in their warm-up or ' +
+            'cool-down (e.g. "finish on the bike"); then their `equipment` applies as usual.',
+        },
         limit: {
           type: 'number',
           description: `Max results to return (default ${DEFAULT_LIMIT}, hard cap ${MAX_LIMIT}).`,
@@ -171,7 +179,12 @@ export class HealthCatalogueSearchTool implements Tool {
       else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
-    if (equipment.length) url.searchParams.set('equipment', equipment.join(','));
+    // Warm-ups and cool-downs need no kit (his rule, 5 Dec 2026): bodyweight or
+    // a mat, gym or home, unless the person asked for kit in them.
+    const bookend = kind === 'exercise' && (category === 'warmup' || category === 'cooldown');
+    const noKitOnly = bookend && args.with_kit !== true;
+    if (noKitOnly) url.searchParams.set('equipment', 'bodyweight,mat');
+    else if (equipment.length) url.searchParams.set('equipment', equipment.join(','));
     if (diet) {
       // Anything not on the ladder (keto, paleo, whole30 …) is a flat category
       // with nothing beneath it, so it filters on itself.
@@ -257,6 +270,7 @@ export class HealthCatalogueSearchTool implements Tool {
         output:
           `Found ${results.length} ${kind === 'exercise' ? 'exercise' : 'recipe'}${results.length === 1 ? '' : 's'} for ${criteria}${more}:\n` +
           lines.join('\n') + safetyLine +
+          (noKitOnly ? '\nAll equipment-free (bodyweight or a mat). Kit in a warm-up or cool-down only if they ask for it: then search again with with_kit: true.' : '') +
           `\n\nPass the slug as \`ref.slug\` on the relevant ${kind === 'exercise' ? '`training[]`' : '`meals[]`'} entry when calling health_plan_create or health_plan_update_day.`,
         metadata: {
           kind,

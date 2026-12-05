@@ -237,20 +237,16 @@ export function ownedEquipmentSlugs(values: readonly string[] | null | undefined
  * not "bodyweight" had every bodyweight exercise refused as "needs kit you
  * have not listed (Bodyweight)" — in the wizard, the library tabs, Ava's plans
  * and the website's generator. Everyone has a body.
+ *
+ * A `mat` is treated the same way (5 Dec 2026): a floor does the job, and
+ * counting it as kit marked every floor stretch "doesn't fit" for anyone who
+ * had not ticked it.
  */
-export function canPerformWithEquipment(
-  exerciseEquipment: readonly string[] | null | undefined,
-  ownedSlugs: readonly string[] | null | undefined,
-): boolean {
-  const need = normaliseEquipment(exerciseEquipment);
-  if (need.length === 0) return true;
-  const have = ownedEquipmentSlugs(ownedSlugs);
-  if (have.length === 0) return true;
-  return need.every((n) => n === 'bodyweight' || have.includes(n));
-}
+const ALWAYS_AVAILABLE = new Set(['bodyweight', 'mat']);
 
-/** What is missing for this exercise, as display names, for telling someone why. */
-export function missingEquipmentNames(
+/** What is missing for this exercise, as SLUGS: the kit to offer "I have
+ *  this now" for. Empty when they can do it (or their kit is not stated). */
+export function missingEquipmentSlugs(
   exerciseEquipment: readonly string[] | null | undefined,
   ownedSlugs: readonly string[] | null | undefined,
 ): string[] {
@@ -258,5 +254,20 @@ export function missingEquipmentNames(
   if (need.length === 0) return [];
   const have = ownedEquipmentSlugs(ownedSlugs);
   if (have.length === 0) return [];
-  return need.filter((n) => n !== 'bodyweight' && !have.includes(n)).map(equipmentName);
+  return need.filter((n) => !ALWAYS_AVAILABLE.has(n) && !have.includes(n));
+}
+
+export function canPerformWithEquipment(
+  exerciseEquipment: readonly string[] | null | undefined,
+  ownedSlugs: readonly string[] | null | undefined,
+): boolean {
+  return missingEquipmentSlugs(exerciseEquipment, ownedSlugs).length === 0;
+}
+
+/** What is missing for this exercise, as display names, for telling someone why. */
+export function missingEquipmentNames(
+  exerciseEquipment: readonly string[] | null | undefined,
+  ownedSlugs: readonly string[] | null | undefined,
+): string[] {
+  return missingEquipmentSlugs(exerciseEquipment, ownedSlugs).map(equipmentName);
 }

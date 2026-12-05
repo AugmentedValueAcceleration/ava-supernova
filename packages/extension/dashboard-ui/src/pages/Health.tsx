@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, type ReactNode, type ComponentProps } from 'react';
+import { useState, useEffect, useRef, useMemo, createContext, useContext, type ReactNode, type ComponentProps } from 'react';
 import { ShoppingPage } from '../components/ShoppingPage';
 import { PlanReview, type PlanReviewData } from '../components/PlanReview';
 import { useTabTransition } from '../lib/useTabTransition';
@@ -7,7 +7,8 @@ import { ContentRating, type RatingVerdict } from '../components/ContentRating';
 import { StarterShelf, StarterDetailBody } from '../components/StartersSheet';
 import { SendItemToPhone, SendToPhoneButton, type PhoneItem } from '../components/SendItemToPhone';
 import { planFromCurated } from '../../../../core/dist/health/starters.js';
-import { libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, starterFit, type FitVerdict, type FitView, type StarterFit } from '../../../../core/dist/health/library-fit.js';
+import { libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, starterFit, kitOnly, withKit, type FitVerdict, type FitView, type StarterFit } from '../../../../core/dist/health/library-fit.js';
+import { equipmentName } from '../../../../core/dist/health/equipment.js';
 import type { HealthPlan, ShoppingState } from '../types/messages';
 import { t, tt, useLocale } from '../i18n';
 import { post } from '../App';
@@ -200,6 +201,7 @@ export function Health({
   starterRefs,
   openItem, onConsumeOpenItem, wizardSeed, onConsumeWizardSeed,
   onOpenProfile,
+  onSaveHealthProfile,
 }: Props) {
   useLocale();
   // Lands on Plans, not the catalogue: the section is named after the thing
@@ -429,7 +431,14 @@ export function Health({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openItem]);
 
+  // "I have this now" on a "Needs …" card: add the kit to their profile, and
+  // every card is checked again against it (5 Dec 2026).
+  const addKit = (slugs: string[]) => {
+    if (healthProfile) onSaveHealthProfile(withKit(healthProfile, slugs));
+  };
+
   return (
+    <AddKitContext.Provider value={healthProfile ? addKit : null}>
     <div className="flex h-full flex-col">
       {/* Page header */}
       <div className="border-b border-vscode-panelBorder px-6 py-5">
@@ -673,6 +682,7 @@ export function Health({
       {/* Recipe / exercise detail now render inline as a full page within the
           tab content (see the blocks above), not as an overlay modal. */}
     </div>
+    </AddKitContext.Provider>
   );
 }
 
@@ -1683,9 +1693,60 @@ function FitBar({ rules, fitsOnly, view, onToggle, onProfile }: {
   );
 }
 
+/** Saves kit to their profile; null when there is no profile to add to. */
+const AddKitContext = createContext<((slugs: string[]) => void) | null>(null);
+
+/**
+ * Blocked only because of kit (5 Dec 2026): "Needs a bench", not "Doesn't
+ * fit". It may be kit they own and never listed, so a tap offers to add it.
+ * Spans, not buttons: the mark sits inside the card's own button.
+ */
+function KitMark({ kit, floating }: { kit: string[]; floating?: boolean }) {
+  const addKit = useContext(AddKitContext);
+  const [open, setOpen] = useState(false);
+  const names = kit.map(equipmentName);
+  const label = names.length === 1
+    ? tt('health.fit.mark_needs_one', 'Needs {kit}').replace('{kit}', names[0])
+    : tt('health.fit.mark_needs_kit', 'Needs kit');
+  const stop = (e: { stopPropagation: () => void; preventDefault: () => void }) => { e.stopPropagation(); e.preventDefault(); };
+  return (
+    <span className={`${floating ? 'absolute right-1.5 top-1.5 z-[3]' : 'relative flex-shrink-0'} flex flex-col items-end gap-1`}>
+      <span
+        role="button"
+        tabIndex={0}
+        title={tt('health.fit.needs_title', 'Needs {kit}. Not in your profile yet.').replace('{kit}', names.join(', '))}
+        onClick={(e) => { stop(e); if (addKit) setOpen((o) => !o); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { stop(e); if (addKit) setOpen((o) => !o); } }}
+        className="max-w-[140px] truncate rounded-full px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide shadow-sm"
+        style={{ background: 'rgba(205,214,244,0.92)', color: '#1e1e2e', cursor: addKit ? 'pointer' : 'default' }}
+      >
+        {label}
+      </span>
+      {open && addKit && (
+        <span
+          onClick={stop}
+          className="w-[180px] rounded-md border border-vscode-panelBorder bg-vscode-editor-background p-2 text-left text-[11px] normal-case tracking-normal text-vscode-foreground shadow-lg"
+        >
+          <span className="mb-1.5 block">{tt('health.fit.needs_ask', 'This needs {kit}. Got it now?').replace('{kit}', names.join(', '))}</span>
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => { stop(e); setOpen(false); addKit(kit); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { stop(e); setOpen(false); addKit(kit); } }}
+            className="inline-block cursor-pointer rounded bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:opacity-90"
+          >
+            {tt('health.fit.have_it', 'I have this now')}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A card's verdict against their rules. Nothing for a plain fit. */
 function FitMark({ fit, floating }: { fit?: FitVerdict; floating?: boolean }) {
   if (!fit || fit.verdict === 'ok') return null;
+  if (kitOnly(fit)) return <KitMark kit={fit.missingKit!} floating={floating} />;
   const blocked = fit.verdict === 'blocked';
   const label = blocked ? tt('health.fit.mark_blocked', "Doesn't fit") : tt('health.fit.mark_warn', 'Take care');
   const colour = blocked

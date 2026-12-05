@@ -96,7 +96,7 @@ export async function checkSessionBookends(
     message: [
       'Nothing was saved. Every training day needs a warm-up first and a cool-down last:',
       ...gaps,
-      `Add them from the library (health_catalogue_search with category warmup or cooldown, picked to suit that day and their rules): 2-4 warm-up moves to open, 2-3 cool-down moves to close. Then save the ${opts.resave === 'day' ? 'day' : 'WHOLE plan'} again.`,
+      `Add them from the library (health_catalogue_search with category warmup or cooldown, picked to suit that day and their rules, equipment-free unless they asked for kit): 2-4 warm-up moves to open, 2-3 cool-down moves to close. Then save the ${opts.resave === 'day' ? 'day' : 'WHOLE plan'} again.`,
     ].join('\n'),
   };
 }

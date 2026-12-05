@@ -43,7 +43,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canPerformWithEquipment } from './equipment.js';
+import { missingEquipmentSlugs, equipmentName } from './equipment.js';
 import { AVA_HOME } from '../core/constants.js';
 import type { HealthPlanDay } from './types.js';
 
@@ -176,6 +176,8 @@ export interface SafetyResult {
   unverified: string[];
   /** For an exercise warning: easier versions to offer. */
   alternatives?: Array<{ slug: string; name: string }>;
+  /** Kit it needs that their profile does not list, as slugs. */
+  missingKit?: string[];
 }
 
 /**
@@ -235,12 +237,16 @@ export function checkExercise(facts: ExerciseFacts, profile: SafetyProfile): Saf
       }
     }
   }
-  if (!canPerformWithEquipment(facts.equipment, profile.equipment_available ?? [])) {
+  // Only what is actually missing is named (not "bodyweight, mat"), and the
+  // slugs go back with it so a screen can offer "I have this now".
+  const missingKit = missingEquipmentSlugs(facts.equipment, profile.equipment_available ?? []);
+  if (missingKit.length) {
     worst = 'blocked';
-    reasons.push(`needs kit you have not listed (${facts.equipment.join(', ')})`);
+    reasons.push(`needs ${missingKit.map(equipmentName).join(', ')}`);
   }
   return {
     slug: facts.slug, name: facts.name, verdict: worst, reasons: [...new Set(reasons)], unverified: [],
+    ...(missingKit.length ? { missingKit } : {}),
     ...(worst !== 'ok' && facts.regressions?.length ? { alternatives: facts.regressions } : {}),
   };
 }
