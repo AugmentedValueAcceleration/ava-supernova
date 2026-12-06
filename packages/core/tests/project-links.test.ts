@@ -99,11 +99,19 @@ describe('linking projects', () => {
 
     // A fresh manager for the same project re-registers it on construction.
     const m2 = new MemoryManager({ globalDir, projectRoot: a });
-    await new Promise(r => setTimeout(r, 50)); // registration is fire-and-forget
-
-    const registry = JSON.parse(await readFile(join(globalDir, 'projects.json'), 'utf-8'));
-    const entry = registry.find((p: { path: string }) => p.path === a);
-    expect(entry.relatedProjects).toContain(b);
+    // Registration is fire-and-forget. A fixed 50 ms passed on a fast machine
+    // and failed on CI's slower one (6 Dec 2026), so wait for the registry
+    // to settle instead, up to 3 s.
+    let entry: { relatedProjects?: string[] } | undefined;
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 50));
+      try {
+        const registry = JSON.parse(await readFile(join(globalDir, 'projects.json'), 'utf-8'));
+        entry = registry.find((p: { path: string }) => p.path === a);
+      } catch { entry = undefined; } // mid-write
+      if (entry?.relatedProjects?.includes(b)) break;
+    }
+    expect(entry?.relatedProjects).toContain(b);
     expect(await m2.getRelatedProjects(a)).toContain(b);
   });
 });
