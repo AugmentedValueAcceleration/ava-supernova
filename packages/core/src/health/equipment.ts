@@ -65,7 +65,7 @@ export interface EquipmentDef {
 }
 
 /**
- * Mirrors `public.equipment` as of 2026-09-15 (32 rows), plus `gym_full`, which
+ * Mirrors `public.equipment` as of 2026-12-06 (39 rows), plus `gym_full`, which
  * is ours alone: it is a statement about ACCESS, not a piece of kit, so it has
  * no exercises tagged with it and never will.
  */
@@ -120,6 +120,12 @@ export const EQUIPMENT: EquipmentDef[] = [
   { slug: 'battle_ropes',          name: 'Battle ropes',            place: 'gym',  inFullGym: true },
   { slug: 'sled',                  name: 'Sled',                    place: 'gym',  inFullGym: true },
   { slug: 'yoke',                  name: 'Yoke',                    place: 'gym',  inFullGym: true },
+  // 6 Dec 2026 (migration 573): the staples the library was missing.
+  { slug: 'leg_press_machine',     name: 'Leg press machine',       place: 'gym',  inFullGym: true },
+  { slug: 'chest_press_machine',   name: 'Chest press machine',     place: 'gym',  inFullGym: true },
+  { slug: 'dip_station',           name: 'Dip station',             place: 'gym',  inFullGym: true },
+  { slug: 'back_extension_bench',  name: 'Back extension bench',    place: 'gym',  inFullGym: true },
+  { slug: 'elliptical',            name: 'Elliptical',              place: 'gym',  inFullGym: true },
 
   // — Access, not kit. Expands to everything above marked inFullGym. —
   { slug: 'gym_full',              name: 'Full gym membership',     place: 'gym' },
@@ -169,6 +175,15 @@ const LOOSE_TO_SLUG: ReadonlyMap<string, string> = (() => {
     stationarybike: 'exercise_bike',
     spinbike: 'exercise_bike',
     rower: 'rowing_machine',
+    legpress: 'leg_press_machine',
+    chestpress: 'chest_press_machine',
+    dipbars: 'dip_station',
+    dipstation: 'dip_station',
+    parallelbars: 'dip_station',
+    hyperextensionbench: 'back_extension_bench',
+    romanchair: 'back_extension_bench',
+    crosstrainer: 'elliptical',
+    ellipticaltrainer: 'elliptical',
     gym: 'gym_full',
     fullgym: 'gym_full',
     gymmembership: 'gym_full',

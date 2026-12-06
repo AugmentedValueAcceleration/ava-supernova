@@ -123,6 +123,11 @@ describe('canPerformWithEquipment — exact, and ALL of it', () => {
     expect(canPerformWithEquipment(['cable_machine'], ['gym_full'])).toBe(true);
     expect(canPerformWithEquipment(['barbell', 'squat_rack'], ['gym_full'])).toBe(true);
     expect(canPerformWithEquipment(['bodyweight'], ['gym_full'])).toBe(true);
+    // The five added 6 Dec 2026 — a gym member is never told "Needs leg press".
+    for (const m of ['leg_press_machine', 'chest_press_machine', 'dip_station', 'back_extension_bench', 'elliptical']) {
+      expect(canPerformWithEquipment([m], ['gym_full'])).toBe(true);
+    }
+    expect(canPerformWithEquipment(['leg_press_machine'], ['hack_squat_machine'])).toBe(false);
     // …but not the things a gym does not give you.
     expect(canPerformWithEquipment(['sandbag'], ['gym_full'])).toBe(false);
   });
