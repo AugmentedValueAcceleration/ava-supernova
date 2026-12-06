@@ -133,6 +133,13 @@ const EXPERIENCE_OPTIONS: ProfileFieldOption[] = [
 
 // Deliberately the same values as `recipe_versions.level`, so this picks the
 // right VERSION of a recipe rather than filtering which recipes are offered.
+// Food budget — a ceiling on recipes.cost_tier (see health/cost.ts).
+const COST_TIER_OPTIONS: ProfileFieldOption[] = [
+  { value: 'budget',   labelKey: 'health.profile.budget.budget' },
+  { value: 'moderate', labelKey: 'health.profile.budget.moderate' },
+  { value: 'special',  labelKey: 'health.profile.budget.special' },
+];
+
 const COOKING_LEVEL_OPTIONS: ProfileFieldOption[] = [
   { value: 'beginner',     labelKey: 'health.profile.level.beginner' },
   { value: 'intermediate', labelKey: 'health.profile.level.intermediate' },
@@ -234,6 +241,7 @@ export const HEALTH_PROFILE_FIELDS: Record<string, ProfileFieldDef> = {
   training_days:  { target: 'health', path: 'training.training_days', control: 'multiselect', labelKey: 'health.fill.field.training_days',   options: WEEKDAY_OPTIONS },
   cooking_level:  { target: 'health', path: 'kitchen.level',          control: 'select',      labelKey: 'health.fill.field.cooking_level',   options: COOKING_LEVEL_OPTIONS },
   household:      { target: 'health', path: 'kitchen.household_size', control: 'number',      labelKey: 'health.fill.field.household' },
+  cost_tier:      { target: 'health', path: 'kitchen.cost_tier',      control: 'select',      labelKey: 'health.fill.field.cost_tier',     options: COST_TIER_OPTIONS },
 };
 
 export const HEALTH_PROFILE_FIELD_IDS = Object.keys(HEALTH_PROFILE_FIELDS);

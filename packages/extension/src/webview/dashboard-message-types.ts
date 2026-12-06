@@ -760,7 +760,7 @@ export interface HealthProfile {
     minutes_weekend: number | null;
     /** Drives servings, leftovers and the shopping list — all wrong without it. */
     household_size: number | null;
-    /** Matches `recipes.cost_tier`. No editor yet on either surface. */
+    /** Food budget: a ceiling on `recipes.cost_tier` (core health/cost.ts). */
     cost_tier: string | null;
   } | null;
 }

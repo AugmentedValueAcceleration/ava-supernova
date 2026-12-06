@@ -1,5 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
+import { allowedCostTiers, withinBudget } from '../health/cost.js';
 import { loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipe, checkExercise, type SafetyResult } from '../health/safety.js';
 
 /**
@@ -42,6 +43,7 @@ interface RecipeSummary {
   course?: string | null;
   cuisine_name?: string | null;
   origin_country?: string | null;
+  cost_tier?: string | null;
 }
 
 export class HealthCatalogueSearchTool implements Tool {
@@ -123,6 +125,13 @@ export class HealthCatalogueSearchTool implements Tool {
             'come back. Set true ONLY when the person has asked for kit in their warm-up or ' +
             'cool-down (e.g. "finish on the bike"); then their `equipment` applies as usual.',
         },
+        any_cost: {
+          type: 'boolean',
+          description:
+            'kind=recipe only. Recipes are kept within the food budget in their profile ' +
+            '(kitchen.cost_tier) by default. Set true ONLY when the person asks for something ' +
+            'beyond it (a treat, a special occasion, a named dish they want anyway).',
+        },
         limit: {
           type: 'number',
           description: `Max results to return (default ${DEFAULT_LIMIT}, hard cap ${MAX_LIMIT}).`,
@@ -168,7 +177,11 @@ export class HealthCatalogueSearchTool implements Tool {
     if (query) url.searchParams.set('q', query);
     // Their hard rules (Part 1, 11 Nov 2026): results that break them are left
     // out, so ask for more than we show and trim after the check.
-    const { profile: safety, level } = await loadSafetyProfile();
+    const { profile: safety, level, costTier } = await loadSafetyProfile();
+    // Their food budget (6 Dec 2026): kept to by default, stepped past only
+    // when they ask. Not a hard rule, so it is applied here, not in the check.
+    const costCeiling = kind === 'recipe' && args.any_cost !== true ? costTier : null;
+    const costAllowed = allowedCostTiers(costCeiling);
     const screening = hasHardRules(safety);
     url.searchParams.set('limit', String(screening ? Math.min(MAX_LIMIT, limit * 3) : limit));
     if (category) {
@@ -179,6 +192,7 @@ export class HealthCatalogueSearchTool implements Tool {
       else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
+    if (costAllowed) url.searchParams.set('cost', costAllowed.join(','));
     // Warm-ups and cool-downs need no kit (his rule, 5 Dec 2026): bodyweight or
     // a mat, gym or home, unless the person asked for kit in them.
     const bookend = kind === 'exercise' && (category === 'warmup' || category === 'cooldown');
@@ -206,6 +220,9 @@ export class HealthCatalogueSearchTool implements Tool {
         total?: number;
       };
       let results = kind === 'exercise' ? (data.exercises ?? []) : (data.recipes ?? []);
+      // The server applies the budget; checked again here so an older server
+      // that ignores `cost` still cannot hand back a dish they cannot afford.
+      if (costAllowed) results = results.filter((r) => withinBudget((r as RecipeSummary).cost_tier, costCeiling));
 
       // Screen against their allergies, diets, injuries and kit — in code, on
       // their computer; only slugs leave it. A hidden result is counted and
@@ -259,6 +276,7 @@ export class HealthCatalogueSearchTool implements Tool {
         const tags: string[] = [];
         if (m.course) tags.push(m.course);
         if (m.cuisine_name) tags.push(m.cuisine_name);
+        if (m.cost_tier) tags.push(m.cost_tier);
         return `${i + 1}. ${m.name}  ·  slug: \`${m.slug}\`${tags.length ? `  ·  ${tags.join(' · ')}` : ''}`;
       });
 
@@ -270,6 +288,7 @@ export class HealthCatalogueSearchTool implements Tool {
         output:
           `Found ${results.length} ${kind === 'exercise' ? 'exercise' : 'recipe'}${results.length === 1 ? '' : 's'} for ${criteria}${more}:\n` +
           lines.join('\n') + safetyLine +
+          (costAllowed ? `\nAll within their food budget (${costCeiling}). Something dearer only if they ask for it: then search again with any_cost: true.` : '') +
           (noKitOnly ? '\nAll equipment-free (bodyweight or a mat). Kit in a warm-up or cool-down only if they ask for it: then search again with with_kit: true.' : '') +
           `\n\nPass the slug as \`ref.slug\` on the relevant ${kind === 'exercise' ? '`training[]`' : '`meals[]`'} entry when calling health_plan_create or health_plan_update_day.`,
         metadata: {

@@ -2513,6 +2513,7 @@ export const enStrings = {
   'health.fill.field.training_days': 'Which days you train',
   'health.fill.field.cooking_level': 'Cooking level',
   'health.fill.field.household': 'People you cook for',
+  'health.fill.field.cost_tier': 'Food budget',
   'health.fill.cooking_grid_hint': 'Set how long you have to cook each meal, per day. Leave any slot on "Any".',
   'health.fill.time_any': 'Any time',
   'health.fill.sex.female': 'Female',
@@ -3064,6 +3065,11 @@ export const enStrings = {
   'health.profile.level.intermediate': 'Intermediate',
   'health.profile.level.advanced': 'Advanced',
   'health.profile.level.expert': 'Expert',
+  'health.profile.budget': 'Food budget',
+  'health.profile.budget_hint': 'Plans only pick recipes within it. Ask Ava for a treat any time.',
+  'health.profile.budget.budget': 'Keep it cheap',
+  'health.profile.budget.moderate': 'Everyday',
+  'health.profile.budget.special': 'No limit',
   'health.profile.unset': 'Not set',
 
   // ── Health · Rest days ─────────────────────────────────────────────────

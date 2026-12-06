@@ -399,6 +399,8 @@ export {
   defaultLoadFor,
 } from './health/equipment-load.js';
 export type { EquipmentLoad, EquipmentLoads, WeekDay } from './health/equipment-load.js';
+export { COST_TIERS, toCostTier, withinBudget, allowedCostTiers } from './health/cost.js';
+export type { CostTier } from './health/cost.js';
 
 // Per-project config (decisionsOptIn etc.)
 export {

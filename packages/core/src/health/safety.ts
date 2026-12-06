@@ -41,6 +41,7 @@
  * sent anywhere to be checked.
  */
 
+import { toCostTier, type CostTier } from './cost.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { missingEquipmentSlugs, equipmentName } from './equipment.js';
@@ -322,14 +323,16 @@ export function checkPlanItems(
 
 const PROFILE_FILE = () => join(process.env.AVA_HEALTH_DIR || join(AVA_HOME, 'health'), 'profile.json');
 
-/** Their hard rules and cooking level, from the profile both apps share. */
-export async function loadSafetyProfile(): Promise<{ profile: SafetyProfile; level: string | null }> {
+/** Their hard rules, cooking level and food budget, from the profile both
+ *  apps share. The budget is not a hard rule (a treat is theirs to ask for),
+ *  so it rides alongside rather than inside `profile`. */
+export async function loadSafetyProfile(): Promise<{ profile: SafetyProfile; level: string | null; costTier: CostTier | null }> {
   try {
     const raw = JSON.parse(await readFile(PROFILE_FILE(), 'utf-8')) as Record<string, unknown>;
     const kitchen = (raw.kitchen && typeof raw.kitchen === 'object' ? raw.kitchen : {}) as Record<string, unknown>;
-    return { profile: safetyProfileFrom(raw), level: typeof kitchen.level === 'string' ? kitchen.level : null };
+    return { profile: safetyProfileFrom(raw), level: typeof kitchen.level === 'string' ? kitchen.level : null, costTier: toCostTier(kitchen.cost_tier) };
   } catch {
-    return { profile: {}, level: null };
+    return { profile: {}, level: null, costTier: null };
   }
 }
 

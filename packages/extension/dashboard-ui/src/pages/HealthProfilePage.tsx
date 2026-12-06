@@ -330,6 +330,18 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
               ]}
             />
           </Field>
+          <Field label={t('health.profile.budget')} hint={t('health.profile.budget_hint')}>
+            <Select
+              value={kitchen?.cost_tier ?? ''}
+              onChange={v => patchKitchen({ cost_tier: v || null })}
+              options={[
+                { value: '', label: t('health.profile.unset') },
+                { value: 'budget', label: t('health.profile.budget.budget') },
+                { value: 'moderate', label: t('health.profile.budget.moderate') },
+                { value: 'special', label: t('health.profile.budget.special') },
+              ]}
+            />
+          </Field>
           <Field label={t('health.profile.minutes_weekday')}>
             <NumberInput value={kitchen?.minutes_weekday ?? null} onChange={v => patchKitchen({ minutes_weekday: v })} placeholder="20" />
           </Field>
