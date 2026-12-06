@@ -93,7 +93,7 @@ export async function repairSavedChats(historyDir: string, outputDir = defaultTo
   if (await exists(marker)) return null;
   const backupDir = join(dirname(historyDir), REPAIR_BACKUP_DIR);
   const stats: RepairStats = { chats: 0, repaired: 0, results: 0, pictures: 0, charsBefore: 0, charsAfter: 0 };
-  let files: string[] = [];
+  let files: string[];
   try { files = (await readdir(historyDir)).filter((f) => f.endsWith('.json') && !f.startsWith('.')); } catch { return null; }
   const { withLock } = await import('../core/file-lock.js');
 

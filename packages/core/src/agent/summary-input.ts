@@ -20,7 +20,7 @@ const BASE64_RUN = /[A-Za-z0-9+/]{2000,}={0,2}/g;
 
 /** Picture and file bytes out, then cut to a size: head and tail kept, the middle noted. */
 export function shrinkForSummary(text: string, max = SUMMARY_MESSAGE_MAX_CHARS): string {
-  let t = text
+  const t = text
     .replace(DATA_URL, (m) => `[image data, ${m.length} characters, left out]`)
     .replace(BASE64_RUN, (m) => `[binary data, ${m.length} characters, left out]`);
   if (t.length <= max) return t;

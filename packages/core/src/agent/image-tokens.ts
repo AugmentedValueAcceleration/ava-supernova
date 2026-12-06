@@ -41,7 +41,7 @@ export function estimateImageTokens(url: string | undefined): number {
   if (!url) return UNKNOWN_IMAGE_TOKENS;
   const comma = url.indexOf(',');
   if (!url.startsWith('data:') || comma < 0) return UNKNOWN_IMAGE_TOKENS;
-  let size: { width: number; height: number } | null = null;
+  let size: { width: number; height: number } | null;
   try {
     // A PNG says its size in the first bytes. A JPEG's frame header can sit
     // after its metadata, so only a JPEG reads further (this runs on every
