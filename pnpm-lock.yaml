@@ -54,8 +54,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
       '@project-ava-supernova/core':
-        specifier: 0.2.202
-        version: 0.2.202(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@25.3.0))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)
+        specifier: 0.2.212
+        version: 0.2.212(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@25.3.0))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)
       '@supabase/supabase-js':
         specifier: ^2.99.3
         version: 2.99.3
@@ -2193,8 +2193,8 @@ packages:
       react: '>= 16.8'
       react-dom: '>= 16.8'
 
-  '@project-ava-supernova/core@0.2.202':
-    resolution: {integrity: sha512-uRn4w/rgLDiY97g51H4SAZH97/CpnS/+OfBwi514aTG02gf8h9VEmpCVQQEVlLdspBws1+08OCFNHFGHChSH8w==}
+  '@project-ava-supernova/core@0.2.211':
+    resolution: {integrity: sha512-bdodn/2rKNvr0MAYVhRhYX+OLYY/ClPYjkyZv95TaroXQAO3v+I0qDdr9Gbgl6vjU9PcBWmW+16WVPmO5hp7PQ==}
     peerDependencies:
       better-sqlite3: '>=9.0.0'
       docx: '>=9.0.0'
@@ -2225,8 +2225,8 @@ packages:
       screenshot-desktop:
         optional: true
 
-  '@project-ava-supernova/core@0.2.211':
-    resolution: {integrity: sha512-bdodn/2rKNvr0MAYVhRhYX+OLYY/ClPYjkyZv95TaroXQAO3v+I0qDdr9Gbgl6vjU9PcBWmW+16WVPmO5hp7PQ==}
+  '@project-ava-supernova/core@0.2.212':
+    resolution: {integrity: sha512-6Mxhgio2f6XxU40pnE/ILR8aVZBiNvto24HIURoAgXkDzg862bnESsUPqFzopN5Jt5oH9ncWfaF1Gf6P/pYYWA==}
     peerDependencies:
       better-sqlite3: '>=9.0.0'
       docx: '>=9.0.0'
@@ -7992,34 +7992,6 @@ snapshots:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
 
-  '@project-ava-supernova/core@0.2.202(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@25.3.0))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)':
-    dependencies:
-      '@modelcontextprotocol/sdk': 1.32.2(zod@4.3.6)
-      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)
-      fflate: 0.8.3
-      glob: 13.0.6
-      jpeg-js: 0.4.4
-      marked: 17.0.3
-      pngjs: 7.0.0
-      unpdf: 2.1.0(@napi-rs/canvas@1.1.1)
-      zod: 4.3.6
-    optionalDependencies:
-      better-sqlite3: 12.6.2
-      docx: 9.6.1
-      exceljs: 4.4.0
-      mammoth: 1.12.0
-      mysql2: 3.19.0(@types/node@25.3.0)
-      pdfkit: 0.18.0
-      pg: 8.20.0
-      playwright: 1.58.2
-      screenshot-desktop: 1.15.3
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - '@emnapi/core'
-      - '@emnapi/runtime'
-      - '@napi-rs/canvas'
-      - supports-color
-
   '@project-ava-supernova/core@0.2.211(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@22.19.11))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.3.6)
@@ -8037,6 +8009,34 @@ snapshots:
       exceljs: 4.4.0
       mammoth: 1.12.0
       mysql2: 3.19.0(@types/node@22.19.11)
+      pdfkit: 0.18.0
+      pg: 8.20.0
+      playwright: 1.58.2
+      screenshot-desktop: 1.15.3
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - '@emnapi/core'
+      - '@emnapi/runtime'
+      - '@napi-rs/canvas'
+      - supports-color
+
+  '@project-ava-supernova/core@0.2.212(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)(@napi-rs/canvas@1.1.1)(better-sqlite3@12.6.2)(docx@9.6.1)(exceljs@4.4.0)(mammoth@1.12.0)(mysql2@3.19.0(@types/node@25.3.0))(pdfkit@0.18.0)(pg@8.20.0)(playwright@1.58.2)(screenshot-desktop@1.15.3)':
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.3.6)
+      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@1.11.2)(@emnapi/runtime@1.8.1)
+      fflate: 0.8.3
+      glob: 13.0.6
+      jpeg-js: 0.4.4
+      marked: 17.0.3
+      pngjs: 7.0.0
+      unpdf: 2.1.0(@napi-rs/canvas@1.1.1)
+      zod: 4.3.6
+    optionalDependencies:
+      better-sqlite3: 12.6.2
+      docx: 9.6.1
+      exceljs: 4.4.0
+      mammoth: 1.12.0
+      mysql2: 3.19.0(@types/node@25.3.0)
       pdfkit: 0.18.0
       pg: 8.20.0
       playwright: 1.58.2
