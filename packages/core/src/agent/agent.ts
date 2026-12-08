@@ -76,6 +76,7 @@ import type { IntentClassifier, UserIntent } from './intent-classifier.js';
 import { PNG } from 'pngjs';
 import { personsWords } from '../tools/making-record.js';
 import { isUserMcpTool, mcpToolInMode } from '../mcp/permissions.js';
+import { isLeanWindow, LEAN_TOOLS, toLeanSystemPrompt } from './lean.js';
 
 // ─── Image downsampling ────────────────────────────────────────────────────
 // Screenshots at native resolution are the single biggest token sink in
@@ -1957,6 +1958,19 @@ export class Agent {
         && !ALWAYS_ALLOWED_TOOLS.has(s.function.name)
         && !DESKTOP_ONLY_TOOLS.has(s.function.name)).length;
       logger.info(`[agent] work-gate(log-only): would withhold ${withheld} of ${allSchemas.length} schemas; shipping all`);
+    }
+
+    // A local-sized Ava (plan 2026-12-08-local-models, part 3): below a 64K
+    // window the full Ava (~24K tokens of rules and tools) leaves almost no
+    // room for the work, so the model gets the core tools and the short rules.
+    // Decided here, per run, so every surface and every model switch gets it.
+    if (isLeanWindow(this.model.contextWindow)) {
+      const before = filteredSchemas.length;
+      filteredSchemas = filteredSchemas.filter(s => LEAN_TOOLS.has(s.function.name));
+      if (messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
+        messages = [{ ...messages[0], content: toLeanSystemPrompt(messages[0].content) }, ...messages.slice(1)];
+      }
+      logger.info(`[agent] lean set for a ${this.model.contextWindow}-token window: ${filteredSchemas.length} of ${before} tools, short rules`);
     }
 
     // Tools always available when the model supports them. Intent shapes

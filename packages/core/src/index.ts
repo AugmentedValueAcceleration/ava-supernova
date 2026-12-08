@@ -37,6 +37,8 @@ export { IntentClassifier } from './agent/intent-classifier.js';
 export type { UserIntent, IntentClassifierOptions } from './agent/intent-classifier.js';
 
 export type { SystemPromptOptions } from './agent/system-prompt.js';
+export { FULL_RULES } from './agent/system-prompt.js';
+export { LEAN_CONTEXT_THRESHOLD, LEAN_TOOLS, LEAN_RULES, isLeanWindow, toLeanSystemPrompt } from './agent/lean.js';
 export * from './exercises/index.js';
 // The Classroom's gate, beside the Gym's: the platform store imports both from the root.
 export * from './learning/course-check.js';
