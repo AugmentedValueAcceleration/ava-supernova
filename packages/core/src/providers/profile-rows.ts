@@ -45,7 +45,13 @@ export function profileFleetRows(): ProfileFleetRow[] {
   return VISIBLE_ROUTING_MODES.map(key => ({ key, ...FLEET[key] }));
 }
 
-export function profileModelRows(): ProfileModelRow[] {
+/**
+ * Every catalogue model, then the user's local models (plan 2026-12-08-local-models,
+ * part 5): the host passes their definitions (local/index.ts localModelDefinitions),
+ * since what they are lives in ~/.ava, which this pure module cannot read. They
+ * key as `generic:<id>`, the key applyModelProfile looks up.
+ */
+export function profileModelRows(local: ModelDefinition[] = []): ProfileModelRow[] {
   const rows: ProfileModelRow[] = [];
   for (const [provider, models] of Object.entries(ALL_MODELS)) {
     for (const m of models) {
@@ -61,5 +67,16 @@ export function profileModelRows(): ProfileModelRow[] {
       });
     }
   }
-  return rows.sort((a, b) => a.providerLabel.localeCompare(b.providerLabel) || a.name.localeCompare(b.name));
+  rows.sort((a, b) => a.providerLabel.localeCompare(b.providerLabel) || a.name.localeCompare(b.name));
+  // Local models last, as their own group: they are not a vendor.
+  const localRows = local.map((m): ProfileModelRow => ({
+    key: `generic:${m.id}`,
+    name: m.name,
+    provider: 'generic',
+    providerLabel: 'Local',
+    maxOutputTokens: m.maxOutputTokens,
+    thinking: !!m.supportsThinking,
+    temperature: m.temperature ?? { min: 0, max: 2 },
+  })).sort((a, b) => a.name.localeCompare(b.name));
+  return [...rows, ...localRows];
 }

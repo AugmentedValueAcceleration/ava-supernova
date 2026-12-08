@@ -32,7 +32,7 @@ function httpGetJson(url: string): Promise<unknown> {
 import {
   TaskManager, migrateGlobalTasksToSubfolder, JournalManager, AVA_HOME,
   resolveLocale,
-  probeLocalServer, saveLocalServerInfo, readLocalServerInfo, setLocalModelContext,
+  probeLocalServer, saveLocalServerInfo, readLocalServerInfo, setLocalModelContext, localModelDefinitions,
   loadPersonality, savePersonality, resetPersonality,
   loadDatasetConfig, saveDatasetConfig, configPathFor,
   exportEncryptedBackup, importEncryptedBackup, gatherBundle,
@@ -61,7 +61,7 @@ import {
   McpServers, mcpPage, brainstormPage,
   listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, profileModelRows, profileFleetRows, THINKING_FLOOR,
 } from '@ava/core';
-import type { Personality } from '@ava/core';
+import type { Personality, ModelDefinition } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
 import { getNonce } from '../utils/nonce.js';
 import { apiFetch, getDeviceId } from '../utils/platform-api.js';
@@ -3541,21 +3541,32 @@ export class DashboardPanel {
     }
   }
 
+  /** The saved local models, so model profiles can set them too (plan 2026-12-08-local-models, part 5). */
+  private async localModelDefs(): Promise<ModelDefinition[]> {
+    const baseUrl = (await this.secrets.get('ava-supernova.provider.local.baseUrl')) || '';
+    if (!baseUrl) return [];
+    let ids: string[] = [];
+    try { ids = (JSON.parse((await this.secrets.get('ava-supernova.provider.local.models')) || '[]') as string[]).filter((m) => typeof m === 'string' && m.trim().length > 0); } catch { /* corrupt → single model below */ }
+    if (ids.length === 0) { const one = await this.secrets.get('ava-supernova.provider.local.modelName'); if (one) ids = [one]; }
+    return localModelDefinitions(baseUrl, ids, (await this.secrets.get('ava-supernova.provider.local.modelLabel')) || undefined);
+  }
+
   private async postModelProfiles(error?: string): Promise<void> {
+    const local = await this.localModelDefs().catch(() => []);
     try {
       const { activeId, profiles } = await listModelProfiles();
       this.post({
         type: 'model_profiles',
         activeId,
         profiles: profiles.map(p => ({ id: p.id, name: p.name, models: p.models, fleets: p.fleets, updatedAt: p.updatedAt })),
-        models: profileModelRows(),
+        models: profileModelRows(local),
         fleets: profileFleetRows(),
         thinkingFloor: THINKING_FLOOR,
         ...(error ? { error } : {}),
       });
     } catch (err) {
       // A damaged file: say so, never overwrite it.
-      this.post({ type: 'model_profiles', activeId: null, profiles: [], models: profileModelRows(), fleets: profileFleetRows(), thinkingFloor: THINKING_FLOOR,
+      this.post({ type: 'model_profiles', activeId: null, profiles: [], models: profileModelRows(local), fleets: profileFleetRows(), thinkingFloor: THINKING_FLOOR,
         error: `Your model profiles file could not be read (${err instanceof Error ? err.message : String(err)}). Nothing was changed.` });
     }
   }

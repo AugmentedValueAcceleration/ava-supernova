@@ -112,11 +112,13 @@ export function ModelProfiles() {
   const groups = useMemo(() => {
     const out: Array<{ label: string; rows: ModelProfileModelRow[] }> = [];
     for (const r of data?.models ?? []) {
-      const g = out.find(x => x.label === r.providerLabel);
-      if (g) g.rows.push(r); else out.push({ label: r.providerLabel, rows: [r] });
+      // Local models are not a vendor; their group name is a word, so it is translated.
+      const label = r.provider === 'generic' ? tt('dash.chat.local', 'Local') : r.providerLabel;
+      const g = out.find(x => x.label === label);
+      if (g) g.rows.push(r); else out.push({ label, rows: [r] });
     }
     return out;
-  }, [data]);
+  }, [data, locale]);
 
   const isEditing = editing !== null;
   useLayoutEffect(() => {
