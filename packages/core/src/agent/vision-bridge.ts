@@ -56,10 +56,9 @@ export function resolveVisionDescriber(
   /** The model Ava is talking to. A local one is described for by a local vision model first. */
   active?: ModelDefinition,
 ): { provider: Provider; model: ModelDefinition } | null {
-  if (active?.provider === 'generic') {
-    const local = resolveLocalVisionDescriber(registry, active);
-    if (local) return local;
-  }
+  // A local model's pictures stay on the machine (his decision, 8 Dec 2026):
+  // a vision model on the same local server, or none, never a cloud one.
+  if (active?.provider === 'generic') return resolveLocalVisionDescriber(registry, active);
   const cheapestFirst = (defs: ModelDefinition[]) => defs
     .filter((m) => m.supportsVision && !m.disabled)
     .sort((a, b) => (a.pricing?.inputPerMillion ?? Number.POSITIVE_INFINITY)
@@ -152,6 +151,20 @@ export async function describeImageWithVision(
  * "Mistral Large") whereas the struck-through paperclip is always current.
  */
 function fallbackNote(model: ModelDefinition): string {
+  if (model.provider === 'generic') {
+    // Local: the picture never leaves the machine, so the way forward is local too.
+    return [
+      `[Context for you — not a message from the user, and not an error.`,
+      `They attached an image, but ${model.name || model.id} has no vision and no model on their`,
+      `local server can see, so you genuinely cannot see it. Pictures for a local model stay on`,
+      `their machine: they are never sent to a cloud model.`,
+      ``,
+      `Tell them briefly and plainly that you can't see images on this model. Offer the ways`,
+      `forward: load a model that can see in their local server (for example gemma3 in Ollama`,
+      `or LM Studio), then press Detect models in Settings → Custom Model; or describe the image and`,
+      `you'll work from their description. Then get on with whatever else they asked for.]`,
+    ].join('\n');
+  }
   return [
     `[Context for you — not a message from the user, and not an error.`,
     `They attached an image, but ${model.name || model.id} has no vision and no vision`,
