@@ -33,8 +33,7 @@ import {
   configureUsageLedger,
   resolveVisionDescriber,
   mergeAccountFolders,
-  GenericProvider,
-  localModelDefinitions, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
+  createLocalProvider, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   loadPersonality,
 } from '@ava/core';
 // Deep import, not from the index — keeping desktop tools out of the main
@@ -113,10 +112,12 @@ async function main(): Promise<void> {
       if (!readLocalServerInfo(local.baseUrl)) {
         await probeLocalServer(local.baseUrl, local.apiKey).then(saveLocalServerInfo).catch(() => { /* not running — defaults */ });
       }
-      providerRegistry.registerCustom('generic', new GenericProvider({
-        apiKey: local.apiKey || 'local',
+      // Ollama gets its own adapter (window sized to each request, part 2).
+      providerRegistry.registerCustom('generic', createLocalProvider({
         baseUrl: local.baseUrl,
-        models: localModelDefinitions(local.baseUrl, ids, local.label || undefined),
+        apiKey: local.apiKey || 'local',
+        modelIds: ids,
+        label: local.label || undefined,
       }));
     }
   }

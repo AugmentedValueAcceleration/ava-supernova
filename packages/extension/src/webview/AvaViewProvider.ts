@@ -8,8 +8,7 @@ import {
   Conversation,
   ToolRegistry,
   ProviderRegistry,
-  GenericProvider,
-  localModelDefinitions, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
+  createLocalProvider, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   HistoryManager,
   TaskManager,
   migrateGlobalTasksToSubfolder,
@@ -1528,10 +1527,12 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           // What each model really is (context, tools, vision, thinking) comes
           // from ~/.ava/local-models.json, filled by Detect. A server never
           // probed is asked now, in the background, and re-registered.
-          const register = () => this.providerRegistry.registerCustom('generic', new GenericProvider({
-            apiKey: localApiKey,
+          // Ollama gets its own adapter (window sized to each request, part 2).
+          const register = () => this.providerRegistry.registerCustom('generic', createLocalProvider({
             baseUrl: localBaseUrl,
-            models: localModelDefinitions(localBaseUrl, localModelIds, localModelLabelRaw || undefined),
+            apiKey: localApiKey,
+            modelIds: localModelIds,
+            label: localModelLabelRaw || undefined,
           }));
           register();
           if (!readLocalServerInfo(localBaseUrl)) {
