@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { post } from '../App';
 import { tt, useLocale } from '../i18n';
 import { Select } from './Select';
+import { NumberField } from '../chat/components/NumberField';
 import type { ModelProfileDraft, ModelProfileFleetRow, ModelProfileModelRow, ModelProfileSetting, ModelProfilesPayload } from '../types/messages';
 
 // ─── Model profiles (plan 2026-12-07-model-profiles) ─────────────────────────
@@ -108,7 +109,6 @@ export function ModelProfiles() {
   if (editing) {
     const set = (which: 'models' | 'fleets', key: string, field: 't' | 'm', v: string) =>
       setEditing(e => e && ({ ...e, [which]: { ...e[which], [key]: { ...(e[which][key] ?? { t: '', m: '' }), [field]: v } } }));
-    const input = 'w-full rounded-md border border-[var(--border-input)] bg-[var(--bg-input)] px-2 py-1.5 font-mono text-xs text-white outline-none transition focus:border-[var(--accent)] disabled:opacity-50';
 
     const row = (which: 'models' | 'fleets', key: string, name: string, temp: ModelProfileModelRow['temperature'] | 'fleet', maxPlaceholder: string, note?: string) => {
       const v = editing[which][key] ?? { t: '', m: '' };
@@ -120,26 +120,27 @@ export function ModelProfiles() {
             <p className="truncate text-sm">{name}</p>
             {(note || why) && <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)]">{note ?? why}</p>}
           </div>
-          <input
-            className={input}
-            type="number"
+          <NumberField
+            widthClass="w-full"
+            boxClass="bg-[var(--bg-input)] font-mono"
+            inputMode="decimal"
             step={0.1}
-            min={range?.min}
+            min={range?.min ?? 0}
             max={range?.max}
             disabled={!range}
             value={range ? v.t : ''}
             placeholder={range ? `${tt('dash.profiles.default', 'Default')} (${range.min}–${range.max})` : '—'}
             title={why ?? undefined}
-            onChange={e => set(which, key, 't', e.target.value)}
+            onChange={next => set(which, key, 't', next)}
           />
-          <input
-            className={input}
-            type="number"
+          <NumberField
+            widthClass="w-full"
+            boxClass="bg-[var(--bg-input)] font-mono"
             step={1024}
             min={1}
             value={v.m}
             placeholder={maxPlaceholder}
-            onChange={e => set(which, key, 'm', e.target.value)}
+            onChange={next => set(which, key, 'm', next)}
           />
         </div>
       );
