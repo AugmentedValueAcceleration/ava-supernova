@@ -74,6 +74,7 @@ export const arStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'لم يتم إعداد أي مزوّد.',
   'model.open_settings': 'فتح الإعدادات',
+  'model.local': 'محلي',
   'model.vision': 'رؤية',
   'model.vision_title': 'هذا النموذج يدعم إدخال الصور',
   'model.switched': 'تم التبديل إلى {model}',

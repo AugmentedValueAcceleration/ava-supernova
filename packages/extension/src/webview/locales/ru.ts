@@ -74,6 +74,7 @@ export const ruStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Провайдеры не настроены.',
   'model.open_settings': 'Открыть настройки',
+  'model.local': 'Локально',
   'model.vision': 'Видение',
   'model.vision_title': 'Эта модель поддерживает ввод изображений',
   'model.switched': 'Переключено на {model}',

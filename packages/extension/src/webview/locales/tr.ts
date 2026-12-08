@@ -74,6 +74,7 @@ export const trStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Yapılandırılmış sağlayıcı yok.',
   'model.open_settings': 'Ayarları Aç',
+  'model.local': 'Yerel',
   'model.vision': 'Görüntü',
   'model.vision_title': 'Bu model görsel girişini destekliyor',
   'model.switched': '{model} modeline geçildi',

@@ -74,6 +74,7 @@ export const zhTWStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': '尚未設定服務供應商。',
   'model.open_settings': '開啟設定',
+  'model.local': '本地',
   'model.vision': '視覺',
   'model.vision_title': '此模型支援圖片/視覺輸入',
   'model.switched': '已切換至 {model}',

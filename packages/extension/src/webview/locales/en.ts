@@ -83,6 +83,7 @@ export const enStrings = {
   // Model Selector
   'model.no_providers': 'No providers configured.',
   'model.open_settings': 'Open Settings',
+  'model.local': 'Local',
   'model.vision': 'vision',
   'model.vision_title': 'This model supports image/vision input',
   'model.switched': 'Switched to {model}',

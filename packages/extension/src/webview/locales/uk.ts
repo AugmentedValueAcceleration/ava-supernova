@@ -74,6 +74,7 @@ export const ukStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Немає налаштованих провайдерів.',
   'model.open_settings': 'Відкрити налаштування',
+  'model.local': 'Локально',
   'model.vision': 'зір',
   'model.vision_title': 'Ця модель підтримує введення зображень',
   'model.switched': 'Переключено на {model}',

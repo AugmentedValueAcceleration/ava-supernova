@@ -74,6 +74,7 @@ export const ptStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Nenhum provedor configurado.',
   'model.open_settings': 'Abrir configura\u00e7\u00f5es',
+  'model.local': 'Local',
   'model.vision': 'vis\u00e3o',
   'model.vision_title': 'Este modelo suporta entrada de imagem/vis\u00e3o',
   'model.switched': 'Alterado para {model}',

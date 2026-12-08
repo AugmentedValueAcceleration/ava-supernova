@@ -74,6 +74,7 @@ export const viStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Chưa cấu hình nhà cung cấp nào.',
   'model.open_settings': 'Mở cài đặt',
+  'model.local': 'Cục bộ',
   'model.vision': 'thị giác',
   'model.vision_title': 'Mô hình này hỗ trợ đầu vào hình ảnh/thị giác',
   'model.switched': 'Đã chuyển sang {model}',

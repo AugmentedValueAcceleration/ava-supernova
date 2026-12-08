@@ -149,8 +149,11 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
   // every other id maps to its model row's `name` field.
   // Fleet labels come from the shared table with the ✦ glyph stripped — the
   // collapsed toggle shows the brand name plain.
+  // A local model says so on the button — "Local · qwen3-0.6b" — since its
+  // name alone doesn't say whether it runs here or on a key (his ask, 8 Dec).
+  const activeRow = models.find(m => m.id === activeModel);
   const activeModelName = FLEET_COPY[activeModel ?? '']?.label.replace('✦ ', '')
-    ?? models.find(m => m.id === activeModel)?.name
+    ?? (activeRow ? (activeRow.provider === 'generic' ? `${t('model.local')} · ${activeRow.name}` : activeRow.name) : undefined)
     ?? 'Select model';
 
   // Vision state of the model you're actually on — surfaced on the collapsed

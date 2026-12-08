@@ -74,6 +74,7 @@ export const idStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Belum ada provider yang dikonfigurasi.',
   'model.open_settings': 'Buka Pengaturan',
+  'model.local': 'Lokal',
   'model.vision': 'visi',
   'model.vision_title': 'Model ini mendukung input gambar/vision',
   'model.switched': 'Beralih ke {model}',

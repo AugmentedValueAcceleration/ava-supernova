@@ -74,6 +74,7 @@ export const frStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Aucun fournisseur configur\u00e9.',
   'model.open_settings': 'Ouvrir les param\u00e8tres',
+  'model.local': 'Local',
   'model.vision': 'Vision',
   'model.vision_title': 'Ce mod\u00e8le prend en charge l\u2019entr\u00e9e image/vision',
   'model.switched': 'Basculé sur {model}',

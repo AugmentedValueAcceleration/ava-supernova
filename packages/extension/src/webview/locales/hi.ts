@@ -74,6 +74,7 @@ export const hiStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'कोई प्रोवाइडर कॉन्फ़िगर नहीं है।',
   'model.open_settings': 'सेटिंग्स खोलें',
+  'model.local': 'लोकल',
   'model.vision': 'दृष्टि',
   'model.vision_title': 'यह मॉडल छवि/vision इनपुट सपोर्ट करता है',
   'model.switched': '{model} पर स्विच किया गया',

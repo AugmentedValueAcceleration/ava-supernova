@@ -74,6 +74,7 @@ export const koStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': '설정된 공급자가 없습니다.',
   'model.open_settings': '설정 열기',
+  'model.local': '로컬',
   'model.vision': '비전',
   'model.vision_title': '이 모델은 이미지/비전 입력을 지원합니다',
   'model.switched': '{model}(으)로 전환되었습니다',

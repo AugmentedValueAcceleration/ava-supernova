@@ -504,10 +504,17 @@
     "webview": {
       "fr": {
         "plan.note": "Note",
-        "tasks.filter_plans": "Plans"
+        "tasks.filter_plans": "Plans",
+        "model.local": "Local"
       },
       "nl": {
         "starter.chip.brainstorm": "Brainstorm"
+      },
+      "es": {
+        "model.local": "Local"
+      },
+      "pt": {
+        "model.local": "Local"
       }
     }
   },

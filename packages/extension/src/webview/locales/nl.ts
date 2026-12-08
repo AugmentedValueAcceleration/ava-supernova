@@ -74,6 +74,7 @@ export const nlStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Geen providers geconfigureerd.',
   'model.open_settings': 'Instellingen openen',
+  'model.local': 'Lokaal',
   'model.vision': 'Visie',
   'model.vision_title': 'Dit model ondersteunt afbeelding-/visie-invoer',
   'model.switched': 'Overgeschakeld naar {model}',

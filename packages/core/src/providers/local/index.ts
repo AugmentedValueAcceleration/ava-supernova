@@ -231,11 +231,17 @@ export function localModelDefinitions(baseUrl: string, ids: string[], label?: st
   return ids.map((id) => localModelDefinition(id, known?.models.find((m) => m.id === id), single));
 }
 
+/** The name a person reads: LM Studio's `qwen/qwen3-0.6b` is `qwen3-0.6b`
+ *  (the part before the slash is who published it; the picker already says Local). */
+export function localModelName(id: string): string {
+  return id.split('/').filter(Boolean).pop() || id;
+}
+
 export function localModelDefinition(id: string, info?: LocalModelInfo, label?: string): ModelDefinition {
   const contextWindow = info?.contextLength ?? LOCAL_DEFAULT_CONTEXT;
   return {
     id,
-    name: label ?? id,
+    name: label ?? localModelName(id),
     provider: 'generic',
     contextWindow,
     // A quarter of the window, at least 4,096 (or half a tiny window) and at

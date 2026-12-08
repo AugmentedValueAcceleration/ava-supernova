@@ -74,6 +74,7 @@ export const thStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'ไม่มีผู้ให้บริการที่ตั้งค่าไว้',
   'model.open_settings': 'เปิดการตั้งค่า',
+  'model.local': 'ในเครื่อง',
   'model.vision': 'การมองเห็น',
   'model.vision_title': 'โมเดลนี้รองรับการป้อนข้อมูลรูปภาพ',
   'model.switched': 'เปลี่ยนเป็น {model} แล้ว',

@@ -74,6 +74,7 @@ export const itStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Nessun provider configurato.',
   'model.open_settings': 'Apri impostazioni',
+  'model.local': 'Locale',
   'model.vision': 'visione',
   'model.vision_title': 'Questo modello supporta input immagine/visione',
   'model.switched': 'Passato a {model}',

@@ -74,6 +74,7 @@ export const esStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'No hay proveedores configurados.',
   'model.open_settings': 'Abrir configuraci\u00f3n',
+  'model.local': 'Local',
   'model.vision': 'visi\u00f3n',
   'model.vision_title': 'Este modelo soporta entrada de imagen/visi\u00f3n',
   'model.switched': 'Cambiado a {model}',

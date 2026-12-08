@@ -74,6 +74,7 @@ export const plStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Brak skonfigurowanych dostawców.',
   'model.open_settings': 'Otwórz ustawienia',
+  'model.local': 'Lokalnie',
   'model.vision': 'wizja',
   'model.vision_title': 'Ten model obsługuje obrazy/dane wizualne',
   'model.switched': 'Przełączono na {model}',

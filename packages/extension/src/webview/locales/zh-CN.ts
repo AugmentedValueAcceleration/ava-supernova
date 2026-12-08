@@ -74,6 +74,7 @@ export const zhCNStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': '未配置服务商。',
   'model.open_settings': '打开设置',
+  'model.local': '本地',
   'model.vision': '视觉',
   'model.vision_title': '该模型支持图片/视觉输入',
   'model.switched': '已切换至 {model}',

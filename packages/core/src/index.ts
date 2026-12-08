@@ -135,7 +135,7 @@ export { ProviderRegistry } from './providers/provider-registry.js';
 export { GenericProvider, listOpenAICompatibleModels } from './providers/generic/index.js';
 export {
   probeLocalServer, readLocalServerInfo, saveLocalServerInfo, setLocalModelContext,
-  localModelDefinitions, localModelDefinition, localModelsFile, serverRoot, LOCAL_DEFAULT_CONTEXT,
+  localModelDefinitions, localModelDefinition, localModelName, localModelsFile, serverRoot, LOCAL_DEFAULT_CONTEXT,
 } from './providers/local/index.js';
 export type { LocalModelInfo, LocalServerInfo, LocalServerKind } from './providers/local/index.js';
 export { createLocalProvider } from './providers/local/provider.js';

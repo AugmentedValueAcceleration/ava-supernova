@@ -74,6 +74,7 @@ export const deStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'Keine Anbieter konfiguriert.',
   'model.open_settings': 'Einstellungen \u00f6ffnen',
+  'model.local': 'Lokal',
   'model.vision': 'Vision',
   'model.vision_title': 'Dieses Modell unterst\u00fctzt Bild-/Vision-Eingabe',
   'model.switched': 'Gewechselt zu {model}',

@@ -74,6 +74,7 @@ export const jaStrings: Record<StringKey, string> = {
   // Model Selector
   'model.no_providers': 'プロバイダーが設定されていません。',
   'model.open_settings': '設定を開く',
+  'model.local': 'ローカル',
   'model.vision': 'ビジョン',
   'model.vision_title': 'このモデルは画像/ビジョン入力に対応しています',
   'model.switched': '{model} に切り替えました',
