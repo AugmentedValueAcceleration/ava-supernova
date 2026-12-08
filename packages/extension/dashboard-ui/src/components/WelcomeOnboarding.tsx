@@ -274,7 +274,7 @@ function KeyStep({ providerKeys, onLocalModel }: { providerKeys: ProviderKeyStat
           <div className="rounded-xl border border-[var(--border-card)] p-4 flex items-center justify-between gap-3">
             <div>
               <span className="text-sm font-semibold text-white">{tt('onb.key.local', 'A local or custom model')}</span>
-              <p className="text-[11px] text-[var(--text-muted)]">{tt('onb.key.local_desc', 'Ollama, LM Studio, vLLM or any OpenAI-compatible server — set up in Settings.')}</p>
+              <p className="text-[11px] text-[var(--text-muted)]">{tt('onb.key.local_desc', 'Ollama, LM Studio, vLLM or any server in the standard API format — set up in Settings.')}</p>
             </div>
             <button onClick={onLocalModel} className={`px-3 py-1.5 shrink-0 ${BTN}`}>{tt('onb.key.local_cta', 'Open Settings')}</button>
           </div>

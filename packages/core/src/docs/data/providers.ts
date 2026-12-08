@@ -165,7 +165,7 @@ export const PROVIDERS: ProviderFact[] = [
     id: 'custom',
     name: 'Custom (Ollama / LM Studio / vLLM / BYOM)',
     kind: 'byok',
-    notes: 'Point Ava at any OpenAI-compatible endpoint — local (Ollama, LM Studio, vLLM on your machine) or remote (private vLLM cluster, self-hosted finetune, OpenRouter, Together). Configure via Settings → Custom Model in the extension or IDE. You supply the base URL + model name; capabilities depend entirely on what you have running.',
+    notes: 'Point Ava at any server in the standard API format — local (Ollama, LM Studio, vLLM on your machine) or remote (private vLLM cluster, self-hosted finetune, OpenRouter, Together). In Settings → Custom Model, in the extension or IDE, Ava finds the servers running on your computer, keeps several at once, and has a Test button that shows the reply and its speed. She reads what each model can do (its context window, tools, images, thinking) and works within it. Pictures for these models are never sent to a cloud model to be described.',
     models: [
       { id: 'custom', displayName: 'Your model', inputPricePerM: 0, outputPricePerM: 0, contextWindow: 32_000, capabilities: ['tools', 'streaming'] },
     ],

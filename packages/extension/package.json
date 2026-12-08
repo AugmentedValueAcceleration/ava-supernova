@@ -400,7 +400,7 @@
             "type": "string",
             "default": "http://localhost:11434/v1",
             "order": 10,
-            "description": "OpenAI-compatible embeddings base URL. Default: local Ollama."
+            "description": "Address of the embeddings server, in the standard API format. Default: local Ollama."
           },
           "ava-supernova.preferences.streamResponses": {
             "type": "boolean",

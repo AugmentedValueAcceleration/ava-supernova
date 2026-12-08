@@ -4,11 +4,11 @@ Run Ava with local models for complete privacy, zero cost, and zero-dependency f
 
 ## Overview
 
-Ava works with any model server that exposes an OpenAI-compatible chat completions API. Configure it as a "generic" provider with a custom `baseUrl`.
+Ava works with any model server that speaks the standard API format (`/v1/chat/completions`). Configure it as a "generic" provider with a custom `baseUrl`.
 
 ## Ollama
 
-[Ollama](https://ollama.com) is the easiest way to run local models. It serves an OpenAI-compatible API at `http://localhost:11434/v1` by default.
+[Ollama](https://ollama.com) is the easiest way to run local models. It serves the standard API format at `http://localhost:11434/v1` by default.
 
 ### Setup
 
@@ -70,7 +70,7 @@ If a model doesn't support tool calls, set `"supportsToolCalls": false`. Ava wil
 
 ## LM Studio
 
-[LM Studio](https://lmstudio.ai) provides a GUI for downloading and running models with an OpenAI-compatible server.
+[LM Studio](https://lmstudio.ai) provides a GUI for downloading and running models, with a server in the standard API format.
 
 ### Setup
 
@@ -108,14 +108,14 @@ The model ID should match the name shown in LM Studio's model list.
 
 ## Other Servers
 
-Any server with an OpenAI-compatible `/v1/chat/completions` endpoint works:
+Any server in the standard API format (`/v1/chat/completions`) works:
 
 | Server | Default URL | Notes |
 |--------|------------|-------|
 | [vLLM](https://github.com/vllm-project/vllm) | `http://localhost:8000/v1` | High-throughput inference, GPU optimised |
 | [llama.cpp server](https://github.com/ggerganov/llama.cpp) | `http://localhost:8080/v1` | Lightweight, CPU-friendly |
 | [text-generation-inference](https://github.com/huggingface/text-generation-inference) | `http://localhost:8080/v1` | HuggingFace's inference server |
-| [LocalAI](https://github.com/mudler/LocalAI) | `http://localhost:8080/v1` | Multi-model, OpenAI drop-in |
+| [LocalAI](https://github.com/mudler/LocalAI) | `http://localhost:8080/v1` | Multi-model, standard API format |
 
 Configure them all the same way — just change the `baseUrl`.
 
