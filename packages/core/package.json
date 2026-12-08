@@ -24,6 +24,11 @@
       "require": "./dist/providers/catalog.js",
       "types": "./dist/providers/catalog.d.ts"
     },
+    "./profile-rows": {
+      "import": "./dist/providers/profile-rows.js",
+      "require": "./dist/providers/profile-rows.js",
+      "types": "./dist/providers/profile-rows.d.ts"
+    },
     "./docs": {
       "import": "./dist/docs/index.js",
       "require": "./dist/docs/index.js",

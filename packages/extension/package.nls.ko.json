@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "DeepSeek API 키",
   "setting.kimi.apiKey.description": "Kimi (Moonshot AI) API 키",
   "setting.qwen.apiKey.description": "Qwen (Alibaba Cloud) API 키",
-  "setting.temperature.description": "샘플링 온도",
   "setting.language.description": "Ava UI 및 응답 언어",
   "setting.permissionMode.description": "Ava가 도구 작업을 실행하기 전에 승인이 필요한지 제어합니다",
   "lang.auto": "자동 감지",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "사용할 AI 모델을 선택하세요. 네 개의 조정된 플릿 — Maestro(Qwen 앙상블), Supernova(DeepSeek + Qwen), Aurora(Mistral 전용 EU 스택), Longxiang(Kimi + Qwen + DeepSeek) — 그리고 자체 키로 사용하는 단일 모델: DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, Tencent, Xiaomi 등.",
   "walkthrough.step.apiKey.title": "API 키 추가",
   "walkthrough.step.apiKey.description": "Ava 는 자체 키로 실행됩니다. [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key)(싱가포르 리전) 으로 시작하세요 — 하나의 키로 채팅, 이미지, 음성 및 비디오 모두 사용 가능 — 또는 [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) 또는 기타 지원 제공업체를 사용하세요.",
-  "setting.maxTokens.description": "모델 응답당 최대 토큰 수. 더 높은 값은 더 긴 응답을 허용하지만 제공업체 비용이 더 듭니다.",
   "setting.section.modelApi": "모델 & API — Maestro + 9 개 제공업체용 자체 키"
 }

@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "API-ключ DeepSeek",
   "setting.kimi.apiKey.description": "API-ключ Kimi (Moonshot AI)",
   "setting.qwen.apiKey.description": "API-ключ Qwen (Alibaba Cloud)",
-  "setting.temperature.description": "Температура семплювання",
   "setting.language.description": "Мова інтерфейсу та відповідей Ava",
   "setting.permissionMode.description": "Визначає, які операції інструментів потребують вашого схвалення перед виконанням Ava",
   "lang.auto": "Автовизначення",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "Виберіть модель ШІ для використання. Чотири оркестровані флоти — Maestro (ансамбль Qwen), Supernova (DeepSeek + Qwen), Aurora (лише Mistral, європейський стек), Longxiang (Kimi + Qwen + DeepSeek) — плюс окремі моделі за вашим власним ключем серед DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, Tencent та Xiaomi.",
   "walkthrough.step.apiKey.title": "Додайте свій ключ API",
   "walkthrough.step.apiKey.description": "Ava працює на вашому ключі. Почніть з [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) (регіон Сінгапур) — один ключ охоплює чат, зображення, голос та відео — або використовуйте [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) або будь-якого іншого підтримуваного постачальника.",
-  "setting.maxTokens.description": "Максимальна кількість токенів на відповідь моделі. Вищі значення дозволяють довші відповіді, але коштують дорожче у вашого постачальника.",
   "setting.section.modelApi": "Модель та API — Maestro + ваші власні ключі серед 9 постачальників"
 }

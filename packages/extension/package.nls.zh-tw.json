@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "DeepSeek API 金鑰",
   "setting.kimi.apiKey.description": "Kimi (Moonshot AI) API 金鑰",
   "setting.qwen.apiKey.description": "Qwen (阿里雲) API 金鑰",
-  "setting.temperature.description": "取樣溫度",
   "setting.language.description": "Ava 介面和回覆的語言",
   "setting.permissionMode.description": "控制 Ava 執行工具操作前是否需要您的批准",
   "lang.auto": "自動偵測",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "選擇要使用的人工智慧模型。四個協調集群 — Maestro（Qwen 集成）、Supernova（DeepSeek + Qwen）、Aurora（僅 Mistral 歐盟堆疊）、Longxiang（Kimi + Qwen + DeepSeek）— 加上單個模型，使用您自己的金鑰跨 DeepSeek、Kimi、Qwen、Mistral、Zhipu/GLM、MiniMax、NVIDIA、Tencent 和 Xiaomi。",
   "walkthrough.step.apiKey.title": "新增您的 API 金鑰",
   "walkthrough.step.apiKey.description": "Ava 運行於您自己的金鑰。從 [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key)（新加坡區域）開始 — 一個金鑰涵蓋聊天、圖片、語音和影片 — 或使用 [DeepSeek](https://platform.deepseek.com/api_keys)、[Kimi](https://platform.kimi.ai/console/api-keys) 或任何支援的服務提供商。",
-  "setting.maxTokens.description": "每筆模型回應的最大令牌數。數值越高允許回應越長，但會增加您的服務商費用。",
   "setting.section.modelApi": "模型與 API — Maestro + 您自己的金鑰跨越 9 家服務商"
 }

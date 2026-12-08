@@ -253,8 +253,6 @@ export function App() {
   const [settings, setSettings] = useState<DashboardSettings>({
     language: 'auto',
     permissionMode: 'strict',
-    temperature: 0.7,
-    maxTokens: 8192,
     activeModel: '',
     autoMemory: true,
     contributeSharedLearning: false,

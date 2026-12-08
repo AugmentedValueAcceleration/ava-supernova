@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "مفتاح API لـ DeepSeek",
   "setting.kimi.apiKey.description": "مفتاح API لـ Kimi (Moonshot AI)",
   "setting.qwen.apiKey.description": "مفتاح API لـ Qwen (Alibaba Cloud)",
-  "setting.temperature.description": "درجة حرارة العينات",
   "setting.language.description": "لغة واجهة Ava وردودها",
   "setting.permissionMode.description": "يتحكم في عمليات الأدوات التي تتطلب موافقتك قبل أن تنفذها Ava",
   "lang.auto": "اكتشاف تلقائي",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "حدد نموذج الذكاء الاصطناعي المراد استخدامه. أربع أساطيل منسقة — Maestro (تجمع Qwen)، Supernova (DeepSeek + Qwen)، Aurora (حزمة EU تعتمد على Mistral فقط)، Longxiang (Kimi + Qwen + DeepSeek) — بالإضافة إلى نماذج فردية بمفتاحك الخاص عبر DeepSeek و Kimi و Qwen و Mistral و Zhipu/GLM و MiniMax و NVIDIA و Tencent و Xiaomi.",
   "walkthrough.step.apiKey.title": "أضف مفتاح API الخاص بك",
   "walkthrough.step.apiKey.description": "تعمل Ava بمفتاحك الخاص. ابدأ بـ [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) (منطقة سنغافورة) — حيث يغطي مفتاح واحد الدردشة والصور والصوت والفيديو — أو استخدم [DeepSeek](https://platform.deepseek.com/api_keys) أو [Kimi](https://platform.kimi.ai/console/api-keys) أو أي مزود مدعوم آخر.",
-  "setting.maxTokens.description": "الحد الأقصى للرموز لكل استجابة نموذج. القيم الأعلى تسمح باستجابات أطول لكنها تكلف أكثر مع مزودك.",
   "setting.section.modelApi": "النموذج و API — Maestro + مفاتيحك الخاصة عبر 9 مزودين"
 }

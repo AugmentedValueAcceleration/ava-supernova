@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "Khóa API DeepSeek",
   "setting.kimi.apiKey.description": "Khóa API Kimi (Moonshot AI)",
   "setting.qwen.apiKey.description": "Khóa API Qwen (Alibaba Cloud)",
-  "setting.temperature.description": "Nhiệt độ lấy mẫu",
   "setting.language.description": "Ngôn ngữ giao diện và phản hồi của Ava",
   "setting.permissionMode.description": "Kiểm soát những thao tác công cụ nào cần sự chấp thuận của bạn trước khi Ava thực hiện",
   "lang.auto": "Tự động phát hiện",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "Chọn mô hình AI để sử dụng. Bốn hạm đội phối hợp — Maestro (tập hợp Qwen), Supernova (DeepSeek + Qwen), Aurora (hệ thống EU chỉ dùng Mistral), Longxiang (Kimi + Qwen + DeepSeek) — cùng các mô hình đơn lẻ trên khóa của bạn qua DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, Tencent và Xiaomi.",
   "walkthrough.step.apiKey.title": "Thêm khóa API của bạn",
   "walkthrough.step.apiKey.description": "Ava chạy trên khóa của bạn. Bắt đầu với [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) (vùng Singapore) — một khóa bao gồm trò chuyện, hình ảnh, giọng nói và video — hoặc dùng [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) hoặc nhà cung cấp được hỗ trợ khác.",
-  "setting.maxTokens.description": "Số token tối đa cho mỗi phản hồi của mô hình. Giá trị cao hơn cho phép phản hồi dài hơn nhưng tốn kém hơn với nhà cung cấp của bạn.",
   "setting.section.modelApi": "Mô hình & API — Maestro + khóa của bạn trên 9 nhà cung cấp"
 }

@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "Clé API DeepSeek",
   "setting.kimi.apiKey.description": "Clé API Kimi (Moonshot AI)",
   "setting.qwen.apiKey.description": "Clé API Qwen (Alibaba Cloud)",
-  "setting.temperature.description": "Température d'échantillonnage",
   "setting.language.description": "Langue de l'interface et des réponses d'Ava",
   "setting.permissionMode.description": "Contrôle les opérations d'outils nécessitant votre approbation avant qu'Ava ne les exécute",
   "lang.auto": "Détection automatique",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "Sélectionnez le modèle d'IA à utiliser. Quatre flottes orchestrées — Maestro (ensemble Qwen), Supernova (DeepSeek + Qwen), Aurora (pile UE uniquement Mistral), Longxiang (Kimi + Qwen + DeepSeek) — plus des modèles uniques sur votre propre clé chez DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, Tencent et Xiaomi.",
   "walkthrough.step.apiKey.title": "Ajoutez votre clé API",
   "walkthrough.step.apiKey.description": "Ava s'exécute avec votre propre clé. Commencez par [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) (région de Singapour) — une clé couvre le chat, les images, la voix et la vidéo — ou utilisez [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) ou tout fournisseur pris en charge.",
-  "setting.maxTokens.description": "Nombre maximum de jetons par réponse du modèle. Des valeurs plus élevées permettent des réponses plus longues mais coûtent plus cher auprès de votre fournisseur.",
   "setting.section.modelApi": "Modèle & API — Maestro + vos propres clés chez 9 fournisseurs"
 }

@@ -59,6 +59,7 @@ import {
   AvaMemory, memoryPage, memoryV4Root, removeOldMemoryFiles, type PageOp,
   MemorySession, profileOverview, writeProfileVisibility,
   McpServers, mcpPage, brainstormPage,
+  listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, profileModelRows, profileFleetRows, THINKING_FLOOR,
 } from '@ava/core';
 import type { Personality } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
@@ -398,6 +399,13 @@ export class DashboardPanel {
       const kitsChanged = () => { void this.postBrandKits(); };
       kitsFile.onDidChange(kitsChanged); kitsFile.onDidCreate(kitsChanged);
       this.disposables.push(kitsFile);
+      // Model profiles: the IDE edits the same file.
+      const profilesFile = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(AVA_HOME), 'model-profiles.json'),
+      );
+      const profilesChanged = () => { void this.postModelProfiles(); };
+      profilesFile.onDidChange(profilesChanged); profilesFile.onDidCreate(profilesChanged); profilesFile.onDidDelete(profilesChanged);
+      this.disposables.push(profilesFile);
       this.disposables.push(watcher, briefs, imageBriefs, imageOptions, { dispose: () => { if (timer) clearTimeout(timer); } });
     }
 
@@ -2299,6 +2307,27 @@ export class DashboardPanel {
         await this.postBrandKits();
         break;
 
+      // Model profiles: one file in ~/.ava, shared with the IDE; core applies
+      // the active one on every user-facing model call.
+      case 'model_profiles_list':
+        await this.postModelProfiles();
+        break;
+
+      case 'model_profile_save':
+      case 'model_profile_delete':
+      case 'model_profile_activate': {
+        let error: string | undefined;
+        try {
+          if (msg.type === 'model_profile_save') await saveModelProfile(msg.profile);
+          else if (msg.type === 'model_profile_delete') await deleteModelProfile(msg.id);
+          else await setActiveModelProfile(msg.id);
+        } catch (err) {
+          error = err instanceof Error ? err.message : String(err);
+        }
+        await this.postModelProfiles(error);
+        break;
+      }
+
       case 'delete_design_work':
         // His button, after the room's own are-you-sure.
         await deleteDesignWork(msg.tool, msg.slug);
@@ -3502,6 +3531,25 @@ export class DashboardPanel {
     }
   }
 
+  private async postModelProfiles(error?: string): Promise<void> {
+    try {
+      const { activeId, profiles } = await listModelProfiles();
+      this.post({
+        type: 'model_profiles',
+        activeId,
+        profiles: profiles.map(p => ({ id: p.id, name: p.name, models: p.models, fleets: p.fleets, updatedAt: p.updatedAt })),
+        models: profileModelRows(),
+        fleets: profileFleetRows(),
+        thinkingFloor: THINKING_FLOOR,
+        ...(error ? { error } : {}),
+      });
+    } catch (err) {
+      // A damaged file: say so, never overwrite it.
+      this.post({ type: 'model_profiles', activeId: null, profiles: [], models: profileModelRows(), fleets: profileFleetRows(), thinkingFloor: THINKING_FLOOR,
+        error: `Your model profiles file could not be read (${err instanceof Error ? err.message : String(err)}). Nothing was changed.` });
+    }
+  }
+
   private async postBrandKits(): Promise<void> {
     try {
       const shown = await brandKitsForApps(DashboardPanel.projectRoot);
@@ -4674,8 +4722,6 @@ export class DashboardPanel {
     return {
       language: cfg.get<string>('preferences.language') ?? 'auto',
       permissionMode: (cfg.get<string>('preferences.permissionMode') ?? 'strict') as DashboardSettings['permissionMode'],
-      temperature: cfg.get<number>('preferences.temperature') ?? 0.7,
-      maxTokens: cfg.get<number>('preferences.maxTokens') ?? 8192,
       activeModel: cfg.get<string>('activeModel') ?? '',
       autoMemory: cfg.get<boolean>('preferences.autoMemory') ?? true,
       contributeSharedLearning: cfg.get<boolean>('contributeSharedLearning') ?? false,
@@ -4691,8 +4737,6 @@ export class DashboardPanel {
     const cfg = vscode.workspace.getConfiguration('ava-supernova');
     cfg.update('preferences.language', settings.language, vscode.ConfigurationTarget.Global);
     cfg.update('preferences.permissionMode', settings.permissionMode, vscode.ConfigurationTarget.Global);
-    cfg.update('preferences.temperature', settings.temperature, vscode.ConfigurationTarget.Global);
-    cfg.update('preferences.maxTokens', settings.maxTokens, vscode.ConfigurationTarget.Global);
     cfg.update('activeModel', settings.activeModel, vscode.ConfigurationTarget.Global);
     cfg.update('preferences.autoMemory', settings.autoMemory, vscode.ConfigurationTarget.Global);
     cfg.update('contributeSharedLearning', settings.contributeSharedLearning, vscode.ConfigurationTarget.Global);

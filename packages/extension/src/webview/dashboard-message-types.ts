@@ -71,8 +71,6 @@ export interface DashboardSettings {
   language: string;
   permissionMode: 'strict' | 'balanced' | 'autonomous' | 'custom';
   categoryPermissions?: Record<string, string>;
-  temperature: number;
-  maxTokens: number;
   activeModel: string;
   autoMemory: boolean;
   contributeSharedLearning: boolean;
@@ -87,6 +85,44 @@ export interface DashboardSettings {
    * next session start.
    */
   loopPreventionEnabled: boolean;
+}
+
+/** One row's setting. Absent = the model's own default / ceiling. */
+export interface ModelProfileSetting { temperature?: number; maxTokens?: number }
+
+/** What the editor saves: a new profile (no id) or a changed one. */
+export interface ModelProfileDraft {
+  id?: string;
+  name: string;
+  models: Record<string, ModelProfileSetting>;
+  fleets: Record<string, ModelProfileSetting>;
+}
+
+export interface ModelProfileView extends ModelProfileDraft { id: string; updatedAt: number }
+
+/** A single model's row in the editor (core's profileModelRows). */
+export interface ModelProfileModelRow {
+  key: string;
+  name: string;
+  provider: string;
+  providerLabel: string;
+  maxOutputTokens: number;
+  thinking: boolean;
+  temperature: { min: number; max: number } | { fixed: string } | null;
+}
+
+export interface ModelProfileFleetRow { key: string; name: string; note: string }
+
+/** Host → dashboard: everything the profile editor shows. */
+export interface ModelProfilesPayload {
+  type: 'model_profiles';
+  activeId: string | null;
+  profiles: ModelProfileView[];
+  models: ModelProfileModelRow[];
+  fleets: ModelProfileFleetRow[];
+  thinkingFloor: number;
+  /** A save or change that was refused, in words. */
+  error?: string;
 }
 
 export interface ProviderKeyStatus {
@@ -1450,6 +1486,8 @@ export interface DesignModelSummary {
 // ─── Extension Host → Dashboard Webview ──────────────────────────────────────
 
 export type ExtToDashboardMessage =
+  /** The model-profile editor's data (reply to model_profiles_list, and after every change). */
+  | ModelProfilesPayload
   /** Memory v4 is on (the Memory page becomes "What Ava knows"), and how many things wait for a yes. */
   | { type: 'memory_v4_status'; on: boolean; pending: number }
   /** Reply to a `memory_v4` request: core's memoryPage() result. */
@@ -2213,6 +2251,11 @@ export type DashboardToExtMessage =
   | { type: 'image_version'; action: 'main' | 'keep' | 'delete'; slug: string; name: string }
   | { type: 'remove_image_final'; slug: string; file: string }
   | { type: 'delete_design_work'; tool: 'blender' | 'gimp'; slug: string }
+  // Model profiles (plan 2026-12-07): per-model + per-fleet temperature and max tokens.
+  | { type: 'model_profiles_list' }
+  | { type: 'model_profile_save'; profile: ModelProfileDraft }
+  | { type: 'model_profile_delete'; id: string }
+  | { type: 'model_profile_activate'; id: string | null }
   | { type: 'brand_kits_connect'; kits: unknown; activeId: string | null }
   | { type: 'brand_kit_save'; kit: unknown }
   | { type: 'brand_kit_delete'; id: string }

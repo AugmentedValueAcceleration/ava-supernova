@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "DeepSeek API कुंजी",
   "setting.kimi.apiKey.description": "Kimi (Moonshot AI) API कुंजी",
   "setting.qwen.apiKey.description": "Qwen (Alibaba Cloud) API कुंजी",
-  "setting.temperature.description": "सैंपलिंग तापमान",
   "setting.language.description": "Ava के इंटरफ़ेस और उत्तरों की भाषा",
   "setting.permissionMode.description": "नियंत्रित करता है कि Ava द्वारा निष्पादित करने से पहले किन टूल ऑपरेशनों के लिए आपकी स्वीकृति आवश्यक है",
   "lang.auto": "स्वतः पहचान",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "उपयोग करने के लिए AI मॉडल चुनें। चार समन्वित फ्लीट्स — मेस्ट्रो (Qwen एनसेम्बल), Supernova (DeepSeek + Qwen), ऑरोरा (केवल Mistral-EU स्टैक), लोंगशिआंग (Kimi + Qwen + DeepSeek) — और अपनी खुद की कुंजी पर एकल मॉडल, जो DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, टेनसेंट और शियाओमी में उपलब्ध हैं।",
   "walkthrough.step.apiKey.title": "अपनी API कुंजी जोड़ें",
   "walkthrough.step.apiKey.description": "Ava आपकी अपनी कुंजी पर चलता है। Start with [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) (सिंगापुर क्षेत्र) — एक कुंजी चैट, छवियाँ, आवाज़ और वीडियो को कवर करती है — or use [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) or any supported provider.",
-  "setting.maxTokens.description": "प्रति मॉडल प्रतिक्रिया अधिकतम टोकन। उच्च मान लंबी प्रतिक्रियाओं की अनुमति देते हैं लेकिन आपके प्रदाता के साथ अधिक लागत होते हैं।",
   "setting.section.modelApi": "मॉडल & API — मेस्ट्रो + 9 प्रदाताओं पर अपनी खुद की कुंजियाँ"
 }

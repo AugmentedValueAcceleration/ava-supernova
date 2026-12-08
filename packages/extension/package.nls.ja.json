@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "DeepSeek API キー",
   "setting.kimi.apiKey.description": "Kimi (Moonshot AI) API キー",
   "setting.qwen.apiKey.description": "Qwen (Alibaba Cloud) API キー",
-  "setting.temperature.description": "サンプリング温度",
   "setting.language.description": "Ava の UI と応答の言語",
   "setting.permissionMode.description": "Ava がツール操作を実行する前に承認が必要かを制御します",
   "lang.auto": "自動検出",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "使用する人工知能モデルを選択。4 つの編成フリート — マエストロ（Qwen アンサンブル）、Supernova（DeepSeek + Qwen）、オーロラ（Mistral 専用 EU スタック）、ロンシアン（Kimi + Qwen + DeepSeek）— さらに、DeepSeek、Kimi、Qwen、Mistral、Zhipu/GLM、MiniMax、エヌビディア、テンセント、シャオミを通じて独自のキーで使用できるシングルモデルを追加。",
   "walkthrough.step.apiKey.title": "API キーを追加",
   "walkthrough.step.apiKey.description": "Ava は独自のキーで動作します。[Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key)（シンガポールリージョン）から始めてください — 1 つのキーでチャット、画像、音声、ビデオをカバー — または [DeepSeek](https://platform.deepseek.com/api_keys)、[Kimi](https://platform.kimi.ai/console/api-keys) または他の対応プロバイダーを使用してください。",
-  "setting.maxTokens.description": "モデル応答あたりの最大トークン数。値が高いほど応答が長くなりますが、プロバイダー側の費用が高くなります。",
   "setting.section.modelApi": "モデル & API — マエストロ + 9 社のプロバイダーに対応する独自のキー"
 }

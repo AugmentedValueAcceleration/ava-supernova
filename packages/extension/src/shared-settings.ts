@@ -66,8 +66,6 @@ const userValue = <T,>(key: string): T | undefined => cfg().inspect<T>(key)?.glo
 
 /** The fields of Ava's settings both apps have. Extension key → shared field. */
 const PREFS: Record<string, string> = {
-  temperature: 'preferences.temperature',
-  maxTokens: 'preferences.maxTokens',
   permissionMode: 'preferences.permissionMode',
   autoMemory: 'preferences.autoMemory',
   streamResponses: 'preferences.streamResponses',

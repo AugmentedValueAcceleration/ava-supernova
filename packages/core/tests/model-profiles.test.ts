@@ -140,3 +140,14 @@ describe('through a provider', () => {
     expect(sent).not.toHaveProperty('profile');
   });
 });
+
+describe('the editor rows', () => {
+  it('lists what the pickers show, keyed the way profiles are applied', async () => {
+    const { profileModelRows, profileFleetRows } = await import('../src/providers/profile-rows.js');
+    const rows = profileModelRows();
+    expect(rows.some(r => r.key === 'qwen:qwen3.7-plus')).toBe(true);
+    expect(rows.some(r => r.key === 'kimi:kimi-k2.6')).toBe(false); // hidden from the picker
+    expect(rows.find(r => r.key === 'kimi:kimi-k3')!.temperature).toHaveProperty('fixed');
+    expect(profileFleetRows().map(f => f.key)).toEqual(expect.arrayContaining(['auto', 'supernova', 'aurora']));
+  });
+});

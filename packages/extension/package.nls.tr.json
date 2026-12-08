@@ -9,7 +9,6 @@
   "setting.deepseek.apiKey.description": "DeepSeek API anahtarı",
   "setting.kimi.apiKey.description": "Kimi (Moonshot AI) API anahtarı",
   "setting.qwen.apiKey.description": "Qwen (Alibaba Cloud) API anahtarı",
-  "setting.temperature.description": "Örnekleme sıcaklığı",
   "setting.language.description": "Ava'nın arayüz ve yanıt dili",
   "setting.permissionMode.description": "Ava'nın yürütmeden önce hangi araç işlemlerinin onayınızı gerektirdiğini kontrol eder",
   "lang.auto": "Otomatik algıla",
@@ -58,6 +57,5 @@
   "setting.activeModel.description": "Kullanılacak AI modelini seçin. Dört yönetilen filo — Maestro (Qwen topluluğu), Supernova (DeepSeek + Qwen), Aurora (yalnızca Mistral AB altyapısı), Longxiang (Kimi + Qwen + DeepSeek) — ayrıca DeepSeek, Kimi, Qwen, Mistral, Zhipu/GLM, MiniMax, NVIDIA, Tencent ve Xiaomi üzerinde kendi anahtarınızla tek modeller.",
   "walkthrough.step.apiKey.title": "API anahtarınızı ekleyin",
   "walkthrough.step.apiKey.description": "Ava kendi anahtarınızla çalışır. [Qwen](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) ile başlayın (Singapur bölgesi) — tek bir anahtar sohbet, görüntüler, ses ve videoyu kapsar — veya [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.kimi.ai/console/api-keys) veya desteklenen herhangi bir sağlayıcı kullanın.",
-  "setting.maxTokens.description": "Model yanıtı başına maksimum token sayısı. Daha yüksek değerler daha uzun yanıtlara izin verir ancak sağlayıcınızla daha fazla maliyet oluşturur.",
   "setting.section.modelApi": "Model & API — Maestro + 9 sağlayıcıda kendi anahtarlarınız"
 }

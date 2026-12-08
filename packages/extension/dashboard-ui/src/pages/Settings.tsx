@@ -7,6 +7,7 @@ import { ChevronDownIcon } from '../components/Icons';
 import { Icon } from '../components/Icon';
 import { DataPortability } from '../components/DataPortability';
 import { FactoryResetDialog } from '../components/FactoryResetDialog';
+import { ModelProfiles } from '../components/ModelProfiles';
 import type { DashboardSettings, ProviderKeyStatus } from '../types/messages';
 
 interface SettingsProps {
@@ -884,49 +885,9 @@ export function Settings({
 
         {advancedOpen && (
           <div className="border-t border-[var(--border-card)] p-5">
-            {/* Temperature */}
-            <div className="mb-5">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">{t('dash.settings.temperature')}</p>
-                <span className="rounded-md bg-[var(--bg-input)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
-                  {local.temperature.toFixed(1)}
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] text-[var(--text-muted)]">{t('dash.settings.precise')}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={2}
-                  step={0.1}
-                  value={local.temperature}
-                  onChange={e => saveImmediate('temperature', parseFloat(e.target.value))}
-                  className="flex-1 accent-[var(--accent)]"
-                />
-                <span className="text-[10px] text-[var(--text-muted)]">{t('dash.settings.creative')}</span>
-              </div>
-            </div>
-
-            <Divider />
-
-            {/* Max Tokens */}
-            <div className="mt-5">
-              <p className="mb-2 text-sm font-semibold">{t('dash.settings.max_tokens')}</p>
-              <input
-                type="number"
-                min={256}
-                max={65536}
-                step={256}
-                value={local.maxTokens}
-                onChange={e => {
-                  const v = parseInt(e.target.value);
-                  if (!isNaN(v) && v >= 256 && v <= 65536) {
-                    saveImmediate('maxTokens', v);
-                  }
-                }}
-                className="w-full rounded-lg border border-[var(--border-input)] bg-[var(--bg-input)] px-4 py-2.5 font-mono text-sm text-white outline-none transition focus:border-[var(--accent)]"
-              />
-            </div>
+            {/* Model profiles replace the old global Temperature / Max
+                Tokens, which were saved but never reached a model call. */}
+            <ModelProfiles />
 
             <Divider />
 

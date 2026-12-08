@@ -266,12 +266,6 @@
         "title": "%setting.section.preferences%",
         "order": 2,
         "properties": {
-          "ava-supernova.preferences.temperature": {
-            "type": "number",
-            "default": 0.7,
-            "order": 1,
-            "description": "%setting.temperature.description%"
-          },
           "ava-supernova.preferences.language": {
             "type": "string",
             "default": "auto",
@@ -363,12 +357,6 @@
               "Auto-approve everything — full autonomy (use with caution)"
             ],
             "description": "%setting.permissionMode.description%"
-          },
-          "ava-supernova.preferences.maxTokens": {
-            "type": "number",
-            "default": 8192,
-            "order": 4,
-            "description": "%setting.maxTokens.description%"
           },
           "ava-supernova.preferences.autoMemory": {
             "type": "boolean",
