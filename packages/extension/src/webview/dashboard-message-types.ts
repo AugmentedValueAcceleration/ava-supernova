@@ -9,6 +9,8 @@ import type { LearnerProgression, GradeResult } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
+/** What a local server reported about one model (core LocalModelInfo, kept structural so the webview needs no core import). */
+export interface LocalModelInfo { id: string; contextLength?: number; contextSource?: 'server' | 'user'; tools?: boolean; vision?: boolean; thinking?: boolean; chat?: boolean }
 
 export type MemoryCategory = 'pattern' | 'preference' | 'architecture' | 'bug-fix' | 'convention' | 'tool-config' | 'decision' | 'person' | 'health' | 'general';
 
@@ -1546,8 +1548,8 @@ export type ExtToDashboardMessage =
   // baseUrl + modelName empty == not configured. hasApiKey is a boolean
   // (don't echo the raw key back to the webview — the dashboard renders
   // bullets to indicate "configured" without exposing the value).
-  | { type: 'local_model_loaded'; baseUrl: string; modelName: string; hasApiKey: boolean; modelLabel: string; models: string[] }
-  | { type: 'local_models_detected'; models: string[]; error?: string }
+  | { type: 'local_model_loaded'; baseUrl: string; modelName: string; hasApiKey: boolean; modelLabel: string; models: string[]; info?: LocalModelInfo[] }
+  | { type: 'local_models_detected'; models: string[]; info?: LocalModelInfo[]; error?: string }
   | { type: 'memories_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'memories_more_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'connection_tested'; service: string; success: boolean; message: string }
@@ -1895,6 +1897,7 @@ export type DashboardToExtMessage =
   | { type: 'remove_local_model' }
   | { type: 'load_local_model' }
   | { type: 'detect_local_models'; baseUrl: string; apiKey?: string }
+  | { type: 'set_local_model_context'; baseUrl: string; modelId: string; contextLength: number | null }
   | { type: 'load_memories' }
   | { type: 'load_more_memories' }
   | { type: 'test_connection'; service: string }

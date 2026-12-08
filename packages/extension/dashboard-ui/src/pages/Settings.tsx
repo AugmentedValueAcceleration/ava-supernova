@@ -138,6 +138,8 @@ export function Settings({
   const [enabledModels, setEnabledModels] = useState<Set<string>>(new Set());
   const [detecting, setDetecting] = useState(false);
   const [detectError, setDetectError] = useState('');
+  // What the server says each model can do (core probeLocalServer), by id.
+  const [localInfo, setLocalInfo] = useState<Record<string, LocalModelInfoView>>({});
 
   useEffect(() => {
     post({ type: 'load_local_model' });
@@ -158,6 +160,7 @@ export function Settings({
         const saved: string[] = Array.isArray(msg.models) ? msg.models : [];
         setDetectedModels(saved);
         setEnabledModels(new Set(saved));
+        setLocalInfo(indexInfo(msg.info));
       } else if (msg && msg.type === 'local_models_detected') {
         setDetecting(false);
         if (msg.error) {
@@ -166,6 +169,7 @@ export function Settings({
           setDetectError('');
           const found: string[] = Array.isArray(msg.models) ? msg.models : [];
           setDetectedModels(found);
+          setLocalInfo(indexInfo(msg.info));
           setEnabledModels(new Set(found)); // default: all ticked
         }
       }
@@ -645,10 +649,16 @@ export function Settings({
                 </p>
                 <div className="flex max-h-44 flex-col gap-1 overflow-y-auto rounded-md border border-[var(--border-input)] bg-[var(--bg-input)] p-2">
                   {detectedModels.map(id => (
-                    <label key={id} className="flex cursor-pointer items-center gap-2 text-xs">
-                      <input type="checkbox" checked={enabledModels.has(id)} onChange={() => toggleEnabledModel(id)} />
-                      <span className="font-mono text-white">{id}</span>
-                    </label>
+                    <div key={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" checked={enabledModels.has(id)} onChange={() => toggleEnabledModel(id)} />
+                        <span className="font-mono text-white">{id}</span>
+                      </label>
+                      <LocalModelAbilities
+                        info={localInfo[id]}
+                        onContext={n => post({ type: 'set_local_model_context', baseUrl: localBaseUrl.trim(), modelId: id, contextLength: n })}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -700,7 +710,7 @@ export function Settings({
         <div className="mt-4 flex items-center gap-2">
           <button
             onClick={handleSaveLocalModel}
-            disabled={!localBaseUrl.trim() || !localModelName.trim()}
+            disabled={!canSaveLocal}
             className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {localSavedTick % 2 === 1 ? t('dash.settings.saved_check') : t('dash.settings.save')}
@@ -1009,6 +1019,64 @@ function ToolPathSetting({ tool }: { tool: 'blender' | 'gimp' }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** What a local server reported about one model (core LocalModelInfo). */
+interface LocalModelInfoView {
+  id: string;
+  contextLength?: number;
+  contextSource?: 'server' | 'user';
+  tools?: boolean;
+  vision?: boolean;
+  thinking?: boolean;
+}
+
+function indexInfo(raw: unknown): Record<string, LocalModelInfoView> {
+  const out: Record<string, LocalModelInfoView> = {};
+  if (Array.isArray(raw)) for (const m of raw) if (m && typeof m.id === 'string') out[m.id] = m as LocalModelInfoView;
+  return out;
+}
+
+/**
+ * A detected model's abilities, as its server reported them. When the server
+ * cannot say how much context the model holds, the user types it once; Ava
+ * otherwise has to guess, and a wrong guess either wastes the window or
+ * overfills it.
+ */
+function LocalModelAbilities({ info, onContext }: { info?: LocalModelInfoView; onContext: (n: number | null) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const chip = 'rounded border border-[var(--border-input)] px-1.5 py-px text-[10px] text-[var(--text-secondary)]';
+  const fromServer = !!info?.contextLength && info.contextSource === 'server';
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft.replace(/[^\d]/g, ''));
+    onContext(draft.trim() === '' ? null : Number.isFinite(n) && n > 0 ? n : null);
+    setDraft(null);
+  };
+  return (
+    <>
+      {fromServer ? (
+        <span className={chip}>{tt('dash.settings.local_context', '{n} context').replace('{n}', info!.contextLength!.toLocaleString())}</span>
+      ) : (
+        <span className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
+          {tt('dash.settings.local_context_ask', 'Context size (tokens):')}
+          <input
+            value={draft ?? (info?.contextLength ? String(info.contextLength) : '')}
+            onChange={e => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={e => { if (e.key === 'Enter') commit(); }}
+            inputMode="numeric"
+            placeholder="32000"
+            className="w-20 rounded border border-[var(--border-input)] bg-transparent px-1.5 py-px font-mono text-[10px] text-white outline-none focus:border-[var(--accent)]"
+          />
+        </span>
+      )}
+      {info?.tools === true && <span className={chip}>{tt('dash.settings.local_tools', 'uses tools')}</span>}
+      {info?.tools === false && <span className="rounded border border-amber-500/30 px-1.5 py-px text-[10px] text-amber-400">{tt('dash.settings.local_no_tools', 'no tools: chat only')}</span>}
+      {info?.vision && <span className={chip}>{tt('dash.settings.local_vision', 'sees images')}</span>}
+      {info?.thinking && <span className={chip}>{tt('dash.settings.local_thinking', 'thinks')}</span>}
+    </>
   );
 }
 

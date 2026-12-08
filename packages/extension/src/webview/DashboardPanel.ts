@@ -32,7 +32,7 @@ function httpGetJson(url: string): Promise<unknown> {
 import {
   TaskManager, migrateGlobalTasksToSubfolder, JournalManager, AVA_HOME,
   resolveLocale,
-  listOpenAICompatibleModels,
+  probeLocalServer, saveLocalServerInfo, readLocalServerInfo, setLocalModelContext,
   loadPersonality, savePersonality, resetPersonality,
   loadDatasetConfig, saveDatasetConfig, configPathFor,
   exportEncryptedBackup, importEncryptedBackup, gatherBundle,
@@ -579,6 +579,11 @@ export class DashboardPanel {
 
       case 'detect_local_models':
         await this.detectLocalModels(msg.baseUrl, msg.apiKey);
+        break;
+
+      case 'set_local_model_context':
+        await setLocalModelContext(String(msg.baseUrl ?? ''), String(msg.modelId ?? ''), typeof msg.contextLength === 'number' ? msg.contextLength : null);
+        await this.loadLocalModel();
         break;
 
 
@@ -3231,19 +3236,24 @@ export class DashboardPanel {
       const raw = await this.secrets.get('ava-supernova.provider.local.models');
       if (raw) models = (JSON.parse(raw) as string[]).filter((m) => typeof m === 'string');
     } catch { /* corrupt → fall back to single model below */ }
-    this.post({ type: 'local_model_loaded', baseUrl, modelName, hasApiKey: !!apiKey, modelLabel, models });
+    // What is known about each model (context, tools, vision), from ~/.ava/local-models.json.
+    const info = baseUrl ? readLocalServerInfo(baseUrl)?.models ?? [] : [];
+    this.post({ type: 'local_model_loaded', baseUrl, modelName, hasApiKey: !!apiKey, modelLabel, models, info });
   }
 
-  /** Detect the models an OpenAI-compatible endpoint is serving (GET /models),
-   *  host-side so localhost is reachable without webview CORS. */
+  /** Detect the models a local server is serving and what each can do
+   *  (core probeLocalServer), host-side so localhost is reachable without
+   *  webview CORS. What is learned is kept in ~/.ava for every Ava app. */
   private async detectLocalModels(baseUrl: string, apiKey?: string): Promise<void> {
     if (!baseUrl?.trim()) {
       this.post({ type: 'local_models_detected', models: [], error: 'Enter a base URL first.' });
       return;
     }
     try {
-      const models = await listOpenAICompatibleModels(baseUrl.trim(), apiKey?.trim() || undefined);
-      this.post({ type: 'local_models_detected', models });
+      const probed = await saveLocalServerInfo(await probeLocalServer(baseUrl.trim(), apiKey?.trim() || undefined));
+      // Embedding-only models cannot chat, so they are not offered.
+      const chat = probed.models.filter((m) => m.chat !== false);
+      this.post({ type: 'local_models_detected', models: chat.map((m) => m.id), info: chat });
     } catch (err) {
       this.post({
         type: 'local_models_detected',

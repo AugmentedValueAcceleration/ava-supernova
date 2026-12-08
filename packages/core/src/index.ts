@@ -131,6 +131,11 @@ export type {
 export { BaseProvider } from './providers/base-provider.js';
 export { ProviderRegistry } from './providers/provider-registry.js';
 export { GenericProvider, listOpenAICompatibleModels } from './providers/generic/index.js';
+export {
+  probeLocalServer, readLocalServerInfo, saveLocalServerInfo, setLocalModelContext,
+  localModelDefinitions, localModelDefinition, localModelsFile, serverRoot, LOCAL_DEFAULT_CONTEXT,
+} from './providers/local/index.js';
+export type { LocalModelInfo, LocalServerInfo, LocalServerKind } from './providers/local/index.js';
 export type { GenericProviderConfig } from './providers/generic/index.js';
 export { ProviderHealthTracker } from './providers/health-tracker.js';
 export type { ProviderHealthSnapshot } from './providers/health-tracker.js';

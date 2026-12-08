@@ -34,6 +34,7 @@ import {
   resolveVisionDescriber,
   mergeAccountFolders,
   GenericProvider,
+  localModelDefinitions, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   loadPersonality,
 } from '@ava/core';
 // Deep import, not from the index — keeping desktop tools out of the main
@@ -107,14 +108,15 @@ async function main(): Promise<void> {
   if (local) {
     const ids = local.models.length ? local.models : local.modelName ? [local.modelName] : [];
     if (ids.length) {
-      const label = local.label && ids.length === 1 ? local.label : undefined;
+      // Each model as its server reported it (~/.ava/local-models.json, filled
+      // by Detect in any Ava app); a server never probed is asked once here.
+      if (!readLocalServerInfo(local.baseUrl)) {
+        await probeLocalServer(local.baseUrl, local.apiKey).then(saveLocalServerInfo).catch(() => { /* not running — defaults */ });
+      }
       providerRegistry.registerCustom('generic', new GenericProvider({
         apiKey: local.apiKey || 'local',
         baseUrl: local.baseUrl,
-        models: ids.map((id) => ({
-          id, name: label ?? id, provider: 'generic',
-          contextWindow: 32000, maxOutputTokens: 4096, supportsToolCalls: true, supportsStreaming: true,
-        })),
+        models: localModelDefinitions(local.baseUrl, ids, local.label || undefined),
       }));
     }
   }

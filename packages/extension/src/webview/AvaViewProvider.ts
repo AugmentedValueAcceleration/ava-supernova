@@ -9,6 +9,7 @@ import {
   ToolRegistry,
   ProviderRegistry,
   GenericProvider,
+  localModelDefinitions, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   HistoryManager,
   TaskManager,
   migrateGlobalTasksToSubfolder,
@@ -1524,25 +1525,21 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
         if (localBaseUrl && localModelIds.length > 0) {
           const localApiKey = localApiKeyRaw || 'local';
-          // A custom display label only applies to a single registered model;
-          // a detected library shows each model by its own id. Conservative
-          // defaults — Ollama models vary widely.
-          const singleLabel = localModelLabelRaw && localModelIds.length === 1 ? localModelLabelRaw : undefined;
-          const localModels = localModelIds.map((id) => ({
-            id,
-            name: singleLabel ?? id,
-            provider: 'generic',
-            contextWindow: 32000,
-            maxOutputTokens: 4096,
-            supportsToolCalls: true,
-            supportsStreaming: true,
-          }));
-          const localProvider = new GenericProvider({
+          // What each model really is (context, tools, vision, thinking) comes
+          // from ~/.ava/local-models.json, filled by Detect. A server never
+          // probed is asked now, in the background, and re-registered.
+          const register = () => this.providerRegistry.registerCustom('generic', new GenericProvider({
             apiKey: localApiKey,
             baseUrl: localBaseUrl,
-            models: localModels,
-          });
-          this.providerRegistry.registerCustom('generic', localProvider);
+            models: localModelDefinitions(localBaseUrl, localModelIds, localModelLabelRaw || undefined),
+          }));
+          register();
+          if (!readLocalServerInfo(localBaseUrl)) {
+            void probeLocalServer(localBaseUrl, localApiKeyRaw || undefined)
+              .then(saveLocalServerInfo)
+              .then(() => { register(); this.log(`Local models probed @ ${localBaseUrl}`); })
+              .catch(() => { /* server not running yet — defaults stand until Detect */ });
+          }
           this.log(`Local provider registered: ${localModelIds.length} model(s) @ ${localBaseUrl}`);
         }
       } catch (err) {
