@@ -247,7 +247,7 @@ function ServerCard({ server }: { server: ServerView }) {
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div>
           <p className="mb-1 text-xs font-medium">{t('dash.settings.model_name')} <span className="font-normal text-[var(--text-muted)]">{t('dash.settings.optional_paren')}</span></p>
-          <input value={manual} onChange={e => setManual(e.target.value)} placeholder="qwen2.5-coder:7b" spellCheck={false} className={inputCls} />
+          <input value={manual} onChange={e => setManual(e.target.value)} placeholder="qwen3:8b" spellCheck={false} className={inputCls} />
           <p className="mt-1 text-[10px] text-[var(--text-muted)]">{t('dash.settings.model_name_hint')} <code className="text-white">ollama list</code></p>
         </div>
         {chosen.length === 1 ? (

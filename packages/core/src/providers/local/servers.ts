@@ -18,6 +18,7 @@ import type { CompletionResponse, ModelDefinition, StreamChunk } from '../../cor
 import type { ChatCompletionRequest, Provider } from '../types.js';
 import { AVA_HOME } from '../../core/constants.js';
 import { createLocalProvider } from './provider.js';
+import { probeLocalServer } from './index.js';
 
 export interface LocalServerEntry {
   baseUrl: string;
@@ -111,8 +112,13 @@ export async function findLocalServers(timeoutMs = 1500): Promise<FoundServer[]>
       if (!res.ok) return null;
       const body = (await res.json()) as { data?: Array<{ id?: unknown }> };
       if (!Array.isArray(body?.data)) return null;
-      const models = body.data.map((m) => m?.id).filter((id): id is string => typeof id === 'string' && id.length > 0);
-      return { baseUrl, name, models };
+      const listed = body.data.map((m) => m?.id).filter((id): id is string => typeof id === 'string' && id.length > 0);
+      // Only the models that can chat: an embedding model is not one to
+      // offer. The server says which (as Detect asks it); one that can't
+      // say keeps its whole list.
+      const probed = await probeLocalServer(baseUrl).catch(() => null);
+      const chat = probed?.models.length ? probed.models.filter((m) => m.chat !== false).map((m) => m.id) : listed;
+      return { baseUrl, name, models: chat };
     } catch {
       return null;
     }
