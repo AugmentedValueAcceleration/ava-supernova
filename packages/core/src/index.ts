@@ -38,7 +38,7 @@ export type { UserIntent, IntentClassifierOptions } from './agent/intent-classif
 
 export type { SystemPromptOptions } from './agent/system-prompt.js';
 export { FULL_RULES } from './agent/system-prompt.js';
-export { LEAN_CONTEXT_THRESHOLD, LEAN_TOOLS, LEAN_RULES, isLeanWindow, toLeanSystemPrompt } from './agent/lean.js';
+export { LEAN_CONTEXT_THRESHOLD, LEAN_TOOLS, LEAN_RULES, isLeanWindow, toLeanSystemPrompt, CHAT_RULES, toNoToolsSystemPrompt } from './agent/lean.js';
 export * from './exercises/index.js';
 // The Classroom's gate, beside the Gym's: the platform store imports both from the root.
 export * from './learning/course-check.js';
@@ -449,7 +449,7 @@ export { SUPPORTED_LOCALES, LANGUAGE_NAMES } from './i18n/types.js';
 // Which model describes images for a text-only coordinator. Exported
 // because the IDE sidecar resolves its own, and used to do it with a
 // hardcoded Qwen pair that ignored every other key the user held.
-export { resolveVisionDescriber } from './agent/vision-bridge.js';
+export { resolveVisionDescriber, resolveLocalVisionDescriber } from './agent/vision-bridge.js';
 
 export { Conductor } from './personas/index.js';
 export type {

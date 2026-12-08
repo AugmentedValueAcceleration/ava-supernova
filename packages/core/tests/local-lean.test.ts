@@ -49,3 +49,32 @@ describe('the lean system prompt', () => {
     expect(toLeanSystemPrompt('You are a summarizer.')).toBe('You are a summarizer.');
   });
 });
+
+// Part 4: a model without tools gets plain chat. Measured 8 Dec 2026: with
+// rules that still said "call the tool", gemma3 printed made-up calls; with
+// these it said it could not and asked for the file to be pasted.
+import { CHAT_RULES, toNoToolsSystemPrompt } from '../src/agent/lean.js';
+
+describe('the system prompt for a model without tools', () => {
+  const full = buildSystemPrompt({ cwd: '/p', platform: 'win32', shell: 'bash', language: 'auto', desktopMode: true });
+
+  it('swaps either set of rules for the chat rules, and says there are no tools', () => {
+    for (const p of [full, toLeanSystemPrompt(full)]) {
+      const chat = toNoToolsSystemPrompt(p);
+      expect(chat).toContain(CHAT_RULES);
+      expect(chat).not.toContain(FULL_RULES);
+      expect(chat).not.toContain(LEAN_RULES);
+      expect(chat).toContain('You have no tools in this chat');
+      expect(chat).toContain('Working directory: /p');
+    }
+  });
+
+  it('asks for no tool anywhere', () => {
+    const chat = toNoToolsSystemPrompt(full);
+    for (const name of ['ask_user', 'detect_language', 'todo_write', 'memory_recall', 'DESKTOP MODE', '80+ tools']) expect(chat, name).not.toContain(name);
+  });
+
+  it('adds the chat rules to a prompt it did not build', () => {
+    expect(toNoToolsSystemPrompt('You are helpful.')).toBe(`You are helpful.\n\n${CHAT_RULES}`);
+  });
+});

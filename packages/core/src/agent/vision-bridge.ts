@@ -17,6 +17,8 @@ import type { ModelDefinition, Message, ContentPart } from '../core/types.js';
 import { listAllModelDefs } from '../providers/catalog.js';
 import { logger } from '../core/logger.js';
 import { avaEvents } from '../dataset/emitter.js';
+import { createLocalProvider } from '../providers/local/provider.js';
+import { localModelDefinitions, readLocalServerInfo } from '../providers/local/index.js';
 
 /**
  * Pick a model to describe images for a text-only coordinator.
@@ -51,7 +53,13 @@ export function resolveVisionDescriber(
   // Agent and the Conductor, and a concrete import would tie the vision
   // bridge to the registry's module graph for one method.
   registry: { resolveModel(qualifiedId: string): { provider: Provider; model: ModelDefinition } | undefined },
+  /** The model Ava is talking to. A local one is described for by a local vision model first. */
+  active?: ModelDefinition,
 ): { provider: Provider; model: ModelDefinition } | null {
+  if (active?.provider === 'generic') {
+    const local = resolveLocalVisionDescriber(registry, active);
+    if (local) return local;
+  }
   const cheapestFirst = (defs: ModelDefinition[]) => defs
     .filter((m) => m.supportsVision && !m.disabled)
     .sort((a, b) => (a.pricing?.inputPerMillion ?? Number.POSITIVE_INFINITY)
@@ -62,6 +70,29 @@ export function resolveVisionDescriber(
     if (hit) return hit;
   }
   return null;
+}
+
+/**
+ * A vision model on the same local server as the active local model (plan
+ * 2026-12-08-local-models, part 4): someone running a model on their own
+ * machine gets their picture described on their own machine. Uses what Detect
+ * learned about the server (~/.ava/local-models.json); null when it has no
+ * model that can see.
+ */
+export function resolveLocalVisionDescriber(
+  registry: { resolveModel(qualifiedId: string): { provider: Provider; model: ModelDefinition } | undefined },
+  active: ModelDefinition,
+): { provider: Provider; model: ModelDefinition } | null {
+  const hit = registry.resolveModel(`generic:${active.id}`);
+  const address = (hit?.provider as { serverAddress?: () => { baseUrl: string; apiKey?: string } } | undefined)?.serverAddress?.();
+  if (!address) return null;
+  const seer = readLocalServerInfo(address.baseUrl)?.models.find((m) => m.vision && m.chat !== false);
+  if (!seer) return null;
+  logger.info(`[vision-bridge] images for ${active.id} described locally by ${seer.id}`);
+  return {
+    provider: createLocalProvider({ baseUrl: address.baseUrl, apiKey: address.apiKey, modelIds: [seer.id] }),
+    model: localModelDefinitions(address.baseUrl, [seer.id])[0],
+  };
 }
 
 const DESCRIBE_PROMPT =
@@ -95,7 +126,8 @@ export async function describeImageWithVision(
         }],
         max_tokens: 900,
       }),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 45_000)),
+      // A local model may have to load first (LM Studio took 45 s for 0.6B).
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), visionModel.provider === 'generic' ? 300_000 : 45_000)),
     ]);
     const content = response?.choices?.[0]?.message?.content;
     const desc = typeof content === 'string' ? content.trim() : '';

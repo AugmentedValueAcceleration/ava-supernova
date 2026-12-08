@@ -71,9 +71,12 @@ export class ProviderRegistry {
   }
 
   resolveModel(qualifiedId: string): { provider: Provider; model: ModelDefinition } | undefined {
-    const [providerName, modelId] = qualifiedId.includes(':')
-      ? (qualifiedId.split(':', 2) as [string, string])
-      : [undefined, qualifiedId];
+    // Split at the FIRST colon only: local model ids carry their own
+    // (Ollama's `qwen3:0.6b`), and `split(':', 2)` cut `generic:qwen3:0.6b`
+    // to `qwen3`, so no tagged local model could be found by its full name.
+    const colon = qualifiedId.indexOf(':');
+    const providerName = colon >= 0 ? qualifiedId.slice(0, colon) : undefined;
+    let modelId = colon >= 0 ? qualifiedId.slice(colon + 1) : qualifiedId;
 
     if (providerName) {
       const provider = this.providers.get(providerName);
@@ -84,7 +87,8 @@ export class ProviderRegistry {
       // A `platform:` id is a choice saved on an account, before Ava went
       // fully BYOK (1 Nov 2026) — `platform:qwen3.7-plus`. Rather than "no
       // provider available", resolve the same model on the user's own keys.
-      if (providerName !== 'platform') return undefined;
+      // Any other unknown prefix may be part of a bare id (`qwen3:0.6b`).
+      if (providerName !== 'platform') modelId = qualifiedId;
     }
 
     for (const [, provider] of this.providers) {

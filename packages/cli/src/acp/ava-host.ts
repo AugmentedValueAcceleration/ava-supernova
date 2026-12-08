@@ -194,7 +194,7 @@ export class AvaHost {
     sharedState.activeModelId = resolved.model.id;
     sharedState.activeProvider = resolved.provider;
     sharedState.activeModel = resolved.model;
-    const vision = resolveVisionDescriber(this.providerRegistry);
+    const vision = resolveVisionDescriber(this.providerRegistry, resolved.model);
     const chain = fleet ? null : this.providerRegistry.buildFallbackChain(choice);
     const provider = chain && chain.length > 1
       ? new ResilientProvider({ primary: chain[0], fallbacks: chain.slice(1), healthTracker: new ProviderHealthTracker() })

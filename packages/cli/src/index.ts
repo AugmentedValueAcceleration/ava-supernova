@@ -232,7 +232,7 @@ async function main(): Promise<void> {
   // Describes images when the chosen model can't see them. The CLI passed
   // nothing here, so a terminal user on a text-only model was told to switch
   // models however many vision-capable keys they held.
-  const visionResolved = resolveVisionDescriber(providerRegistry);
+  const visionResolved = resolveVisionDescriber(providerRegistry, resolved?.model);
 
   const agent = new Agent({
     provider,

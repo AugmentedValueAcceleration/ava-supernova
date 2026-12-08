@@ -2038,7 +2038,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     // whose only key was Zhipu, Moonshot, Mistral, Xiaomi or MiniMax got no
     // relay while holding a perfectly good describer. The agent only uses it
     // when its own model can't see images.
-    const visionResolved = resolveVisionDescriber(this.providerRegistry);
+    const visionResolved = resolveVisionDescriber(this.providerRegistry, model);
 
     this.agent = new Agent({
       provider: resilientProvider,

@@ -22,7 +22,7 @@ import type { AvaModeId } from './mode-tags.js';
 import { t } from '../i18n/index.js';
 import { logger } from '../core/logger.js';
 import { modeForTaggedText } from './mode-tags.js';
-import { buildToolPrompt, parseToolCalls, formatToolResult } from './text-tool-parser.js';
+import { formatToolResult } from './text-tool-parser.js';
 import { bridgeImagesForTextModel } from './vision-bridge.js';
 import { auditClaims, type ClaimAuditResult } from './claims-auditor.js';
 import { parseJsonForgivingly } from '../utils/json-repair.js';
@@ -76,7 +76,7 @@ import type { IntentClassifier, UserIntent } from './intent-classifier.js';
 import { PNG } from 'pngjs';
 import { personsWords } from '../tools/making-record.js';
 import { isUserMcpTool, mcpToolInMode } from '../mcp/permissions.js';
-import { isLeanWindow, LEAN_TOOLS, toLeanSystemPrompt } from './lean.js';
+import { CHAT_RULES, isLeanWindow, LEAN_TOOLS, toLeanSystemPrompt, toNoToolsSystemPrompt } from './lean.js';
 
 // ─── Image downsampling ────────────────────────────────────────────────────
 // Screenshots at native resolution are the single biggest token sink in
@@ -1993,20 +1993,16 @@ export class Agent {
 
     logger.info(`[agent] Starting run: model=${this.model.id} supportsToolCalls=${useNativeTools} toolSchemas=${toolSchemas.length} intent=${userIntent}${detectedMode ? ` mode=${detectedMode}` : ''}`);
 
-    // For models without native tool_calls, inject tool descriptions into the system prompt
-    if (!useNativeTools && filteredSchemas.length > 0) {
-      const toolPrompt = buildToolPrompt(filteredSchemas);
-      const firstMsg = messages[0];
-      if (firstMsg?.role === 'system') {
-        messages = [
-          { ...firstMsg, content: firstMsg.content + '\n\n' + toolPrompt },
-          ...messages.slice(1),
-        ];
+    // A model that cannot use tools gets plain chat (plan 2026-12-08-local-models,
+    // part 4). Describing the tools as text instead was measured on 8 Dec 2026:
+    // gemma3:4b got one read right in five tries (the rest printed a fake call,
+    // came back empty, errored or hung) and gemma3:1b never did. So no tool
+    // list, and rules that never mention tools (see lean.ts CHAT_RULES).
+    if (!useNativeTools) {
+      if (messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
+        messages = [{ ...messages[0], content: toNoToolsSystemPrompt(messages[0].content) }, ...messages.slice(1)];
       } else {
-        messages = [
-          { role: 'system' as const, content: toolPrompt },
-          ...messages,
-        ];
+        messages = [{ role: 'system' as const, content: CHAT_RULES }, ...messages];
       }
     }
 
@@ -2563,19 +2559,6 @@ export class Agent {
           } as AssistantMessage];
         }
         continue;
-      }
-
-      // Text-based tool parsing: extract <tool_call> blocks from the model's text
-      if (!useNativeTools && assistantMessage.content) {
-        const { toolCalls: parsedCalls, cleanText } = parseToolCalls(assistantMessage.content);
-        if (parsedCalls.length > 0) {
-          logger.debug(`[agent] Parsed ${parsedCalls.length} tool calls from text output`);
-          assistantMessage = {
-            ...assistantMessage,
-            content: cleanText || null,
-            tool_calls: parsedCalls,
-          };
-        }
       }
 
       messages = [...messages, assistantMessage];

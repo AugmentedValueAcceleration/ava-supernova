@@ -188,6 +188,27 @@ describe('Agent', () => {
     await agent.run([{ role: 'system', content: 'test' }], () => {});
 
     expect(capturedRequests[0].tools).toBeUndefined();
+    // Plain chat (local models part 4): no tools described as text either,
+    // and the model is told it cannot use tools so it can say so.
+    const system = String(capturedRequests[0].messages[0].content);
+    expect(system).not.toContain('<tool_call>');
+    expect(system).toContain('You have no tools in this chat');
+  });
+
+  it('runs nothing when a model without tools writes out a tool call', async () => {
+    const noToolModel: ModelDefinition = { ...TEST_MODEL, supportsToolCalls: false };
+    const provider: Provider = {
+      name: 'mock',
+      async *createStreamingCompletion() {
+        yield { choices: [{ delta: { content: '<tool_call>{"name":"read","arguments":{"file_path":"a.txt"}}</tool_call>' }, index: 0, finish_reason: null }] };
+        yield { choices: [{ delta: {}, index: 0, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } };
+      },
+      listModels: () => [],
+    };
+    const events: AgentEvent[] = [];
+    const agent = new Agent({ provider, model: noToolModel, toolRegistry: registry, cwd: '.' });
+    await agent.run([{ role: 'system', content: 'test' }], (e) => events.push(e));
+    expect(events.map((e) => e.type)).not.toContain('tool_call_start');
   });
 });
 

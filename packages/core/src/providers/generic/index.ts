@@ -49,6 +49,11 @@ export class GenericProvider extends BaseProvider {
     return this.models;
   }
 
+  /** Where this server is, so Ava can use its other models (a local vision model describes images, plan 2026-12-08-local-models part 4). */
+  serverAddress(): { baseUrl: string; apiKey?: string } {
+    return { baseUrl: this.baseUrl, apiKey: this.apiKey || undefined };
+  }
+
   // Local servers (Ollama) may not require auth
   protected getAuthHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
