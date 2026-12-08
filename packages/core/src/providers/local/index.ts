@@ -13,8 +13,9 @@
  *              context it is loaded with (`loaded_instances[].config.
  *              context_length`), and `capabilities.vision` /
  *              `trained_for_tool_use` / `reasoning`. From LM Studio's REST
- *              docs (lmstudio.ai/docs/developer/rest/list), 8 Dec 2026 —
- *              to be confirmed against the running app before release.
+ *              docs (lmstudio.ai/docs/developer/rest/list), confirmed against
+ *              the running app on 8 Dec 2026 (qwen/qwen3-0.6b: 32,768, tools,
+ *              reasoning; /v1/models ids are the same as the keys).
  *   vLLM       GET /v1/models carries `max_model_len` on each entry.
  *   Anything   GET /v1/models for the names; abilities unknown, so the
  *   else       previous defaults stand until the user sets them.

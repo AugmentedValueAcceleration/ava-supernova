@@ -137,6 +137,7 @@ export {
 } from './providers/local/index.js';
 export type { LocalModelInfo, LocalServerInfo, LocalServerKind } from './providers/local/index.js';
 export { createLocalProvider } from './providers/local/provider.js';
+export { LmStudioProvider } from './providers/local/lmstudio.js';
 export { OllamaProvider, chooseOllamaWindow, estimateRequestTokens, toOllamaMessages, OLLAMA_WINDOW_STEPS } from './providers/local/ollama.js';
 export type { GenericProviderConfig } from './providers/generic/index.js';
 export { ProviderHealthTracker } from './providers/health-tracker.js';

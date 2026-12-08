@@ -107,3 +107,57 @@ describe('OllamaProvider against a fake Ollama', () => {
     expect(r.usage.prompt_tokens).toBe(21712);
   });
 });
+
+// LM Studio (measured live 8 Dec 2026): a load on a loaded model makes a SECOND
+// copy, so a too-small copy is unloaded first; a model that is not loaded is
+// loaded at a window that fits instead of LM Studio's own 8,192.
+import { LmStudioProvider } from '../src/providers/local/lmstudio.js';
+
+describe('LmStudioProvider against a fake LM Studio', () => {
+  const calls: string[] = [];
+  let loaded: Array<{ id: string; ctx: number }> = [];
+  let url = '';
+  let close = () => {};
+  beforeAll(async () => {
+    const s = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const j = body ? JSON.parse(body) : {};
+        const send = (o: unknown) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+        if (req.url === '/api/v1/models') return send({ models: [{ type: 'llm', key: 'qwen/qwen3-0.6b', max_context_length: 32768, loaded_instances: loaded.map((l) => ({ id: l.id, config: { context_length: l.ctx } })) }] });
+        if (req.url === '/api/v1/models/unload') { calls.push(`unload ${j.instance_id}`); loaded = loaded.filter((l) => l.id !== j.instance_id); return send({ instance_id: j.instance_id }); }
+        if (req.url === '/api/v1/models/load') { calls.push(`load ${j.model} ${j.context_length}`); loaded.push({ id: j.model, ctx: j.context_length }); return send({ status: 'loaded' }); }
+        if (req.url === '/v1/chat/completions') { calls.push('chat'); return send({ id: 'x', object: 'chat.completion', created: 0, model: j.model, choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }); }
+        res.writeHead(404); res.end();
+      });
+    });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
+    url = `http://127.0.0.1:${(s.address() as { port: number }).port}/v1`;
+    close = () => s.close();
+  });
+  afterAll(() => close());
+
+  const model = localModelDefinition('qwen/qwen3-0.6b', { id: 'qwen/qwen3-0.6b', contextLength: 32768, tools: true, thinking: true });
+  const big = [{ role: 'user' as const, content: 'x'.repeat(80_000) }];
+
+  it('swaps a too-small copy for one that fits, then leaves it alone', async () => {
+    loaded = [{ id: 'qwen/qwen3-0.6b', ctx: 8192 }];
+    calls.length = 0;
+    const p = new LmStudioProvider({ apiKey: 'local', baseUrl: url, models: [model] });
+    await p.createCompletion({ model: 'qwen/qwen3-0.6b', messages: big });
+    expect(calls).toEqual(['unload qwen/qwen3-0.6b', 'load qwen/qwen3-0.6b 32768', 'chat']);
+    expect(loaded).toEqual([{ id: 'qwen/qwen3-0.6b', ctx: 32768 }]);
+    calls.length = 0;
+    await p.createCompletion({ model: 'qwen/qwen3-0.6b', messages: big });
+    expect(calls).toEqual(['chat']);
+  });
+
+  it('loads a model that is not loaded at a window that fits', async () => {
+    loaded = [];
+    calls.length = 0;
+    const p = new LmStudioProvider({ apiKey: 'local', baseUrl: url, models: [model] });
+    await p.createCompletion({ model: 'qwen/qwen3-0.6b', messages: [{ role: 'user', content: 'hello' }], max_tokens: 100 });
+    expect(calls).toEqual(['load qwen/qwen3-0.6b 8192', 'chat']);
+  });
+});
