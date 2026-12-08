@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **8 Dec (later):** two new flagships. MiniMax M4 replaces M3: reads images, 1M context, answers up to 262K tokens long (it costs more than M3; M3.1 Flash stays as the cheaper MiniMax option). GLM-5.4 replaces GLM-5.3 at the same price and is the first GLM flagship that reads images. Saved M3 and GLM-5.3 choices move to the new models on their own.
 - **8 Dec:** model profiles in Settings, under Advanced: set the temperature and a maximum answer length for each model and each fleet under a name you choose, and switch between profiles; where a provider fixes the temperature itself, the row says why. They replace the old global Temperature and Max Response Tokens settings.
 - **6 Dec (later):** a food budget in your profile (Keep it cheap, Everyday, No limit): health plans only pick recipes within it, and I keep to it when we plan together unless you ask for a treat; every recipe in the library now has a cost.
 - **6 Dec:** five more gym machines in the kit list (leg press, chest press machine, dip station, back extension bench, elliptical), all covered when you tick "Full gym membership".

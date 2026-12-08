@@ -45,6 +45,8 @@ export const MODEL_API_NAMES: Record<string, string> = {
   // MiniMax M2.7 (+ Highspeed) retired upstream 2026-11-18 (closed to new
   // users 2026-10-19). MiniMax routes them to M3.1 Flash on its plans; we do
   // the same for own-key calls, so a saved choice survives the shutdown.
+  // GLM-5.3 replaced by GLM-5.4, same price (his call, 8 Dec 2026).
+  'glm-5.3':                'glm-5.4',
   // MiniMax M3 replaced by M4 (his call, 8 Dec 2026; MiniMax lists M3 as Legacy).
   'MiniMax-M3':             'MiniMax-M4',
   'MiniMax-M2.7':           'MiniMax-M3.1-Flash',

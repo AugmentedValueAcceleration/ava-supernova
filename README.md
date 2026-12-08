@@ -109,7 +109,7 @@ Or pick any single model your keys reach:
 | **Qwen (Alibaba)** | Qwen 4 Max, Qwen 3.8 Flash, Qwen 3.7 Plus, Qwen 3.7 Flash, Qwen3 Coder Flash — up to 1M context, vision, reasoning |
 | **DeepSeek** | DeepSeek V4.1 Flash — MIT open-weight, 1M context |
 | **Moonshot** | Kimi K3.1 Pro (1M context, native vision), K3.1 Pro Highspeed, K3 |
-| **Zhipu** | GLM-5.3, GLM-5.3 Flash — MIT open-weight, 1M context |
+| **Zhipu** | GLM-5.4, GLM-5.3 Flash — 1M context, both read images |
 | **Mistral** | Large 4 (1M context), Small 4 |
 | **MiniMax** | M4, M3.1 Flash — 1M context |
 | **Xiaomi** | MiMo V2.6-Pro, V2.6-Flash — 1M context, native multimodal |

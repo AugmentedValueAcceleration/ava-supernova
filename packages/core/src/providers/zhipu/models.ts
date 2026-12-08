@@ -2,33 +2,29 @@ import type { ModelDefinition } from '../../core/types.js';
 
 export const ZHIPU_MODELS: ModelDefinition[] = [
   {
-    // GLM-5.3 (z.ai, 14 August 2026) - the same base as GLM-5.2 with more
-    // post-training, at identical pricing. Replaces 5.2, which replaced
-    // 5.1/5/4.7; the API id is the bare `glm-5.3` and the 1M window is
-    // built in.
+    // GLM-5.4 (z.ai; API opened ~2 Dec 2026) - replaces GLM-5.3 at the same
+    // price (his call, 8 Dec 2026; z.ai pricing page read the same day:
+    // $1.4 in / $0.26 cached / $4.4 out).
     //
-    // TEXT ONLY, and this is the second GLM release running where the
-    // aggregator sites said otherwise. 5.2 shipped here as
-    // `supportsVision: true` until 2026-07-17, which sent images straight
-    // through the attach gate into:
-    //   {"error":{"code":"1210","message":"messages.content.type 参数非法,
-    //    取值范围 ['text']"}}
-    // z.ai's own docs for 5.3 say it "currently supports text-only inputs"
-    // (checked 2026-09-01), so the flag below is set from the vendor rather
-    // than from anyone summarising the vendor.
-    //
-    // The GLM naming trap still holds - a higher number does not mean it can
-    // see - but it now has one exception, immediately below.
-    id: 'glm-5.3',
-    name: 'GLM-5.3',
+    // READS IMAGES - the first GLM main-line model that does. Set from the
+    // vendor AND a live call, per the GLM naming trap: docs.z.ai/guides/llm/
+    // glm-5.4 lists input "Video / Image / Text / File", and the chat API
+    // reference says multimodal content is "Only supported by the GLM-5.4 and
+    // GLM-5.3-Flash series". Live 8 Dec: text, a tool call, and a 256x256 PNG
+    // all answered (an 8x8 PNG is refused with 1210 - a size floor, not a
+    // missing capability). Max output 131,072 (API reference); temperature
+    // 0-1, default 1; thinking enable-only. No official source states open
+    // weights or a licence, so we do not claim either.
+    id: 'glm-5.4',
+    name: 'GLM-5.4',
     provider: 'zhipu',
     contextWindow: 1000000,
-    maxOutputTokens: 128000,
+    maxOutputTokens: 131072,
     supportsToolCalls: true,
     supportsStreaming: true,
     temperature: { min: 0, max: 1 },
     supportsThinking: true,
-    supportsVision: false,
+    supportsVision: true,
     desktopCapable: true,
     pricing: { inputPerMillion: 1.40, outputPerMillion: 4.40 },
   },
@@ -57,5 +53,24 @@ export const ZHIPU_MODELS: ModelDefinition[] = [
     supportsVision: true,
     desktopCapable: true,
     pricing: { inputPerMillion: 0.15, outputPerMillion: 0.50 },
+  },
+  {
+    // GLM-5.3 - replaced by GLM-5.4 (his call, 8 Dec 2026), same price.
+    // Rolled forward, not removed: request-shaping/model-ids sends it as
+    // glm-5.4, so a saved choice keeps working. Hidden from the picker;
+    // described as what is actually called (5.4 reads images).
+    id: 'glm-5.3',
+    name: 'GLM-5.3 (now GLM-5.4)',
+    provider: 'zhipu',
+    contextWindow: 1000000,
+    maxOutputTokens: 131072,
+    supportsToolCalls: true,
+    supportsStreaming: true,
+    temperature: { min: 0, max: 1 },
+    supportsThinking: true,
+    supportsVision: true,
+    desktopCapable: true,
+    pricing: { inputPerMillion: 1.40, outputPerMillion: 4.40 },
+    hiddenFromPicker: true, // replaced - routes to glm-5.4
   },
 ];

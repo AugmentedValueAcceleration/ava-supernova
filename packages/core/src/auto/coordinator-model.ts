@@ -9,12 +9,12 @@ import type { RoutingMode } from './routing-modes.js';
  * The coordinator is the persistent model that classifies tasks and routes them.
  * It must be the best reasoning model available — not whatever the user has selected.
  *
- * MiniMax is NEVER used as a coordinator — it is BYOK chat only (M3), not an orchestration model.
+ * MiniMax is NEVER used as a coordinator — it is BYOK chat only (M4, M3.1 Flash), not an orchestration model.
  *
  * Priority (all coordinator-eligible Plus models are 1M context; Flash tiers are 256K).
  * Every plan has access to every model — tier differs by token allowance, not model access.
  *   Platform  → Qwen 3.8 Flash (1M) → Qwen 3.7 Plus (1M)
- *   BYOK      → Kimi K3 > K2.7 Code > K2.6 > DeepSeek > Qwen 3.7 Plus > GLM-5.3
+ *   BYOK      → Kimi K3 > K2.7 Code > K2.6 > DeepSeek > Qwen 3.7 Plus > GLM-5.4
  *               > Mistral Large 3 > Qwen 3.8 Flash > Qwen 4 Max
  *   (Qwen 3.5 Flash was last in both until it was retired, 2026-11-19.)
  *
@@ -51,7 +51,7 @@ const BYOK_PRIORITY = [
   { id: 'qwen3.7-plus',         reason: 'Qwen 3.7 Plus — #1 SWE-bench Pro, Terminal-Bench leader, 1M context, reasoning-capable' },
   // 'tools + vision' stood here for six weeks after the catalogue was
   // corrected on 2026-07-17: the GLM main line cannot see. Gone with 5.2.
-  { id: 'glm-5.3',              reason: 'Zhipu GLM-5.3 — open-weights, 1M context, tools + thinking (text only)' },
+  { id: 'glm-5.4',              reason: 'Zhipu GLM-5.4 — 1M context, tools + thinking, reads images' },
   { id: 'mistral-large-4',      reason: 'Mistral Large 4 — Mistral flagship, 1M context, reasoning + vision' },
   { id: 'qwen3.8-flash',        reason: 'Qwen 3.8 Flash — 1M context, multimodal, newer generation at flash cost' },
   { id: 'qwen4-max',            reason: 'Qwen 4 Max — Alibaba flagship, 1M context, vision + video, reasoning' },

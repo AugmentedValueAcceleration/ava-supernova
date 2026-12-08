@@ -41,7 +41,7 @@ const PROVIDERS = [
     name: 'GLM (Zhipu AI)',
     placeholder: '...',
     signupUrl: 'https://z.ai/manage-apikey/apikey-list',
-    description: 'GLM-5.3 — open-weights, 1M context, top-tier coding',
+    description: 'GLM-5.4 — 1M context, reads images, strong coding',
   },
   {
     id: 'qwen' as const,

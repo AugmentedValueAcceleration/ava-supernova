@@ -3,7 +3,7 @@ import type { ModelDefinition } from '../src/core/types.js';
 import { DEEPSEEK_MODELS, DEEPSEEK_RETIRED_IDS } from '../src/providers/deepseek/models.js';
 import { KIMI_MODELS } from '../src/providers/kimi/models.js';
 import { TENCENT_MODELS } from '../src/providers/tencent/models.js';
-import { resolveApiModel } from '../src/providers/request-shaping/model-ids.js';
+import { resolveApiModel, MODEL_API_NAMES } from '../src/providers/request-shaping/model-ids.js';
 import { QWEN_MODELS } from '../src/providers/qwen/models.js';
 import { ZHIPU_MODELS } from '../src/providers/zhipu/models.js';
 import { MISTRAL_MODELS } from '../src/providers/mistral/models.js';
@@ -130,10 +130,17 @@ describe('Model definitions', () => {
       }
     });
 
-    it('contains the 5.3 flagship and the Flash tier', () => {
-      const flagship = ZHIPU_MODELS.find((m) => m.id === 'glm-5.3');
+    it('contains the 5.4 flagship and the Flash tier; 5.3 rolls forward to 5.4', () => {
+      const flagship = ZHIPU_MODELS.find((m) => m.id === 'glm-5.4');
       expect(flagship).toBeDefined();
+      expect(flagship?.hiddenFromPicker).toBeFalsy();
       expect(flagship?.pricing?.inputPerMillion).toBe(1.4);
+      expect(flagship?.maxOutputTokens).toBe(131072);
+
+      const old = ZHIPU_MODELS.find((m) => m.id === 'glm-5.3');
+      expect(old?.hiddenFromPicker).toBe(true);
+      expect(MODEL_API_NAMES['glm-5.3']).toBe('glm-5.4');
+      expect(old?.pricing).toEqual(flagship?.pricing);
 
       const flash = ZHIPU_MODELS.find((m) => m.id === 'glm-5.3-flash');
       expect(flash).toBeDefined();
@@ -142,19 +149,16 @@ describe('Model definitions', () => {
       expect(flash?.pricing?.inputPerMillion).toBe(0.15);
     });
 
-    it('keeps the main line text-only and vision on Flash alone', () => {
+    it('marks vision only where z.ai says so: 5.4 and 5.3 Flash', () => {
       // This has been wrong in production once: 5.2 carried
       // supportsVision: true until 2026-07-17 and every attached image hit
-      // a 1210 from Zhipu. Nothing failed at build time, and the same claim
-      // then sat uncorrected in three other files for six weeks. The GLM
-      // naming trap is that a higher number does not mean it can see, and
-      // 5.3 Flash is the single exception - verified at docs.z.ai, which is
-      // the only source that has ever been right about this.
-      const flagship = ZHIPU_MODELS.find((m) => m.id === 'glm-5.3');
-      expect(flagship?.supportsVision).toBe(false);
-
-      const flash = ZHIPU_MODELS.find((m) => m.id === 'glm-5.3-flash');
-      expect(flash?.supportsVision).toBe(true);
+      // a 1210 from Zhipu. The GLM naming trap is that a higher number does
+      // not mean it can see. 5.4 is the first main-line GLM that does: z.ai's
+      // chat API reference says multimodal content is "Only supported by the
+      // GLM-5.4 and GLM-5.3-Flash series", and a live call on 8 Dec 2026
+      // read a 256x256 image. Any other GLM claiming vision is a regression.
+      const seeing = ZHIPU_MODELS.filter((m) => m.supportsVision && !m.hiddenFromPicker).map((m) => m.id).sort();
+      expect(seeing).toEqual(['glm-5.3-flash', 'glm-5.4']);
     });
   });
 

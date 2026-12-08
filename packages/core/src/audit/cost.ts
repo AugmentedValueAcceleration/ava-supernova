@@ -100,6 +100,8 @@ const PROVIDER_USD_RATES: Record<string, Record<string, ProviderRate>> = {
     'mimo-v2.5':     { inputPerMillion: 0.40, outputPerMillion: 2.00 },
   },
   zhipu: {
+    'glm-5.4':       { inputPerMillion: 1.40, outputPerMillion: 4.40 },
+    // GLM-5.3 rolls forward to GLM-5.4 (request-shaping/model-ids), same price.
     'glm-5.3':       { inputPerMillion: 1.40, outputPerMillion: 4.40 },
     // List, not the launch promotion ($0.075/M input to 2026-09-09).
     'glm-5.3-flash': { inputPerMillion: 0.15, outputPerMillion: 0.50 },
