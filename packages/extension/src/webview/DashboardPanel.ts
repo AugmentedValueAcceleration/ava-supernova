@@ -3199,7 +3199,7 @@ export class DashboardPanel {
         ...s,
         hasApiKey: !!(await this.secrets.get(localServerKeySecret(s.baseUrl))),
         // What is known about each model (context, tools, vision), from ~/.ava/local-models.json.
-        info: readLocalServerInfo(s.baseUrl)?.models ?? [],
+        info: (readLocalServerInfo(s.baseUrl)?.models ?? []).filter((m) => m.chat !== false), // embedding-only models cannot chat
       }))),
     });
   }

@@ -118,7 +118,11 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
     for (const arr of groups.values()) {
       arr.sort((a, b) => (a.available === b.available ? a.name.localeCompare(b.name) : a.available ? -1 : 1));
     }
-    const order = Array.from(groups.keys()).sort((a, b) => providerLabel(a).localeCompare(providerLabel(b)));
+    // Your own local models come straight after the fleets, so switching
+    // between them and your keys is one glance, not a scroll past every
+    // cloud provider (his ask, 8 Dec). The cloud groups stay alphabetical.
+    const order = Array.from(groups.keys()).sort((a, b) =>
+      (a === 'generic' ? -1 : b === 'generic' ? 1 : providerLabel(a).localeCompare(providerLabel(b))));
     return { orchestrated: orch, byProvider: groups, providerOrder: order };
   }, [models]);
 
