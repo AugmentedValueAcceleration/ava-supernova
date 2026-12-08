@@ -4529,7 +4529,7 @@ export const enStrings = {
   'onb.key.note.deepseek': 'Coding and reasoning — Supernova runs on it.',
   'onb.key.note.glm': 'Open-weights coding models.',
   'onb.key.note.kimi': 'Long context — Longxiang runs on it.',
-  'onb.key.note.minimax': 'MiniMax M3 — reads images too, 1M context.',
+  'onb.key.note.minimax': 'MiniMax M4 — reads images too, 1M context.',
   'onb.key.note.mistral': 'European models — Aurora runs on them.',
   'onb.key.note.nvidia': 'Keys start with nvapi-.',
   'onb.key.note.tencent': 'Pick the Singapore region before creating the key.',

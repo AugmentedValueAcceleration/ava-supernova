@@ -4207,7 +4207,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Coderen en redeneren — Supernova draait erop.',
   'onb.key.note.glm': 'Modellen met open gewichten voor coderen.',
   'onb.key.note.kimi': 'Lange context — Longxiang draait erop.',
-  'onb.key.note.minimax': 'MiniMax M3 — leest ook afbeeldingen, 1M context.',
+  'onb.key.note.minimax': 'MiniMax M4 — leest ook afbeeldingen, 1M context.',
   'onb.key.note.mistral': 'Europese modellen — Aurora draait erop.',
   'onb.key.note.nvidia': 'Sleutels beginnen met nvapi-.',
   'onb.key.note.tencent': 'Kies de regio Singapore voordat je de sleutel maakt.',

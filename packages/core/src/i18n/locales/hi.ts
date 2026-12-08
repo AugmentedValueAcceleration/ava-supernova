@@ -4207,7 +4207,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'कोडिंग और तर्क — Supernova इस पर चलता है।',
   'onb.key.note.glm': 'ओपन-वेट्स कोडिंग मॉडल।',
   'onb.key.note.kimi': 'लंबा संदर्भ — Longxiang इस पर चलता है।',
-  'onb.key.note.minimax': 'MiniMax M3 — छवियों को भी पढ़ता है, 1M संदर्भ।',
+  'onb.key.note.minimax': 'MiniMax M4 — छवियों को भी पढ़ता है, 1M संदर्भ।',
   'onb.key.note.mistral': 'यूरोपीय मॉडल — Aurora इन पर चलता है।',
   'onb.key.note.nvidia': 'कुंजियां nvapi- से शुरू होती हैं।',
   'onb.key.note.tencent': 'कुंजी बनाने से पहले सिंगापुर क्षेत्र चुनें।',

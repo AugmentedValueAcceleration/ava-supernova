@@ -4207,7 +4207,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'البرمجة والاستدلال — تعمل عليها Supernova.',
   'onb.key.note.glm': 'نماذج برمجة بأوزان مفتوحة.',
   'onb.key.note.kimi': 'سياق طويل — يعمل عليها Longxiang.',
-  'onb.key.note.minimax': 'MiniMax M3 — يقرأ الصور أيضًا، سياق 1M.',
+  'onb.key.note.minimax': 'MiniMax M4 — يقرأ الصور أيضًا، سياق 1M.',
   'onb.key.note.mistral': 'نماذج أوروبية — تعمل عليها Aurora.',
   'onb.key.note.nvidia': 'المفاتيح تبدأ بـ nvapi-.',
   'onb.key.note.tencent': 'اختر منطقة سنغافورة قبل إنشاء المفتاح.',

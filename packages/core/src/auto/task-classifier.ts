@@ -15,9 +15,11 @@ const MODEL_ALIASES: Record<string, string> = {
   'k2.7': 'kimi-k3.1-pro',
   'k2.6': 'kimi-k3.1-pro',
   'moonshot': 'kimi-k3.1-pro',
-  // MiniMax (BYOK chat, M3 only) — bare 'minimax'/'m3' route to M3.
-  'minimax': 'MiniMax-M3',
-  'm3': 'MiniMax-M3',
+  // MiniMax (BYOK chat) — bare 'minimax'/'m4' route to the flagship M4; 'm3'
+  // too, since M3 rolls forward to M4.
+  'minimax': 'MiniMax-M4',
+  'm4': 'MiniMax-M4',
+  'm3': 'MiniMax-M4',
   // Qwen
   'qwen': 'qwen3.7-plus',
   'qwen flash': 'qwen3.8-flash',

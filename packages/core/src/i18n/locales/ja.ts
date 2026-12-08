@@ -4209,7 +4209,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'コーディングと推論 — Supernova はこれで動作します。',
   'onb.key.note.glm': 'オープンウェイトのコーディングモデル。',
   'onb.key.note.kimi': '長いコンテキスト — Longxiang はこれで動作します。',
-  'onb.key.note.minimax': 'MiniMax M3 — 画像も読み取り、1M コンテキスト。',
+  'onb.key.note.minimax': 'MiniMax M4 — 画像も読み取り、1M コンテキスト。',
   'onb.key.note.mistral': '欧州モデル — Aurora はこれで動作します。',
   'onb.key.note.nvidia': 'キーは nvapi- から始まります。',
   'onb.key.note.tencent': 'キーを作成する前にシンガポールリージョンを選択してください。',

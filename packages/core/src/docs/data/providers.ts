@@ -69,9 +69,9 @@ export const PROVIDERS: ProviderFact[] = [
     id: 'minimax',
     name: 'MiniMax',
     kind: 'byok',
-    notes: 'BYOK chat — bring your own MiniMax API key. M3 is the flagship (1M context, reads images); M3.1 Flash is the fast, cheap everyday model (1M context). M2.7 was retired by MiniMax in November 2026 — a saved M2.7 choice now runs on M3.1 Flash.',
+    notes: 'BYOK chat — bring your own MiniMax API key. M4 is the flagship (1M context, reads images); M3.1 Flash is the fast, cheap everyday model (1M context). M4 replaced M3 in December 2026 — a saved M3 choice now runs on M4. M2.7 was retired by MiniMax in November 2026 — a saved M2.7 choice now runs on M3.1 Flash.',
     models: [
-      { id: 'MiniMax-M3', displayName: 'MiniMax M3 — prices shown are the ≤512k tier; turns above 512k bill at double', inputPricePerM: 0.30, outputPricePerM: 1.20, contextWindow: 1_048_576, capabilities: ['tools', 'thinking', 'streaming', 'vision'] },
+      { id: 'MiniMax-M4', displayName: 'MiniMax M4', inputPricePerM: 0.80, outputPricePerM: 3.10, contextWindow: 1_000_000, capabilities: ['tools', 'thinking', 'streaming', 'vision'] },
       { id: 'MiniMax-M3.1-Flash', displayName: 'MiniMax M3.1 Flash', inputPricePerM: 0.15, outputPricePerM: 0.60, contextWindow: 1_048_576, capabilities: ['tools', 'thinking', 'streaming'] },
     ],
   },

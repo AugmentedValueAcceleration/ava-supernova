@@ -4207,7 +4207,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': '코딩 및 추론 — Supernova 가 이를 기반으로 실행됩니다.',
   'onb.key.note.glm': '오픈 웨이트 코딩 모델.',
   'onb.key.note.kimi': '긴 컨텍스트 — Longxiang 이 이를 기반으로 실행됩니다.',
-  'onb.key.note.minimax': 'MiniMax M3 — 이미지 읽기 지원, 1M 컨텍스트.',
+  'onb.key.note.minimax': 'MiniMax M4 — 이미지 읽기 지원, 1M 컨텍스트.',
   'onb.key.note.mistral': '유럽 모델 — Aurora 가 이를 기반으로 실행됩니다.',
   'onb.key.note.nvidia': '키는 nvapi- 로 시작합니다.',
   'onb.key.note.tencent': '키 생성 전에 싱가포르 리전을 선택하세요.',

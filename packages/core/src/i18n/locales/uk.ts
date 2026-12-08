@@ -4187,7 +4187,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Кодування та міркування — Supernova працює на ньому.',
   'onb.key.note.glm': 'Моделі кодування з відкритими вагами.',
   'onb.key.note.kimi': 'Довгий контекст — Longxiang працює на ньому.',
-  'onb.key.note.minimax': 'MiniMax M3 — також читає зображення, 1M контексту.',
+  'onb.key.note.minimax': 'MiniMax M4 — також читає зображення, 1M контексту.',
   'onb.key.note.mistral': 'Європейські моделі — Aurora працює на них.',
   'onb.key.note.nvidia': 'Ключі починаються з nvapi-.',
   'onb.key.note.tencent': 'Оберіть регіон Сінгапуру перед створенням ключа.',

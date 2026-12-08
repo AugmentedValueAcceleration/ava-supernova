@@ -4207,7 +4207,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'การเขียนโค้ดและการคิดเหตุผล — Supernova ทำงานบนนั้น',
   'onb.key.note.glm': 'โมเดลเขียนโค้ดที่มีน้ำหนักเปิด',
   'onb.key.note.kimi': 'บริบทยาว — Longxiang ทำงานบนนั้น',
-  'onb.key.note.minimax': 'MiniMax M3 — อ่านรูปภาพได้ด้วย บริบท 1M',
+  'onb.key.note.minimax': 'MiniMax M4 — อ่านรูปภาพได้ด้วย บริบท 1M',
   'onb.key.note.mistral': 'โมเดลยุโรป — Aurora ทำงานบนพวกมัน',
   'onb.key.note.nvidia': 'คีย์ขึ้นต้นด้วย nvapi-.',
   'onb.key.note.tencent': 'เลือกภูมิภาคสิงคโปร์ก่อนสร้างคีย์',

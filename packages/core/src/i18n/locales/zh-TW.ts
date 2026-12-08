@@ -4208,7 +4208,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': '編碼與推理 — Supernova 在其上運行。',
   'onb.key.note.glm': '開放權重編碼模型。',
   'onb.key.note.kimi': '長上下文 — Longxiang 在其上運行。',
-  'onb.key.note.minimax': 'MiniMax M3 — 也能讀取圖片，1M 上下文。',
+  'onb.key.note.minimax': 'MiniMax M4 — 也能讀取圖片，1M 上下文。',
   'onb.key.note.mistral': '歐洲模型 — Aurora 在其上運行。',
   'onb.key.note.nvidia': '金鑰以 nvapi- 開頭。',
   'onb.key.note.tencent': '建立金鑰前請選擇新加坡區域。',

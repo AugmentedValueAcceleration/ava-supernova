@@ -4205,7 +4205,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Pemrograman dan penalaran — Supernova berjalan di atasnya.',
   'onb.key.note.glm': 'Model pemrograman bobot terbuka.',
   'onb.key.note.kimi': 'Konteks panjang — Longxiang berjalan di atasnya.',
-  'onb.key.note.minimax': 'MiniMax M3 — membaca gambar juga, konteks 1M.',
+  'onb.key.note.minimax': 'MiniMax M4 — membaca gambar juga, konteks 1M.',
   'onb.key.note.mistral': 'Model Eropa — Aurora berjalan di atasnya.',
   'onb.key.note.nvidia': 'Kunci dimulai dengan nvapi-.',
   'onb.key.note.tencent': 'Pilih wilayah Singapura sebelum membuat kunci.',

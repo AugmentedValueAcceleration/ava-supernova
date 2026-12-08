@@ -45,6 +45,8 @@ export const MODEL_API_NAMES: Record<string, string> = {
   // MiniMax M2.7 (+ Highspeed) retired upstream 2026-11-18 (closed to new
   // users 2026-10-19). MiniMax routes them to M3.1 Flash on its plans; we do
   // the same for own-key calls, so a saved choice survives the shutdown.
+  // MiniMax M3 replaced by M4 (his call, 8 Dec 2026; MiniMax lists M3 as Legacy).
+  'MiniMax-M3':             'MiniMax-M4',
   'MiniMax-M2.7':           'MiniMax-M3.1-Flash',
   'MiniMax-M2.7-highspeed': 'MiniMax-M3.1-Flash',
   // Kimi K2.7 Code and K2.6 close to new Moonshot accounts on 2026-11-01 and

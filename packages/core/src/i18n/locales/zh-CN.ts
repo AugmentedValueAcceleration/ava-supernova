@@ -4187,7 +4187,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': '编码与推理——Supernova 在其上运行。',
   'onb.key.note.glm': '开放权重的编码模型。',
   'onb.key.note.kimi': '长上下文——Longxiang 在其上运行。',
-  'onb.key.note.minimax': 'MiniMax M3——也读取图像，100 万上下文。',
+  'onb.key.note.minimax': 'MiniMax M4——也读取图像，100 万上下文。',
   'onb.key.note.mistral': '欧洲模型——Aurora 在其上运行。',
   'onb.key.note.nvidia': '密钥以 nvapi-开头。',
   'onb.key.note.tencent': '创建密钥前请选择新加坡区域。',

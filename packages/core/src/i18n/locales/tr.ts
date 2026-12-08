@@ -4207,7 +4207,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Kodlama ve akıl yürütme — Supernova bunu kullanır.',
   'onb.key.note.glm': 'Açık ağırlıklı kodlama modelleri.',
   'onb.key.note.kimi': 'Uzun bağlam — Longxiang bunu kullanır.',
-  'onb.key.note.minimax': 'MiniMax M3 — resimleri de okur, 1M bağlam.',
+  'onb.key.note.minimax': 'MiniMax M4 — resimleri de okur, 1M bağlam.',
   'onb.key.note.mistral': 'Avrupa modelleri — Aurora bunları kullanır.',
   'onb.key.note.nvidia': 'Anahtarlar nvapi- ile başlar.',
   'onb.key.note.tencent': 'Anahtarı oluşturmadan önce Singapur bölgesini seçin.',

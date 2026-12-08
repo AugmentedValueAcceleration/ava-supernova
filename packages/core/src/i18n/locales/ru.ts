@@ -4207,7 +4207,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Кодирование и рассуждения — Supernova работает на нём.',
   'onb.key.note.glm': 'Модели для программирования с открытыми весами.',
   'onb.key.note.kimi': 'Длинный контекст — Longxiang работает на нём.',
-  'onb.key.note.minimax': 'MiniMax M3 — также читает изображения, 1M контекста.',
+  'onb.key.note.minimax': 'MiniMax M4 — также читает изображения, 1M контекста.',
   'onb.key.note.mistral': 'Европейские модели — Aurora работает на них.',
   'onb.key.note.nvidia': 'Ключи начинаются с nvapi-.',
   'onb.key.note.tencent': 'Выберите регион Сингапура перед созданием ключа.',

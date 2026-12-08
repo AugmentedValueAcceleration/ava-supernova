@@ -5,9 +5,19 @@ import { MINIMAX_MODELS } from '../src/providers/minimax/models.js';
 import { MODEL_API_NAMES } from '../src/providers/request-shaping/model-ids.js';
 
 describe('MiniMax catalogue', () => {
-  it('offers M3 and M3.1 Flash in the picker', () => {
+  it('offers M4 and M3.1 Flash in the picker', () => {
     const shown = MINIMAX_MODELS.filter((m) => !m.hiddenFromPicker).map((m) => m.id);
-    expect(shown).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash']);
+    expect(shown).toEqual(['MiniMax-M4', 'MiniMax-M3.1-Flash']);
+  });
+
+  it('sends the replaced M3 id as M4, priced as what is called', () => {
+    expect(MODEL_API_NAMES['MiniMax-M3']).toBe('MiniMax-M4');
+    const m3 = MINIMAX_MODELS.find((x) => x.id === 'MiniMax-M3');
+    const m4 = MINIMAX_MODELS.find((x) => x.id === 'MiniMax-M4');
+    expect(m3?.hiddenFromPicker).toBe(true);
+    expect(m3?.pricing).toEqual(m4?.pricing);
+    expect(m4?.pricing).toEqual({ inputPerMillion: 0.80, outputPerMillion: 3.10 });
+    expect(m4?.maxOutputTokens).toBe(262144);
   });
 
   it('sends the retired M2.7 ids as M3.1 Flash, priced as what is called', () => {

@@ -4179,7 +4179,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Codificación y razonamiento — Supernova funciona con él.',
   'onb.key.note.glm': 'Modelos de codificación de pesos abiertos.',
   'onb.key.note.kimi': 'Contexto largo — Longxiang funciona con él.',
-  'onb.key.note.minimax': 'MiniMax M3 — también lee imágenes, contexto de 1M.',
+  'onb.key.note.minimax': 'MiniMax M4 — también lee imágenes, contexto de 1M.',
   'onb.key.note.mistral': 'Modelos europeos — Aurora funciona con ellos.',
   'onb.key.note.nvidia': 'Las claves comienzan con nvapi-.',
   'onb.key.note.tencent': 'Selecciona la región de Singapur antes de crear la clave.',

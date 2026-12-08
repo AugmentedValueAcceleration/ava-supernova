@@ -4207,7 +4207,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Lập trình và suy luận — Supernova chạy trên nó.',
   'onb.key.note.glm': 'Mô hình lập trình trọng lượng mở.',
   'onb.key.note.kimi': 'Ngữ cảnh dài — Longxiang chạy trên nó.',
-  'onb.key.note.minimax': 'MiniMax M3 — đọc cả ảnh, ngữ cảnh 1M.',
+  'onb.key.note.minimax': 'MiniMax M4 — đọc cả ảnh, ngữ cảnh 1M.',
   'onb.key.note.mistral': 'Mô hình châu Âu — Aurora chạy trên chúng.',
   'onb.key.note.nvidia': 'Khóa bắt đầu bằng nvapi-.',
   'onb.key.note.tencent': 'Chọn vùng Singapore trước khi tạo khóa.',

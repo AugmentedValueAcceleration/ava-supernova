@@ -30,8 +30,9 @@ const PROVIDER_USD_RATES: Record<string, Record<string, ProviderRate>> = {
   // MiniMax was absent entirely until 2026-07-17, so BYOK MiniMax turns
   // costed at $0.00 in the audit rather than being estimated.
   minimax: {
-    // M3 ≤512k rate ("Permanent 50% off"); >512k turns bill at 2x this.
-    'MiniMax-M3': { inputPerMillion: 0.30, outputPerMillion: 1.20 },
+    'MiniMax-M4': { inputPerMillion: 0.80, outputPerMillion: 3.10 },
+    // M3 rolls forward to M4 (request-shaping/model-ids), so it costs what is called.
+    'MiniMax-M3': { inputPerMillion: 0.80, outputPerMillion: 3.10 },
     'MiniMax-M3.1-Flash': { inputPerMillion: 0.15, outputPerMillion: 0.60 },
     // Retired ids roll forward to M3.1 Flash (request-shaping/model-ids), so
     // they cost what is actually called.

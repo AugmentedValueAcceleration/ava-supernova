@@ -111,7 +111,7 @@ Or pick any single model your keys reach:
 | **Moonshot** | Kimi K3.1 Pro (1M context, native vision), K3.1 Pro Highspeed, K3 |
 | **Zhipu** | GLM-5.3, GLM-5.3 Flash — MIT open-weight, 1M context |
 | **Mistral** | Large 4 (1M context), Small 4 |
-| **MiniMax** | M3, M3.1 Flash — 1M context |
+| **MiniMax** | M4, M3.1 Flash — 1M context |
 | **Xiaomi** | MiMo V2.6-Pro, V2.6-Flash — 1M context, native multimodal |
 | **Tencent** | Hunyuan Hy4, Hy4 Flash — 1M context, vision |
 | **NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Nemotron 3.5 Lightning — open-weight; Super VL reads images |

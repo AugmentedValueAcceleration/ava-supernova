@@ -4187,7 +4187,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Codierung und Schlussfolgerung – Supernova läuft darauf.',
   'onb.key.note.glm': 'Open-Weight-Coding-Modelle.',
   'onb.key.note.kimi': 'Langer Kontext – Longxiang läuft darauf.',
-  'onb.key.note.minimax': 'MiniMax M3 – liest auch Bilder, 1M Kontext.',
+  'onb.key.note.minimax': 'MiniMax M4 – liest auch Bilder, 1M Kontext.',
   'onb.key.note.mistral': 'Europäische Modelle – Aurora läuft darauf.',
   'onb.key.note.nvidia': 'Schlüssel beginnen mit nvapi-.',
   'onb.key.note.tencent': 'Wählen Sie vor der Erstellung des Schlüssels die Region Singapur.',

@@ -4207,7 +4207,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'onb.key.note.deepseek': 'Programmazione e ragionamento — Supernova si basa su di esso.',
   'onb.key.note.glm': 'Modelli di codifica con pesi aperti.',
   'onb.key.note.kimi': 'Contesto lungo — Longxiang si basa su di esso.',
-  'onb.key.note.minimax': 'MiniMax M3 — legge anche immagini, contesto da 1M.',
+  'onb.key.note.minimax': 'MiniMax M4 — legge anche immagini, contesto da 1M.',
   'onb.key.note.mistral': 'Modelli europei — Aurora si basa su di essi.',
   'onb.key.note.nvidia': 'Le chiavi iniziano con nvapi-.',
   'onb.key.note.tencent': 'Seleziona la regione di Singapore prima di creare la chiave.',

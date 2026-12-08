@@ -3,30 +3,26 @@ import type { ModelDefinition } from '../../core/types.js';
 // BYOK only — users supply their own MiniMax API key. The managed/platform
 // catalog carries no MiniMax models; on our stack MiniMax is bring-your-own-key.
 export const MINIMAX_MODELS: ModelDefinition[] = [
-  // MiniMax M3 — flagship (launched 2026-06-01). First open-weight model to
-  // combine frontier coding, 1M context, and native multimodality (text/image/
-  // video in). MiniMax Sparse Attention (MSA) for cheap long-context.
-  //
-  // Pricing verified against MiniMax's pay-as-you-go page 2026-07-17. M3 is
-  // TIERED and this field is not: ≤512k is $0.30/$1.20, >512k is $0.60/$2.40.
-  // We quote the ≤512k rate, matching how qwen3.7-plus stores its base tier —
-  // so a turn over 512k costs 2x what's shown here.
-  //
-  // The old $0.60/$2.40 was MiniMax's struck-through LIST price, carried with a
-  // comment saying the discount was a 7-day launch promo. MiniMax now labels it
-  // "Permanent 50% off", so we were over-quoting M3 by 2x.
+  // MiniMax M4 — flagship (launched 2026-12-03), replaces M3 (his call, 8 Dec
+  // 2026, knowing it costs ~2.6x M3). Natively multimodal, 1M context. Facts from
+  // platform.minimax.io (read 8 Dec 2026): $0.80 in / $3.10 out / $0.05 cache
+  // read, no tiers; temperature fixed at 1; thinking always on (adaptive, depth
+  // default max — left at the provider default, as for every model). Output
+  // ceiling not published: measured 8 Dec — 262,144 accepted, 262,145 refused
+  // ("does not support max tokens > 262144"). Live-tested 8 Dec: text, tool
+  // call and image input all work.
   {
-    id: 'MiniMax-M3',
-    name: 'MiniMax M3',
+    id: 'MiniMax-M4',
+    name: 'MiniMax M4',
     provider: 'minimax',
-    contextWindow: 1048576,
-    maxOutputTokens: 128000,
+    contextWindow: 1000000,
+    maxOutputTokens: 262144,
     supportsToolCalls: true,
     supportsStreaming: true,
     temperature: { fixed: 'MiniMax fixes temperature at 1; any value sent has no effect.' },
     supportsThinking: true,
     supportsVision: true,
-    pricing: { inputPerMillion: 0.30, outputPerMillion: 1.20 },
+    pricing: { inputPerMillion: 0.80, outputPerMillion: 3.10 },
   },
   // MiniMax M3.1 Flash (released 2026-10-19) — "ultra-efficient open-weight
   // model for everyday work", 1M context, tunable thinking depth. $0.15/$0.60,
@@ -48,6 +44,24 @@ export const MINIMAX_MODELS: ModelDefinition[] = [
     supportsThinking: true,
     supportsVision: false,
     pricing: { inputPerMillion: 0.15, outputPerMillion: 0.60 },
+  },
+  // MiniMax M3 — replaced by M4 (his call, 8 Dec 2026; MiniMax lists M3 as
+  // Legacy). Rolled forward, not removed: request-shaping/model-ids sends it as
+  // MiniMax-M4, so a saved choice keeps working. Hidden from the picker; priced
+  // as what is actually called.
+  {
+    id: 'MiniMax-M3',
+    name: 'MiniMax M3 (now M4)',
+    provider: 'minimax',
+    contextWindow: 1000000,
+    maxOutputTokens: 262144,
+    supportsToolCalls: true,
+    supportsStreaming: true,
+    temperature: { fixed: 'MiniMax fixes temperature at 1; any value sent has no effect.' },
+    supportsThinking: true,
+    supportsVision: true,
+    pricing: { inputPerMillion: 0.80, outputPerMillion: 3.10 },
+    hiddenFromPicker: true, // replaced — routes to MiniMax-M4
   },
   // MiniMax M2.7 and M2.7 Highspeed — RETIRED by MiniMax: closed to new users
   // 2026-10-19, shut down 2026-11-18. Rolled forward, not removed (the
