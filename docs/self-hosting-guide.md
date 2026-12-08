@@ -1,214 +1,64 @@
 # Self-Hosting Guide
 
-Run Ava with local models for complete privacy, zero cost, and zero-dependency fallback.
+Run Ava on models on your own computer: private, offline, and free to run.
 
 ## Overview
 
-Ava works with any model server that speaks the standard API format (`/v1/chat/completions`). Configure it as a "generic" provider with a custom `baseUrl`.
+Ava works with any model server that speaks the standard API format (`/v1/chat/completions`): Ollama, LM Studio, vLLM, llama.cpp, LocalAI, Jan and others, on your machine or on a server of your own.
 
-## Ollama
+You set it up once, in any Ava app. The extension, the IDE and the CLI share the same list of servers (`~/.ava/local-servers.json`), and each server's API key, if it needs one, is kept in your system keychain, never in that file.
 
-[Ollama](https://ollama.com) is the easiest way to run local models. It serves the standard API format at `http://localhost:11434/v1` by default.
+## Quick start
 
-### Setup
+1. Install [Ollama](https://ollama.com/download) or [LM Studio](https://lmstudio.ai) and download a model.
+   - Ollama: `ollama pull qwen3:8b` (any model from the Ollama library works).
+   - LM Studio: download a model, then start the server from the **Developer** tab.
+2. Open Ava's **Settings → Custom Model** in the extension or the IDE.
+3. Ava looks for servers running on this computer and lists them under **Running on this computer**. Press **Add**.
+4. Tick the models you want in the model picker, and press **Test**. Ava sends one real message and shows the reply, how long the first word took, and the speed in tokens a second.
 
-```bash
-# Install Ollama
-curl -fsSL https://ollama.com/install.sh | sh    # Linux/macOS
-# Windows: download from https://ollama.com/download
+Your models appear in the chat's model picker under **Local**. Changes apply as soon as you save, in both the extension and the IDE, with no restart; the CLI picks them up the next time it starts.
 
-# Pull a coding model
-ollama pull qwen2.5-coder:32b        # Best local coding model (20GB VRAM)
-ollama pull qwen2.5-coder:7b         # Lower VRAM option (5GB)
-ollama pull deepseek-coder-v2:16b    # Alternative (10GB VRAM)
-ollama pull codellama:34b            # Meta's coding model (20GB VRAM)
-```
+From the terminal, `ava` runs the same setup the first time if it has no other way to chat: it looks for servers, lists each model with what it can do, and tests the one you choose.
 
-### Configure Ava
+## Where Ava looks
 
-In your Ava config (`~/.ava/config.json`), add a generic provider:
+Ava asks only this computer (`localhost`), on the usual port of each server:
 
-```json
-{
-  "providers": {
-    "generic": {
-      "baseUrl": "http://localhost:11434/v1",
-      "models": [
-        {
-          "id": "qwen2.5-coder:32b",
-          "name": "Qwen 2.5 Coder 32B",
-          "provider": "generic",
-          "contextWindow": 32768,
-          "maxOutputTokens": 4096,
-          "supportsToolCalls": true,
-          "supportsStreaming": true
-        }
-      ]
-    }
-  },
-  "activeModel": "generic:qwen2.5-coder:32b"
-}
-```
+| Server | Address |
+|--------|---------|
+| Ollama | `http://localhost:11434/v1` |
+| LM Studio | `http://localhost:1234/v1` |
+| llama.cpp server / LocalAI | `http://localhost:8080/v1` |
+| vLLM | `http://localhost:8000/v1` |
+| Jan | `http://localhost:1337/v1` |
+| text-generation-webui | `http://localhost:5000/v1` |
+| KoboldCpp | `http://localhost:5001/v1` |
+| GPT4All | `http://localhost:4891/v1` |
 
-No API key needed — Ollama runs locally without authentication.
+A server on another port or another machine is added by its address, under **Add a server by its address**, with its API key if it needs one. You can keep several servers at once; each model goes to the server that serves it.
 
-### Tool Calling Support
+## What Ava learns about each model
 
-Not all Ollama models support native tool calling. Models that do:
+When a server is added, Ava asks it what each model can do, and shows it next to the model:
 
-| Model | Tool Calls | Context | VRAM |
-|-------|-----------|---------|------|
-| `qwen2.5-coder:32b` | Yes | 32K | 20GB |
-| `qwen2.5-coder:7b` | Yes | 32K | 5GB |
-| `llama3.1:70b` | Yes | 128K | 40GB |
-| `llama3.1:8b` | Yes | 128K | 5GB |
-| `mistral:7b` | Yes | 32K | 5GB |
-| `deepseek-coder-v2:16b` | Limited | 128K | 10GB |
-| `codellama:34b` | No | 16K | 20GB |
+- **Context window.** Ollama and LM Studio report each model's maximum. Ava sizes the window to what she needs, within that maximum, so a model isn't loaded larger than it has to be. If a server doesn't say, Ava asks you for the number.
+- **Tools.** A model that can use tools gets them. Below a 64K window, Ava uses a smaller set of the essential tools (files, search, the terminal, git, memory) so the window is left for the work. A model that can't use tools gets plain chat, and Ava says so rather than pretending to edit files.
+- **Images.** A model that can see gets the picture. For one that can't, Ava asks another local model that can see to describe it. Pictures for local models are never sent to a cloud model.
+- **Thinking.** A thinking model's reasoning is shown as thinking, apart from the answer, whenever the server sends it apart (Ollama always does; LM Studio does with its reasoning setting on).
 
-If a model doesn't support tool calls, set `"supportsToolCalls": false`. Ava will still work but without file editing, bash, git, and other tool-based features.
+Model profiles (**Settings → Advanced**) include your local models too, so you can set each one's temperature and maximum output.
 
-## LM Studio
+## Choosing a model
 
-[LM Studio](https://lmstudio.ai) provides a GUI for downloading and running models, with a server in the standard API format.
-
-### Setup
-
-1. Download and install LM Studio from https://lmstudio.ai
-2. Browse and download a model (recommended: Qwen 2.5 Coder or DeepSeek Coder)
-3. Go to the **Local Server** tab
-4. Load your model and click **Start Server**
-5. Note the server address (default: `http://localhost:1234/v1`)
-
-### Configure Ava
-
-```json
-{
-  "providers": {
-    "generic": {
-      "baseUrl": "http://localhost:1234/v1",
-      "models": [
-        {
-          "id": "your-model-id",
-          "name": "Your Model Name",
-          "provider": "generic",
-          "contextWindow": 32768,
-          "maxOutputTokens": 4096,
-          "supportsToolCalls": true,
-          "supportsStreaming": true
-        }
-      ]
-    }
-  },
-  "activeModel": "generic:your-model-id"
-}
-```
-
-The model ID should match the name shown in LM Studio's model list.
-
-## Other Servers
-
-Any server in the standard API format (`/v1/chat/completions`) works:
-
-| Server | Default URL | Notes |
-|--------|------------|-------|
-| [vLLM](https://github.com/vllm-project/vllm) | `http://localhost:8000/v1` | High-throughput inference, GPU optimised |
-| [llama.cpp server](https://github.com/ggerganov/llama.cpp) | `http://localhost:8080/v1` | Lightweight, CPU-friendly |
-| [text-generation-inference](https://github.com/huggingface/text-generation-inference) | `http://localhost:8080/v1` | HuggingFace's inference server |
-| [LocalAI](https://github.com/mudler/LocalAI) | `http://localhost:8080/v1` | Multi-model, standard API format |
-
-Configure them all the same way — just change the `baseUrl`.
-
-## Using Local Models as Automatic Failover
-
-The real power of local models is as a zero-dependency fallback. Configure both a cloud provider and a local generic provider:
-
-```json
-{
-  "providers": {
-    "deepseek": {
-      "apiKey": "sk-your-key"
-    },
-    "generic": {
-      "baseUrl": "http://localhost:11434/v1",
-      "models": [
-        {
-          "id": "qwen2.5-coder:32b",
-          "name": "Qwen 2.5 Coder 32B (Local)",
-          "provider": "generic",
-          "contextWindow": 32768,
-          "maxOutputTokens": 4096,
-          "supportsToolCalls": true,
-          "supportsStreaming": true
-        }
-      ]
-    }
-  },
-  "activeModel": "deepseek:deepseek-flash"
-}
-```
-
-With Ava's resilience system:
-
-1. Requests go to DeepSeek (your primary cloud provider) first
-2. If DeepSeek is down (500, 502, 503) or rate-limited (429), Ava automatically fails over to your local Ollama model
-3. You see a notification: `⚡ Provider failover: DeepSeek → Custom Provider`
-4. When DeepSeek recovers, the circuit breaker re-enables it after 60 seconds
-
-No internet required for the fallback — your local model runs entirely offline.
-
-## Recommended Models for Coding
-
-| Model | Best For | Context | Min VRAM | Quality |
-|-------|----------|---------|----------|---------|
-| Qwen 2.5 Coder 32B | General coding, tool use | 32K | 20GB | Excellent |
-| Qwen 2.5 Coder 7B | Quick tasks, low resources | 32K | 5GB | Good |
-| DeepSeek Coder V2 16B | Reasoning, complex logic | 128K | 10GB | Very Good |
-| Llama 3.1 70B | Multi-language, long context | 128K | 40GB | Excellent |
-| Llama 3.1 8B | Quick tasks, low resources | 128K | 5GB | Good |
-| CodeLlama 34B | Code completion | 16K | 20GB | Good |
-| Mistral 7B | Fast, versatile | 32K | 5GB | Good |
-
-**Tip:** For the best agentic experience (file editing, bash, git), choose a model that supports tool calling. Qwen 2.5 Coder and Llama 3.1 have the best tool support among local models.
+- For coding with tools (editing files, the terminal, git), choose a model that reports **uses tools**.
+- Bigger models follow instructions better; small ones (under about 4B) are best for chat.
+- Speed depends on your graphics card. The **Test** button tells you what you will actually get.
 
 ## Troubleshooting
 
-### Connection Refused
+**Nothing found under "Running on this computer".** The server isn't running, or is on another port. Start it (Ollama: `ollama serve`, or open the app; LM Studio: start the server in the Developer tab) and press **Look again**, or add it by its address.
 
-```
-Error: ECONNREFUSED 127.0.0.1:11434
-```
+**The first answer is slow.** The model is being loaded into memory. Later answers are faster.
 
-The model server isn't running. Start it:
-- Ollama: `ollama serve` (or check if the service is running)
-- LM Studio: Open the app, go to Local Server, click Start Server
-
-### Model Not Loading
-
-If Ollama hangs on the first request, the model may still be loading into memory. Large models (32B+) can take 30-60 seconds on first load. Subsequent requests are fast.
-
-### Tool Calling Failures
-
-If Ava keeps failing to use tools with a local model:
-1. Check if the model supports tool calling (see table above)
-2. Try a larger model — 7B models struggle with complex tool use
-3. Set `"supportsToolCalls": false` in the model config to disable tools and use Ava in chat-only mode
-
-### Slow Responses
-
-Local models are CPU/GPU bound. To improve speed:
-- Use a quantised model (Q4_K_M or Q5_K_M for GGUF models)
-- Ensure GPU offloading is enabled (Ollama does this automatically if GPU is available)
-- Reduce context window in config if you don't need the full 128K
-- Use a smaller model (7B vs 32B)
-
-### CORS Issues (Remote Server)
-
-If your model server runs on a different machine:
-```bash
-# Ollama: set allowed origins
-OLLAMA_ORIGINS="*" ollama serve
-
-# Or set the specific origin
-OLLAMA_ORIGINS="http://your-machine:port" ollama serve
-```
+**A server on another machine can't be reached.** By default, Ollama only listens on its own computer. On that machine, start it with `OLLAMA_HOST=0.0.0.0 ollama serve`, then add `http://<that-machine>:11434/v1`. Only do this on a network you trust, or put the server behind a key.

@@ -15,7 +15,6 @@ import {
   AutoCoordinator,
   ConfigManager,
   DESKTOP_TOOL_NAMES,
-  GenericProvider,
   ProviderHealthTracker,
   ProviderRegistry,
   ResilientProvider,
@@ -31,7 +30,7 @@ import {
   setLocale,
   t,
 } from '@ava/core';
-import { loadLocalModel, loadProviderKeys, sharedSetting, sharedUserName } from '../shared.js';
+import { loadProviderKeys, registerLocalServers, sharedSetting, sharedUserName } from '../shared.js';
 
 type Resolved = NonNullable<ReturnType<ProviderRegistry['resolveModel']>>;
 type Runner = Pick<Agent, 'run'>;
@@ -76,21 +75,9 @@ export class AvaHost {
       if (id === 'brave') continue; // search, read through getProviderKey
       try { providerRegistry.register(configToRegistry[id] || id, { apiKey }); } catch { /* not a chat provider */ }
     }
-    const local = loadLocalModel();
-    if (local) {
-      const ids = local.models.length ? local.models : local.modelName ? [local.modelName] : [];
-      if (ids.length) {
-        const label = local.label && ids.length === 1 ? local.label : undefined;
-        providerRegistry.registerCustom('generic', new GenericProvider({
-          apiKey: local.apiKey || 'local',
-          baseUrl: local.baseUrl,
-          models: ids.map((id) => ({
-            id, name: label ?? id, provider: 'generic',
-            contextWindow: 32000, maxOutputTokens: 4096, supportsToolCalls: true, supportsStreaming: true,
-          })),
-        }));
-      }
-    }
+    // The local model servers set up in any Ava app — the same provider, and
+    // the same per-model abilities, as the CLI, the extension and the IDE.
+    await registerLocalServers(providerRegistry);
     const language = resolveLocale(sharedSetting<string>('language') ?? appConfig.preferences?.language ?? 'auto');
     await setLocale(language);
     const autoMemory = sharedSetting<{ autoMemory?: boolean }>('preferences')?.autoMemory

@@ -1,11 +1,13 @@
 import * as readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import chalk from 'chalk';
-import { t, testProviderKey, ProviderRegistry } from '@ava/core';
+import {
+  t, testProviderKey, ProviderRegistry, findLocalServers, normaliseBaseUrl, probeLocalServer, saveLocalServerInfo, testLocalModel,
+} from '@ava/core';
 import type { ConfigManager } from '@ava/core';
 import { THEME } from './cli/theme.js';
 import { CHAT_PROVIDERS, BRAVE, registryName, type KeyProvider } from './providers-list.js';
-import { saveProviderKey, saveLocalModel } from './shared.js';
+import { saveProviderKey, addLocalServer } from './shared.js';
 
 /**
  * First run, key-first — the same order as the extension's and the IDE's key
@@ -109,27 +111,84 @@ export async function askForWorkingKey(rl: readline.Interface, p: KeyProvider): 
   }
 }
 
+/**
+ * A local model, the way Settings sets one up in the extension and the IDE:
+ * look for servers running on this machine first, then show each model with
+ * what it can do, then try the chosen one with a real message.
+ */
 async function setUpLocalModel(rl: readline.Interface, config: ConfigManager): Promise<void> {
   const accent = chalk.hex(THEME.accent);
+  const dim = chalk.dim;
   const bad = chalk.hex(THEME.error);
+  const ok = chalk.hex(THEME.success);
+
   console.log('');
-  console.log(chalk.dim('  The base URL of your server (e.g. http://localhost:11434/v1 for Ollama)'));
-  const baseUrl = (await rl.question(accent('  > ') + 'Base URL: ')).trim();
+  process.stdout.write(dim('  Looking for model servers on this computer…'));
+  const found = await findLocalServers();
+  process.stdout.write('\r\x1b[K');
+
+  let baseUrl = '';
+  if (found.length) {
+    console.log(dim('  Running on this computer:'));
+    found.forEach((f, i) => console.log(accent(`  ${i + 1}.`) + ` ${f.name}` + dim(` — ${f.baseUrl}, ${f.models.length} model${f.models.length === 1 ? '' : 's'}`)));
+    console.log(dim(`  ${found.length + 1}. Another server, by its address`));
+    const pick = parseInt((await rl.question(accent('  > ') + 'Choose: ')).trim(), 10);
+    if (pick >= 1 && pick <= found.length) baseUrl = found[pick - 1].baseUrl;
+    else if (pick !== found.length + 1) { console.log(bad('  Not one of the choices.')); return; }
+  } else {
+    console.log(dim('  No model server found on the usual ports. Start Ollama or LM Studio and run'));
+    console.log(dim('  setup again, or give your server’s address (e.g. http://localhost:11434/v1).'));
+  }
+  let apiKey: string | undefined;
+  if (!baseUrl) {
+    const typed = (await rl.question(accent('  > ') + 'Server address: ')).trim();
+    try {
+      const u = new URL(typed);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('protocol');
+    } catch {
+      console.log(bad('  That is not an address. It starts with http:// or https://'));
+      return;
+    }
+    baseUrl = normaliseBaseUrl(typed);
+    apiKey = (await rl.question(accent('  > ') + 'API key (Enter if your server needs none): ')).trim() || undefined;
+  }
+
+  // What the server serves and what each model can do, kept for every Ava app.
+  let models: Array<{ id: string; tools?: boolean; vision?: boolean; thinking?: boolean; contextLength?: number }>;
   try {
-    const u = new URL(baseUrl);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('protocol');
+    const info = await saveLocalServerInfo(await probeLocalServer(baseUrl, apiKey));
+    models = info.models.filter((m) => m.chat !== false);
   } catch {
-    console.log(bad('  Invalid URL. Must start with http:// or https://'));
+    console.log(bad(`  Could not reach ${baseUrl}.`));
     return;
   }
-  const modelName = (await rl.question(accent('  > ') + 'Model name (e.g. qwen2.5-coder:7b): ')).trim();
-  if (!modelName) { console.log(bad('  No model name provided.')); return; }
-  const apiKey = (await rl.question(accent('  > ') + 'API key (Enter if your server needs none): ')).trim();
-  // ~/.ava/settings.json + the shared keychain — the extension and the IDE
-  // pick it up too.
-  saveLocalModel({ baseUrl, modelName, label: '', models: [modelName], apiKey: apiKey || undefined });
-  await config.set('activeModel', `generic:${modelName}`);
+  if (!models.length) { console.log(bad('  That server has no chat models loaded.')); return; }
+
   console.log('');
-  console.log(chalk.hex(THEME.success)(`  ✓ ${modelName} at ${baseUrl} is set up.`));
+  models.forEach((m, i) => {
+    const can = [m.tools === false ? 'no tools: chat only' : m.tools ? 'uses tools' : '', m.vision ? 'sees images' : '', m.thinking ? 'thinks' : '',
+      m.contextLength ? `${Math.round(m.contextLength / 1024)}K context` : ''].filter(Boolean).join(' · ');
+    console.log(accent(`  ${i + 1}.`) + ` ${m.id}` + (can ? dim(` — ${can}`) : ''));
+  });
+  const answer = (await rl.question(accent('  > ') + 'Which to use (numbers, e.g. 1 or 1,3): ')).trim();
+  const picked = [...new Set(answer.split(/[\s,]+/).map((n) => parseInt(n, 10)).filter((n) => n >= 1 && n <= models.length))].map((n) => models[n - 1].id);
+  if (!picked.length) { console.log(bad('  No model chosen.')); return; }
+
+  // The same list and keychain the extension and the IDE use.
+  await addLocalServer({ baseUrl, models: picked }, apiKey);
+  await config.set('activeModel', `generic:${picked[0]}`);
+
+  process.stdout.write(dim(`  Trying ${picked[0]}…`));
+  const test = await testLocalModel({ baseUrl, apiKey, modelId: picked[0] });
+  process.stdout.write('\r\x1b[K');
+  console.log('');
+  if (test.ok) {
+    console.log(ok(`  ✓ ${picked[0]} at ${baseUrl} is set up.`));
+    const speed = test.tokensPerSecond ? ` · ${test.tokensPerSecond} tokens a second` : '';
+    if (test.firstTokenSeconds !== undefined) console.log(dim(`  First word in ${test.firstTokenSeconds.toFixed(1)} s${speed}.`));
+  } else {
+    console.log(ok(`  ✓ ${picked[0]} at ${baseUrl} is saved.`));
+    console.log(bad(`  It did not answer a test message: ${test.error ?? 'no reply'}`));
+  }
   console.log('');
 }

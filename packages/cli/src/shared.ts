@@ -19,7 +19,11 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { AVA_HOME } from '@ava/core';
+import {
+  AVA_HOME, LEGACY_LOCAL_KEY_ACCOUNT, LocalServersProvider, localServerKeyAccount, normaliseBaseUrl,
+  probeLocalServer, readLocalServerInfo, readLocalServers, saveLocalServerInfo, saveLocalServers,
+  type LocalServerConnection, type LocalServerEntry, type ProviderRegistry,
+} from '@ava/core';
 
 const SERVICE = 'com.augmentedvalueacceleration.ava';
 const CONFIG = join(AVA_HOME, 'config.json');
@@ -169,32 +173,57 @@ export function removeProviderKey(id: string): void {
   writeJson(CONFIG, raw);
 }
 
-// ── The local model server (Ollama, LM Studio…) ─────────────────────────────
+// ── Local model servers (Ollama, LM Studio…), plan 2026-12-08-local-models ───
+//
+// The same list the extension and the IDE use (~/.ava/local-servers.json),
+// each server's key in the shared keychain under its own address. Before
+// part 6 there was one server, in settings.json (`local_model`), with one key.
 
-export interface LocalModel { baseUrl: string; modelName: string; label: string; models: string[]; apiKey?: string }
-
-/** The local model set up in any Ava app, or undefined. */
-export function loadLocalModel(): LocalModel | undefined {
-  const m = readJson(SETTINGS).local_model as Partial<LocalModel> | undefined;
-  if (!m?.baseUrl) return undefined;
-  let apiKey: string | undefined;
-  try { apiKey = entry('local.apiKey')?.getPassword() ?? undefined; } catch { /* none */ }
-  return {
-    baseUrl: m.baseUrl,
-    modelName: m.modelName ?? '',
-    label: m.label ?? '',
-    models: Array.isArray(m.models) ? m.models.filter((x) => typeof x === 'string') : [],
-    apiKey,
-  };
+/** The saved servers. The first time, the one server saved the old way moves in, with its key. */
+export async function loadLocalServerList(): Promise<LocalServerEntry[]> {
+  const saved = readLocalServers();
+  if (saved) return saved;
+  const old = readJson(SETTINGS).local_model as { baseUrl?: string; modelName?: string; label?: string; models?: unknown } | undefined;
+  if (!old?.baseUrl) return [];
+  const listed = Array.isArray(old.models) ? old.models.filter((x): x is string => typeof x === 'string') : [];
+  const models = listed.length ? listed : old.modelName ? [old.modelName] : [];
+  try {
+    const key = entry(LEGACY_LOCAL_KEY_ACCOUNT)?.getPassword();
+    if (key) keep(localServerKeyAccount(old.baseUrl), key);
+  } catch { /* no old key */ }
+  return saveLocalServers([{ baseUrl: old.baseUrl, models, ...(old.label ? { label: old.label } : {}) }]);
 }
 
-export function saveLocalModel(m: LocalModel): void {
-  const doc = readJson(SETTINGS);
-  doc.schema_version = 1;
-  doc.local_model = { baseUrl: m.baseUrl, modelName: m.modelName, label: m.label, models: m.models };
-  writeJson(SETTINGS, doc);
-  if (m.apiKey) keep('local.apiKey', m.apiKey);
-  else try { entry('local.apiKey')?.deletePassword(); } catch { /* gone */ }
+/** A server's API key, or undefined when it needs none. */
+export function localServerKey(baseUrl: string): string | undefined {
+  try { return entry(localServerKeyAccount(baseUrl))?.getPassword() || undefined; } catch { return undefined; }
+}
+
+/** Add a server and its models (to any already chosen for it in another app), and keep its key. */
+export async function addLocalServer(server: LocalServerEntry, apiKey?: string): Promise<void> {
+  const url = normaliseBaseUrl(server.baseUrl);
+  const list = await loadLocalServerList();
+  const at = list.findIndex((s) => s.baseUrl === url);
+  await saveLocalServers(at >= 0
+    ? list.map((s, i) => (i === at ? { ...s, models: [...new Set([...s.models, ...server.models])] } : s))
+    : [...list, { ...server, baseUrl: url }]);
+  if (apiKey) keep(localServerKeyAccount(server.baseUrl), apiKey);
+}
+
+/**
+ * Register every saved server as the one `generic` provider, as the other apps
+ * do. A server never asked what its models can do is asked once here; one
+ * that is not running keeps safe defaults. Returns how many models it added.
+ */
+export async function registerLocalServers(registry: ProviderRegistry): Promise<number> {
+  const servers = (await loadLocalServerList()).filter((s) => s.models.length > 0);
+  if (!servers.length) return 0;
+  const connections: LocalServerConnection[] = servers.map((s) => ({ ...s, apiKey: localServerKey(s.baseUrl) }));
+  await Promise.all(connections.filter((s) => !readLocalServerInfo(s.baseUrl)).map((s) =>
+    probeLocalServer(s.baseUrl, s.apiKey).then(saveLocalServerInfo).catch(() => { /* not running: defaults */ })));
+  const provider = new LocalServersProvider(connections);
+  registry.registerCustom('generic', provider);
+  return provider.listModels().length;
 }
 
 // ── Settings, name ─────────────────────────────────────────────────────────

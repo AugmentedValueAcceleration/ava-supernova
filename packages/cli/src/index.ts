@@ -33,7 +33,6 @@ import {
   configureUsageLedger,
   resolveVisionDescriber,
   mergeAccountFolders,
-  createLocalProvider, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   loadPersonality,
 } from '@ava/core';
 // Deep import, not from the index — keeping desktop tools out of the main
@@ -41,7 +40,7 @@ import {
 import { registerDesktopTools } from '@ava/core/desktop-tools';
 import { runSetupWizard } from './setup-wizard.js';
 import {
-  loadProviderKeys, loadLocalModel, sharedSetting, setSharedSetting, sharedUserName, clearPlatformKey,
+  loadProviderKeys, loadLocalServerList, registerLocalServers, sharedSetting, setSharedSetting, sharedUserName, clearPlatformKey,
 } from './shared.js';
 import { Repl } from './cli/repl.js';
 import { CommandHandler, type RoutingMode } from './cli/commands.js';
@@ -83,8 +82,8 @@ async function main(): Promise<void> {
   // Keys are shared with the extension and the IDE through the OS keychain:
   // a key added in either is already here. First run only when there is no
   // way to chat at all — no key (Brave is search) and no local model.
-  const hasChat = () => Object.keys(loadProviderKeys()).some((id) => id !== 'brave') || !!loadLocalModel();
-  if (!hasChat()) {
+  const hasChat = async () => Object.keys(loadProviderKeys()).some((id) => id !== 'brave') || (await loadLocalServerList()).some((s) => s.models.length > 0);
+  if (!(await hasChat())) {
     await runSetupWizard(config);
   }
 
@@ -100,27 +99,9 @@ async function main(): Promise<void> {
       // Provider not yet implemented, skip
     }
   }
-  // A local model server set up in any Ava app (Ollama, LM Studio…). The
-  // wizard used to save it in a shape config.json's loader dropped, and the
-  // provider loop skipped 'generic' anyway — a CLI local model never ran.
-  const local = loadLocalModel();
-  if (local) {
-    const ids = local.models.length ? local.models : local.modelName ? [local.modelName] : [];
-    if (ids.length) {
-      // Each model as its server reported it (~/.ava/local-models.json, filled
-      // by Detect in any Ava app); a server never probed is asked once here.
-      if (!readLocalServerInfo(local.baseUrl)) {
-        await probeLocalServer(local.baseUrl, local.apiKey).then(saveLocalServerInfo).catch(() => { /* not running — defaults */ });
-      }
-      // Ollama gets its own adapter (window sized to each request, part 2).
-      providerRegistry.registerCustom('generic', createLocalProvider({
-        baseUrl: local.baseUrl,
-        apiKey: local.apiKey || 'local',
-        modelIds: ids,
-        label: local.label || undefined,
-      }));
-    }
-  }
+  // The local model servers set up in any Ava app (Ollama, LM Studio…),
+  // one provider for all of them, as in the extension and the IDE.
+  await registerLocalServers(providerRegistry);
 
   // Language and model follow the other apps: what was last chosen in any of
   // them (~/.ava/settings.json) wins over the CLI's own older choice.
