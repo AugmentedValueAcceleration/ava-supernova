@@ -15,6 +15,7 @@ export const KIMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 131072,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'Kimi only accepts its own fixed temperature (1.0); any other value is an error.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true,
@@ -30,6 +31,7 @@ export const KIMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 131072,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'Kimi only accepts its own fixed temperature (1.0); any other value is an error.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true,
@@ -57,6 +59,7 @@ export const KIMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 8192,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'Kimi only accepts its own fixed temperature (1.0); any other value is an error.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true, // Frontier agentic model — strongest BYOK option we offer.

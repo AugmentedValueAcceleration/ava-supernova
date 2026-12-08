@@ -4,6 +4,7 @@ import { ProviderError } from '../core/errors.js';
 import { logger } from '../core/logger.js';
 import { shapeOpenAICompatBody } from './request-shaping/index.js';
 import { recordUsage } from '../usage/ledger.js';
+import { applyModelProfile } from '../config/model-profiles.js';
 
 /**
  * Turn a provider's error body into one line a person can read.
@@ -369,8 +370,14 @@ export abstract class BaseProvider implements Provider {
     return { ok: refused(res.status) ? false : null, status: res.status, detail };
   }
 
+  /** The user's model profile, for the model this provider is about to call (after any failover). */
+  private withProfile(request: ChatCompletionRequest): ChatCompletionRequest {
+    if (!request.profile) return request;
+    return applyModelProfile(request, this.listModels().find((m) => m.id === request.model));
+  }
+
   async createCompletion(request: ChatCompletionRequest, signal?: AbortSignal): Promise<CompletionResponse> {
-    const body = this.transformRequest({ ...request, stream: false });
+    const body = this.transformRequest({ ...this.withProfile(request), stream: false });
     const url = this.getCompletionUrl();
     // Metadata about the call, so it rides in a header rather than the body:
     // an unknown body key is a rejection risk on strict providers, and
@@ -445,7 +452,7 @@ export abstract class BaseProvider implements Provider {
     signal?: AbortSignal,
   ): AsyncGenerator<StreamChunk, void, unknown> {
     const body = this.transformRequest({
-      ...request,
+      ...this.withProfile(request),
       stream: true,
       stream_options: { include_usage: true },
     });

@@ -35,6 +35,8 @@ export interface TaskExecutorOptions {
   taskManager: TaskManager;
   cwd: string;
   sharedState: Record<string, unknown>;
+  /** The fleet driving the Builders, if any: its model-profile setting applies. */
+  fleet?: string;
   /**
    * Called whenever a Builder Agent starts (passed the agent) or ends
    * (passed null). AutoCoordinator uses this to forward user inject()
@@ -73,6 +75,7 @@ export class TaskExecutor {
   private readonly taskManager: TaskManager;
   private readonly cwd: string;
   private readonly sharedState: Record<string, unknown>;
+  private readonly fleet: string | undefined;
   private readonly onActiveAgentChange?: (agent: Agent | null) => void;
   private readonly systemPromptOpts: Record<string, unknown>;
 
@@ -83,6 +86,7 @@ export class TaskExecutor {
     this.taskManager = opts.taskManager;
     this.cwd = opts.cwd;
     this.sharedState = opts.sharedState;
+    this.fleet = opts.fleet;
     this.onActiveAgentChange = opts.onActiveAgentChange;
     this.systemPromptOpts = opts.systemPromptOpts ?? {};
   }
@@ -254,6 +258,7 @@ export class TaskExecutor {
       toolRegistry: this.toolRegistry,
       cwd: this.cwd,
       sharedState: this.sharedState,
+      fleet: this.fleet,
     });
 
     // Register the Builder as the active agent so AutoCoordinator's inject()

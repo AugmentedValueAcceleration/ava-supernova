@@ -166,6 +166,12 @@ export interface ToolExecutionContext {
    * absent just means no current-surface tailoring. Mirrors the docs Surface.
    */
   surface?: 'ext' | 'ide' | 'cli' | 'companion' | 'web';
+  /**
+   * The fleet this run belongs to, when one is driving it. A tool that spawns
+   * its own Agent (the curator) passes it on, so the fleet's model-profile
+   * setting reaches that Agent too.
+   */
+  fleet?: string;
 }
 
 /**

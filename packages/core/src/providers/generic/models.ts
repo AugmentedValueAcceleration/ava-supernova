@@ -10,5 +10,6 @@ export const DEFAULT_GENERIC_MODELS: ModelDefinition[] = [
     maxOutputTokens: 4096,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { min: 0, max: 2 },
   },
 ];

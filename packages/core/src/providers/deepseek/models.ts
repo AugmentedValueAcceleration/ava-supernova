@@ -31,6 +31,7 @@ export const DEEPSEEK_MODELS: ModelDefinition[] = [
     maxOutputTokens: 384_000,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'DeepSeek ignores temperature while thinking, and Ava runs it thinking.' },
     supportsThinking: true,
     // V4.1 Flash IS multimodal. Both predecessors were text-only at the API
     // level and carried a comment saying so. This is a real capability gain:

@@ -1195,6 +1195,8 @@ export class Agent {
    * at most one fresh-eyes call per turn).
    */
   private readonly loopPreventionEnabled: boolean;
+  /** The fleet driving this Agent, if any: its model-profile setting applies. */
+  private readonly fleet: string | undefined;
   /**
    * Recovery hook that returns the new messages accumulated during the
    * currently-running Agent.run() call. Set at the top of run(),
@@ -1287,6 +1289,12 @@ export class Agent {
      * guard + fresh-eyes escalation entirely.
      */
     loopPreventionEnabled?: boolean;
+    /**
+     * The fleet driving this Agent ('auto' = Maestro, 'supernova', 'aurora',
+     * …), set by the AutoCoordinator on every Agent it makes. When set, the
+     * fleet's one model-profile setting applies instead of the model's own.
+     */
+    fleet?: string;
   }) {
     this.provider = opts.provider;
     this.model = opts.model;
@@ -1301,11 +1309,13 @@ export class Agent {
       // Map the host's AvaSurface to the docs Surface ('extension' -> 'ext') so
       // surface-aware tools (docs_lookup) know where Ava is running.
       surface: sf === 'extension' ? 'ext' : sf,
+      fleet: opts.fleet,
     };
     this.surface = sf;
     this.declaredMode = opts.mode;
     this.sessionId = opts.sessionId ?? randomUUID();
     this.loopPreventionEnabled = opts.loopPreventionEnabled ?? true;
+    this.fleet = opts.fleet;
   }
 
   /**
@@ -2435,6 +2445,9 @@ export class Agent {
         // turn. Tagging them all with one id is what lets a turn be costed as
         // an outcome rather than as N unrelated calls.
         turnId: this.runTurnId,
+        // The user's model profile applies to this call (and only to calls
+        // like it: gates, compression and memory keep their own values).
+        profile: { fleet: this.fleet },
       };
 
       let assistantMessage: AssistantMessage;

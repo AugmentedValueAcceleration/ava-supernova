@@ -155,6 +155,7 @@ export class Conductor {
   private readonly visionProvider: Provider | null;
   private readonly visionModel: ModelDefinition | null;
   private readonly visionDescriptionCache = new Map<string, string>();
+  private readonly fleet: string | undefined;
 
   constructor(opts: {
     provider: Provider;
@@ -179,6 +180,8 @@ export class Conductor {
     cwd: string;
     sharedState?: Record<string, unknown>;
     config?: ConductorConfig;
+    /** The fleet driving this Conductor, if any: its model-profile setting applies to every persona call. */
+    fleet?: string;
   }) {
     this.provider = opts.provider;
     this.model = opts.model;
@@ -190,8 +193,10 @@ export class Conductor {
     this.toolContext = {
       cwd: opts.cwd,
       sharedState: opts.sharedState,
+      fleet: opts.fleet,
     };
     this.config = { ...DEFAULT_CONFIG, ...opts.config };
+    this.fleet = opts.fleet;
   }
 
   /**
@@ -857,6 +862,8 @@ export class Conductor {
           messages,
           tools: scopedSchemas.length > 0 ? scopedSchemas : undefined,
           tool_choice: scopedSchemas.length > 0 ? 'auto' : undefined,
+          // A persona's answer is user-facing: the model profile applies.
+          profile: { fleet: this.fleet },
         };
 
         const response = await runtime.provider.createCompletion(request, signal);

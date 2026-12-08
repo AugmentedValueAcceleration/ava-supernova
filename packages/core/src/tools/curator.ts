@@ -128,6 +128,8 @@ export class CuratorTool implements Tool {
       toolRegistry,
       cwd: context.cwd,
       sharedState: context.sharedState,
+      // Inside a fleet, the fleet's model-profile setting follows her.
+      fleet: context.fleet,
     });
 
     const conversation = new Conversation();

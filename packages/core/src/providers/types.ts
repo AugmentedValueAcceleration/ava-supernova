@@ -86,6 +86,16 @@ export interface ChatCompletionRequest {
    * provider, which neither needs it nor is billed by us.
    */
   turnId?: string;
+
+  /**
+   * Apply the user's active model profile to this call. Set ONLY on the
+   * user-facing requests (the Agent main loop, the Conductor's persona
+   * calls); internal calls (routing gates, compression, memory, reviews)
+   * never set it and keep their own values. `fleet` names the fleet driving
+   * the call, whose one setting then applies instead of the model's own.
+   * Metadata: transformRequest is an allow-list, so it is never sent.
+   */
+  profile?: { fleet?: string };
 }
 
 // ─── Provider Configuration ──────────────────────────────────────────────────

@@ -669,6 +669,7 @@ export type { ModelBrief, ModelBriefFields, ModelSummary } from './tools/blender
 export { findGimp, setGimpPath, gimpStatus, GIMP_DOWNLOAD_URL } from './tools/gimp/find-gimp.js';
 export type { GimpInstall } from './tools/gimp/find-gimp.js';
 export { deleteDesignWork } from './tools/blender/paths.js';
+export { modelProfilesFile, listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, activeModelProfile, applyModelProfile, effectiveTemperature, effectiveMaxTokens, THINKING_FLOOR, type ModelProfile, type ModelSetting } from './config/model-profiles.js';
 export { brandKitsFile, brandKitsForApps, importBrandKits, saveBrandKit, deleteBrandKit, setActiveBrandKit, setBrandLogoFromFile, linkBrandKit, unlinkBrandKit, kitForProject, brandKitSummary, type BrandKitRecord } from './brand/brand-kits.js';
 export { contrastRatio, agreeBrandKit, setBrandPiece, kitLibraryChoices, isLibraryFile, addPieceFromLibrary, addPieceUpload, removePieceFile } from './brand/brand-kits.js';
 export { toolRequestInWords } from './tools/tool-request-words.js';

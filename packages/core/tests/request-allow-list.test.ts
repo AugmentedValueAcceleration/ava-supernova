@@ -56,6 +56,10 @@ const NOT_A_BODY_FIELD: Record<string, string> = {
   // Sent as the X-Ava-Turn-Id header. An unknown body key risks rejection on
   // strict providers, and this is metadata about the call, not part of it.
   turnId: 'header — asserted separately below',
+  // Read by BaseProvider before shaping: it applies the user's model profile
+  // (temperature / max_tokens), which ARE forwarded. The marker itself is
+  // instruction to us, never to the provider. Asserted in model-profiles.test.
+  profile: 'applied by BaseProvider.withProfile, then dropped',
 };
 
 describe('ChatCompletionRequest reaches the provider', () => {

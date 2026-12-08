@@ -226,6 +226,7 @@ export class AutoCoordinator {
       toolRegistry: opts.toolRegistry,
       cwd: opts.cwd,
       sharedState: opts.sharedState,
+      fleet: this.mode,
     });
   }
 
@@ -478,6 +479,7 @@ export class AutoCoordinator {
           taskManager: taskMgr,
           cwd: this.cwd,
           sharedState: this.sharedState,
+          fleet: this.mode,
           // Forward Builder lifecycle into our activeAgent slot so user
           // injections during execution land in the running Builder, not
           // the dead coordinator queue.
@@ -780,6 +782,7 @@ export class AutoCoordinator {
         toolRegistry: this.toolRegistry,
         cwd: this.cwd,
         sharedState: this.sharedState,
+        fleet: this.mode,
       });
       this.directAgents.set(cacheKey, agent);
     }
@@ -1045,6 +1048,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
       toolRegistry: this.toolRegistry,
       cwd: this.cwd,
       sharedState: this.sharedState,
+      fleet: this.mode,
     });
 
     // Context tracker — safe pause before hitting limits
@@ -1088,6 +1092,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
         toolRegistry: this.toolRegistry,
         cwd: this.cwd,
         sharedState: this.sharedState,
+        fleet: this.mode,
       });
 
       // The category picks the team, but the USER's mode sets the ceiling. A

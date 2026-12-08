@@ -166,6 +166,18 @@ export interface ModelDefinition {
   supportsThinking?: boolean;
   supportsVision?: boolean;
   /**
+   * What a model-profile temperature can do on this model, as Ava calls it
+   * (thinking left at the provider default, i.e. on for nearly every model).
+   * From each provider's own docs, checked 8 Dec 2026.
+   *
+   *  - `{ min, max }`  honoured; a profile value is clamped into this range.
+   *  - `{ fixed }`     not settable: the provider ignores it, fixes it, or
+   *                    REJECTS it (Kimi errors on anything but 1.0). Never
+   *                    sent. The text says why, for the profile editor.
+   *  - omitted         not confirmed; treated as not settable.
+   */
+  temperature?: { min: number; max: number } | { fixed: string };
+  /**
    * Desktop-automation suitability flag — IDE-only.
    *
    * Desktop mode fires many short tool calls in fast succession, each one

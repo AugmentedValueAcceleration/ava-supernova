@@ -21,6 +21,7 @@ export const XIAOMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 131_072,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'MiMo ignores temperature while thinking, and Ava runs it thinking.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true, // Long-horizon agentic MoE, as V2.5 was.
@@ -34,6 +35,7 @@ export const XIAOMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 131_072,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'MiMo ignores temperature while thinking, and Ava runs it thinking.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true,
@@ -47,6 +49,7 @@ export const XIAOMI_MODELS: ModelDefinition[] = [
     maxOutputTokens: 131_072,
     supportsToolCalls: true,
     supportsStreaming: true,
+    temperature: { fixed: 'MiMo ignores temperature while thinking, and Ava runs it thinking.' },
     supportsThinking: true,
     supportsVision: true,
     desktopCapable: true,
