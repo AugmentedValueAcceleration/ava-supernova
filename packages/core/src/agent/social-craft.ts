@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **8 Dec:** model profiles in Settings, under Advanced: set the temperature and a maximum answer length for each model and each fleet under a name you choose, and switch between profiles; where a provider fixes the temperature itself, the row says why. They replace the old global Temperature and Max Response Tokens settings.
 - **6 Dec (later):** a food budget in your profile (Keep it cheap, Everyday, No limit): health plans only pick recipes within it, and I keep to it when we plan together unless you ask for a treat; every recipe in the library now has a cost.
 - **6 Dec:** five more gym machines in the kit list (leg press, chest press machine, dip station, back extension bench, elliptical), all covered when you tick "Full gym membership".
 - **5 Dec (later):** warm-ups and cool-downs need no equipment, for everyone, gym or home; an exercise that needs kit you haven't listed now says what it needs ("Needs a bench") instead of "Doesn't fit", with "I have this now" to add it to your profile in one tap; a mat no longer counts as kit you have to own.

@@ -47,7 +47,7 @@ The same agent engine (`@ava/core`) powers every surface — same tools, same pe
 | **IDE** — *coming Q4 2026* | A standalone desktop app (Tauri + Rust) with Ava native and a local engine. Brings **desktop automation**. | A dedicated AI-native workspace; controlling the whole machine. |
 | **CLI** | A terminal REPL with the full agent loop, run from this repository. | Living in the terminal, scripting, servers, SSH. |
 
-Your keys and everything Ava knows about you — profile, personality, settings — are shared between the extension and the IDE. Enter a key once and both have it.
+Your keys and everything Ava knows about you — profile, personality, settings, model profiles — are shared between the extension and the IDE. Enter a key once and both have it.
 
 ## What Makes Ava Different
 

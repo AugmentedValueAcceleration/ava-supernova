@@ -103,6 +103,8 @@ Every claim of completion — "it's fixed", "tests pass", "deployed" — is chec
 | **BYOK — NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Nemotron 3.5 Lightning *(open-weight; Super VL reads images)* |
 | **Local** | Ollama, LM Studio, vLLM, any standard API endpoint |
 
+**Model profiles** (Settings → Advanced): set the temperature and a maximum answer length for each model and each fleet, under a name you choose, and switch profiles in one click. Blank means the model's own default; where a provider fixes the temperature itself, the row says why and nothing is sent. Profiles are shared by the extension and the IDE.
+
 Make Qwen keys in Alibaba Cloud Model Studio's **Singapore** region — keys are region-locked and Ava uses the international endpoint. **Web search** works out of the box with DuckDuckGo; add a Brave Search key for better results.
 
 ---

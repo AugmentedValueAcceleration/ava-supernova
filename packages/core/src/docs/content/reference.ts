@@ -45,6 +45,10 @@ export const REFERENCE_PAGES: DocPage[] = [
       { type: 'paragraph', text: 'An "API key" is a private password that lets software use a paid service on your own account. Ava runs entirely on yours — there is no Ava account and no key of ours. Paste your keys in Settings. Requests go straight from Ava to the provider (the company that runs the model) and never pass through us: you pay the provider, and we do not see the traffic.' },
       { type: 'facts', kind: 'providers', filter: { kind: 'byok' } },
 
+      { type: 'heading', level: 3, text: 'Model profiles' },
+      { type: 'paragraph', text: 'A model profile sets the temperature (how adventurous the answers are) and a maximum answer length for each model and each fleet. Make one in Settings, under Advanced: give it a name, fill in only the rows you want to change, and pick it as the active profile. Blank means the model’s own default. With no profile active, every model runs on its own defaults.' },
+      { type: 'paragraph', text: 'Some providers fix the temperature themselves — Kimi and MiniMax always, DeepSeek and MiMo while they think — so those rows show why they can’t be changed, and Ava never sends one. A fleet’s setting reaches every model the fleet calls, each kept within its own range. A thinking model always gets at least 8,192 tokens, because its thinking counts against the limit and a smaller cap returns an empty answer. Profiles live in your ~/.ava folder, shared by the extension and the IDE.' },
+
       { type: 'callout', variant: 'tip', text: 'For benchmark scores, capability tags, and side-by-side filtering, see the full Models page at avasupernova.com/models. Pricing shown above is our best read of each provider rate card at publication — always check the provider website before committing to a workload.' },
     ],
   },
