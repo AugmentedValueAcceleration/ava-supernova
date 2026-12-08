@@ -66,6 +66,11 @@ export class ProviderRegistry {
     this.providers.set(name, provider);
   }
 
+  /** Forget a provider (the last local server removed, plan 2026-12-08-local-models part 6). */
+  unregister(name: string): void {
+    this.providers.delete(name);
+  }
+
   get(name: string): Provider | undefined {
     return this.providers.get(name);
   }

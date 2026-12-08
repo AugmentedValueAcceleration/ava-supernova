@@ -5,10 +5,12 @@
  * THEM lives in ~/.ava, which both apps read; the IDE's src/lib/shared-settings.ts
  * keeps the same files from its side:
  *   - ~/.ava/settings.json    language, working hours, Ava's settings, the chat
- *                             model, the local model server, local embeddings,
+ *                             model, local embeddings,
  *                             tool permissions per category
  *   - ~/.ava/avatar.dat       your picture — already where the extension keeps it
  *   - ~/.ava/personality.json Ava's style — already where the extension keeps it
+ *   - ~/.ava/local-servers.json your local model servers — read directly by both
+ *                             apps (local-servers.ts), so not mirrored here
  * Secrets go to the shared keychain instead (secrets/shared-keychain.ts).
  *
  * The rest of the extension keeps reading VS Code settings, globalState and
@@ -72,13 +74,6 @@ const PREFS: Record<string, string> = {
   contributeSharedLearning: 'contributeSharedLearning',
 };
 
-const LOCAL = {
-  baseUrl: 'ava-supernova.provider.local.baseUrl',
-  modelName: 'ava-supernova.provider.local.modelName',
-  label: 'ava-supernova.provider.local.modelLabel',
-  models: 'ava-supernova.provider.local.models',
-};
-
 export class SharedSettingsSync {
   private running: Promise<void> = Promise.resolve();
   private readonly items: Item[];
@@ -90,7 +85,6 @@ export class SharedSettingsSync {
     private readonly onChatMode: (mode: string | undefined) => void = () => {},
   ) {
     const state = context.globalState;
-    const secrets = context.secrets;
     this.items = [
       {
         id: 'language',
@@ -129,24 +123,6 @@ export class SharedSettingsSync {
         setLocal: async (v) => {
           await state.update('ava.chatMode', typeof v === 'string' ? v : undefined);
           this.onChatMode(typeof v === 'string' ? v : undefined);
-        },
-      },
-      {
-        id: 'local_model',
-        local: async () => {
-          const baseUrl = await secrets.get(LOCAL.baseUrl);
-          if (!baseUrl) return null;
-          let models: string[] = [];
-          try { const m = JSON.parse((await secrets.get(LOCAL.models)) ?? '[]'); if (Array.isArray(m)) models = m; } catch { /* none */ }
-          return { baseUrl, modelName: (await secrets.get(LOCAL.modelName)) ?? '', label: (await secrets.get(LOCAL.label)) ?? '', models };
-        },
-        setLocal: async (v) => {
-          const m = v as { baseUrl?: string; modelName?: string; label?: string; models?: string[] } | null;
-          const put = async (key: string, val: string | undefined) => { if (val) await secrets.store(key, val); else await secrets.delete(key); };
-          await put(LOCAL.modelName, m?.modelName);
-          await put(LOCAL.label, m?.label);
-          await put(LOCAL.models, m?.models?.length ? JSON.stringify(m.models) : undefined);
-          await put(LOCAL.baseUrl, m?.baseUrl); // last: it is what marks the local model as set up
         },
       },
       {

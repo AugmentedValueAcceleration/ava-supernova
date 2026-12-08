@@ -83,15 +83,21 @@ export function resolveLocalVisionDescriber(
   active: ModelDefinition,
 ): { provider: Provider; model: ModelDefinition } | null {
   const hit = registry.resolveModel(`generic:${active.id}`);
-  const address = (hit?.provider as { serverAddress?: () => { baseUrl: string; apiKey?: string } } | undefined)?.serverAddress?.();
-  if (!address) return null;
-  const seer = readLocalServerInfo(address.baseUrl)?.models.find((m) => m.vision && m.chat !== false);
-  if (!seer) return null;
-  logger.info(`[vision-bridge] images for ${active.id} described locally by ${seer.id}`);
-  return {
-    provider: createLocalProvider({ baseUrl: address.baseUrl, apiKey: address.apiKey, modelIds: [seer.id] }),
-    model: localModelDefinitions(address.baseUrl, [seer.id])[0],
-  };
+  type Address = { baseUrl: string; apiKey?: string };
+  const p = hit?.provider as { serverAddress?: () => Address; serverFor?: (id: string) => Address | null; servers?: () => Address[] } | undefined;
+  // Its own server first, then the user's other local servers (part 6): all on this machine or theirs.
+  const own = p?.serverFor?.(active.id) ?? p?.serverAddress?.() ?? null;
+  const all = [own, ...(p?.servers?.() ?? [])].filter((a): a is Address => !!a);
+  for (const address of all) {
+    const seer = readLocalServerInfo(address.baseUrl)?.models.find((m) => m.vision && m.chat !== false);
+    if (!seer) continue;
+    logger.info(`[vision-bridge] images for ${active.id} described locally by ${seer.id}`);
+    return {
+      provider: createLocalProvider({ baseUrl: address.baseUrl, apiKey: address.apiKey, modelIds: [seer.id] }),
+      model: localModelDefinitions(address.baseUrl, [seer.id])[0],
+    };
+  }
+  return null;
 }
 
 const DESCRIBE_PROMPT =

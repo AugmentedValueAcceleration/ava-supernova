@@ -8,7 +8,7 @@ import {
   Conversation,
   ToolRegistry,
   ProviderRegistry,
-  createLocalProvider, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
+  LocalServersProvider, readLocalServerInfo, probeLocalServer, saveLocalServerInfo,
   HistoryManager,
   TaskManager,
   migrateGlobalTasksToSubfolder,
@@ -134,6 +134,7 @@ import { migrateHealthFromGlobalState, readProfile, writeProfile, emptyHealthPro
 import { readGeneralProfile, writeGeneralProfile, emptyGeneralProfile } from './general-file-store.js';
 import { DashboardPanel } from './DashboardPanel.js';
 import { SecretAccess } from '../secrets/secret-access.js';
+import { localServerConnections, watchLocalServers } from '../local-servers.js';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
 import { DocumentPreviewPanel } from './DocumentPreviewPanel.js';
 import { getNonce } from '../utils/nonce.js';
@@ -516,6 +517,12 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         this.onWorkspaceChanged();
       }),
     );
+
+    // A local server added, changed or removed (Settings, or the IDE) takes
+    // effect now, not at the next restart (plan 2026-12-08-local-models, part 6).
+    this.disposables.push(watchLocalServers(() => {
+      this.initializeSession().catch((err) => this.log(`Local servers change failed: ${err}`));
+    }));
 
     // Re-initialize when platform key is added or removed (dashboard connect/disconnect)
     this.disposables.push(
@@ -1498,50 +1505,24 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         }
       });
 
-      // ── Local / Custom OpenAI-compatible provider (Ollama, LM Studio, vLLM)
-      // Lets users point Ava at any locally-hosted model that speaks the
-      // OpenAI Chat Completions API. Stored as three SecretStorage entries:
-      //   - .baseUrl       (e.g. http://localhost:11434/v1 for Ollama)
-      //   - .apiKey        (often "ollama" or empty for local servers)
-      //   - .modelName     (e.g. qwen2.5-coder:7b — the id Ollama serves)
-      //   - .modelLabel    (optional friendly name shown in the picker)
+      // ── Local model servers (plan 2026-12-08-local-models, part 6) ─────────
+      // Every server in ~/.ava/local-servers.json, shared with the IDE and the
+      // CLI, behind ONE provider that sends each model to its own server.
+      // What each model really is (context, tools, vision, thinking) comes from
+      // ~/.ava/local-models.json, filled by Detect; a server never probed is
+      // asked now, in the background, and registered again.
       try {
-        // Local provider config — 4 SecretStorage keys read in parallel
-        // for the same reason as the BYOK loop above. Saves ~30-60ms.
-        const [localBaseUrl, localModelName, localApiKeyRaw, localModelLabelRaw, localModelsRaw] = await Promise.all([
-          this.context.secrets.get('ava-supernova.provider.local.baseUrl'),
-          this.context.secrets.get('ava-supernova.provider.local.modelName'),
-          this.context.secrets.get('ava-supernova.provider.local.apiKey'),
-          this.context.secrets.get('ava-supernova.provider.local.modelLabel'),
-          this.context.secrets.get('ava-supernova.provider.local.models'),
-        ]);
-        // Enabled-model list from Detect; fall back to the single manual name.
-        let localModelIds: string[] = [];
-        try {
-          if (localModelsRaw) localModelIds = (JSON.parse(localModelsRaw) as string[]).filter((m) => typeof m === 'string' && m.trim().length > 0);
-        } catch { /* corrupt → fall back below */ }
-        if (localModelIds.length === 0 && localModelName) localModelIds = [localModelName];
-
-        if (localBaseUrl && localModelIds.length > 0) {
-          const localApiKey = localApiKeyRaw || 'local';
-          // What each model really is (context, tools, vision, thinking) comes
-          // from ~/.ava/local-models.json, filled by Detect. A server never
-          // probed is asked now, in the background, and re-registered.
-          // Ollama gets its own adapter (window sized to each request, part 2).
-          const register = () => this.providerRegistry.registerCustom('generic', createLocalProvider({
-            baseUrl: localBaseUrl,
-            apiKey: localApiKey,
-            modelIds: localModelIds,
-            label: localModelLabelRaw || undefined,
-          }));
+        const servers = await localServerConnections(this.context.secrets);
+        if (servers.some((s) => s.models.length > 0)) {
+          const register = () => this.providerRegistry.registerCustom('generic', new LocalServersProvider(servers));
           register();
-          if (!readLocalServerInfo(localBaseUrl)) {
-            void probeLocalServer(localBaseUrl, localApiKeyRaw || undefined)
+          for (const s of servers.filter((x) => !readLocalServerInfo(x.baseUrl))) {
+            void probeLocalServer(s.baseUrl, s.apiKey)
               .then(saveLocalServerInfo)
-              .then(() => { register(); this.log(`Local models probed @ ${localBaseUrl}`); })
+              .then(() => { register(); this.log(`Local models probed @ ${s.baseUrl}`); })
               .catch(() => { /* server not running yet — defaults stand until Detect */ });
           }
-          this.log(`Local provider registered: ${localModelIds.length} model(s) @ ${localBaseUrl}`);
+          this.log(`Local provider registered: ${servers.length} server(s), ${servers.reduce((n, s) => n + s.models.length, 0)} model(s)`);
         }
       } catch (err) {
         this.log(`Local provider failed to register: ${err}`);

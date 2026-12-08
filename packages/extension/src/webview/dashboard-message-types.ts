@@ -11,6 +11,12 @@ import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
 /** What a local server reported about one model (core LocalModelInfo, kept structural so the webview needs no core import). */
 export interface LocalModelInfo { id: string; contextLength?: number; contextSource?: 'server' | 'user'; tools?: boolean; vision?: boolean; thinking?: boolean; chat?: boolean }
+/** A saved local server (core LocalServerEntry) as the Settings page sees it. */
+export interface LocalServerView { baseUrl: string; models: string[]; label?: string; hasApiKey: boolean; info: LocalModelInfo[] }
+/** A server found on a usual port (core FoundServer). */
+export interface FoundLocalServer { baseUrl: string; name: string; models: string[] }
+/** One Test result (core LocalModelTest). */
+export interface LocalModelTestResult { ok: boolean; reply?: string; firstTokenSeconds?: number; tokensPerSecond?: number; seconds?: number; error?: string }
 
 export type MemoryCategory = 'pattern' | 'preference' | 'architecture' | 'bug-fix' | 'convention' | 'tool-config' | 'decision' | 'person' | 'health' | 'general';
 
@@ -1548,8 +1554,10 @@ export type ExtToDashboardMessage =
   // baseUrl + modelName empty == not configured. hasApiKey is a boolean
   // (don't echo the raw key back to the webview — the dashboard renders
   // bullets to indicate "configured" without exposing the value).
-  | { type: 'local_model_loaded'; baseUrl: string; modelName: string; hasApiKey: boolean; modelLabel: string; models: string[]; info?: LocalModelInfo[] }
-  | { type: 'local_models_detected'; models: string[]; info?: LocalModelInfo[]; error?: string }
+  | { type: 'local_servers'; servers: LocalServerView[] }
+  | { type: 'local_servers_found'; found: FoundLocalServer[] }
+  | { type: 'local_models_detected'; baseUrl: string; models: string[]; info?: LocalModelInfo[]; error?: string; errorCode?: 'no_url' | 'unreachable' }
+  | { type: 'local_model_tested'; baseUrl: string; modelId: string; result: LocalModelTestResult }
   | { type: 'memories_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'memories_more_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'connection_tested'; service: string; success: boolean; message: string }
@@ -1893,9 +1901,11 @@ export type DashboardToExtMessage =
   // Local / custom OpenAI-compatible provider — Ollama, LM Studio, vLLM.
   // baseUrl + modelName are the required fields; apiKey + modelLabel
   // are optional. Empty / missing string clears the value.
-  | { type: 'save_local_model'; baseUrl: string; modelName: string; apiKey?: string; modelLabel?: string; models?: string[] }
-  | { type: 'remove_local_model' }
-  | { type: 'load_local_model' }
+  | { type: 'save_local_server'; baseUrl: string; previousBaseUrl?: string; models: string[]; label?: string; apiKey?: string; clearApiKey?: boolean }
+  | { type: 'remove_local_server'; baseUrl: string }
+  | { type: 'load_local_servers' }
+  | { type: 'find_local_servers' }
+  | { type: 'test_local_model'; baseUrl: string; modelId: string }
   | { type: 'detect_local_models'; baseUrl: string; apiKey?: string }
   | { type: 'set_local_model_context'; baseUrl: string; modelId: string; contextLength: number | null }
   | { type: 'load_memories' }

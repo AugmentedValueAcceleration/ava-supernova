@@ -49,6 +49,9 @@ const FIELD: Record<string, string> = {
 
 const PROVIDER_SECRET = /^ava-supernova\.provider\.([a-z]+)\.apiKey$/;
 const LOCAL_KEY_SECRET = 'ava-supernova.provider.local.apiKey';
+// One key per local server since part 6 of plan 2026-12-08-local-models,
+// by address (core localServerKeyAccount): local.apiKey.<address>.
+const LOCAL_SERVER_KEY_SECRET = /^ava-supernova\.provider\.(local\.apiKey\.[A-Za-z0-9_]+)$/;
 const VAULT_SECRET = 'ava-supernova.secretVault';
 // Characters per piece (the pattern in writeVault/writeBlob uses it literally).
 
@@ -123,6 +126,7 @@ export class SharedSecretStorage implements vscode.SecretStorage {
   private entryFor(key: string): NativeEntry | undefined {
     let account: string | undefined;
     if (key === LOCAL_KEY_SECRET) account = 'local.apiKey';
+    else if (LOCAL_SERVER_KEY_SECRET.test(key)) account = LOCAL_SERVER_KEY_SECRET.exec(key)![1];
     else {
       const m = PROVIDER_SECRET.exec(key);
       const field = m ? FIELD[m[1]] : undefined;

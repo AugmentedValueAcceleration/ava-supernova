@@ -33,6 +33,7 @@ import {
   TaskManager, migrateGlobalTasksToSubfolder, JournalManager, AVA_HOME,
   resolveLocale,
   probeLocalServer, saveLocalServerInfo, readLocalServerInfo, setLocalModelContext, localModelDefinitions,
+  saveLocalServers, normaliseBaseUrl, findLocalServers, testLocalModel,
   loadPersonality, savePersonality, resetPersonality,
   loadDatasetConfig, saveDatasetConfig, configPathFor,
   exportEncryptedBackup, importEncryptedBackup, gatherBundle,
@@ -64,6 +65,7 @@ import {
 import type { Personality, ModelDefinition } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
 import { getNonce } from '../utils/nonce.js';
+import { loadLocalServers, localServerKeySecret } from '../local-servers.js';
 import { apiFetch, getDeviceId } from '../utils/platform-api.js';
 import { markShared } from './onboarding-state.js';
 import type { AvaViewProvider } from './AvaViewProvider.js';
@@ -565,25 +567,34 @@ export class DashboardPanel {
         await this.removeProviderKey(msg.provider);
         break;
 
-      case 'save_local_model':
-        await this.saveLocalModel(msg.baseUrl, msg.modelName, msg.apiKey, msg.modelLabel, msg.models);
+      case 'load_local_servers':
+        await this.postLocalServers();
+        void this.findLocalServers();
         break;
 
-      case 'remove_local_model':
-        await this.removeLocalModel();
+      case 'find_local_servers':
+        await this.findLocalServers();
         break;
 
-      case 'load_local_model':
-        await this.loadLocalModel();
+      case 'save_local_server':
+        await this.saveLocalServer(msg);
+        break;
+
+      case 'remove_local_server':
+        await this.removeLocalServer(String(msg.baseUrl ?? ''));
         break;
 
       case 'detect_local_models':
         await this.detectLocalModels(msg.baseUrl, msg.apiKey);
         break;
 
+      case 'test_local_model':
+        await this.testLocalModel(String(msg.baseUrl ?? ''), String(msg.modelId ?? ''));
+        break;
+
       case 'set_local_model_context':
-        await setLocalModelContext(String(msg.baseUrl ?? ''), String(msg.modelId ?? ''), typeof msg.contextLength === 'number' ? msg.contextLength : null);
-        await this.loadLocalModel();
+        await setLocalModelContext(normaliseBaseUrl(String(msg.baseUrl ?? '')), String(msg.modelId ?? ''), typeof msg.contextLength === 'number' ? msg.contextLength : null);
+        await this.postLocalServers();
         break;
 
 
@@ -3111,7 +3122,7 @@ export class DashboardPanel {
     // "Ava: Show Welcome Tour" still opens the full onboarding on demand.
     const consentAccepted = !!this.context.globalState.get('ava.consentAccepted');
     const hasModel = Object.entries(providerKeys).some(([k, v]) => v && k !== 'brave')
-      || !!(await this.secrets.get('ava-supernova.provider.local.baseUrl'));
+      || (await loadLocalServers(this.secrets).catch(() => [])).length > 0;
     let onboarding: 'full' | 'key' | null = null;
     if (!this.context.globalState.get('ava.onboardedV2')) {
       const usedBefore = consentAccepted || hasModel || !!this.context.globalState.get('ava.onboardedV1');
@@ -3175,92 +3186,81 @@ export class DashboardPanel {
     this.post({ type: 'provider_keys_updated', providerKeys: await this.getProviderKeyStatus() });
   }
 
-  // ─── Local / custom OpenAI-compatible model ───────────────────────────────
-  // Ollama, LM Studio, vLLM, or any other server that speaks the OpenAI Chat
-  // Completions API. Four SecretStorage entries; AvaViewProvider reads them
-  // at session init and registers a GenericProvider with a one-entry models
-  // list pointing at whatever the operator has running locally.
+  // ─── Local model servers (plan 2026-12-08-local-models, part 6) ────────────
+  // Several servers at once, in ~/.ava/local-servers.json (shared with the IDE
+  // and the CLI); each server's key in the shared keychain. The chat watches
+  // that file, so a change here takes effect without a restart.
 
-  private async saveLocalModel(
-    baseUrl: string,
-    modelName: string,
-    apiKey?: string,
-    modelLabel?: string,
-    models?: string[],
-  ): Promise<void> {
-    if (baseUrl?.trim()) {
-      await this.secrets.store('ava-supernova.provider.local.baseUrl', baseUrl.trim());
-    }
-    if (modelName?.trim()) {
-      await this.secrets.store('ava-supernova.provider.local.modelName', modelName.trim());
-    }
-    // Enabled-model list (from Detect) — the set surfaced in the picker under
-    // "Local". A single manual model name is the fallback (see loadLocalModel).
-    const cleanModels = (models ?? []).map((m) => m.trim()).filter(Boolean);
-    if (cleanModels.length > 0) {
-      await this.secrets.store('ava-supernova.provider.local.models', JSON.stringify(cleanModels));
-    } else {
-      await this.secrets.delete('ava-supernova.provider.local.models');
-    }
-    // Empty apiKey is meaningful — it removes any prior value rather than
-    // leaving stale auth in storage.
-    if (apiKey && apiKey.trim()) {
-      await this.secrets.store('ava-supernova.provider.local.apiKey', apiKey.trim());
-    } else {
-      await this.secrets.delete('ava-supernova.provider.local.apiKey');
-    }
-    if (modelLabel && modelLabel.trim()) {
-      await this.secrets.store('ava-supernova.provider.local.modelLabel', modelLabel.trim());
-    } else {
-      await this.secrets.delete('ava-supernova.provider.local.modelLabel');
-    }
-    await this.loadLocalModel();
+  private async postLocalServers(): Promise<void> {
+    const servers = await loadLocalServers(this.secrets).catch(() => []);
+    this.post({
+      type: 'local_servers',
+      servers: await Promise.all(servers.map(async (s) => ({
+        ...s,
+        hasApiKey: !!(await this.secrets.get(localServerKeySecret(s.baseUrl))),
+        // What is known about each model (context, tools, vision), from ~/.ava/local-models.json.
+        info: readLocalServerInfo(s.baseUrl)?.models ?? [],
+      }))),
+    });
   }
 
-  private async removeLocalModel(): Promise<void> {
-    await this.secrets.delete('ava-supernova.provider.local.baseUrl');
-    await this.secrets.delete('ava-supernova.provider.local.modelName');
-    await this.secrets.delete('ava-supernova.provider.local.models');
-    await this.secrets.delete('ava-supernova.provider.local.apiKey');
-    await this.secrets.delete('ava-supernova.provider.local.modelLabel');
-    await this.loadLocalModel();
+  /** Save one server (new, or changed; `previousBaseUrl` when its address changed). */
+  private async saveLocalServer(msg: { baseUrl?: string; previousBaseUrl?: string; models?: string[]; label?: string; apiKey?: string; clearApiKey?: boolean }): Promise<void> {
+    const baseUrl = normaliseBaseUrl(String(msg.baseUrl ?? ''));
+    if (!baseUrl) return;
+    const previous = msg.previousBaseUrl ? normaliseBaseUrl(msg.previousBaseUrl) : baseUrl;
+    const servers = await loadLocalServers(this.secrets);
+    const entry = { baseUrl, models: (msg.models ?? []).map((m) => String(m).trim()).filter(Boolean), ...(msg.label?.trim() ? { label: msg.label.trim() } : {}) };
+    const at = servers.findIndex((s) => s.baseUrl === previous);
+    const next = at >= 0 ? servers.map((s, i) => (i === at ? entry : s)) : [...servers, entry];
+    // The key goes in first: the chat re-registers as soon as the file changes.
+    const oldKey = previous !== baseUrl ? await this.secrets.get(localServerKeySecret(previous)) : undefined;
+    if (msg.apiKey?.trim()) await this.secrets.store(localServerKeySecret(baseUrl), msg.apiKey.trim());
+    else if (msg.clearApiKey) await this.secrets.delete(localServerKeySecret(baseUrl));
+    else if (oldKey) await this.secrets.store(localServerKeySecret(baseUrl), oldKey);
+    if (previous !== baseUrl) await this.secrets.delete(localServerKeySecret(previous));
+    await saveLocalServers(next);
+    await this.postLocalServers();
   }
 
-  private async loadLocalModel(): Promise<void> {
-    const baseUrl = (await this.secrets.get('ava-supernova.provider.local.baseUrl')) || '';
-    const modelName = (await this.secrets.get('ava-supernova.provider.local.modelName')) || '';
-    const apiKey = (await this.secrets.get('ava-supernova.provider.local.apiKey')) || '';
-    const modelLabel = (await this.secrets.get('ava-supernova.provider.local.modelLabel')) || '';
-    let models: string[] = [];
-    try {
-      const raw = await this.secrets.get('ava-supernova.provider.local.models');
-      if (raw) models = (JSON.parse(raw) as string[]).filter((m) => typeof m === 'string');
-    } catch { /* corrupt → fall back to single model below */ }
-    // What is known about each model (context, tools, vision), from ~/.ava/local-models.json.
-    const info = baseUrl ? readLocalServerInfo(baseUrl)?.models ?? [] : [];
-    this.post({ type: 'local_model_loaded', baseUrl, modelName, hasApiKey: !!apiKey, modelLabel, models, info });
+  private async removeLocalServer(baseUrl: string): Promise<void> {
+    const url = normaliseBaseUrl(baseUrl);
+    const servers = await loadLocalServers(this.secrets);
+    await saveLocalServers(servers.filter((s) => s.baseUrl !== url));
+    await this.secrets.delete(localServerKeySecret(url));
+    await this.postLocalServers();
   }
 
-  /** Detect the models a local server is serving and what each can do
-   *  (core probeLocalServer), host-side so localhost is reachable without
-   *  webview CORS. What is learned is kept in ~/.ava for every Ava app. */
+  /** The usual ports on this machine, asked host-side (the webview cannot reach localhost). */
+  private async findLocalServers(): Promise<void> {
+    const found = await findLocalServers().catch(() => []);
+    this.post({ type: 'local_servers_found', found });
+  }
+
+  /** Detect the models a server is serving and what each can do (core
+   *  probeLocalServer). What is learned is kept in ~/.ava for every Ava app. */
   private async detectLocalModels(baseUrl: string, apiKey?: string): Promise<void> {
-    if (!baseUrl?.trim()) {
-      this.post({ type: 'local_models_detected', models: [], error: 'Enter a base URL first.' });
+    const url = normaliseBaseUrl(baseUrl ?? '');
+    if (!url) {
+      this.post({ type: 'local_models_detected', baseUrl: url, models: [], errorCode: 'no_url' });
       return;
     }
     try {
-      const probed = await saveLocalServerInfo(await probeLocalServer(baseUrl.trim(), apiKey?.trim() || undefined));
+      const key = apiKey?.trim() || (await this.secrets.get(localServerKeySecret(url))) || undefined;
+      const probed = await saveLocalServerInfo(await probeLocalServer(url, key));
       // Embedding-only models cannot chat, so they are not offered.
       const chat = probed.models.filter((m) => m.chat !== false);
-      this.post({ type: 'local_models_detected', models: chat.map((m) => m.id), info: chat });
+      this.post({ type: 'local_models_detected', baseUrl: url, models: chat.map((m) => m.id), info: chat });
     } catch (err) {
-      this.post({
-        type: 'local_models_detected',
-        models: [],
-        error: err instanceof Error ? err.message : 'Could not reach that endpoint.',
-      });
+      this.post({ type: 'local_models_detected', baseUrl: url, models: [], errorCode: 'unreachable', error: err instanceof Error ? err.message : undefined });
     }
+  }
+
+  private async testLocalModel(baseUrl: string, modelId: string): Promise<void> {
+    const url = normaliseBaseUrl(baseUrl ?? '');
+    const apiKey = (await this.secrets.get(localServerKeySecret(url))) || undefined;
+    const result = await testLocalModel({ baseUrl: url, apiKey, modelId });
+    this.post({ type: 'local_model_tested', baseUrl: url, modelId, result });
   }
 
   // ─── Conversations (History) ────────────────────────────────────────────────
@@ -3543,12 +3543,9 @@ export class DashboardPanel {
 
   /** The saved local models, so model profiles can set them too (plan 2026-12-08-local-models, part 5). */
   private async localModelDefs(): Promise<ModelDefinition[]> {
-    const baseUrl = (await this.secrets.get('ava-supernova.provider.local.baseUrl')) || '';
-    if (!baseUrl) return [];
-    let ids: string[] = [];
-    try { ids = (JSON.parse((await this.secrets.get('ava-supernova.provider.local.models')) || '[]') as string[]).filter((m) => typeof m === 'string' && m.trim().length > 0); } catch { /* corrupt → single model below */ }
-    if (ids.length === 0) { const one = await this.secrets.get('ava-supernova.provider.local.modelName'); if (one) ids = [one]; }
-    return localModelDefinitions(baseUrl, ids, (await this.secrets.get('ava-supernova.provider.local.modelLabel')) || undefined);
+    const servers = await loadLocalServers(this.secrets);
+    const seen = new Set<string>();
+    return servers.flatMap((s) => localModelDefinitions(s.baseUrl, s.models, s.label)).filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
   }
 
   private async postModelProfiles(error?: string): Promise<void> {
