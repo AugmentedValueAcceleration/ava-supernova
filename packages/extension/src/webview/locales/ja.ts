@@ -470,4 +470,13 @@ export const jaStrings: Record<StringKey, string> = {
   'addkey.cta': 'キーを追加',
   'addkey.qwen_tip': '初めてですか？Qwen キーならすべてをカバーします：チャット、画像、音声、動画。',
   'addkey.local_note': 'Free かつオープンソース。あなたのキー。あなたのマシン。あなたの作業。',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'ローカルモデルが見つかりません',
+  'model.local_add': '設定で追加',
+  'model.fleet_fix': '設定で修正',
+  'model.fleet_kind.cloud': 'あなたのフリート · クラウド',
+  'model.fleet_kind.local': 'あなたのフリート · ローカル',
+  'model.fleet_kind.mixed': 'あなたのフリート · 混合',
+  'conversation.picture_read_by': '画像はクラウドの {model} が読み取りました。ローカルモデルは画像を見られません。',
+
 };

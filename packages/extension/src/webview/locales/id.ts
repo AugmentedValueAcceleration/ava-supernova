@@ -470,4 +470,13 @@ export const idStrings: Record<StringKey, string> = {
   'addkey.cta': 'Tambahkan kunci Anda',
   'addkey.qwen_tip': 'Baru pertama kali? Kunci Qwen mencakup segalanya: obrolan, gambar, suara, dan video.',
   'addkey.local_note': 'Free dan sumber terbuka. Kunci Anda. Mesin Anda. Karya Anda.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Tidak ada model lokal',
+  'model.local_add': 'Tambahkan di Pengaturan',
+  'model.fleet_fix': 'Perbaiki di Pengaturan',
+  'model.fleet_kind.cloud': 'Armada Anda · Cloud',
+  'model.fleet_kind.local': 'Armada Anda · Lokal',
+  'model.fleet_kind.mixed': 'Armada Anda · Campuran',
+  'conversation.picture_read_by': 'Gambar Anda dibaca oleh {model} di cloud: model lokal Anda tidak bisa melihat gambar.',
+
 };

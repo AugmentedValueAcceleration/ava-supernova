@@ -481,6 +481,15 @@ export const enStrings = {
   'welcome_modal.mode.brainstorm.name': 'Brainstorm',
   'welcome_modal.mode.brainstorm.tagline': 'Ideator. Challenges ideas.',
   'welcome_modal.mode.brainstorm.example': 'what should I build with 2 weeks free?',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'No local models found',
+  'model.local_add': 'Add one in Settings',
+  'model.fleet_fix': 'Fix in Settings',
+  'model.fleet_kind.cloud': 'Your fleet · Cloud',
+  'model.fleet_kind.local': 'Your fleet · Local',
+  'model.fleet_kind.mixed': 'Your fleet · Mixed',
+  'conversation.picture_read_by': 'Your picture was read by {model} in the cloud: your local model can’t see pictures.',
+
 };
 
 export type StringKey = keyof typeof enStrings;

@@ -8,6 +8,10 @@ interface SelectOption {
   /** Render this option's label in a specific font family (e.g. a font picker
    *  that previews each typeface). The family must be loaded/registered. */
   fontFamily?: string;
+  /** Shown greyed and not pickable, with `hint` saying why (a fleet seat's checks). */
+  disabled?: boolean;
+  /** A short second line, e.g. why the option can't be picked. */
+  hint?: string;
 }
 
 interface SelectProps {
@@ -125,17 +129,24 @@ export function Select({ value, onChange, options, size = 'md', className = '', 
               <button
                 key={option.value}
                 type="button"
+                disabled={option.disabled}
                 onClick={() => {
+                  if (option.disabled) return;
                   onChange(option.value);
                   setOpen(false);
                 }}
                 className={`flex w-full items-center justify-between gap-3 border-none ${optSize} text-left transition ${
-                  isSelected
+                  option.disabled
+                    ? 'cursor-default text-[var(--text-muted)] opacity-60'
+                    : isSelected
                     ? 'bg-[var(--accent)]/10 text-white'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-input)] hover:text-white'
                 }`}
               >
-                <span className="whitespace-nowrap" style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="whitespace-nowrap" style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
+                  {option.hint && <span className="text-[10px] leading-snug text-[var(--text-muted)]">{option.hint}</span>}
+                </span>
                 {isSelected && <CheckIcon className="ml-2 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />}
               </button>
             );

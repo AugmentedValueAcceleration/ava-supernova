@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { t, useLocale } from '../../i18n';
-import { FLEET_COPY, isFleetModelId } from '@ava-extension/fleet-copy';
+import { FLEET_COPY, groupPickerModels, isCustomFleetModelId, type PickerModel } from '@ava-extension/fleet-copy';
 
 interface ModelSelectorProps {
-  models: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string }>;
+  models: PickerModel[];
   activeModel: string | null;
   needsSetup: boolean;
   onSwitch: (modelId: string) => void;
@@ -92,22 +92,12 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
   }, [open]);
 
   // useMemo MUST run before any conditional return — hook rules.
-  const { orchestrated, byProvider, providerOrder } = useMemo(() => {
+  const { orchestrated, local, byProvider, providerOrder } = useMemo(() => {
     // The host omits an unlaunched fleet from `models`, so anything here is
-    // meant to be shown.
-    const orch = models.filter(m => isFleetModelId(m.id));
-    const rest = models.filter(m => !isFleetModelId(m.id));
-    const groups = new Map<string, typeof models>();
-    for (const m of rest) {
-      const arr = groups.get(m.provider) ?? [];
-      arr.push(m);
-      groups.set(m.provider, arr);
-    }
-    for (const arr of groups.values()) {
-      arr.sort((a, b) => (a.available === b.available ? a.name.localeCompare(b.name) : a.available ? -1 : 1));
-    }
-    const order = Array.from(groups.keys()).sort((a, b) => providerLabel(a).localeCompare(providerLabel(b)));
-    return { orchestrated: orch, byProvider: groups, providerOrder: order };
+    // meant to be shown. Sections from fleet-copy, shared with the sidebar.
+    const g = groupPickerModels(models);
+    const order = [...g.providerOrder].sort((a, b) => providerLabel(a).localeCompare(providerLabel(b)));
+    return { orchestrated: g.fleets, local: g.local, byProvider: g.byProvider, providerOrder: order };
   }, [models]);
 
   if (models.length === 0 && needsSetup) {
@@ -129,7 +119,7 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
   if (models.length === 0) return null;
 
   const activeModelName = FLEET_COPY[activeModel ?? '']?.label.replace('✦ ', '')
-    ?? models.find(m => m.id === activeModel)?.name
+    ?? (() => { const r = models.find(m => m.id === activeModel); return r ? (r.provider === 'generic' ? `${t('model.local')} · ${r.name}` : r.name) : undefined; })()
     ?? 'Select model';
 
   // Vision state of the model you're actually on — surfaced on the collapsed
@@ -138,6 +128,96 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
   const activeSupportsVision = models.find(m => m.id === activeModel)?.supportsVision;
 
   const connected = !needsSetup;
+
+  /** One model row: a cloud model, or a local one (provider 'generic'). */
+  function modelRow(m: PickerModel, provider: string) {
+    const active = m.id === activeModel;
+    return (
+      <button
+        key={m.id}
+        onClick={() => {
+          // Selectable even without a key. It used to open the
+          // dashboard instead of choosing — which decides for the
+          // user, and leaves the picker as the only place the
+          // requirement is ever stated. Choose it; the composer
+          // says what it needs before anything is typed.
+          onSwitch(m.id); setOpen(false);
+        }}
+        title={!m.available
+          ? `${providerLabel(provider)} needs your own API key`
+          : m.supportsVision === false
+            ? `${m.name} — ${t('model.no_vision_title')}`
+            : m.name}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          width: '100%', padding: '8px 10px',
+          background: active && m.available ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : 'transparent',
+          border: 'none', borderRadius: 6,
+          color: !m.available ? '#6c7086' : active ? '#e0b0ff' : '#cdd6f4',
+          fontSize: 12, cursor: 'pointer',
+          textAlign: 'left',
+          // Dimmed enough to read as "needs something", not so
+          // dim it reads as disabled — it is selectable now.
+          opacity: m.available ? 1 : 0.7,
+        }}
+        onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 8%, transparent)'; }}
+        onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {active && m.available && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />}
+          <span style={{ fontWeight: active && m.available ? 600 : 400 }}>{m.name}</span>
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {!m.available && (
+            <span style={{ fontSize: 10, color: '#facc15', opacity: 0.7 }}>{t('model.add_key')}</span>
+          )}
+          {/* `!== false` mirrors the composer's `=== false` gate: an
+              older host that omits the flag means "unknown", and we
+              don't brand a model blind on a guess. */}
+          <VisionGlyph supported={m.supportsVision !== false} />
+        </span>
+      </button>
+    );
+  }
+
+  /** One of your own fleets. Locked when something blocks it; a click then
+   *  opens Settings, where the builder says what. */
+  function customFleetRow(o: PickerModel) {
+    const active = activeModel === o.id;
+    const locked = !o.available;
+    return (
+      <button
+        key={o.id}
+        onClick={() => {
+          if (locked) { onOpenDashboard(); setOpen(false); return; }
+          onSwitch(o.id); setOpen(false);
+        }}
+        title={o.name}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          width: '100%', padding: '8px 10px',
+          background: active && !locked ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : 'transparent',
+          border: 'none', borderRadius: 6,
+          color: locked ? '#6c7086' : active ? '#e0b0ff' : '#cdd6f4',
+          fontSize: 12, cursor: 'pointer', textAlign: 'left',
+          opacity: locked ? 0.55 : 1,
+        }}
+        onMouseEnter={(e) => { if (!locked && !active) e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 8%, transparent)'; }}
+        onMouseLeave={(e) => { if (!locked && !active) e.currentTarget.style.background = 'transparent'; }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {active && !locked && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />}
+          ✦ {o.name}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <span style={{ fontSize: 10, color: locked ? '#facc15' : 'var(--accent)' }}>
+            {locked ? t('model.fleet_fix') : t(`model.fleet_kind.${o.fleetKind ?? 'cloud'}`)}
+          </span>
+          <VisionGlyph supported={o.supportsVision !== false} />
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div ref={ref} className="relative">
@@ -202,6 +282,7 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
                 const active = activeModel === o.id;
                 const copy = FLEET_COPY[o.id];
                 const label = copy?.label ?? o.name;
+                if (isCustomFleetModelId(o.id)) return customFleetRow(o);
                 // Admin gate retired 2026-04-30 — locked state only fires
                 // when the user has neither a platform connection nor the
                 // BYOK keys for this mode's fleet.
@@ -238,62 +319,33 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
                   </button>
                 );
               })}
-              {providerOrder.length > 0 && <div style={dividerStyle} />}
+              <div style={dividerStyle} />
             </>
           )}
+
+          {/* Local — always shown, just below the fleets (his ask, 9 Dec). */}
+          <div style={sectionHeaderStyle}>{t('model.local')}</div>
+          {local.length === 0 && (
+            <button
+              onClick={() => { onOpenDashboard(); setOpen(false); }}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                width: '100%', padding: '8px 10px', background: 'transparent',
+                border: 'none', borderRadius: 6, color: '#6c7086', fontSize: 12,
+                cursor: 'pointer', textAlign: 'left',
+              }}
+            >
+              <span>{t('model.local_none')}</span>
+              <span style={{ fontSize: 10, color: 'var(--accent)' }}>{t('model.local_add')}</span>
+            </button>
+          )}
+          {local.map(m => (isCustomFleetModelId(m.id) ? customFleetRow(m) : modelRow(m, 'generic')))}
+          {providerOrder.length > 0 && <div style={dividerStyle} />}
 
           {providerOrder.map((provider, idx) => (
             <div key={provider}>
               <div style={sectionHeaderStyle}>{providerLabel(provider)}</div>
-              {byProvider.get(provider)?.map(m => {
-                const active = m.id === activeModel;
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => {
-                      // Selectable even without a key. It used to open the
-                      // dashboard instead of choosing — which decides for the
-                      // user, and leaves the picker as the only place the
-                      // requirement is ever stated. Choose it; the composer
-                      // says what it needs before anything is typed.
-                      onSwitch(m.id); setOpen(false);
-                    }}
-                    title={!m.available
-                      ? `${providerLabel(provider)} needs your own API key`
-                      : m.supportsVision === false
-                        ? `${m.name} — ${t('model.no_vision_title')}`
-                        : m.name}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      width: '100%', padding: '8px 10px',
-                      background: active && m.available ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : 'transparent',
-                      border: 'none', borderRadius: 6,
-                      color: !m.available ? '#6c7086' : active ? '#e0b0ff' : '#cdd6f4',
-                      fontSize: 12, cursor: 'pointer',
-                      textAlign: 'left',
-                      // Dimmed enough to read as "needs something", not so
-                      // dim it reads as disabled — it is selectable now.
-                      opacity: m.available ? 1 : 0.7,
-                    }}
-                    onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 8%, transparent)'; }}
-                    onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {active && m.available && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />}
-                      <span style={{ fontWeight: active && m.available ? 600 : 400 }}>{m.name}</span>
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      {!m.available && (
-                        <span style={{ fontSize: 10, color: '#facc15', opacity: 0.7 }}>Add key</span>
-                      )}
-                      {/* `!== false` mirrors the composer's `=== false` gate: an
-                          older host that omits the flag means "unknown", and we
-                          don't brand a model blind on a guess. */}
-                      <VisionGlyph supported={m.supportsVision !== false} />
-                    </span>
-                  </button>
-                );
-              })}
+              {byProvider.get(provider)?.map(m => modelRow(m, provider))}
               {idx < providerOrder.length - 1 && <div style={dividerStyle} />}
             </div>
           ))}

@@ -470,4 +470,13 @@ export const viStrings: Record<StringKey, string> = {
   'addkey.cta': 'Thêm khóa của bạn',
   'addkey.qwen_tip': 'Mới dùng lần đầu? Một khóa Qwen bao gồm tất cả: trò chuyện, hình ảnh, giọng nói và video.',
   'addkey.local_note': 'Free và mã nguồn mở. Khóa của bạn. Máy của bạn. Công việc của bạn.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Không tìm thấy mô hình cục bộ nào',
+  'model.local_add': 'Thêm trong Cài đặt',
+  'model.fleet_fix': 'Sửa trong Cài đặt',
+  'model.fleet_kind.cloud': 'Đội của bạn · Đám mây',
+  'model.fleet_kind.local': 'Đội của bạn · Cục bộ',
+  'model.fleet_kind.mixed': 'Đội của bạn · Kết hợp',
+  'conversation.picture_read_by': 'Ảnh của bạn đã được {model} đọc trên đám mây: mô hình cục bộ của bạn không xem được ảnh.',
+
 };

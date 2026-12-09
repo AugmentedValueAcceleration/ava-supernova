@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { DataPortability } from '../components/DataPortability';
 import { FactoryResetDialog } from '../components/FactoryResetDialog';
 import { ModelProfiles } from '../components/ModelProfiles';
+import { FleetsSettings } from '../components/FleetsSettings';
 import { LocalServers } from '../components/LocalServers';
 import type { DashboardSettings, ProviderKeyStatus } from '../types/messages';
 
@@ -637,6 +638,11 @@ export function Settings({
 
       {/* Advanced settings live under Models, mirroring the IDE. */}
       {tab === 'models' && <>
+      {/* Your own fleets (plan 2026-12-09-custom-fleets), above Advanced. */}
+      <SectionLabel>{tt('dash.fleets.section', 'Your fleets')}</SectionLabel>
+      <div className="mb-4 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
+        <FleetsSettings />
+      </div>
       <SectionLabel>{t('dash.settings.section.advanced')}</SectionLabel>
       <div className="mb-4 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)]">
         <button

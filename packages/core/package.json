@@ -19,6 +19,11 @@
       "require": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./fleets": {
+      "import": "./dist/fleets.js",
+      "require": "./dist/fleets.js",
+      "types": "./dist/fleets.d.ts"
+    },
     "./models": {
       "import": "./dist/providers/catalog.js",
       "require": "./dist/providers/catalog.js",

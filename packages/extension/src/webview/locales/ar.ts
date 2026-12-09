@@ -470,4 +470,13 @@ export const arStrings: Record<StringKey, string> = {
   'addkey.cta': 'أضف مفتاحك',
   'addkey.qwen_tip': 'جديد على هذا؟ مفتاح Qwen يغطي كل شيء: دردشة، صور، صوت وفيديو.',
   'addkey.local_note': 'Free ومفتوح المصدر. مفاتيحك. جهازك. عملك.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'لم يتم العثور على نماذج محلية',
+  'model.local_add': 'أضف واحدًا من الإعدادات',
+  'model.fleet_fix': 'أصلحه من الإعدادات',
+  'model.fleet_kind.cloud': 'أسطولك · سحابي',
+  'model.fleet_kind.local': 'أسطولك · محلي',
+  'model.fleet_kind.mixed': 'أسطولك · مختلط',
+  'conversation.picture_read_by': 'قرأ {model} صورتك في السحابة: نموذجك المحلي لا يستطيع رؤية الصور.',
+
 };

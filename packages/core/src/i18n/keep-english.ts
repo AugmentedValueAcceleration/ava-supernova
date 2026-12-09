@@ -127,6 +127,15 @@ export const KEEP_ENGLISH: ReadonlySet<StringKey> = new Set<StringKey>([
   'dash.chat.context',
   'dash.chat.error',
   'dash.chat.local',
+  // Your own fleets (9 Dec): the same word in several languages, translated
+  // where it isn't (Local in es/fr/pt; Cloud, Chat, Design, Brainstorming loanwords).
+  'model.local',
+  'dash.fleets.kind.local',
+  'dash.fleets.kind.cloud',
+  'dash.fleets.seat.vision',
+  'dash.fleets.task.design',
+  'dash.fleets.task.chat',
+  'dash.fleets.task.brainstorm',
   'dash.chat.platform',
   'dash.chat.secret_label',
   'dash.chat.tab.briefing',

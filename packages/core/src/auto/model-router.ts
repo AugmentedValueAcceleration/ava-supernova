@@ -45,7 +45,7 @@ interface RouteEntry {
 // and is the current generation; 3.5 Flash is text-only, 256K, 8K replies,
 // and legacy to Alibaba. 3.7 Plus is every 3.8 Flash route's fallback.
 // MiniMax is BYOK chat only (M3) — never a platform route; creative generation uses Qwen-Image / Wan / Qwen3-TTS.
-const DEFAULT_ROUTES: Record<TaskCategory, RouteEntry> = {
+export const DEFAULT_ROUTES: Record<TaskCategory, RouteEntry> = {
   coding:       { modelId: 'qwen3.7-plus',      reason: 'Qwen 3.7 Plus — #1 SWE-bench Pro + Terminal-Bench 2.0, 1M context', fallbackModelId: 'qwen4-max' },
   // Vision — Qwen 3.7 Plus sees images + video natively (1M context).
   vision:       { modelId: 'qwen3.8-flash',     reason: 'Qwen 3.8 Flash — native vision + video, 1M context', fallbackModelId: 'qwen3.7-plus', requiresVision: true },

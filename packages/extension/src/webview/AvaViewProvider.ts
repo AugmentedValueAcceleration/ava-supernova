@@ -91,6 +91,8 @@ import {
   writePlanRecord,
   listPlanRecords,
   refreshLocalServers,
+  readCustomFleets, findCustomFleet, isCustomFleetId, fleetKind, checkFleet, fleetsFile,
+  type CustomFleet, type ListedModel,
 } from '@ava/core';
 import { projectsHomeFrom } from '@ava/core/projects/home';
 import type { AgentEvent, ConductorEvent, Provider, ModelDefinition, ContentPart, PermissionMode, Message, AssistantMessage, ToolConfirmationDecision } from '@ava/core';
@@ -127,6 +129,7 @@ import {
   type GradeResult,
 } from '@ava/core/learning';
 import { localeStringsFor } from './locale-strings.js';
+import { enStrings as webviewEnStrings } from './locales/en.js';
 import type { ExtToWebviewMessage, WebviewToExtMessage, AvaMode, PaletteTool } from './message-types.js';
 import { buildPaletteDirective } from './palette-directives.js';
 import { healthRoomPlanDirective } from '@ava/core';
@@ -135,7 +138,7 @@ import { migrateHealthFromGlobalState, readProfile, writeProfile, emptyHealthPro
 import { readGeneralProfile, writeGeneralProfile, emptyGeneralProfile } from './general-file-store.js';
 import { DashboardPanel } from './DashboardPanel.js';
 import { SecretAccess } from '../secrets/secret-access.js';
-import { localServerConnections, watchLocalServers } from '../local-servers.js';
+import { localServerConnections, watchLocalServers, watchAvaFile } from '../local-servers.js';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
 import { DocumentPreviewPanel } from './DocumentPreviewPanel.js';
 import { getNonce } from '../utils/nonce.js';
@@ -523,6 +526,11 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     // effect now, not at the next restart (plan 2026-12-08-local-models, part 6).
     this.disposables.push(watchLocalServers(() => {
       this.initializeSession().catch((err) => this.log(`Local servers change failed: ${err}`));
+    }));
+    // Your own fleets (plan 2026-12-09-custom-fleets): one built or changed in
+    // Settings, or in the IDE, is in the list and running now.
+    this.disposables.push(watchAvaFile(fleetsFile(), () => {
+      this.initializeSession().catch((err) => this.log(`Fleets change failed: ${err}`));
     }));
 
     // Re-initialize when platform key is added or removed (dashboard connect/disconnect)
@@ -1546,7 +1554,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // would return null and the user got reset to a free model on
         // every reload. Route them through setActiveModel which knows how
         // to resolve their coordinator chains.
-        if (isFleetId(activeModelId)) {
+        if (isFleetId(activeModelId) || isCustomFleetId(activeModelId)) {
           this.log(`Restoring orchestrated mode "${activeModelId}" from saved setting`);
           await this.setActiveModel(activeModelId);
         } else {
@@ -1747,7 +1755,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     });
   }
 
-  private async setupAgent(provider: Provider, model: ModelDefinition, routingModeOverride?: RoutingMode): Promise<void> {
+  private async setupAgent(provider: Provider, model: ModelDefinition, routingModeOverride?: RoutingMode, customFleet?: CustomFleet): Promise<void> {
     this.toolRegistry = new ToolRegistry();
     // Desktop automation + browser control are NOT part of the extension.
     // Microsoft blocked this extension over exactly these tools and required
@@ -2084,14 +2092,29 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
     // Memory v4's tidy-up runs on the fleet's own low-cost model (decided
     // 15 Nov). A single model picked outside the fleets uses any key they hold.
-    const onFleet = !activeModel || ['auto', 'maestro', 'supernova', 'aurora', 'longxiang'].includes(activeModel);
+    // A fleet you built tidies up on its own Coordinator, the model passed in.
+    const onFleet = !customFleet && (!activeModel || ['auto', 'maestro', 'supernova', 'aurora', 'longxiang'].includes(activeModel));
     this.memoryModel = memorySession
       ? resolveMemoryModel(this.providerRegistry, availableProviders, onFleet ? routingMode : undefined, onFleet ? null : { provider, model })
       : null;
     if (memorySession) this.log(`memory tidy-up model: ${this.memoryModel?.model.id ?? 'none reachable (tidy-up off; saves still work)'}`);
 
-    // Use static create() — picks Kimi K2.5 for platform, best available for BYOK
-    if (availableProviders.size > 1) {
+    // A fleet you built runs on its own seats, whatever keys are held.
+    if (customFleet) {
+      this.autoCoordinator = AutoCoordinator.create({
+        providerRegistry: this.providerRegistry,
+        toolRegistry: this.toolRegistry,
+        cwd,
+        sharedState,
+        availableProviders,
+        customFleet,
+        systemPromptOpts: {
+          decisionsContext: this.decisionsState?.context ?? undefined,
+          decisionsFolderExists: this.decisionsState?.hasFolder ?? false,
+          decisionsOptInStatus: this.decisionsState?.optInStatus ?? 'not-asked',
+        },
+      }) ?? undefined;
+    } else if (availableProviders.size > 1) {
       this.autoCoordinator = AutoCoordinator.create({
         providerRegistry: this.providerRegistry,
         toolRegistry: this.toolRegistry,
@@ -2125,6 +2148,28 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     // The fleets — each coordinator on its own providers only, through the
     // core helpers: Maestro Qwen 3.8 Flash, Supernova DeepSeek V4.1 Flash,
     // Aurora Mistral Large 4.
+    // A fleet you built (plan 2026-12-09-custom-fleets): its Coordinator seat
+    // runs the conversation, and every other task goes to its own seat.
+    if (isCustomFleetId(modelId)) {
+      const fleet = findCustomFleet(modelId);
+      const seat = fleet?.seats.coordinator ? this.providerRegistry.resolveModel(fleet.seats.coordinator) : undefined;
+      if (!fleet || !seat) {
+        this.log(`Custom fleet ${modelId}: ${fleet ? 'Coordinator seat unreachable' : 'not found'}`);
+        this.postMessage({ type: 'error', message: fleet
+          ? `${fleet.name} can't start: its Coordinator isn't reachable. Check it in Settings → Fleets.`
+          : 'That fleet no longer exists. Pick another model.' });
+        return;
+      }
+      this.log(`${fleet.name} coordinator: ${seat.model.name}`);
+      await this.setupAgent(seat.provider, seat.model, undefined, fleet);
+      const config = vscode.workspace.getConfiguration('ava-supernova');
+      config.update('activeModel', modelId, vscode.ConfigurationTarget.Global);
+      this.updateStatusBar('ready');
+      this.postMessage({ type: 'model_switched', modelId, modelName: fleet.name });
+      this.emitContextUsageFromCurrent();
+      return;
+    }
+
     if (isFleetId(modelId)) {
       const availableProviders = new Set<string>();
       const qwenKey = await this.context.secrets.get('ava-supernova.provider.qwen.apiKey');
@@ -2237,7 +2282,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     });
   }
 
-  private getModelList(): Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean }> {
+  private getModelList(): Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; fleetKind?: 'cloud' | 'local' | 'mixed' }> {
     // Every model your keys could run — always listed; one whose provider key
     // isn't set renders locked ("Add key", non-selectable) via available:false.
     // There is no account, so there are no platform entries to filter.
@@ -2268,7 +2313,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     // therefore never fire and images were sent to blind models. Absent on a
     // ModelDefinition means no vision (the convention across the catalogue),
     // so `=== true` is the honest coercion.
-    const modelList: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string }> =
+    const modelList: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string; fleetKind?: 'cloud' | 'local' | 'mixed' }> =
       byokOnly.map((m) => ({
         id: `${m.provider}:${m.id}`,
         name: m.name,
@@ -2316,6 +2361,17 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         : !hasQwen ? 'Add Qwen key'
         : 'Add DeepSeek key';
       modelList.unshift({ id: 'longxiang', name: 'Longxiang', provider: 'Ava', available: longxiangAvailable, supportsVision: true, lockedReason });
+    }
+
+    // Your own fleets (plan 2026-12-09-custom-fleets). One using a local model
+    // sits in the Local section; an all-cloud one with the fleets above. A
+    // fleet with something blocking it is listed but can't be picked until
+    // it's fixed in Settings → Fleets.
+    const listed = filtered as ListedModel[];
+    for (const f of readCustomFleets()) {
+      const check = checkFleet(f, listed);
+      const sees = [f.seats.coordinator, f.seats.vision].some((k) => k && this.providerRegistry.resolveModel(k)?.model.supportsVision);
+      modelList.push({ id: `fleet:${f.id}`, name: f.name, provider: 'Ava', available: check.ok, supportsVision: sees, fleetKind: fleetKind(f) });
     }
 
     return modelList;
@@ -3655,6 +3711,15 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           this.log(`History repaired (${event.kind}): ${event.summary}`);
           this.postMessage({ type: 'history_repaired' });
           break;
+        case 'picture_read_by': {
+          // A fleet you built, Mixed: a cloud seat read the picture your local
+          // model can't see. One line, in your language, so it is never a surprise.
+          const strings: Record<string, string> = localeStringsFor(this.currentLocale) ?? webviewEnStrings;
+          const line = (strings['conversation.picture_read_by'] ?? webviewEnStrings['conversation.picture_read_by']).replace('{model}', event.model);
+          this.log(`Picture read by ${event.model} (cloud)`);
+          this.postMessage({ type: 'system_message', content: line } as ExtToWebviewMessage);
+          break;
+        }
         case 'context_truncated':
           this.log(`Context truncated: ${event.droppedCount} messages dropped from the model's view (summary failed — see [agent] compression FAILED)`);
           this.postMessage({ type: 'context_truncated', droppedCount: event.droppedCount });

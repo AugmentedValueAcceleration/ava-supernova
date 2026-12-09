@@ -470,4 +470,13 @@ export const koStrings: Record<StringKey, string> = {
   'addkey.cta': '키 추가',
   'addkey.qwen_tip': '처음이신가요? Qwen 키 하나로 모든 기능을 지원합니다: 채팅, 이미지, 음성, 비디오.',
   'addkey.local_note': '무료 오픈 소스입니다. 귀하의 키. 귀하의 기기. 귀하의 작업.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': '로컬 모델을 찾을 수 없음',
+  'model.local_add': '설정에서 추가하세요',
+  'model.fleet_fix': '설정에서 수정',
+  'model.fleet_kind.cloud': '내 플릿 · 클라우드',
+  'model.fleet_kind.local': '내 플릿 · 로컬',
+  'model.fleet_kind.mixed': '내 플릿 · 혼합',
+  'conversation.picture_read_by': '사진은 클라우드의 {model}이(가) 읽었습니다: 로컬 모델은 사진을 볼 수 없습니다.',
+
 };

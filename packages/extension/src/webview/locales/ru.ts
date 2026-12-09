@@ -470,4 +470,13 @@ export const ruStrings: Record<StringKey, string> = {
   'addkey.cta': 'Добавить ключ',
   'addkey.qwen_tip': 'Впервые используете? Ключ Qwen включает всё: чат, изображения, голос и видео.',
   'addkey.local_note': 'Free и с открытым исходным кодом. Ваши ключи. Ваш компьютер. Ваша работа.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Локальные модели не найдены',
+  'model.local_add': 'Добавьте модель в Настройках',
+  'model.fleet_fix': 'Исправить в Настройках',
+  'model.fleet_kind.cloud': 'Ваш флот · Облако',
+  'model.fleet_kind.local': 'Ваш флот · Локальный',
+  'model.fleet_kind.mixed': 'Ваш флот · Смешанный',
+  'conversation.picture_read_by': 'Ваше изображение прочитала модель {model} в облаке: ваша локальная модель не видит изображения.',
+
 };

@@ -16,7 +16,8 @@
 import { FULL_RULES } from './system-prompt.js';
 
 /** Below this window, Ava runs lean. */
-export const LEAN_CONTEXT_THRESHOLD = 65_536;
+export { LEAN_CONTEXT_THRESHOLD } from './lean-threshold.js';
+import { LEAN_CONTEXT_THRESHOLD } from './lean-threshold.js';
 
 /** The core tools a lean Ava keeps (Lean B, 8 Dec). */
 export const LEAN_TOOLS: ReadonlySet<string> = new Set([

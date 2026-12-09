@@ -17,7 +17,7 @@ export type ExtToWebviewMessage =
   | { type: 'user_avatar_loaded'; dataUrl: string | null }
   | {
       type: 'init';
-      models: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string }>;
+      models: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string; fleetKind?: 'cloud' | 'local' | 'mixed' }>;
       activeModel: string | null;
       needsSetup: boolean;
       consentRequired: boolean;
@@ -445,7 +445,7 @@ export interface ChatState {
    * to this single bubble's events array instead of spawning new bubbles.
    */
   currentAssistantId: string | null;
-  models: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string }>;
+  models: Array<{ id: string; name: string; provider: string; supportsVision?: boolean; available: boolean; lockedReason?: string; fleetKind?: 'cloud' | 'local' | 'mixed' }>;
   activeModel: string | null;
   isStreaming: boolean;
   isThinking: boolean;

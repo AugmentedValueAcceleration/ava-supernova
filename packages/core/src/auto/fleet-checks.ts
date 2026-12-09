@@ -16,8 +16,8 @@
 
 import type { ModelDefinition } from '../core/types.js';
 import type { TaskCategory } from './types.js';
-import { FLEET_SEATS, isLocalModelKey, type CustomFleet, type FleetSeat } from './custom-fleets.js';
-import { LEAN_CONTEXT_THRESHOLD } from '../agent/lean.js';
+import { FLEET_SEATS, isLocalModelKey, type CustomFleet, type FleetSeat } from './fleet-shape.js';
+import { LEAN_CONTEXT_THRESHOLD } from '../agent/lean-threshold.js';
 
 /** A model as the registry lists it: its definition, its provider, and whether its key is held. */
 export type ListedModel = ModelDefinition & { provider: string; available: boolean };

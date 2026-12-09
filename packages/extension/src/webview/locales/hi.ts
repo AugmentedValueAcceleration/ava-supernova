@@ -470,4 +470,13 @@ export const hiStrings: Record<StringKey, string> = {
   'addkey.cta': 'अपनी कुंजी जोड़ें',
   'addkey.qwen_tip': 'क्या आप नए हैं? एक Qwen कुंजी सब कुछ कवर करती है: चैट, छवियाँ, आवाज़ और वीडियो।',
   'addkey.local_note': 'मुफ़्त और खुला स्रोत। आपकी कुंजियाँ। आपकी मशीन। आपका काम।',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'कोई लोकल मॉडल नहीं मिला',
+  'model.local_add': 'सेटिंग्स में एक जोड़ें',
+  'model.fleet_fix': 'सेटिंग्स में ठीक करें',
+  'model.fleet_kind.cloud': 'आपका फ़्लीट · क्लाउड',
+  'model.fleet_kind.local': 'आपका फ़्लीट · लोकल',
+  'model.fleet_kind.mixed': 'आपका फ़्लीट · मिश्रित',
+  'conversation.picture_read_by': 'आपकी तस्वीर क्लाउड में {model} ने पढ़ी: आपका लोकल मॉडल तस्वीरें नहीं देख सकता।',
+
 };

@@ -93,3 +93,42 @@ export const FLEET_COPY: Record<string, FleetCopy> = {
     tipLocked: 'Longxiang — Kimi K3 + Qwen + DeepSeek. Sign in for platform access, or add all three API keys for BYOK.',
   },
 };
+
+// ── Your own fleets and the Local section (plan 2026-12-09-custom-fleets) ──
+
+/** A fleet the user built: `fleet:<id>`, from ~/.ava/fleets.json. */
+export function isCustomFleetModelId(id: string | null | undefined): boolean {
+  return !!id && id.startsWith('fleet:');
+}
+
+export interface PickerModel {
+  id: string; name: string; provider: string; available: boolean;
+  supportsVision?: boolean; lockedReason?: string; fleetKind?: 'cloud' | 'local' | 'mixed';
+}
+
+/**
+ * The picker's sections, in order: the fleets (ours, then your all-cloud
+ * ones), then Local — always there, his ask 9 Dec — holding your fleets that
+ * use a local model and then the local models themselves, then each cloud
+ * provider. Within a provider, models you can run come first.
+ */
+export function groupPickerModels<T extends PickerModel>(models: readonly T[]): {
+  fleets: T[]; local: T[]; byProvider: Map<string, T[]>; providerOrder: string[];
+} {
+  const custom = models.filter((m) => isCustomFleetModelId(m.id));
+  const fleets = [...models.filter((m) => isFleetModelId(m.id)), ...custom.filter((m) => m.fleetKind === 'cloud')];
+  const byName = (a: T, b: T) => (a.available === b.available ? a.name.localeCompare(b.name) : a.available ? -1 : 1);
+  const local = [
+    ...custom.filter((m) => m.fleetKind !== 'cloud').sort(byName),
+    ...models.filter((m) => m.provider === 'generic').sort(byName),
+  ];
+  const byProvider = new Map<string, T[]>();
+  for (const m of models) {
+    if (isFleetModelId(m.id) || isCustomFleetModelId(m.id) || m.provider === 'generic') continue;
+    const arr = byProvider.get(m.provider) ?? [];
+    arr.push(m);
+    byProvider.set(m.provider, arr);
+  }
+  for (const arr of byProvider.values()) arr.sort(byName);
+  return { fleets, local, byProvider, providerOrder: Array.from(byProvider.keys()) };
+}

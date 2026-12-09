@@ -470,4 +470,13 @@ export const deStrings: Record<StringKey, string> = {
   'addkey.cta': 'Schlüssel hinzufügen',
   'addkey.qwen_tip': 'Neu dabei? Ein Qwen-Schlüssel deckt alles ab: Chat, Bilder, Sprache und Video.',
   'addkey.local_note': 'Free und quelloffen. Ihre Schlüssel. Ihr Gerät. Ihre Arbeit.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Keine lokalen Modelle gefunden',
+  'model.local_add': 'In den Einstellungen hinzufügen',
+  'model.fleet_fix': 'In den Einstellungen beheben',
+  'model.fleet_kind.cloud': 'Deine Flotte · Cloud',
+  'model.fleet_kind.local': 'Deine Flotte · Lokal',
+  'model.fleet_kind.mixed': 'Deine Flotte · Gemischt',
+  'conversation.picture_read_by': 'Dein Bild wurde von {model} in der Cloud gelesen: Dein lokales Modell kann keine Bilder sehen.',
+
 };

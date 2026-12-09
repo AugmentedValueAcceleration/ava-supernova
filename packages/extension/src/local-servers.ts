@@ -62,7 +62,11 @@ export async function localServerConnections(secrets: vscode.SecretStorage): Pro
  * then rename), so the folder is watched, not the file.
  */
 export function watchLocalServers(onChange: () => void): vscode.Disposable {
-  const file = localServersFile();
+  return watchAvaFile(localServersFile(), onChange);
+}
+
+/** Watch one file in ~/.ava (written whole, by any app), settling 300ms after the last change. */
+export function watchAvaFile(file: string, onChange: () => void): vscode.Disposable {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const w = watch(dirname(file), (_event, name) => {

@@ -470,4 +470,13 @@ export const nlStrings: Record<StringKey, string> = {
   'addkey.cta': 'Voeg je sleutel toe',
   'addkey.qwen_tip': 'Nieuw hier? Een Qwen-sleutel dekt alles af: gesprek, afbeeldingen, spraak en video.',
   'addkey.local_note': 'Free en open source. Jouw sleutels. Jouw computer. Jouw werk.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Geen lokale modellen gevonden',
+  'model.local_add': 'Voeg er een toe in Instellingen',
+  'model.fleet_fix': 'Herstel in Instellingen',
+  'model.fleet_kind.cloud': 'Jouw vloot · Cloud',
+  'model.fleet_kind.local': 'Jouw vloot · Lokaal',
+  'model.fleet_kind.mixed': 'Jouw vloot · Gemengd',
+  'conversation.picture_read_by': 'Je afbeelding is gelezen door {model} in de cloud: je lokale model kan geen afbeeldingen zien.',
+
 };

@@ -9,6 +9,7 @@ import type { LearnerProgression, GradeResult } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
+import type { CustomFleet, FleetsState, FleetStart } from '@ava/core/fleets';
 /** What a local server reported about one model (core LocalModelInfo, kept structural so the webview needs no core import). */
 export interface LocalModelInfo { id: string; contextLength?: number; contextSource?: 'server' | 'user'; tools?: boolean; vision?: boolean; thinking?: boolean; chat?: boolean }
 /** A saved local server (core LocalServerEntry) as the Settings page sees it. */
@@ -132,6 +133,20 @@ export interface ModelProfilesPayload {
   /** A save or change that was refused, in words. */
   error?: string;
 }
+
+/** Host → dashboard: Settings → Fleets (plan 2026-12-09-custom-fleets). */
+export interface FleetsStatePayload extends FleetsState {
+  type: 'fleets_state';
+  /** The model chosen in the chat now, so the list can mark the fleet in use. */
+  activeModel: string | null;
+  /** The fleet just made, so the screen opens it. */
+  createdId?: string;
+  /** A change that was refused, in words. */
+  error?: string;
+}
+
+/** Dashboard → host: an edited fleet. */
+export type FleetEdit = Pick<CustomFleet, 'id' | 'name' | 'seats' | 'team' | 'goodFor' | 'overrides'>;
 
 export interface ProviderKeyStatus {
   deepseek: boolean;
@@ -1496,6 +1511,7 @@ export interface DesignModelSummary {
 export type ExtToDashboardMessage =
   /** The model-profile editor's data (reply to model_profiles_list, and after every change). */
   | ModelProfilesPayload
+  | FleetsStatePayload
   /** Memory v4 is on (the Memory page becomes "What Ava knows"), and how many things wait for a yes. */
   | { type: 'memory_v4_status'; on: boolean; pending: number }
   /** Reply to a `memory_v4` request: core's memoryPage() result. */
@@ -2266,6 +2282,11 @@ export type DashboardToExtMessage =
   | { type: 'delete_design_work'; tool: 'blender' | 'gimp'; slug: string }
   // Model profiles (plan 2026-12-07): per-model + per-fleet temperature and max tokens.
   | { type: 'model_profiles_list' }
+  // Your own fleets (plan 2026-12-09-custom-fleets), in ~/.ava/fleets.json, shared with the IDE.
+  | { type: 'fleets_list' }
+  | { type: 'fleet_create'; name: string; from: FleetStart }
+  | { type: 'fleet_save'; fleet: FleetEdit }
+  | { type: 'fleet_delete'; id: string }
   | { type: 'model_profile_save'; profile: ModelProfileDraft }
   | { type: 'model_profile_delete'; id: string }
   | { type: 'model_profile_activate'; id: string | null }

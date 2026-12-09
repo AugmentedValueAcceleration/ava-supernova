@@ -470,4 +470,13 @@ export const thStrings: Record<StringKey, string> = {
   'addkey.cta': 'เพิ่มคีย์ของคุณ',
   'addkey.qwen_tip': 'เพิ่งเริ่มใช้ใช่ไหม? คีย์ Qwen รองรับทุกอย่าง: แชท, รูปภาพ, เสียง และวิดีโอ',
   'addkey.local_note': 'Free และโอเพนซอร์ส. คีย์ของคุณ. เครื่องของคุณ. งานของคุณ.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'ไม่พบโมเดลในเครื่อง',
+  'model.local_add': 'เพิ่มได้ในการตั้งค่า',
+  'model.fleet_fix': 'แก้ไขในการตั้งค่า',
+  'model.fleet_kind.cloud': 'ฟลีตของคุณ · คลาวด์',
+  'model.fleet_kind.local': 'ฟลีตของคุณ · ในเครื่อง',
+  'model.fleet_kind.mixed': 'ฟลีตของคุณ · ผสม',
+  'conversation.picture_read_by': 'รูปภาพของคุณถูกอ่านโดย {model} บนคลาวด์: โมเดลในเครื่องของคุณมองไม่เห็นรูปภาพ',
+
 };

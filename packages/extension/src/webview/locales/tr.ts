@@ -470,4 +470,13 @@ export const trStrings: Record<StringKey, string> = {
   'addkey.cta': 'Anahtarınızı Ekleyin',
   'addkey.qwen_tip': 'Buna mı yeni başladınız? Bir Qwen anahtarı her şeyi kapsar: sohbet, görseller, ses ve video.',
   'addkey.local_note': 'Free ve açık kaynaklı. Anahtarlarınız sizde. Makineniz sizde. İşiniz sizde.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Yerel model bulunamadı',
+  'model.local_add': 'Ayarlar’dan bir tane ekleyin',
+  'model.fleet_fix': 'Ayarlar’da düzeltin',
+  'model.fleet_kind.cloud': 'Filonuz · Bulut',
+  'model.fleet_kind.local': 'Filonuz · Yerel',
+  'model.fleet_kind.mixed': 'Filonuz · Karma',
+  'conversation.picture_read_by': 'Resminiz bulutta {model} tarafından okundu: yerel modeliniz resimleri göremiyor.',
+
 };

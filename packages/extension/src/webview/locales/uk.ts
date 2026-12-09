@@ -470,4 +470,13 @@ export const ukStrings: Record<StringKey, string> = {
   'addkey.cta': 'Додайте свій ключ',
   'addkey.qwen_tip': 'Вперше тут? Ключ Qwen охоплює все: чат, зображення, голос та відео.',
   'addkey.local_note': 'Безкоштовно та з відкритим кодом. Ваші ключі. Ваш пристрій. Ваша робота.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'Локальних моделей не знайдено',
+  'model.local_add': 'Додайте в Налаштуваннях',
+  'model.fleet_fix': 'Виправити в Налаштуваннях',
+  'model.fleet_kind.cloud': 'Ваш флот · Хмара',
+  'model.fleet_kind.local': 'Ваш флот · Локальний',
+  'model.fleet_kind.mixed': 'Ваш флот · Змішаний',
+  'conversation.picture_read_by': 'Ваше зображення прочитала {model} у хмарі: ваша локальна модель не бачить зображень.',
+
 };

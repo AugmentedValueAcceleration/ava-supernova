@@ -470,4 +470,13 @@ export const zhTWStrings: Record<StringKey, string> = {
   'addkey.cta': '新增金鑰',
   'addkey.qwen_tip': '初次使用？Qwen 金鑰涵蓋所有功能：聊天、圖片、語音與影片。',
   'addkey.local_note': '免費且開源。您的金鑰。您的設備。您的工作。',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': '找不到本機模型',
+  'model.local_add': '在設定中新增',
+  'model.fleet_fix': '在設定中修正',
+  'model.fleet_kind.cloud': '你的艦隊 · 雲端',
+  'model.fleet_kind.local': '你的艦隊 · 本機',
+  'model.fleet_kind.mixed': '你的艦隊 · 混合',
+  'conversation.picture_read_by': '你的圖片由雲端的 {model} 讀取：你的本機模型無法查看圖片。',
+
 };

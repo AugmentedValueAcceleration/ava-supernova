@@ -470,4 +470,13 @@ export const zhCNStrings: Record<StringKey, string> = {
   'addkey.cta': '添加密钥',
   'addkey.qwen_tip': '初次使用？Qwen 密钥涵盖所有内容：聊天、图片、语音和视频。',
   'addkey.local_note': 'Free 且开源。您的密钥。您的设备。您的工作。',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': '未找到本地模型',
+  'model.local_add': '在设置中添加',
+  'model.fleet_fix': '在设置中修复',
+  'model.fleet_kind.cloud': '你的舰队 · 云端',
+  'model.fleet_kind.local': '你的舰队 · 本地',
+  'model.fleet_kind.mixed': '你的舰队 · 混合',
+  'conversation.picture_read_by': '你的图片由云端的 {model} 读取：你的本地模型无法查看图片。',
+
 };

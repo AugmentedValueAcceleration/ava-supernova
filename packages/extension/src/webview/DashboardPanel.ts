@@ -61,6 +61,7 @@ import {
   MemorySession, profileOverview, writeProfileVisibility,
   McpServers, mcpPage, brainstormPage,
   listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, profileModelRows, profileFleetRows, THINKING_FLOOR,
+  fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet,
 } from '@ava/core';
 import type { Personality, ModelDefinition } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
@@ -408,6 +409,13 @@ export class DashboardPanel {
       const profilesChanged = () => { void this.postModelProfiles(); };
       profilesFile.onDidChange(profilesChanged); profilesFile.onDidCreate(profilesChanged); profilesFile.onDidDelete(profilesChanged);
       this.disposables.push(profilesFile);
+      // Your own fleets: the IDE edits the same file.
+      const fleetsWatch = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(AVA_HOME), 'fleets.json'),
+      );
+      const fleetsChanged = () => { void this.postFleets(); };
+      fleetsWatch.onDidChange(fleetsChanged); fleetsWatch.onDidCreate(fleetsChanged); fleetsWatch.onDidDelete(fleetsChanged);
+      this.disposables.push(fleetsWatch);
       this.disposables.push(watcher, briefs, imageBriefs, imageOptions, { dispose: () => { if (timer) clearTimeout(timer); } });
     }
 
@@ -2344,6 +2352,28 @@ export class DashboardPanel {
         break;
       }
 
+      // Your own fleets (plan 2026-12-09-custom-fleets): ~/.ava/fleets.json,
+      // shared with the IDE. The chat's model list follows the file by itself.
+      case 'fleets_list':
+        await this.postFleets();
+        break;
+
+      case 'fleet_create':
+      case 'fleet_save':
+      case 'fleet_delete': {
+        let error: string | undefined;
+        let createdId: string | undefined;
+        try {
+          if (msg.type === 'fleet_create') createdId = (await createCustomFleet(msg.name, msg.from, await this.fleetSeatModels())).id;
+          else if (msg.type === 'fleet_save') await updateCustomFleet(msg.fleet);
+          else await deleteCustomFleet(msg.id);
+        } catch (err) {
+          error = err instanceof Error ? err.message : String(err);
+        }
+        await this.postFleets(error, createdId);
+        break;
+      }
+
       case 'delete_design_work':
         // His button, after the room's own are-you-sure.
         await deleteDesignWork(msg.tool, msg.slug);
@@ -3546,6 +3576,22 @@ export class DashboardPanel {
     const servers = await loadLocalServers(this.secrets);
     const seen = new Set<string>();
     return servers.flatMap((s) => localModelDefinitions(s.baseUrl, s.models, s.label)).filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
+  }
+
+  /** Every model a fleet seat could take: the catalogue by the keys you hold, and your local models. */
+  private async fleetSeatModels() {
+    const keys = await this.getProviderKeyStatus();
+    return fleetSeatModels(Object.keys(keys).filter((k) => keys[k]), await this.localModelDefs().catch(() => []));
+  }
+
+  private async postFleets(error?: string, createdId?: string): Promise<void> {
+    const activeModel = vscode.workspace.getConfiguration('ava-supernova').get<string>('activeModel') || null;
+    try {
+      this.post({ type: 'fleets_state', ...fleetsState(await this.fleetSeatModels()), activeModel, ...(createdId ? { createdId } : {}), ...(error ? { error } : {}) });
+    } catch (err) {
+      this.post({ type: 'fleets_state', fleets: [], models: [], templates: { auto: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, supernova: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, aurora: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} } }, suggestion: null, activeModel,
+        error: `Your fleets could not be read (${err instanceof Error ? err.message : String(err)}). Nothing was changed.` });
+    }
   }
 
   private async postModelProfiles(error?: string): Promise<void> {

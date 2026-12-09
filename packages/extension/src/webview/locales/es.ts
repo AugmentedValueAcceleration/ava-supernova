@@ -468,4 +468,13 @@ export const esStrings: Record<StringKey, string> = {
   'addkey.cta': 'Añade tu clave',
   'addkey.qwen_tip': '¿Nuevo en esto? Una clave Qwen incluye todo: conversaciones, imágenes, voz y vídeo.',
   'addkey.local_note': 'Free y de código abierto. Tus claves. Tu máquina. Tu trabajo.',
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'model.local_none': 'No se encontraron modelos locales',
+  'model.local_add': 'Añade uno en Ajustes',
+  'model.fleet_fix': 'Corregir en Ajustes',
+  'model.fleet_kind.cloud': 'Tu flota · Nube',
+  'model.fleet_kind.local': 'Tu flota · Local',
+  'model.fleet_kind.mixed': 'Tu flota · Mixta',
+  'conversation.picture_read_by': '{model} leyó tu imagen en la nube: tu modelo local no puede ver imágenes.',
+
 };
