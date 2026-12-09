@@ -17,6 +17,8 @@ import {
   AVA_HOME,
   LONGXIANG_ENABLED,
   testProviderKey,
+  readCustomFleets,
+  type CustomFleet,
   type DatasetConfig, type DatasetName, type AvaMode,
 } from '@ava/core';
 import { join } from 'node:path';
@@ -36,8 +38,9 @@ export type CompactHandler = () => Promise<void>;
 export type SecurityHandler = (focus: string) => Promise<void>;
 export type BrainstormHandler = (topic: string) => Promise<void>;
 export type RoutingMode = 'auto' | 'supernova' | 'aurora' | 'longxiang';
-export type RouteSwitchHandler = (next: RoutingMode) => Promise<void>;
-export type RouteGetter = () => RoutingMode;
+/** A built-in fleet, or one you built; false when your fleet can't start here. */
+export type RouteSwitchHandler = (next: RoutingMode | CustomFleet) => Promise<boolean>;
+export type RouteGetter = () => RoutingMode | CustomFleet;
 
 const ROUTE_INFO: Record<RoutingMode, { label: string; stack: string; tagline: string }> = {
   auto:      { label: 'Maestro',   stack: 'Qwen',            tagline: 'orchestration-tuned, balanced cost' },
@@ -66,6 +69,17 @@ function resolveRouteArg(raw: string): RoutingMode | null {
   // hint that leaks an unannounced fleet name.
   if (match && !liveRoutes().includes(match)) return null;
   return match;
+}
+
+/** A fleet you built (~/.ava/fleets.json), by its name or its id. */
+function resolveCustomFleetArg(raw: string): CustomFleet | null {
+  const a = raw.trim().toLowerCase();
+  return readCustomFleets().find(f => f.name.toLowerCase() === a || f.id.toLowerCase() === a || `fleet:${f.id}`.toLowerCase() === a) ?? null;
+}
+
+function describeRoute(r: RoutingMode | CustomFleet): string {
+  if (typeof r !== 'string') return `${chalk.bold(r.name)} — your fleet (Coordinator: ${r.seats.coordinator ?? 'not set'})`;
+  return `${chalk.bold(ROUTE_INFO[r].label)} — ${ROUTE_INFO[r].stack} (${ROUTE_INFO[r].tagline})`;
 }
 
 export class CommandHandler {
@@ -148,38 +162,47 @@ export class CommandHandler {
     this.registerCommand({
       name: 'route',
       aliases: ['r'],
-      description: 'Switch the routing mode (Maestro / Supernova / Aurora) — picks which model stack the orchestrator uses.',
+      description: 'Switch the fleet (Maestro / Supernova / Aurora, or one you built) — picks which models the orchestrator uses.',
       execute: async (args) => {
         const current = opts.getRoute?.() ?? 'auto';
         if (!args.trim()) {
           console.log('');
-          console.log(`  Current route: ${chalk.bold(ROUTE_INFO[current].label)} — ${ROUTE_INFO[current].stack} (${ROUTE_INFO[current].tagline})`);
+          console.log(`  Current route: ${describeRoute(current)}`);
           console.log('');
           console.log('  Available:');
           for (const route of liveRoutes()) {
             const info = ROUTE_INFO[route];
             console.log(`    ${chalk.bold('/route ' + info.label.toLowerCase())} - ${info.stack} · ${info.tagline}`);
           }
+          const yours = readCustomFleets();
+          if (yours.length) {
+            console.log('');
+            console.log('  Your fleets (build them in VS Code or the Ava IDE: Settings → Models → Your fleets):');
+            for (const f of yours) console.log(`    ${chalk.bold('/route ' + f.name)} - Coordinator: ${f.seats.coordinator ?? 'not set'}`);
+          }
           console.log('');
           return true;
         }
-        const next = resolveRouteArg(args);
+        const next = resolveRouteArg(args) ?? resolveCustomFleetArg(args);
         if (!next) {
-          console.log(`  ${chalk.red('Unknown route')} — use one of: ${liveRoutes().map(r => ROUTE_INFO[r].label.toLowerCase()).join(', ')}`);
+          const names = [...liveRoutes().map(r => ROUTE_INFO[r].label.toLowerCase()), ...readCustomFleets().map(f => f.name)];
+          console.log(`  ${chalk.red('Unknown route')} — use one of: ${names.join(', ')}`);
           return true;
         }
-        if (next === current) {
-          console.log(`  Already on ${chalk.bold(ROUTE_INFO[next].label)}.`);
+        const same = typeof next === 'string' ? next === current : typeof current !== 'string' && current.id === next.id;
+        if (same) {
+          console.log(`  Already on ${chalk.bold(typeof next === 'string' ? ROUTE_INFO[next].label : next.name)}.`);
           return true;
         }
         if (!opts.onRouteSwitch) {
           console.log('  Route switching not wired up in this CLI build.');
           return true;
         }
-        await opts.onRouteSwitch(next);
-        console.log(
-          chalk.green(`  Route switched to ${chalk.bold(ROUTE_INFO[next].label)} — ${ROUTE_INFO[next].stack} (${ROUTE_INFO[next].tagline})`),
-        );
+        if (!(await opts.onRouteSwitch(next))) {
+          console.log(`  ${chalk.red(`${typeof next === 'string' ? next : next.name} can't start`)}: its Coordinator isn't reachable with the keys and local models on this computer. Check it in Settings → Models → Your fleets.`);
+          return true;
+        }
+        console.log(chalk.green(`  Route switched to ${describeRoute(next)}`));
         return true;
       },
     });

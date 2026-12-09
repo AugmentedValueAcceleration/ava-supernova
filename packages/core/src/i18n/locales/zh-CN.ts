@@ -5311,4 +5311,9 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': '作用于此舰队中的每个模型；每个模型保持在自己的范围内，忽略温度的模型只采用最大 token 数。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': '你的舰队',
+  'acp.fleet_missing.custom': '{name} 无法在此启动：用这台电脑上的密钥和本地模型无法连接它的协调者。请在 VS Code 或 Ava IDE 设置的“你的舰队”中检查。',
+  'acp.fleet_missing.custom_gone': '该舰队已不存在。请选择其他模型。',
+
 };

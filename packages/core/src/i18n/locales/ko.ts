@@ -5331,4 +5331,9 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': '이 플릿의 모든 모델에 적용됩니다. 각 모델은 자기 범위를 지키며, 온도를 무시하는 모델에는 최대 토큰만 적용됩니다.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': '내 플릿',
+  'acp.fleet_missing.custom': '{name}을(를) 여기서 시작할 수 없습니다: 이 컴퓨터의 키와 로컬 모델로는 코디네이터에 연결할 수 없습니다. VS Code 또는 Ava IDE 설정의 "내 플릿"에서 확인하세요.',
+  'acp.fleet_missing.custom_gone': '그 플릿은 더 이상 없습니다. 다른 모델을 고르세요.',
+
 };

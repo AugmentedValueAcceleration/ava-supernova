@@ -5331,4 +5331,9 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Действует на все модели этого флота; каждая остаётся в своём диапазоне, а модель, которая игнорирует температуру, получает только максимум токенов.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Ваш флот',
+  'acp.fleet_missing.custom': '{name} не может запуститься здесь: координатор недоступен с ключами и локальными моделями на этом компьютере. Проверьте его в разделе «Ваши флоты» в настройках VS Code или Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Этого флота больше нет. Выберите другую модель.',
+
 };

@@ -5331,4 +5331,9 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Geldt voor elk model in deze vloot; elk blijft binnen zijn eigen bereik, en een model dat temperatuur negeert houdt alleen het maximum aantal tokens aan.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Jouw vloot',
+  'acp.fleet_missing.custom': '{name} kan hier niet starten: de coördinator is niet bereikbaar met de sleutels en lokale modellen op deze computer. Controleer hem onder "Jouw vloten" in de instellingen van VS Code of de Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Die vloot bestaat niet meer. Kies een ander model.',
+
 };

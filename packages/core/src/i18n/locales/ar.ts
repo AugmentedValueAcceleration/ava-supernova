@@ -5331,4 +5331,9 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'يصل إلى كل نموذج في هذا الأسطول؛ يلتزم كل نموذج بنطاقه الخاص، والنموذج الذي يتجاهل درجة الحرارة يأخذ الحد الأقصى للرموز فقط.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'أسطولك',
+  'acp.fleet_missing.custom': 'لا يمكن تشغيل {name} هنا: المنسق غير متاح بالمفاتيح والنماذج المحلية الموجودة على هذا الحاسوب. تحقّق منه ضمن «أساطيلك» في إعدادات VS Code أو Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'هذا الأسطول لم يعد موجودًا. اختر نموذجًا آخر.',
+
 };

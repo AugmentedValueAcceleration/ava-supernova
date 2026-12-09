@@ -5331,4 +5331,9 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Áp dụng cho mọi mô hình trong đội này; mỗi mô hình giữ trong phạm vi riêng, và mô hình bỏ qua nhiệt độ chỉ nhận giới hạn token tối đa.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Đội của bạn',
+  'acp.fleet_missing.custom': '{name} không thể khởi động ở đây: không kết nối được với Điều phối bằng các khóa và mô hình cục bộ trên máy này. Hãy kiểm tra trong "Các đội của bạn" ở phần cài đặt của VS Code hoặc Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Đội đó không còn tồn tại. Hãy chọn mô hình khác.',
+
 };

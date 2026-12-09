@@ -19,6 +19,7 @@ import { resolve as resolvePath } from 'node:path';
 import {
   APP_VERSION,
   AVA_HOME,
+  isRoutingMode,
   Conversation,
   HistoryManager,
   McpServers,
@@ -431,7 +432,9 @@ export class AcpServer {
       await s.history.saveConversation(s.conversation).catch(() => {});
       if (!host || !s.memory || s.conversation.getMessages().length < 3) return;
       const made = host.runnerFor(s.model ?? '', s.root, s.sharedState);
-      const model = resolveMemoryModel(host.providerRegistry, Object.keys(host.keys), made?.fleet ?? undefined, made?.fleet ? null : made?.resolved);
+      // A fleet he built is not a built-in fleet: memory goes by its Coordinator seat (as the IDE does).
+      const mode = made?.fleet && isRoutingMode(made.fleet) ? made.fleet : undefined;
+      const model = resolveMemoryModel(host.providerRegistry, Object.keys(host.keys), mode, mode ? null : made?.resolved);
       if (model) await consolidateSession({ session: s.memory, messages: s.conversation.getMessages(), provider: model.provider, model: model.model }).catch(() => null);
     });
     await Promise.race([Promise.all(work), new Promise((r) => setTimeout(r, 20_000))]);

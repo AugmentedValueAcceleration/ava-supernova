@@ -88,6 +88,12 @@ beforeAll(async () => {
     schema_version: 1, chat_model: 'generic:fake',
     local_model: { baseUrl: modelUrl, modelName: 'fake', label: 'Fake', models: ['fake'] },
   }));
+  // Two fleets he built: one on the fake model, one whose Coordinator isn't here.
+  const seats = (coordinator: string) => ({ coordinator, builder: null, vision: null, quick: null });
+  writeFileSync(join(home, '.ava', 'fleets.json'), JSON.stringify({ version: 1, fleets: [
+    { id: 'fleet-mine', name: 'Mine', seats: seats('generic:fake') },
+    { id: 'fleet-gone', name: 'Gone', seats: seats('generic:not-here') },
+  ] }));
 
   unreal = spawn(process.execPath, [FAKE_UNREAL, '--http', '0', '--capture'], { cwd: resolve(CLI, '../core') });
   unrealUrl = await new Promise<string>((r) => {
@@ -144,7 +150,8 @@ describe('Ava in Unreal\'s panel', () => {
     const modelOption = result.configOptions.find((o: { id: string }) => o.id === 'model');
     // The guard: only the fake model, or nothing below runs.
     expect(modelOption.currentValue).toBe('generic:fake');
-    expect(modelOption.options.map((o: { value: string }) => o.value)).toEqual(['generic:fake']); // no keys: no fleets, only the local model
+    // No keys: no built-in fleets; his fleet that runs here, then the local model.
+    expect(modelOption.options.map((o: { value: string }) => o.value)).toEqual(['fleet:fleet-mine', 'generic:fake']);
     const mcp = JSON.parse(readFileSync(join(home, '.ava', 'mcp.json'), 'utf8'));
     expect(mcp.mcpServers.unreal.url).toBe(unrealUrl);
   }, 60_000);
@@ -233,6 +240,15 @@ describe('Ava in Unreal\'s panel', () => {
     expect(told).toContain('the Talk switch is on');
     const last = requests.filter((q) => q.stream).pop()!;
     expect(JSON.stringify(last.messages)).toContain('[Work Mode: Talk]');
+  }, 60_000);
+
+  it('a fleet he built answers in the panel, its Coordinator on the conversation', async () => {
+    await send('session/set_config_option', { sessionId, configId: 'model', value: 'fleet:fleet-mine' });
+    updates.length = 0;
+    const r = await send('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'hi there' }] });
+    expect((r.result as { stopReason: string }).stopReason).toBe('end_turn');
+    expect(textSaid()).toContain('Hello.');
+    await send('session/set_config_option', { sessionId, configId: 'model', value: 'generic:fake' });
   }, 60_000);
 
   it('never writes anything but protocol on standard output', () => {

@@ -5331,4 +5331,9 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'इस फ़्लीट के हर मॉडल तक पहुँचता है; हर मॉडल अपनी सीमा में रहता है, और जो मॉडल टेम्परेचर को अनदेखा करता है उस पर केवल अधिकतम टोकन लागू होते हैं।',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'आपका फ़्लीट',
+  'acp.fleet_missing.custom': '{name} यहाँ शुरू नहीं हो सकता: इस कंप्यूटर की कुंजियों और लोकल मॉडलों से इसका समन्वयक उपलब्ध नहीं है। VS Code या Ava IDE की सेटिंग्स में "आपके फ़्लीट" में इसे जाँचें।',
+  'acp.fleet_missing.custom_gone': 'वह फ़्लीट अब मौजूद नहीं है। कोई दूसरा मॉडल चुनें।',
+
 };

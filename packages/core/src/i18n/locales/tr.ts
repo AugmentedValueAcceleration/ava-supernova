@@ -5331,4 +5331,9 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Bu filodaki her modele ulaşır; her biri kendi aralığında kalır ve sıcaklığı yok sayan bir model yalnızca en fazla token ayarını alır.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Filonuz',
+  'acp.fleet_missing.custom': '{name} burada başlatılamıyor: koordinatörüne bu bilgisayardaki anahtarlar ve yerel modellerle ulaşılamıyor. VS Code veya Ava IDE ayarlarında "Filolarınız" bölümünden kontrol edin.',
+  'acp.fleet_missing.custom_gone': 'O filo artık yok. Başka bir model seçin.',
+
 };

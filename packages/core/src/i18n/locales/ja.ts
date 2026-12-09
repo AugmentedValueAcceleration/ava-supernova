@@ -5333,4 +5333,9 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'このフリートのすべてのモデルに適用されます。各モデルは自分の範囲内に収まり、温度を無視するモデルには最大トークン数だけが適用されます。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'あなたのフリート',
+  'acp.fleet_missing.custom': '{name} はここでは開始できません：このコンピューターのキーとローカルモデルでは、コーディネーターに接続できません。VS Code か Ava IDE の設定の「あなたのフリート」で確認してください。',
+  'acp.fleet_missing.custom_gone': 'そのフリートはもう存在しません。別のモデルを選んでください。',
+
 };

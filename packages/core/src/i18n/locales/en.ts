@@ -5600,6 +5600,11 @@ export const enStrings = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Reaches every model in this fleet; each keeps to its own range, and a model that ignores temperature keeps only the max tokens.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Your fleet',
+  'acp.fleet_missing.custom': '{name} can\'t start here: its Coordinator isn\'t reachable with the keys and local models on this computer. Check it under Your fleets in the settings of VS Code or the Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'That fleet no longer exists. Pick another model.',
+
 };
 
 export type StringKey = keyof typeof enStrings;

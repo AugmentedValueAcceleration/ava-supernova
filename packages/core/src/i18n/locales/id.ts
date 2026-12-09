@@ -5329,4 +5329,9 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Berlaku untuk setiap model di armada ini; masing-masing tetap dalam rentangnya sendiri, dan model yang mengabaikan suhu hanya memakai batas token maksimum.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Armada Anda',
+  'acp.fleet_missing.custom': '{name} tidak bisa dimulai di sini: Koordinatornya tidak dapat dijangkau dengan kunci dan model lokal di komputer ini. Periksa di "Armada Anda" pada pengaturan VS Code atau Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Armada itu sudah tidak ada. Pilih model lain.',
+
 };

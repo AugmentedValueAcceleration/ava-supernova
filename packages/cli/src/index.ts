@@ -34,6 +34,10 @@ import {
   resolveVisionDescriber,
   mergeAccountFolders,
   loadPersonality,
+  isCustomFleetId,
+  findCustomFleet,
+  customFleetKey,
+  type CustomFleet,
 } from '@ava/core';
 // Deep import, not from the index — keeping desktop tools out of the main
 // module graph is what stops them reaching the VS Code extension's bundle.
@@ -111,8 +115,11 @@ async function main(): Promise<void> {
     ?? appConfig.preferences.autoMemory ?? true;
 
   // The model: the shared pick if this machine can run it, else the CLI's
-  // own, else the first model a key unlocks.
-  const candidates = [sharedSetting<string>('chat_model'), appConfig.activeModel, ...providerRegistry.listAllModels().map((m) => `${m.provider}:${m.id}`)];
+  // own, else the first model a key unlocks. A fleet you built (picked here
+  // or in any Ava app) starts on its Coordinator seat.
+  const sharedPick = sharedSetting<string>('chat_model');
+  const startFleet = sharedPick && isCustomFleetId(sharedPick) ? findCustomFleet(sharedPick) ?? null : null;
+  const candidates = [startFleet?.seats.coordinator ?? undefined, sharedPick, appConfig.activeModel, ...providerRegistry.listAllModels().map((m) => `${m.provider}:${m.id}`)];
   let resolved: ReturnType<typeof providerRegistry.resolveModel> = undefined;
   let activeModelId = '';
   for (const c of candidates) {
@@ -248,17 +255,21 @@ async function main(): Promise<void> {
   // onRouteSwitch below rebuilds the AutoCoordinator with the new mode.
   let routingMode: RoutingMode = appConfig.routingMode ?? 'auto';
 
-  // Auto Mode — picks the right coordinator for the routing mode.
-  const autoCoordinator = (availableProviders.size > 1
-    ? AutoCoordinator.create({
-        providerRegistry,
-        toolRegistry,
-        cwd,
-        sharedState,
-        availableProviders,
-        mode: routingMode,
-      })
-    : undefined) ?? undefined;
+  // A fleet you built (plan 2026-12-09-custom-fleets), when it was the pick:
+  // it replaces the built-in fleet until a built-in one is chosen again.
+  let customFleet: CustomFleet | null = startFleet && resolved && activeModelId === startFleet.seats.coordinator ? startFleet : null;
+
+  // Auto Mode — picks the right coordinator for the routing mode, or your
+  // fleet's, which sends every task to its own seat.
+  const makeCoordinator = (): AutoCoordinator | undefined => {
+    if (customFleet) {
+      return AutoCoordinator.create({ providerRegistry, toolRegistry, cwd, sharedState, availableProviders: new Set(), customFleet }) ?? undefined;
+    }
+    return availableProviders.size > 1
+      ? AutoCoordinator.create({ providerRegistry, toolRegistry, cwd, sharedState, availableProviders, mode: routingMode }) ?? undefined
+      : undefined;
+  };
+  const autoCoordinator = makeCoordinator();
 
   // Set up REPL
   const modelLabel = `${resolved.provider.name}:${resolved.model.id}`;
@@ -285,33 +296,27 @@ async function main(): Promise<void> {
         new Conductor({ provider, model, toolRegistry, cwd, sharedState }),
       );
       // Update AutoCoordinator — uses correct coordinator model (not user's selection)
-      if (availableProviders.size > 1) {
-        repl.setAutoCoordinator(AutoCoordinator.create({
-          providerRegistry,
-          toolRegistry,
-          cwd,
-          sharedState,
-          availableProviders,
-          mode: routingMode,
-        }) ?? undefined);
-      }
+      if (customFleet || availableProviders.size > 1) repl.setAutoCoordinator(makeCoordinator());
       repl.setModelLabel(`${provider.name}:${model.id}`);
     },
     onRouteSwitch: async (next) => {
-      routingMode = next;
-      await config.set('routingMode', next);
-      if (availableProviders.size > 1) {
-        repl.setAutoCoordinator(AutoCoordinator.create({
-          providerRegistry,
-          toolRegistry,
-          cwd,
-          sharedState,
-          availableProviders,
-          mode: routingMode,
-        }) ?? undefined);
+      if (typeof next === 'string') {
+        customFleet = null;
+        routingMode = next;
+        await config.set('routingMode', next);
+        repl.setAutoCoordinator(makeCoordinator());
+        return true;
       }
+      // Your fleet: only if its Coordinator runs here; the other apps follow.
+      const previous = customFleet;
+      customFleet = next;
+      const coordinator = makeCoordinator();
+      if (!coordinator) { customFleet = previous; return false; }
+      repl.setAutoCoordinator(coordinator);
+      try { setSharedSetting('chat_model', customFleetKey(next)); } catch { /* shared file unwritable */ }
+      return true;
     },
-    getRoute: () => routingMode,
+    getRoute: () => customFleet ?? routingMode,
     onRetry: () => {
       repl.retry();
     },

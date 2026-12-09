@@ -5311,4 +5311,9 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Gilt für jedes Modell dieser Flotte; jedes bleibt in seinem eigenen Bereich, und ein Modell, das die Temperatur ignoriert, übernimmt nur die maximalen Tokens.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Deine Flotte',
+  'acp.fleet_missing.custom': '{name} kann hier nicht starten: Der Koordinator ist mit den Schlüsseln und lokalen Modellen auf diesem Computer nicht erreichbar. Prüfe ihn unter „Deine Flotten“ in den Einstellungen von VS Code oder der Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Diese Flotte gibt es nicht mehr. Wähle ein anderes Modell.',
+
 };

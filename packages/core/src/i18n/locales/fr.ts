@@ -5327,4 +5327,9 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'S’applique à chaque modèle de cette flotte ; chacun reste dans sa propre plage, et un modèle qui ignore la température ne garde que le maximum de jetons.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Votre flotte',
+  'acp.fleet_missing.custom': '{name} ne peut pas démarrer ici : son coordinateur n’est pas joignable avec les clés et les modèles locaux de cet ordinateur. Vérifiez-le dans « Vos flottes », dans les paramètres de VS Code ou d’Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Cette flotte n’existe plus. Choisissez un autre modèle.',
+
 };

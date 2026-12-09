@@ -5331,4 +5331,9 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'ใช้กับทุกโมเดลในฟลีตนี้ แต่ละโมเดลอยู่ในช่วงของตัวเอง และโมเดลที่ไม่สนใจค่าอุณหภูมิจะใช้เพียงจำนวนโทเค็นสูงสุด',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'ฟลีตของคุณ',
+  'acp.fleet_missing.custom': '{name} เริ่มที่นี่ไม่ได้: เข้าถึงผู้ประสานงานไม่ได้ด้วยคีย์และโมเดลในเครื่องของคอมพิวเตอร์นี้ ตรวจสอบได้ที่ "ฟลีตของคุณ" ในการตั้งค่าของ VS Code หรือ Ava IDE',
+  'acp.fleet_missing.custom_gone': 'ไม่มีฟลีตนั้นแล้ว เลือกโมเดลอื่น',
+
 };

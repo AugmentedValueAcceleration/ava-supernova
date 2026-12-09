@@ -5329,4 +5329,9 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.profiles.fleet_note.custom': 'Alcança todos os modelos desta frota; cada um respeita a sua própria faixa, e um modelo que ignora a temperatura mantém apenas o máximo de tokens.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'acp.fleet_custom': 'Sua frota',
+  'acp.fleet_missing.custom': '{name} não pode iniciar aqui: o coordenador não está acessível com as chaves e os modelos locais deste computador. Verifique em "Suas frotas", nas configurações do VS Code ou do Ava IDE.',
+  'acp.fleet_missing.custom_gone': 'Essa frota não existe mais. Escolha outro modelo.',
+
 };

@@ -6,7 +6,8 @@
  *
  * Fleets (Maestro / Supernova / Aurora) are set up the way the IDE's sidecar
  * does it (sidecar/index.mjs fleetCoordinatorSeat / createFleetCoordinator),
- * so the panel opens on the fleet he last picked in any Ava app.
+ * so the panel opens on the fleet he last picked in any Ava app. Fleets he
+ * built (~/.ava/fleets.json) are offered too, when their Coordinator runs here.
  */
 
 import {
@@ -21,7 +22,11 @@ import {
   ToolRegistry,
   VISIBLE_ROUTING_MODES,
   createEmbeddingServiceFromConfig,
+  customFleetKey,
+  findCustomFleet,
+  isCustomFleetId,
   isRoutingMode,
+  readCustomFleets,
   loadPersonality,
   resolveAuroraCoordinator,
   resolveLocale,
@@ -131,6 +136,12 @@ export class AvaHost {
     return r && r.provider.name === id.split(':')[0] ? r : null;
   }
 
+  /** The model a fleet he built coordinates on, if it runs here. */
+  private customFleetSeat(key: string): Resolved | null {
+    const coordinator = findCustomFleet(key)?.seats.coordinator;
+    return coordinator ? this.providerRegistry.resolveModel(coordinator) ?? null : null;
+  }
+
   /**
    * What the panel's model menu offers — the extension's picker
    * (AvaViewProvider.getModelList), less what can't run: the fleets his keys
@@ -145,6 +156,10 @@ export class AvaHost {
     for (const m of order) {
       if (this.fleetSeat(m)) out.push({ value: m, name: FLEET_NAMES[m] ?? m, description: t('acp.fleet') });
     }
+    for (const f of readCustomFleets()) {
+      const value = customFleetKey(f);
+      if (this.customFleetSeat(value)) out.push({ value, name: f.name, description: t('acp.fleet_custom') });
+    }
     const seen = new Set<string>();
     for (const m of this.providerRegistry.listAllPossibleModels()) {
       if (!m.available || m.hiddenFromPicker || seen.has(m.id)) continue;
@@ -156,7 +171,7 @@ export class AvaHost {
     }
     // His pick from another app, if it's a model this machine runs but isn't listed (an older id).
     const picked = sharedSetting<string>('chat_model');
-    if (picked && !isRoutingMode(picked) && !out.some((c) => c.value === picked)) {
+    if (picked && !isRoutingMode(picked) && !isCustomFleetId(picked) && !out.some((c) => c.value === picked)) {
       const r = this.providerRegistry.resolveModel(picked);
       if (r) out.push({ value: picked, name: r.model.name ?? r.model.id });
     }
@@ -175,8 +190,11 @@ export class AvaHost {
    * its seat beside it), or one model's agent with its failover chain.
    */
   runnerFor(choice: string, cwd: string, sharedState: Record<string, unknown>): { runner: Runner; resolved: Resolved; fleet: string | null } | null {
-    const fleet = isRoutingMode(choice) ? choice : null;
-    const resolved = fleet ? this.fleetSeat(fleet) : this.providerRegistry.resolveModel(choice) ?? null;
+    const custom = isCustomFleetId(choice) ? findCustomFleet(choice) ?? null : null;
+    const fleet = isRoutingMode(choice) || custom ? choice : null;
+    const resolved = custom
+      ? this.customFleetSeat(choice)
+      : fleet ? this.fleetSeat(fleet) : this.providerRegistry.resolveModel(choice) ?? null;
     if (!resolved) return null;
     sharedState.activeModelId = resolved.model.id;
     sharedState.activeProvider = resolved.provider;
@@ -192,11 +210,19 @@ export class AvaHost {
       toolRegistry: this.toolRegistry, cwd, sharedState, surface: 'cli',
     });
     if (!fleet) return { runner: agent, resolved, fleet: null };
+    if (custom) {
+      // Every task goes to its own seat (core's AutoCoordinator, customFleet).
+      const coordinator = AutoCoordinator.create({
+        providerRegistry: this.providerRegistry, toolRegistry: this.toolRegistry, cwd, sharedState,
+        availableProviders: new Set(), customFleet: custom,
+      });
+      return { runner: coordinator ?? agent, resolved, fleet };
+    }
     const available = new Set<string>();
     for (const p of ['qwen', 'minimax', 'kimi', 'deepseek', 'mistral']) if (this.keys[p]) available.add(p);
     const coordinator = AutoCoordinator.create({
       providerRegistry: this.providerRegistry, toolRegistry: this.toolRegistry, cwd, sharedState,
-      availableProviders: available, mode: fleet,
+      availableProviders: available, mode: isRoutingMode(fleet) ? fleet : undefined,
     });
     return { runner: coordinator ?? agent, resolved, fleet };
   }
@@ -204,6 +230,10 @@ export class AvaHost {
   /** Which key a fleet is missing, in his words. */
   static fleetMissing(choice: string): string {
     if (choice === 'supernova' || choice === 'aurora' || choice === 'auto') return t(`acp.fleet_missing.${choice}`);
+    if (isCustomFleetId(choice)) {
+      const f = findCustomFleet(choice);
+      return f ? t('acp.fleet_missing.custom', { name: f.name }) : t('acp.fleet_missing.custom_gone');
+    }
     return t('acp.fleet_missing.model');
   }
 }
