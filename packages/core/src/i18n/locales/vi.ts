@@ -5324,4 +5324,8 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Mô hình này không dùng được công cụ: các phòng có thể trò chuyện trên nó nhưng không lưu được.',
   'dash.fleets.check.local_swap': '{count} mô hình cục bộ thay phiên nhau trên một card đồ họa, có thể chậm.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} hiện không có trên máy chủ cục bộ của bạn: hãy tải nó ở đó. Trong lúc đó, một vị trí khác làm việc này.',
+  'dash.fleets.retired': '{from} đã ngừng hoạt động, nên đội này hiện dùng {to}. Lưu đội để giữ thay đổi.',
+
 };

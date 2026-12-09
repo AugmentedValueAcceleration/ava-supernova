@@ -5324,4 +5324,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Bu model araç kullanamıyor: odalar bu modelle konuşabilir ama kaydedemez.',
   'dash.fleets.check.local_swap': '{count} yerel model tek bir ekran kartında sırayla çalışır, bu yavaş olabilir.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} şu anda yerel sunucunuzda yok: orada yükleyin. O zamana kadar bu işi başka bir koltuk yapar.',
+  'dash.fleets.retired': '{from} kullanımdan kaldırıldı, bu yüzden bu filo artık {to} kullanıyor. Korumak için filoyu kaydedin.',
+
 };

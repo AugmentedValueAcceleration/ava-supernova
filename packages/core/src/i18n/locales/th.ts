@@ -5324,4 +5324,8 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'โมเดลนี้ใช้เครื่องมือไม่ได้: ห้องต่าง ๆ สนทนาบนโมเดลนี้ได้ แต่บันทึกไม่ได้',
   'dash.fleets.check.local_swap': 'โมเดลในเครื่อง {count} ตัวผลัดกันใช้การ์ดจอใบเดียว ซึ่งอาจช้า',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': 'ตอนนี้ไม่มี {model} บนเซิร์ฟเวอร์ในเครื่องของคุณ: โหลดที่นั่น ระหว่างนี้ที่นั่งอื่นจะทำงานนี้แทน',
+  'dash.fleets.retired': '{from} เลิกให้บริการแล้ว ฟลีตนี้จึงใช้ {to} แทน บันทึกฟลีตเพื่อคงไว้',
+
 };

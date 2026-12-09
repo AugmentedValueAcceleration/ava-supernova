@@ -18,6 +18,7 @@ export { stripChangesSummary } from './auto/changes-summary.js';
 export { FLEET_SEATS, FLEET_OVERRIDE_TASKS, CUSTOM_FLEET_PREFIX, SEAT_FOR_TASK, fleetsFile, readCustomFleets, readCustomFleetsStrict, saveCustomFleets, findCustomFleet, newCustomFleet, fleetModelKeys, fleetKind, defaultTeamFor, modelKeyForTask, isCustomFleetId, customFleetKey, customFleetIdFromKey, isLocalModelKey, type CustomFleet, type FleetSeat, type FleetKind } from './auto/custom-fleets.js';
 export { checkFleet, findListedModel, modelsForSeat, type ListedModel, type FleetCheck, type FleetProblem, type FleetProblemCode } from './auto/fleet-checks.js';
 export { COPYABLE_FLEETS, builtInFleetTemplate, suggestFleet, type CopyableFleet, type FleetTemplate } from './auto/fleet-templates.js';
+export { rollForwardFleet, type FleetRetirement } from './auto/fleet-retirements.js';
 export { fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet, type FleetsState, type FleetStart } from './auto/fleet-settings.js';
 
 // Memory Agent

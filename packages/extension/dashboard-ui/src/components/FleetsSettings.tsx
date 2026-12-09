@@ -46,7 +46,12 @@ const PROBLEM: Record<string, string> = {
   small_window: 'Its window is {window} tokens, under 64K: Ava runs lean on it, with fewer tools.',
   quick_no_tools: 'This model can’t use tools: the rooms can talk on it but not save.',
   local_swap: '{count} local models take turns on one graphics card, which can be slow.',
+  local_missing: '{model} isn’t on your local server right now: load it there. Until then, another seat does this job.',
 };
+
+/** A retired model moved to its replacement (part 5): shown until the fleet is next saved. */
+const retiredText = (r: { fromName: string; toName: string }) =>
+  tt('dash.fleets.retired', '{from} was retired, so this fleet now uses {to}. Save the fleet to keep it.').replace('{from}', r.fromName).replace('{to}', r.toName);
 
 function problemText(p: FleetProblem): string {
   let s = tt(`dash.fleets.check.${p.code}`, PROBLEM[p.code] ?? p.code);
@@ -166,6 +171,7 @@ export function FleetsSettings() {
             {tt(`dash.fleets.kind.${kind}`, KIND_NAME[kind])}
           </span>
         </div>
+        {(data.retired[editing.id] ?? []).map((r, i) => <p key={i} className="mb-2 text-[11px] leading-snug text-[#f9e2af]">{retiredText(r)}</p>)}
         <input
           className="mb-4 w-full rounded-lg border border-[var(--border-input)] bg-[var(--bg-input)] px-4 py-2 text-xs text-white outline-none transition focus:border-[var(--accent)]"
           placeholder={tt('dash.fleets.good_for', 'What it’s good for (optional)')}
@@ -294,6 +300,7 @@ export function FleetsSettings() {
                     <span className={ok ? 'text-[#a6e3a1]' : 'text-[#f9e2af]'}>{ok ? tt('dash.fleets.ready', 'Ready') : tt('dash.fleets.needs_fix', 'Needs a fix')}</span>
                     {f.goodFor ? ` · ${f.goodFor}` : ''}
                   </span>
+                  {(data.retired[f.id] ?? []).map((r, i) => <span key={i} className="block text-[11px] leading-snug text-[#f9e2af]">{retiredText(r)}</span>)}
                 </span>
                 {confirmDelete === f.id ? (
                   <>

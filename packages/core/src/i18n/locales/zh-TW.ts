@@ -5325,4 +5325,8 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': '此模型無法使用工具：房間可以用它對話，但無法儲存。',
   'dash.fleets.check.local_swap': '{count} 個本機模型在一張顯示卡上輪流執行，可能會較慢。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} 目前不在你的本機伺服器上：請在那裡載入它。在此之前，由另一個席位完成這項工作。',
+  'dash.fleets.retired': '{from} 已停用，因此此艦隊現在使用 {to}。儲存艦隊即可保留。',
+
 };

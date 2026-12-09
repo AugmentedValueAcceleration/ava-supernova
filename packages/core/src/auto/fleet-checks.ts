@@ -32,7 +32,8 @@ export type FleetProblemCode =
   | 'no_vision'        // warn: no seat can read pictures
   | 'small_window'     // warn: the Coordinator's window is under 64K
   | 'quick_no_tools'   // warn: Quick can't use tools, so rooms on it can talk but not save
-  | 'local_swap';      // warn: several local models take turns on one graphics card
+  | 'local_swap'       // warn: several local models take turns on one graphics card
+  | 'local_missing';   // warn: a local model not on your server now; its work goes to the seat, else the Coordinator
 
 export interface FleetProblem { level: 'block' | 'warn'; code: FleetProblemCode; params?: Record<string, string | number> }
 
@@ -77,6 +78,12 @@ export function checkFleet(fleet: Pick<CustomFleet, 'seats' | 'overrides'>, mode
       continue;
     }
     const { model, problems } = reach(models, key);
+    // A local model missing from your server (part 5): its name stays in the
+    // seat; only the Coordinator can't do without it.
+    if (!model && isLocalModelKey(key) && seat !== 'coordinator') {
+      seats[seat].push({ level: 'warn', code: 'local_missing', params: { model: key.slice('generic:'.length) } });
+      continue;
+    }
     seats[seat].push(...problems);
     if (!model) continue;
     resolved[seat] = model;
@@ -98,6 +105,10 @@ export function checkFleet(fleet: Pick<CustomFleet, 'seats' | 'overrides'>, mode
   const overrides: Partial<Record<TaskCategory, FleetProblem[]>> = {};
   for (const [task, key] of Object.entries(fleet.overrides ?? {}) as Array<[TaskCategory, string]>) {
     const { model, problems } = reach(models, key);
+    if (!model && isLocalModelKey(key)) {
+      overrides[task] = [{ level: 'warn', code: 'local_missing', params: { model: key.slice('generic:'.length) } }];
+      continue;
+    }
     if (model && TOOL_TASKS.has(task) && model.supportsToolCalls === false) problems.push({ level: 'block', code: 'needs_tools' });
     if (model && task === 'vision' && model.supportsVision !== true) problems.push({ level: 'block', code: 'needs_vision' });
     overrides[task] = problems;

@@ -5324,4 +5324,8 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'هذا النموذج لا يستطيع استخدام الأدوات: يمكن للغرف التحدث عليه لكن دون الحفظ.',
   'dash.fleets.check.local_swap': '{count} نماذج محلية تتناوب على بطاقة رسومات واحدة، وقد يكون ذلك بطيئًا.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} غير موجود على خادمك المحلي الآن: حمّله هناك. حتى ذلك الحين، يقوم مقعد آخر بهذه المهمة.',
+  'dash.fleets.retired': 'تم إيقاف {from}، لذا يستخدم هذا الأسطول الآن {to}. احفظ الأسطول للإبقاء عليه.',
+
 };

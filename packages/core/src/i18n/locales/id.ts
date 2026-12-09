@@ -5322,4 +5322,8 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Model ini tidak bisa memakai alat: ruang bisa mengobrol dengannya tetapi tidak bisa menyimpan.',
   'dash.fleets.check.local_swap': '{count} model lokal bergantian di satu kartu grafis, yang bisa lambat.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} tidak ada di server lokal Anda saat ini: muat di sana. Sampai saat itu, kursi lain mengerjakan tugas ini.',
+  'dash.fleets.retired': '{from} sudah dihentikan, jadi armada ini sekarang memakai {to}. Simpan armada untuk mempertahankannya.',
+
 };

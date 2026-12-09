@@ -4,7 +4,7 @@ import { SUPERNOVA_ROUTES } from './supernova-router.js';
 import { AURORA_ROUTES } from './aurora-router.js';
 import { LONGXIANG_ROUTES } from './longxiang-router.js';
 import { FLEET_PROVIDERS, resolveOnFleet } from './coordinator-model.js';
-import { modelKeyForTask, type CustomFleet } from './custom-fleets.js';
+import { modelKeyForTask, SEAT_FOR_TASK, type CustomFleet } from './custom-fleets.js';
 
 // The fleet list lives in routing-modes.ts — its own dependency-free file so
 // browser surfaces can import it through a narrow subpath instead of writing
@@ -195,7 +195,10 @@ export class ModelRouter {
       return r ? { modelId: `${r.provider.name}:${r.model.id}`, provider: r.provider, model: r.model, reason } : null;
     };
     const name = `${fleet.name} — ${category}`;
+    // Its Advanced override, else its seat, else the Coordinator: a model
+    // that can't be reached (a local one not loaded now) is passed over.
     const primary = at(modelKeyForTask(fleet, category), name)
+      ?? at(fleet.seats[SEAT_FOR_TASK[category]], `${name} (its seat)`)
       ?? at(fleet.seats.coordinator, `${name} (on the Coordinator)`);
     if (!primary) return null;
     if (category === 'vision' && !primary.model.supportsVision) {

@@ -25,6 +25,7 @@ import {
 } from './fleet-shape.js';
 
 export * from './fleet-shape.js';
+import { rollForwardFleet } from './fleet-retirements.js';
 
 interface FleetsFile { version: 1; fleets: CustomFleet[] }
 
@@ -67,7 +68,9 @@ function clean(list: unknown): CustomFleet[] {
 /** The saved fleets; empty when there is no file or it is damaged. */
 export function readCustomFleets(): CustomFleet[] {
   try {
-    return readCustomFleetsStrict();
+    // Retired cloud models already moved on (fleet-retirements), so the
+    // router and the model lists use what actually runs.
+    return readCustomFleetsStrict().map((f) => rollForwardFleet(f).fleet);
   } catch {
     return [];
   }

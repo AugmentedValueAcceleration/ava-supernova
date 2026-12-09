@@ -5,3 +5,4 @@ export * from './auto/fleet-checks.js';
 export { LEAN_CONTEXT_THRESHOLD } from './agent/lean-threshold.js';
 export type { FleetTemplate, CopyableFleet } from './auto/fleet-templates.js';
 export type { FleetsState, FleetStart } from './auto/fleet-settings.js';
+export type { FleetRetirement } from './auto/fleet-retirements.js';

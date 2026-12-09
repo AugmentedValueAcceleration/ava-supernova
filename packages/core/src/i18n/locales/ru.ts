@@ -5324,4 +5324,8 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Эта модель не умеет пользоваться инструментами: комнаты могут на ней общаться, но не сохранять.',
   'dash.fleets.check.local_swap': 'Локальные модели ({count}) работают по очереди на одной видеокарте, это может быть медленно.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} сейчас нет на вашем локальном сервере: загрузите её там. До тех пор эту работу выполняет другое место.',
+  'dash.fleets.retired': '{from} больше не поддерживается, поэтому этот флот теперь использует {to}. Сохраните флот, чтобы оставить так.',
+
 };

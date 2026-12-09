@@ -5324,4 +5324,8 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'यह मॉडल टूल्स इस्तेमाल नहीं कर सकता: रूम्स इस पर बात कर सकते हैं पर सहेज नहीं सकते।',
   'dash.fleets.check.local_swap': '{count} लोकल मॉडल एक ग्राफ़िक्स कार्ड पर बारी-बारी से चलते हैं, जो धीमा हो सकता है।',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} अभी आपके लोकल सर्वर पर नहीं है: उसे वहाँ लोड करें। तब तक यह काम कोई दूसरी सीट करेगी।',
+  'dash.fleets.retired': '{from} बंद हो गया है, इसलिए यह फ़्लीट अब {to} इस्तेमाल करता है। इसे बनाए रखने के लिए फ़्लीट सहेजें।',
+
 };

@@ -5304,4 +5304,8 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Ця модель не вміє користуватися інструментами: кімнати можуть на ній спілкуватися, але не зберігати.',
   'dash.fleets.check.local_swap': 'Локальні моделі ({count}) працюють по черзі на одній відеокарті, а це може бути повільно.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} зараз немає на вашому локальному сервері: завантажте її там. Доти цю роботу виконує інше місце.',
+  'dash.fleets.retired': '{from} більше не підтримується, тож цей флот тепер використовує {to}. Збережіть флот, щоб залишити так.',
+
 };

@@ -5593,6 +5593,10 @@ export const enStrings = {
   'dash.fleets.check.quick_no_tools': 'This model can’t use tools: the rooms can talk on it but not save.',
   'dash.fleets.check.local_swap': '{count} local models take turns on one graphics card, which can be slow.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} isn’t on your local server right now: load it there. Until then, another seat does this job.',
+  'dash.fleets.retired': '{from} was retired, so this fleet now uses {to}. Save the fleet to keep it.',
+
 };
 
 export type StringKey = keyof typeof enStrings;

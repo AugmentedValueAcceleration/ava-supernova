@@ -5324,4 +5324,8 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Questo modello non può usare strumenti: le stanze possono parlarci ma non salvare.',
   'dash.fleets.check.local_swap': '{count} modelli locali fanno a turno su una sola scheda grafica, e può essere lento.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} non è sul tuo server locale in questo momento: caricalo lì. Fino ad allora, un altro posto fa questo lavoro.',
+  'dash.fleets.retired': '{from} è stato ritirato, quindi questa flotta ora usa {to}. Salva la flotta per mantenerlo.',
+
 };

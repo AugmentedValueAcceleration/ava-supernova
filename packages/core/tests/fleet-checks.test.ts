@@ -33,10 +33,11 @@ describe('seat checks', () => {
     expect(codes(c.seats.quick)).toEqual(['warn:uses_coordinator']);
   });
 
-  it('blocks a model it cannot reach: unknown, or its key not held', () => {
-    const c = checkFleet({ seats: seats({ coordinator: 'deepseek:deepseek-flash', builder: 'generic:missing' }) }, MODELS);
+  it('blocks a model it cannot reach: unknown, or its key not held; a missing local one only warns (part 5)', () => {
+    const c = checkFleet({ seats: seats({ coordinator: 'deepseek:deepseek-flash', builder: 'generic:missing', quick: 'qwen:no-such-model' }) }, MODELS);
     expect(codes(c.seats.coordinator)).toEqual(['block:no_key']);
-    expect(codes(c.seats.builder)).toEqual(['block:not_found']);
+    expect(codes(c.seats.builder)).toEqual(['warn:local_missing']);
+    expect(codes(c.seats.quick)).toEqual(['block:not_found']);
     expect(c.ok).toBe(false);
   });
 

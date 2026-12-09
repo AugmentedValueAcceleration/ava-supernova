@@ -12,6 +12,7 @@ import { readCustomFleetsStrict as readCustomFleets, saveCustomFleets, newCustom
 import { FLEET_SEATS, FLEET_OVERRIDE_TASKS, type FleetSeat } from './fleet-shape.js';
 import { COPYABLE_FLEETS, builtInFleetTemplate, suggestFleet, type CopyableFleet, type FleetTemplate } from './fleet-templates.js';
 import type { ListedModel } from './fleet-checks.js';
+import { rollForwardFleet, type FleetRetirement } from './fleet-retirements.js';
 
 /** The key names the apps store, where they differ from the catalogue's. */
 const KEY_ALIASES: Record<string, string> = { glm: 'zhipu', moonshot: 'kimi' };
@@ -36,11 +37,15 @@ export interface FleetsState {
   templates: Record<CopyableFleet, FleetTemplate>;
   /** Ava's suggestion from what you hold; null when nothing can coordinate. */
   suggestion: FleetTemplate | null;
+  /** By fleet id: retired models moved to their replacement, shown until the fleet is next saved. */
+  retired: Record<string, FleetRetirement[]>;
 }
 
 export function fleetsState(models: ListedModel[]): FleetsState {
   const templates = Object.fromEntries(COPYABLE_FLEETS.map((f) => [f, builtInFleetTemplate(f)])) as Record<CopyableFleet, FleetTemplate>;
-  return { fleets: readCustomFleets(), models, templates, suggestion: suggestFleet(models) };
+  const rolled = readCustomFleets().map(rollForwardFleet);
+  const retired = Object.fromEntries(rolled.filter((r) => r.retired.length).map((r) => [r.fleet.id, r.retired]));
+  return { fleets: rolled.map((r) => r.fleet), models, templates, suggestion: suggestFleet(models), retired };
 }
 
 export type FleetStart = CopyableFleet | 'suggest' | 'empty';

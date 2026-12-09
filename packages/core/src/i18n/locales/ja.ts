@@ -5326,4 +5326,8 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'このモデルはツールを使えません。ルームでの会話はできますが、保存はできません。',
   'dash.fleets.check.local_swap': '{count} 個のローカルモデルが1枚のグラフィックカードを交代で使うため、遅くなることがあります。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} は今ローカルサーバーにありません。サーバーで読み込んでください。それまでは別のシートがこの作業をします。',
+  'dash.fleets.retired': '{from} は提供終了したため、このフリートは現在 {to} を使っています。維持するにはフリートを保存してください。',
+
 };

@@ -5304,4 +5304,8 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Ten model nie potrafi używać narzędzi: pokoje mogą na nim rozmawiać, ale nie zapisywać.',
   'dash.fleets.check.local_swap': 'Modele lokalne ({count}) pracują po kolei na jednej karcie graficznej, co może być wolne.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} nie ma teraz na Twoim lokalnym serwerze: załaduj go tam. Do tego czasu tę pracę wykonuje inne miejsce.',
+  'dash.fleets.retired': '{from} został wycofany, więc ta flota używa teraz {to}. Zapisz flotę, aby to zachować.',
+
 };

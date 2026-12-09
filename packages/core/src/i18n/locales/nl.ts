@@ -5324,4 +5324,8 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': 'Dit model kan geen tools gebruiken: de ruimtes kunnen ermee praten maar niet opslaan.',
   'dash.fleets.check.local_swap': '{count} lokale modellen wisselen elkaar af op één grafische kaart, wat traag kan zijn.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model} staat nu niet op je lokale server: laad het daar. Tot die tijd doet een andere plek dit werk.',
+  'dash.fleets.retired': '{from} is stopgezet, dus deze vloot gebruikt nu {to}. Sla de vloot op om dat te houden.',
+
 };

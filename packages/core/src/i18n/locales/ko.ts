@@ -5324,4 +5324,8 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.quick_no_tools': '이 모델은 도구를 쓸 수 없습니다: 룸에서 대화는 되지만 저장은 할 수 없습니다.',
   'dash.fleets.check.local_swap': '로컬 모델 {count}개가 그래픽 카드 한 장을 번갈아 사용하므로 느릴 수 있습니다.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.check.local_missing': '{model}이(가) 지금 로컬 서버에 없습니다. 서버에서 불러오세요. 그때까지는 다른 자리가 이 작업을 맡습니다.',
+  'dash.fleets.retired': '{from}이(가) 종료되어 이 플릿은 이제 {to}을(를) 사용합니다. 유지하려면 플릿을 저장하세요.',
+
 };

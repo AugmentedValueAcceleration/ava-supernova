@@ -3589,7 +3589,7 @@ export class DashboardPanel {
     try {
       this.post({ type: 'fleets_state', ...fleetsState(await this.fleetSeatModels()), activeModel, ...(createdId ? { createdId } : {}), ...(error ? { error } : {}) });
     } catch (err) {
-      this.post({ type: 'fleets_state', fleets: [], models: [], templates: { auto: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, supernova: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, aurora: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} } }, suggestion: null, activeModel,
+      this.post({ type: 'fleets_state', fleets: [], models: [], templates: { auto: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, supernova: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} }, aurora: { seats: { coordinator: null, builder: null, vision: null, quick: null }, overrides: {} } }, suggestion: null, retired: {}, activeModel,
         error: `Your fleets could not be read (${err instanceof Error ? err.message : String(err)}). Nothing was changed.` });
     }
   }
