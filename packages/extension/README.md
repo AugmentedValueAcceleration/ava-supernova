@@ -42,6 +42,13 @@ Install, paste a provider key, start working. There is nothing to sign up for an
 **2 — Your own machine. No key, no bill.**
 Point Ava at **Ollama**, **LM Studio**, **vLLM** or any standard API endpoint and she runs entirely on your hardware. No network, nothing leaving the machine, no spend.
 
+- **Found for you.** Settings → Custom Model looks for model servers running on your computer (Ollama, LM Studio and six others) and adds one in a click. Keep several at once; changes apply as soon as you save.
+- **Know each model.** Every model shows its context window and whether it uses tools, reads pictures and thinks. A Test button sends a real message and shows how fast it answers.
+- **First in the list.** Your local models sit at the top of the model list, and a model you download later shows up by itself.
+- **Sized to fit.** Ava loads each model with room for the whole conversation, and a model with a window under 64K gets a lighter toolset, so small models can still read, edit and run commands.
+- **Pictures stay home.** A local model's pictures are described by a vision model on the same server, never by a cloud model.
+- **One list everywhere.** The extension, the Ava IDE and the command-line app share your local servers.
+
 And they mix: your own key for most work, a local model for anything that must never leave your machine.
 
 **Everything is free, for everyone.** There are no accounts, no plans and no paywalls — every feature is there from the first minute. If Ava is useful to you, you can [support her with a donation](https://avasupernova.com/support-ava). It unlocks nothing; it keeps Ava free.
