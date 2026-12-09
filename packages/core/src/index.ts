@@ -16,6 +16,7 @@ export { ROUTING_MODES, isRoutingMode, AURORA_ENABLED, VISIBLE_ROUTING_MODES, is
 export type { TaskCategory as AutoTaskCategory, ClassificationResult, RouteResult, UserRoutePreferences, TaskBrief, AutoEvent, CoordinatorModelResult } from './auto/index.js';
 export { stripChangesSummary } from './auto/changes-summary.js';
 export { FLEET_SEATS, FLEET_OVERRIDE_TASKS, CUSTOM_FLEET_PREFIX, SEAT_FOR_TASK, fleetsFile, readCustomFleets, saveCustomFleets, findCustomFleet, newCustomFleet, fleetModelKeys, fleetKind, defaultTeamFor, modelKeyForTask, isCustomFleetId, customFleetKey, customFleetIdFromKey, isLocalModelKey, type CustomFleet, type FleetSeat, type FleetKind } from './auto/custom-fleets.js';
+export { checkFleet, findListedModel, modelsForSeat, type ListedModel, type FleetCheck, type FleetProblem, type FleetProblemCode } from './auto/fleet-checks.js';
 
 // Memory Agent
 export { MemoryAgent } from './memory/memory-agent.js';
