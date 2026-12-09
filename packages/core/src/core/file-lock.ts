@@ -1,21 +1,38 @@
 /**
  * File Lock — Cross-process write locking for persistence layers.
  *
- * Uses .lock files with PID to prevent concurrent writes to the same file.
- * Lock files are automatically cleaned up on release or if the holding
- * process is no longer running (stale lock detection).
+ * Uses .lock files to prevent concurrent writes to the same file. Lock files
+ * are removed on release, or by another writer when the holding process is no
+ * longer running or the lock is older than STALE_LOCK_MS.
  *
- * This prevents the CLI and extension from corrupting shared files
- * (memory.json, tasks.json, journal entries, history) when writing
+ * This prevents the CLI, the extension and the IDE from corrupting shared
+ * files (memory.json, tasks.json, journal entries, history) when writing
  * simultaneously.
+ *
+ * Three rules keep two writers out of the same critical section (a lost
+ * update was caught 9 Dec 2026: ten tasks written at once, nine on disk):
+ *  - A lock that can't be read is NOT stale. Most often it was released a
+ *    moment ago and the next writer may already hold a new one; deleting it
+ *    would let two writers in. We retry instead.
+ *  - On Windows, creating a file while the old one is still being deleted
+ *    fails with EPERM/EACCES/EBUSY, not EEXIST. That means "busy", so we
+ *    retry rather than going ahead without the lock.
+ *  - Each lock carries a token; release and stale removal only delete a lock
+ *    whose content still matches what was read, so nobody removes a lock
+ *    that another writer has just taken.
  */
 
 import { writeFile, readFile, unlink, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 const LOCK_TIMEOUT_MS = 10000; // Max time to wait for a lock
 const LOCK_RETRY_MS = 50;      // Time between lock attempts
 const STALE_LOCK_MS = 30000;   // Lock older than this is considered stale
+/** How long a Windows "busy" error is retried before it is treated as a real permission problem. */
+const BUSY_RETRY_MS = 2000;
+
+/** Errors Windows gives for a lock file that is still being deleted. */
+const BUSY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 /**
  * Acquire an exclusive lock on a file path.
@@ -23,55 +40,40 @@ const STALE_LOCK_MS = 30000;   // Lock older than this is considered stale
  */
 export async function acquireLock(filePath: string): Promise<() => Promise<void>> {
   const lockPath = filePath + '.lock';
-  const pid = process.pid;
+  // "pid:token" — the pid lets other processes spot a dead holder; the token
+  // tells this lock apart from a later one taken by the same process.
+  const content = `${process.pid}:${randomBytes(8).toString('hex')}`;
   const startTime = Date.now();
+  const release = async () => {
+    await unlinkIfUnchanged(lockPath, content);
+  };
 
   while (true) {
     try {
-      // Try to detect stale lock first
-      if (existsSync(lockPath)) {
-        const isStale = await isLockStale(lockPath);
-        if (isStale) {
-          await unlink(lockPath).catch(() => {});
-        }
-      }
-
-      // Attempt to create lock file exclusively
-      // O_EXCL flag: fail if file already exists
-      await writeFile(lockPath, String(pid), { flag: 'wx' });
-
-      // Lock acquired — return release function
-      return async () => {
-        await unlink(lockPath).catch(() => {});
-      };
+      await writeFile(lockPath, content, { flag: 'wx' });
+      return release;
     } catch (err: any) {
-      // File already exists (locked by another process)
-      if (err.code === 'EEXIST') {
-        if (Date.now() - startTime > LOCK_TIMEOUT_MS) {
-          // Timeout — check staleness one more time before force-acquiring
-          const stale = await isLockStale(lockPath);
-          if (stale) {
-            await unlink(lockPath).catch(() => {});
-          }
-          // Attempt to create — if another process just claimed it, this will fail
-          // and we fall through to the warning path
-          try {
-            await writeFile(lockPath, String(pid), { flag: 'wx' });
-            return async () => {
-              await unlink(lockPath).catch(() => {});
-            };
-          } catch {
-            // Another process holds a valid lock — proceed without lock and warn
-            console.warn(`[file-lock] Could not acquire lock for ${filePath} after ${LOCK_TIMEOUT_MS}ms`);
-            return async () => {};
-          }
-        }
-        // Wait and retry
-        await sleep(LOCK_RETRY_MS);
-        continue;
+      const code = err?.code;
+      const waited = Date.now() - startTime;
+      const busy = code === 'EEXIST'
+        || (process.platform === 'win32' && BUSY_CODES.has(code) && waited < BUSY_RETRY_MS);
+      if (!busy) {
+        // A real error (permissions, disk) — proceed without the lock.
+        return async () => {};
       }
-      // Other error (permissions, disk) — proceed without lock
-      return async () => {};
+      if (code === 'EEXIST') {
+        const held = await readLock(lockPath);
+        if (held && isStale(held)) {
+          await unlinkIfUnchanged(lockPath, held.content);
+          continue;
+        }
+      }
+      if (waited > LOCK_TIMEOUT_MS) {
+        // A live holder kept it the whole time — proceed without the lock and warn.
+        console.warn(`[file-lock] Could not acquire lock for ${filePath} after ${LOCK_TIMEOUT_MS}ms`);
+        return async () => {};
+      }
+      await sleep(LOCK_RETRY_MS);
     }
   }
 }
@@ -89,34 +91,39 @@ export async function withLock<T>(filePath: string, fn: () => Promise<T>): Promi
   }
 }
 
-/**
- * Check if a lock file is stale (older than STALE_LOCK_MS or PID not running).
- */
-async function isLockStale(lockPath: string): Promise<boolean> {
+interface HeldLock { content: string; mtimeMs: number }
+
+/** The lock as it is now, or null when it can't be read (gone, or mid-write). */
+async function readLock(lockPath: string): Promise<HeldLock | null> {
   try {
-    const [lockStat, lockContent] = await Promise.all([
-      stat(lockPath),
-      readFile(lockPath, 'utf-8'),
-    ]);
-
-    // Check age
-    const age = Date.now() - lockStat.mtimeMs;
-    if (age > STALE_LOCK_MS) return true;
-
-    // Check if holding PID is still running
-    const holdingPid = parseInt(lockContent.trim(), 10);
-    if (!isNaN(holdingPid) && holdingPid !== process.pid) {
-      try {
-        process.kill(holdingPid, 0); // Signal 0 = check if process exists
-        return false; // Process is alive
-      } catch {
-        return true; // Process is dead — stale lock
-      }
-    }
-
-    return false;
+    const [st, content] = await Promise.all([stat(lockPath), readFile(lockPath, 'utf-8')]);
+    return { content, mtimeMs: st.mtimeMs };
   } catch {
-    return true; // Can't read lock file — treat as stale
+    return null;
+  }
+}
+
+/** Older than STALE_LOCK_MS, or held by another process that is no longer running. */
+function isStale(lock: HeldLock): boolean {
+  if (Date.now() - lock.mtimeMs > STALE_LOCK_MS) return true;
+  const holdingPid = parseInt(lock.content.trim(), 10);
+  if (isNaN(holdingPid) || holdingPid === process.pid) return false;
+  try {
+    process.kill(holdingPid, 0); // Signal 0 = check the process exists
+    return false;
+  } catch (err: any) {
+    // EPERM: it exists but belongs to another user — still alive.
+    return err?.code !== 'EPERM';
+  }
+}
+
+/** Delete the lock only if it still holds `content`. */
+async function unlinkIfUnchanged(lockPath: string, content: string): Promise<void> {
+  try {
+    if ((await readFile(lockPath, 'utf-8')) !== content) return;
+    await unlink(lockPath);
+  } catch {
+    /* already gone, or another writer's — leave it */
   }
 }
 
