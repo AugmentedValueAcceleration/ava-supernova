@@ -1009,6 +1009,10 @@ export type AgentEvent =
   // can run ~10s with nothing else on screen. `labelKey` is an i18n key the
   // surface localizes; `model` fills the {model} placeholder where present.
   | { type: 'progress'; labelKey: string; model?: string }
+  // A local chat model's picture was read by a CLOUD model: only in a Mixed
+  // fleet the user built, where that seat is their choice. Each app shows one
+  // line, so nobody is surprised where the picture went (plan 2026-12-09-custom-fleets).
+  | { type: 'picture_read_by'; model: string; cloud: boolean }
   | { type: 'tool_call_start'; toolCall: ToolCall }
   | { type: 'tool_call_partial'; toolCallId: string; data: string }
   | { type: 'tool_call_end'; toolCall: ToolCall; result: string; success: boolean; metadata?: Record<string, unknown> }
@@ -1107,6 +1111,8 @@ export class Agent {
   // Image descriptions cached per session (keyed by the image data URL) so a
   // text-only coordinator doesn't re-run the vision model on every turn.
   private readonly visionDescriptionCache = new Map<string, string>();
+  /** User messages whose picture-read note has been shown. */
+  private readonly pictureNoted = new WeakSet<object>();
   private readonly toolRegistry: ToolRegistry;
   private readonly toolContext: ToolExecutionContext;
   private readonly pendingInterjections: string[] = [];
@@ -2314,6 +2320,16 @@ export class Agent {
         this.visionModel,
         this.visionDescriptionCache,
       );
+
+      // A local model's picture read by a cloud seat (a Mixed fleet): say so, once per message.
+      if (this.visionModel && this.model.provider === 'generic' && this.visionModel.provider !== 'generic' && !this.model.supportsVision) {
+        const lastUser = [...filteredMessages].reverse().find((m) => m.role === 'user');
+        const hasPicture = !!lastUser && Array.isArray(lastUser.content) && lastUser.content.some((p) => (p as { type?: string }).type === 'image_url');
+        if (lastUser && hasPicture && !this.pictureNoted.has(lastUser)) {
+          this.pictureNoted.add(lastUser);
+          onEvent({ type: 'picture_read_by', model: this.visionModel.name, cloud: true });
+        }
+      }
 
       let sanitizedMessages = bridgedMessages.map((m) => {
         let msg = m;

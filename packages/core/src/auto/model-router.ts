@@ -4,6 +4,7 @@ import { SUPERNOVA_ROUTES } from './supernova-router.js';
 import { AURORA_ROUTES } from './aurora-router.js';
 import { LONGXIANG_ROUTES } from './longxiang-router.js';
 import { FLEET_PROVIDERS, resolveOnFleet } from './coordinator-model.js';
+import { modelKeyForTask, type CustomFleet } from './custom-fleets.js';
 
 // The fleet list lives in routing-modes.ts — its own dependency-free file so
 // browser surfaces can import it through a narrow subpath instead of writing
@@ -84,18 +85,23 @@ export class ModelRouter {
    *  last resort resolve on these and nothing else. An explicit @model or
    *  per-category preference is the user's own choice and is not locked. */
   private readonly lockedTo: readonly string[] | undefined;
+  /** A fleet the user built (plan 2026-12-09-custom-fleets): its seats are the
+   *  table, and it never leaves its own models, even as a last resort. */
+  private readonly custom: CustomFleet | undefined;
 
   constructor(
     providerRegistry: ProviderRegistry,
     availableProviders: Set<string>,
     userPreferences?: UserRoutePreferences,
     mode: RoutingMode = 'auto',
+    custom?: CustomFleet,
   ) {
     this.providerRegistry = providerRegistry;
     this.availableProviders = availableProviders;
     this.userPreferences = userPreferences || {};
     this.mode = mode;
-    this.lockedTo = FLEET_PROVIDERS[mode];
+    this.lockedTo = custom ? undefined : FLEET_PROVIDERS[mode];
+    this.custom = custom;
   }
 
   /**
@@ -117,14 +123,18 @@ export class ModelRouter {
     }
 
     // 2. User's per-category preference from settings
-    const preferred = this.userPreferences[category];
+    // A custom fleet's Advanced overrides ARE its per-task choices.
+    const preferred = this.custom ? undefined : this.userPreferences[category];
     if (preferred) {
       const result = this.resolveModel(preferred, `User preference for ${category}`);
       if (result) return result;
       // Preference set but model unavailable — fall through to default
     }
 
-    // 3. Default routing table — table swap based on mode.
+    // 3. A fleet the user built: its seat (or Advanced override) for this task.
+    if (this.custom) return this.routeCustom(this.custom, category);
+
+    // 4. Default routing table — table swap based on mode.
     const routes = this.mode === 'supernova'
       ? SUPERNOVA_ROUTES
       : this.mode === 'aurora'
@@ -172,6 +182,30 @@ export class ModelRouter {
     return this.resolveAnyModel(`No preferred model available for ${category}`);
   }
 
+  /**
+   * A custom fleet's route: the task's override or seat; an empty or
+   * unreachable one runs on the Coordinator; a picture task on a model that
+   * can't see tries the Vision seat, then the Coordinator. Nothing outside
+   * the fleet, ever.
+   */
+  private routeCustom(fleet: CustomFleet, category: TaskCategory): RouteResult | null {
+    const at = (key: string | null | undefined, reason: string): RouteResult | null => {
+      if (!key) return null;
+      const r = this.providerRegistry.resolveModel(key);
+      return r ? { modelId: `${r.provider.name}:${r.model.id}`, provider: r.provider, model: r.model, reason } : null;
+    };
+    const name = `${fleet.name} — ${category}`;
+    const primary = at(modelKeyForTask(fleet, category), name)
+      ?? at(fleet.seats.coordinator, `${name} (on the Coordinator)`);
+    if (!primary) return null;
+    if (category === 'vision' && !primary.model.supportsVision) {
+      const seeing = [at(fleet.seats.vision, `${name} (the Vision seat)`), at(fleet.seats.coordinator, `${name} (on the Coordinator)`)]
+        .find((x) => x?.model.supportsVision);
+      return seeing ?? { ...primary, warning: 'No model in this fleet can read pictures.' };
+    }
+    return primary;
+  }
+
   /** Check if a category can be routed to any model */
   canRoute(category: TaskCategory): boolean {
     return this.route(category) !== null;
@@ -207,6 +241,7 @@ export class ModelRouter {
   }
 
   private resolveAnyModel(reason: string): RouteResult | null {
+    if (this.custom) return null; // never outside the fleet
     // A locked fleet never leaves its own providers, even as a last resort.
     if (this.lockedTo) {
       for (const id of ['qwen3.7-plus', 'deepseek-flash', 'qwen3.8-flash', 'qwen4-max']) {

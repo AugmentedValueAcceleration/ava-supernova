@@ -17,6 +17,7 @@ import { generateBrief, formatBriefAsSystem } from './brief-generator.js';
 import { ContextTracker } from './context-tracker.js';
 import { resolveCoordinatorModel, resolveMaestroCoordinator, resolveAuroraCoordinator, resolveOnFleet, FLEET_PROVIDERS } from './coordinator-model.js';
 import { classifyIntent, classifyTeachDepth, resolveIntentGateModel } from './intent-gate.js';
+import { customFleetKey, type CustomFleet } from './custom-fleets.js';
 import { SUPERNOVA_COORDINATOR_ID, SUPERNOVA_BUILDER_ID, SUPERNOVA_VISION_ID } from './supernova-router.js';
 import { AURORA_BUILDER_ID, AURORA_VISION_ID } from './aurora-router.js';
 import { LONGXIANG_COORDINATOR_ID, LONGXIANG_BUILDER_ID, LONGXIANG_VISION_ID } from './longxiang-router.js';
@@ -92,6 +93,12 @@ export class AutoCoordinator {
    *  into the model router and consulted when spawning Builder so the
    *  per-task model picks honor whichever mode the operator selected. */
   private readonly mode: RoutingMode;
+  /** A fleet the user built (plan 2026-12-09-custom-fleets): its seats fill
+   *  every model choice below, and nothing outside it is ever used. */
+  private readonly customFleet: CustomFleet | undefined;
+  /** What agents are told is driving them: the built-in fleet's id, or
+   *  `fleet:<id>` for a custom one (model profiles key on it). */
+  private readonly fleetTag: string;
   /** Provider+model the Builder agent (TaskExecutor spawn) runs on. In
    *  Auto mode this is the coordinator model — Builder inherits whatever
    *  the conductor brain runs on. In Supernova mode it's Qwen 3.7 Plus
@@ -127,6 +134,8 @@ export class AutoCoordinator {
     sessionId?: string;
     /** 'auto' (default) or 'supernova'. Controls routing table + Builder model. */
     mode?: RoutingMode;
+    /** A fleet the user built. When set, its seats replace the mode's tables. */
+    customFleet?: CustomFleet;
   }) {
     this.coordinatorProvider = opts.coordinatorProvider;
     this.coordinatorModel = opts.coordinatorModel;
@@ -138,19 +147,28 @@ export class AutoCoordinator {
     this.surface = opts.surface ?? 'cli';
     this.sessionId = opts.sessionId ?? randomUUID();
     this.mode = opts.mode ?? 'auto';
+    this.customFleet = opts.customFleet;
+    this.fleetTag = opts.customFleet ? customFleetKey(opts.customFleet) : this.mode;
 
     this.router = new ModelRouter(
       opts.providerRegistry,
       opts.availableProviders,
       opts.userPreferences,
       this.mode,
+      opts.customFleet,
     );
 
     // Resolve the Builder model on the fleet's own providers: Supernova
     // DeepSeek V4.1 Flash, Aurora Mistral Large 4, Maestro Qwen 3.7 Plus. If
     // it can't resolve, fall back to the coordinator model rather than block.
     const fleet = FLEET_PROVIDERS[this.mode];
-    if (this.mode === 'supernova') {
+    const seat = (key: string | null | undefined) => (key ? opts.providerRegistry.resolveModel(key) ?? null : null);
+    if (opts.customFleet) {
+      // The Builder seat, else the Coordinator: both inside the fleet.
+      const resolved = seat(opts.customFleet.seats.builder);
+      this.builderProvider = resolved?.provider ?? opts.coordinatorProvider;
+      this.builderModel = resolved?.model ?? opts.coordinatorModel;
+    } else if (this.mode === 'supernova') {
       const resolved = resolveOnFleet(opts.providerRegistry, fleet!, SUPERNOVA_BUILDER_ID);
       this.builderProvider = resolved?.provider ?? opts.coordinatorProvider;
       this.builderModel = resolved?.model ?? opts.coordinatorModel;
@@ -191,7 +209,12 @@ export class AutoCoordinator {
       }
       return null;
     };
-    const visionResolved = fleet ? fleetVision(fleet) :
+    const customVision = () => {
+      const v = seat(opts.customFleet!.seats.vision);
+      if (v?.model.supportsVision) return v;
+      return opts.coordinatorModel.supportsVision ? { provider: opts.coordinatorProvider, model: opts.coordinatorModel } : null;
+    };
+    const visionResolved = opts.customFleet ? customVision() : fleet ? fleetVision(fleet) :
       opts.providerRegistry.resolveModel(visionId)
       ?? (this.mode === 'aurora' ? opts.providerRegistry.resolveModel(`mistral:${visionId}`) : null)
       // Net under the fleet's own choice, NOT a replacement for it. Each
@@ -207,11 +230,14 @@ export class AutoCoordinator {
     // Resolve a cheap fast model for the upstream intent gate. Null if
     // nothing viable is reachable — in that case the spawn decision falls
     // back to the regex-based Conductor gate only.
-    this.intentGate = resolveIntentGateModel(
-      opts.providerRegistry,
-      opts.availableProviders,
-      fleet,
-    );
+    // A custom fleet's gate is its Quick seat, else its Coordinator.
+    this.intentGate = opts.customFleet
+      ? (seat(opts.customFleet.seats.quick) ?? { provider: opts.coordinatorProvider, model: opts.coordinatorModel })
+      : resolveIntentGateModel(
+        opts.providerRegistry,
+        opts.availableProviders,
+        fleet,
+      );
 
     // The coordinator's own agent — handles direct tasks (chat, simple questions).
     // Wired with the vision bridge so a text-only coordinator (DeepSeek V4 /
@@ -226,7 +252,7 @@ export class AutoCoordinator {
       toolRegistry: opts.toolRegistry,
       cwd: opts.cwd,
       sharedState: opts.sharedState,
-      fleet: this.mode,
+      fleet: this.fleetTag,
     });
   }
 
@@ -249,7 +275,18 @@ export class AutoCoordinator {
     preferredCoordinatorId?: string;
     /** 'auto' (default) or 'supernova'. */
     mode?: RoutingMode;
+    /** A fleet the user built: its Coordinator seat, and only that. */
+    customFleet?: CustomFleet;
   }): AutoCoordinator | null {
+    if (opts.customFleet) {
+      // Its Coordinator seat or nothing: an empty or unreachable seat is said
+      // by the caller, never filled from another key.
+      const key = opts.customFleet.seats.coordinator;
+      const resolved = key ? opts.providerRegistry.resolveModel(key) : undefined;
+      if (!resolved) return null;
+      return new AutoCoordinator({ coordinatorProvider: resolved.provider, coordinatorModel: resolved.model, ...opts });
+    }
+
     // Supernova / Aurora mode pin specific coordinators — that's part of
     // what makes each mode itself. Supernova → DeepSeek Flash, Aurora → Mistral
     // Large 3. Falls through to the default priority ladder if the
@@ -479,7 +516,7 @@ export class AutoCoordinator {
           taskManager: taskMgr,
           cwd: this.cwd,
           sharedState: this.sharedState,
-          fleet: this.mode,
+          fleet: this.fleetTag,
           // Forward Builder lifecycle into our activeAgent slot so user
           // injections during execution land in the running Builder, not
           // the dead coordinator queue.
@@ -782,7 +819,7 @@ export class AutoCoordinator {
         toolRegistry: this.toolRegistry,
         cwd: this.cwd,
         sharedState: this.sharedState,
-        fleet: this.mode,
+        fleet: this.fleetTag,
       });
       this.directAgents.set(cacheKey, agent);
     }
@@ -1048,7 +1085,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
       toolRegistry: this.toolRegistry,
       cwd: this.cwd,
       sharedState: this.sharedState,
-      fleet: this.mode,
+      fleet: this.fleetTag,
     });
 
     // Context tracker — safe pause before hitting limits
@@ -1078,7 +1115,9 @@ Should these tasks be executed as a plan? Output yes or no.`;
     // produces a synthesis, it stands in for the regex brief — stacking
     // both is ~500–800 tokens of duplicated context per spawned task.
     let orchestrated = false;
-    if (ORCHESTRATED_CATEGORIES.has(category)) {
+    // A custom fleet runs the specialist team only when its team switch is on
+    // (off by default when any seat is local: one card does one thing at a time).
+    if (ORCHESTRATED_CATEGORIES.has(category) && (!this.customFleet || this.customFleet.team)) {
       const taskConductor = new Conductor({
         provider: route.provider,
         model: route.model,
@@ -1092,7 +1131,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
         toolRegistry: this.toolRegistry,
         cwd: this.cwd,
         sharedState: this.sharedState,
-        fleet: this.mode,
+        fleet: this.fleetTag,
       });
 
       // The category picks the team, but the USER's mode sets the ceiling. A
