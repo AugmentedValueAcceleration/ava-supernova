@@ -18,6 +18,7 @@ interface HeaderProps {
   needsSetup: boolean;
   onSwitch: (modelId: string) => void;
   onOpenDashboard: () => void;
+  onModelListOpen?: () => void;
   onOpenHistory: () => void;
   onNewChat: () => void;
   onToggleTasks: () => void;
@@ -52,6 +53,7 @@ export function Header({
   needsSetup,
   onSwitch,
   onOpenDashboard,
+  onModelListOpen,
   onNewChat,
   pendingAction,
   conversationTitle,
@@ -81,6 +83,7 @@ export function Header({
           needsSetup={needsSetup}
           onSwitch={onSwitch}
           onOpenDashboard={onOpenDashboard}
+          onOpen={onModelListOpen}
         />
       </div>
 

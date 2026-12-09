@@ -1552,6 +1552,7 @@ export function App() {
           activeModel={state.activeModel}
           needsSetup={state.needsSetup}
           onSwitch={handleModelSwitch}
+          onModelListOpen={() => postMessage({ type: 'refresh_local_models' })}
           onOpenDashboard={handleOpenDashboard}
           onOpenHistory={handleOpenHistory}
           onNewChat={handleNewChat}

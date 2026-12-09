@@ -90,6 +90,7 @@ import {
   openTasksContext,
   writePlanRecord,
   listPlanRecords,
+  refreshLocalServers,
 } from '@ava/core';
 import { projectsHomeFrom } from '@ava/core/projects/home';
 import type { AgentEvent, ConductorEvent, Provider, ModelDefinition, ContentPart, PermissionMode, Message, AssistantMessage, ToolConfirmationDecision } from '@ava/core';
@@ -935,6 +936,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       case 'switch_model':
         mapped = { type: 'switch_model', modelId: msg.modelId as string };
         break;
+      case 'refresh_local_models':
+        mapped = { type: 'refresh_local_models' };
+        break;
       case 'clear_chat':
         mapped = { type: 'clear_chat', surface: msg.surface as ('main' | 'health' | 'learning' | 'design' | 'brainstorm' | undefined) };
         break;
@@ -1524,6 +1528,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           }
           this.log(`Local provider registered: ${servers.length} server(s), ${servers.reduce((n, s) => n + s.models.length, 0)} model(s)`);
         }
+        // A model downloaded since last time shows up by itself (his ask, 9 Dec).
+        void this.refreshLocalModels(servers);
       } catch (err) {
         this.log(`Local provider failed to register: ${err}`);
       }
@@ -2315,6 +2321,21 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     return modelList;
   }
 
+  /**
+   * Ask the saved local servers for models downloaded since Ava last looked;
+   * any found are added to the list, and the watcher above then refreshes the
+   * picker. Runs when a session starts and when the model list is opened.
+   */
+  private async refreshLocalModels(known?: Array<{ baseUrl: string; apiKey?: string }>): Promise<void> {
+    try {
+      const servers = known ?? await localServerConnections(this.context.secrets);
+      const { added } = await refreshLocalServers(Object.fromEntries(servers.map((s) => [s.baseUrl, s.apiKey])));
+      if (added.length) this.log(`New local models added to the picker: ${added.join(', ')}`);
+    } catch (err) {
+      this.log(`Local models refresh failed: ${err}`);
+    }
+  }
+
   private getActiveModelId(): string | null {
     const config = vscode.workspace.getConfiguration('ava-supernova');
     const saved = config.get<string>('activeModel') || null;
@@ -2774,6 +2795,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
       case 'switch_model':
         this.setActiveModel(message.modelId);
+        break;
+
+      case 'refresh_local_models':
+        void this.refreshLocalModels();
         break;
 
       case 'clear_chat':

@@ -8,6 +8,8 @@ interface ModelSelectorProps {
   needsSetup: boolean;
   onSwitch: (modelId: string) => void;
   onOpenDashboard: () => void;
+  /** The list was opened: the host asks your local servers for newly downloaded models. */
+  onOpen?: () => void;
 }
 
 // ── Step 1a of extension↔IDE chat alignment ─────────────────────────────────
@@ -81,7 +83,7 @@ function providerLabel(provider: string): string {
   return PROVIDER_LABEL[provider.toLowerCase()] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
-export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpenDashboard }: ModelSelectorProps) {
+export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpenDashboard, onOpen }: ModelSelectorProps) {
   useLocale();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -169,7 +171,7 @@ export function ModelSelector({ models, activeModel, needsSetup, onSwitch, onOpe
           Mirrors DashboardPages.tsx:3954-3971 — purple-bordered chip,
           status dot reflects connection, chevron rotates on open. */}
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}
         style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
           background: 'rgba(49, 34, 68, 0.5)',

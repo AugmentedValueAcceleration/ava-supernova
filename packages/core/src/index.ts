@@ -139,7 +139,7 @@ export {
 } from './providers/local/index.js';
 export type { LocalModelInfo, LocalServerInfo, LocalServerKind } from './providers/local/index.js';
 export { createLocalProvider } from './providers/local/provider.js';
-export { readLocalServers, saveLocalServers, localServersFile, normaliseBaseUrl, localServerKeyAccount, LEGACY_LOCAL_KEY_ACCOUNT, findLocalServers, LOCAL_SERVER_PORTS, LocalServersProvider, testLocalModel, type LocalServerEntry, type LocalServerConnection, type FoundServer, type LocalModelTest } from './providers/local/servers.js';
+export { readLocalServers, saveLocalServers, localServersFile, normaliseBaseUrl, localServerKeyAccount, LEGACY_LOCAL_KEY_ACCOUNT, findLocalServers, refreshLocalServers, LOCAL_SERVER_PORTS, LocalServersProvider, testLocalModel, type LocalServerEntry, type LocalServerConnection, type FoundServer, type LocalModelTest } from './providers/local/servers.js';
 export { LmStudioProvider } from './providers/local/lmstudio.js';
 export { OllamaProvider, chooseOllamaWindow, estimateRequestTokens, toOllamaMessages, OLLAMA_WINDOW_STEPS } from './providers/local/ollama.js';
 export type { GenericProviderConfig } from './providers/generic/index.js';

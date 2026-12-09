@@ -18,7 +18,7 @@ import type { CompletionResponse, ModelDefinition, StreamChunk } from '../../cor
 import type { ChatCompletionRequest, Provider } from '../types.js';
 import { AVA_HOME } from '../../core/constants.js';
 import { createLocalProvider } from './provider.js';
-import { probeLocalServer } from './index.js';
+import { probeLocalServer, readLocalServerInfo, saveLocalServerInfo } from './index.js';
 
 export interface LocalServerEntry {
   baseUrl: string;
@@ -124,6 +124,43 @@ export async function findLocalServers(timeoutMs = 1500): Promise<FoundServer[]>
     }
   }));
   return found.filter((f): f is FoundServer => f !== null);
+}
+
+// ── New models show up by themselves ─────────────────────────────────────────
+
+let lastRefresh = 0;
+
+/**
+ * Ask every saved server again. A chat model it serves that Ava has never seen
+ * there before (a model just downloaded) is added to the picker by itself; one
+ * seen before and left unticked stays hidden, because unticking is the user's
+ * choice. A server never asked before only gets its abilities recorded: what
+ * it shows was chosen when it was added. Saves the list only when it changed,
+ * so the apps' watchers do not loop. At most once every `minGapMs`.
+ */
+export async function refreshLocalServers(keys: Record<string, string | undefined> = {}, minGapMs = 10_000): Promise<{ added: string[] }> {
+  const now = Date.now();
+  if (now - lastRefresh < minGapMs) return { added: [] };
+  lastRefresh = now;
+  const servers = readLocalServers();
+  if (!servers?.length) return { added: [] };
+  const added: string[] = [];
+  const next = await Promise.all(servers.map(async (s) => {
+    const before = readLocalServerInfo(s.baseUrl);
+    try {
+      const info = await saveLocalServerInfo(await probeLocalServer(s.baseUrl, keys[s.baseUrl]));
+      if (!before) return s;
+      const known = new Set(before.models.map((m) => m.id));
+      const fresh = info.models.filter((m) => m.chat !== false && !known.has(m.id) && !s.models.includes(m.id)).map((m) => m.id);
+      if (fresh.length === 0) return s;
+      added.push(...fresh);
+      return { ...s, models: [...s.models, ...fresh] };
+    } catch {
+      return s; // not running right now
+    }
+  }));
+  if (added.length) await saveLocalServers(next);
+  return { added };
 }
 
 // ── One provider for every server ────────────────────────────────────────────

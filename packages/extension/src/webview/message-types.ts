@@ -294,6 +294,8 @@ export type WebviewToExtMessage =
    */
   | { type: 'grant_secret'; secretId: string }
   | { type: 'switch_model'; modelId: string }
+  /** The model list was opened: look for newly downloaded local models. */
+  | { type: 'refresh_local_models' }
   | { type: 'clear_chat'; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
   | { type: 'cancel' }
   | { type: 'interrupt' }
