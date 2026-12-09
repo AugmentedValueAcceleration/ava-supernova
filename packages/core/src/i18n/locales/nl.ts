@@ -5328,4 +5328,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} staat nu niet op je lokale server: laad het daar. Tot die tijd doet een andere plek dit werk.',
   'dash.fleets.retired': '{from} is stopgezet, dus deze vloot gebruikt nu {to}. Sla de vloot op om dat te houden.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Geldt voor elk model in deze vloot; elk blijft binnen zijn eigen bereik, en een model dat temperatuur negeert houdt alleen het maximum aantal tokens aan.',
+
 };

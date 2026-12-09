@@ -5326,4 +5326,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} tidak ada di server lokal Anda saat ini: muat di sana. Sampai saat itu, kursi lain mengerjakan tugas ini.',
   'dash.fleets.retired': '{from} sudah dihentikan, jadi armada ini sekarang memakai {to}. Simpan armada untuk mempertahankannya.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Berlaku untuk setiap model di armada ini; masing-masing tetap dalam rentangnya sendiri, dan model yang mengabaikan suhu hanya memakai batas token maksimum.',
+
 };

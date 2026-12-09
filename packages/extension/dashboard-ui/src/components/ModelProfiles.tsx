@@ -215,7 +215,7 @@ export function ModelProfiles() {
 
         <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">{tt('dash.profiles.fleets', 'Fleets')}</p>
         <div className="divide-y divide-[var(--border-card)]">
-          {data.fleets.map((f: ModelProfileFleetRow) => row('fleets', f.key, f.name, 'fleet', tt('dash.profiles.each_max', 'Each model’s max'), tt(`dash.profiles.fleet_note.${f.key}`, f.note)))}
+          {data.fleets.map((f: ModelProfileFleetRow) => row('fleets', f.key, f.name, 'fleet', tt('dash.profiles.each_max', 'Each model’s max'), tt(f.key.startsWith('fleet:') ? 'dash.profiles.fleet_note.custom' : `dash.profiles.fleet_note.${f.key}`, f.note)))}
         </div>
 
         {groups.map(g => (

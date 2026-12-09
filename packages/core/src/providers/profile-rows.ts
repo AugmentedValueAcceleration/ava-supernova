@@ -8,6 +8,7 @@
 import type { ModelDefinition } from '../core/types.js';
 import { ALL_MODELS } from './catalog.js';
 import { VISIBLE_ROUTING_MODES, type RoutingMode } from '../auto/routing-modes.js';
+import type { CustomFleet } from '../auto/fleet-shape.js';
 
 export interface ProfileModelRow {
   /** `provider:modelId`, the key a profile stores the setting under. */
@@ -22,7 +23,8 @@ export interface ProfileModelRow {
 }
 
 export interface ProfileFleetRow {
-  key: RoutingMode;
+  /** A fleet of ours, or one you built (`fleet:<id>`, plan 2026-12-09-custom-fleets). */
+  key: RoutingMode | `fleet:${string}`;
   name: string;
   /** What the fleet's one temperature actually reaches. */
   note: string;
@@ -41,8 +43,15 @@ const FLEET: Record<RoutingMode, { name: string; note: string }> = {
   longxiang: { name: 'Longxiang', note: 'Kimi fixes its own temperature, so only the max tokens apply.' },
 };
 
-export function profileFleetRows(): ProfileFleetRow[] {
-  return VISIBLE_ROUTING_MODES.map(key => ({ key, ...FLEET[key] }));
+/** The note on a fleet you built: its one setting reaches each of its models. */
+export const CUSTOM_FLEET_PROFILE_NOTE = 'Reaches every model in this fleet; each keeps to its own range, and a model that ignores temperature keeps only the max tokens.';
+
+/** Ours, then the fleets you built (the host passes them in: this module can't read ~/.ava). */
+export function profileFleetRows(custom: ReadonlyArray<Pick<CustomFleet, 'id' | 'name'>> = []): ProfileFleetRow[] {
+  return [
+    ...VISIBLE_ROUTING_MODES.map((key): ProfileFleetRow => ({ key, ...FLEET[key] })),
+    ...custom.map((f): ProfileFleetRow => ({ key: `fleet:${f.id}`, name: `✦ ${f.name}`, note: CUSTOM_FLEET_PROFILE_NOTE })),
+  ];
 }
 
 /**

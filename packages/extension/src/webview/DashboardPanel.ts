@@ -61,7 +61,7 @@ import {
   MemorySession, profileOverview, writeProfileVisibility,
   McpServers, mcpPage, brainstormPage,
   listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, profileModelRows, profileFleetRows, THINKING_FLOOR,
-  fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet,
+  fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet, readCustomFleets,
 } from '@ava/core';
 import type { Personality, ModelDefinition } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
@@ -413,7 +413,8 @@ export class DashboardPanel {
       const fleetsWatch = vscode.workspace.createFileSystemWatcher(
         new vscode.RelativePattern(vscode.Uri.file(AVA_HOME), 'fleets.json'),
       );
-      const fleetsChanged = () => { void this.postFleets(); };
+      // Model profiles list your fleets too (part 7), so both follow the file.
+      const fleetsChanged = () => { void this.postFleets(); void this.postModelProfiles(); };
       fleetsWatch.onDidChange(fleetsChanged); fleetsWatch.onDidCreate(fleetsChanged); fleetsWatch.onDidDelete(fleetsChanged);
       this.disposables.push(fleetsWatch);
       this.disposables.push(watcher, briefs, imageBriefs, imageOptions, { dispose: () => { if (timer) clearTimeout(timer); } });
@@ -3603,13 +3604,13 @@ export class DashboardPanel {
         activeId,
         profiles: profiles.map(p => ({ id: p.id, name: p.name, models: p.models, fleets: p.fleets, updatedAt: p.updatedAt })),
         models: profileModelRows(local),
-        fleets: profileFleetRows(),
+        fleets: profileFleetRows(readCustomFleets()),
         thinkingFloor: THINKING_FLOOR,
         ...(error ? { error } : {}),
       });
     } catch (err) {
       // A damaged file: say so, never overwrite it.
-      this.post({ type: 'model_profiles', activeId: null, profiles: [], models: profileModelRows(local), fleets: profileFleetRows(), thinkingFloor: THINKING_FLOOR,
+      this.post({ type: 'model_profiles', activeId: null, profiles: [], models: profileModelRows(local), fleets: profileFleetRows(readCustomFleets()), thinkingFloor: THINKING_FLOOR,
         error: `Your model profiles file could not be read (${err instanceof Error ? err.message : String(err)}). Nothing was changed.` });
     }
   }

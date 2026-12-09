@@ -5328,4 +5328,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} غير موجود على خادمك المحلي الآن: حمّله هناك. حتى ذلك الحين، يقوم مقعد آخر بهذه المهمة.',
   'dash.fleets.retired': 'تم إيقاف {from}، لذا يستخدم هذا الأسطول الآن {to}. احفظ الأسطول للإبقاء عليه.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'يصل إلى كل نموذج في هذا الأسطول؛ يلتزم كل نموذج بنطاقه الخاص، والنموذج الذي يتجاهل درجة الحرارة يأخذ الحد الأقصى للرموز فقط.',
+
 };

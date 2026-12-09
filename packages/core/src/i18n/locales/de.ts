@@ -5308,4 +5308,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} ist gerade nicht auf deinem lokalen Server: Lade es dort. Bis dahin übernimmt ein anderer Platz diese Aufgabe.',
   'dash.fleets.retired': '{from} wurde eingestellt, daher nutzt diese Flotte jetzt {to}. Speichere die Flotte, um das beizubehalten.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Gilt für jedes Modell dieser Flotte; jedes bleibt in seinem eigenen Bereich, und ein Modell, das die Temperatur ignoriert, übernimmt nur die maximalen Tokens.',
+
 };

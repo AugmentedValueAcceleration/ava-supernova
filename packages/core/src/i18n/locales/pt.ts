@@ -5326,4 +5326,7 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} não está no seu servidor local agora: carregue-o lá. Até lá, outro posto faz este trabalho.',
   'dash.fleets.retired': '{from} foi descontinuado, então esta frota agora usa {to}. Salve a frota para manter assim.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Alcança todos os modelos desta frota; cada um respeita a sua própria faixa, e um modelo que ignora a temperatura mantém apenas o máximo de tokens.',
+
 };

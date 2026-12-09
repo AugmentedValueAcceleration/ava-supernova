@@ -5328,4 +5328,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': 'ตอนนี้ไม่มี {model} บนเซิร์ฟเวอร์ในเครื่องของคุณ: โหลดที่นั่น ระหว่างนี้ที่นั่งอื่นจะทำงานนี้แทน',
   'dash.fleets.retired': '{from} เลิกให้บริการแล้ว ฟลีตนี้จึงใช้ {to} แทน บันทึกฟลีตเพื่อคงไว้',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'ใช้กับทุกโมเดลในฟลีตนี้ แต่ละโมเดลอยู่ในช่วงของตัวเอง และโมเดลที่ไม่สนใจค่าอุณหภูมิจะใช้เพียงจำนวนโทเค็นสูงสุด',
+
 };

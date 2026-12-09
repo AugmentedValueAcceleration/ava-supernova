@@ -5597,6 +5597,9 @@ export const enStrings = {
   'dash.fleets.check.local_missing': '{model} isn’t on your local server right now: load it there. Until then, another seat does this job.',
   'dash.fleets.retired': '{from} was retired, so this fleet now uses {to}. Save the fleet to keep it.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Reaches every model in this fleet; each keeps to its own range, and a model that ignores temperature keeps only the max tokens.',
+
 };
 
 export type StringKey = keyof typeof enStrings;

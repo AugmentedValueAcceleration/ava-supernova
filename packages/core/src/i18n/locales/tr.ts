@@ -5328,4 +5328,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} şu anda yerel sunucunuzda yok: orada yükleyin. O zamana kadar bu işi başka bir koltuk yapar.',
   'dash.fleets.retired': '{from} kullanımdan kaldırıldı, bu yüzden bu filo artık {to} kullanıyor. Korumak için filoyu kaydedin.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Bu filodaki her modele ulaşır; her biri kendi aralığında kalır ve sıcaklığı yok sayan bir model yalnızca en fazla token ayarını alır.',
+
 };

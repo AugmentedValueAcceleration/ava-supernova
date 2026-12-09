@@ -5328,4 +5328,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model}이(가) 지금 로컬 서버에 없습니다. 서버에서 불러오세요. 그때까지는 다른 자리가 이 작업을 맡습니다.',
   'dash.fleets.retired': '{from}이(가) 종료되어 이 플릿은 이제 {to}을(를) 사용합니다. 유지하려면 플릿을 저장하세요.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': '이 플릿의 모든 모델에 적용됩니다. 각 모델은 자기 범위를 지키며, 온도를 무시하는 모델에는 최대 토큰만 적용됩니다.',
+
 };

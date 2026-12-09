@@ -5308,4 +5308,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} 目前不在你的本地服务器上：请在那里加载它。在此之前，由另一个席位完成这项工作。',
   'dash.fleets.retired': '{from} 已停用，因此此舰队现在使用 {to}。保存舰队即可保留。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': '作用于此舰队中的每个模型；每个模型保持在自己的范围内，忽略温度的模型只采用最大 token 数。',
+
 };

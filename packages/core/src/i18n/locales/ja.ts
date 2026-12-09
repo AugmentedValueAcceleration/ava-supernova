@@ -5330,4 +5330,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} は今ローカルサーバーにありません。サーバーで読み込んでください。それまでは別のシートがこの作業をします。',
   'dash.fleets.retired': '{from} は提供終了したため、このフリートは現在 {to} を使っています。維持するにはフリートを保存してください。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'このフリートのすべてのモデルに適用されます。各モデルは自分の範囲内に収まり、温度を無視するモデルには最大トークン数だけが適用されます。',
+
 };

@@ -5328,4 +5328,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} अभी आपके लोकल सर्वर पर नहीं है: उसे वहाँ लोड करें। तब तक यह काम कोई दूसरी सीट करेगी।',
   'dash.fleets.retired': '{from} बंद हो गया है, इसलिए यह फ़्लीट अब {to} इस्तेमाल करता है। इसे बनाए रखने के लिए फ़्लीट सहेजें।',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'इस फ़्लीट के हर मॉडल तक पहुँचता है; हर मॉडल अपनी सीमा में रहता है, और जो मॉडल टेम्परेचर को अनदेखा करता है उस पर केवल अधिकतम टोकन लागू होते हैं।',
+
 };

@@ -5308,4 +5308,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} зараз немає на вашому локальному сервері: завантажте її там. Доти цю роботу виконує інше місце.',
   'dash.fleets.retired': '{from} більше не підтримується, тож цей флот тепер використовує {to}. Збережіть флот, щоб залишити так.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Діє на кожну модель цього флоту; кожна лишається у своєму діапазоні, а модель, що ігнорує температуру, отримує лише максимум токенів.',
+
 };

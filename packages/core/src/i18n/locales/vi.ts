@@ -5328,4 +5328,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.local_missing': '{model} hiện không có trên máy chủ cục bộ của bạn: hãy tải nó ở đó. Trong lúc đó, một vị trí khác làm việc này.',
   'dash.fleets.retired': '{from} đã ngừng hoạt động, nên đội này hiện dùng {to}. Lưu đội để giữ thay đổi.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.profiles.fleet_note.custom': 'Áp dụng cho mọi mô hình trong đội này; mỗi mô hình giữ trong phạm vi riêng, và mô hình bỏ qua nhiệt độ chỉ nhận giới hạn token tối đa.',
+
 };

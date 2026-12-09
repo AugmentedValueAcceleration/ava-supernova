@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   applyModelProfile, deleteModelProfile, listModelProfiles, saveModelProfile, setActiveModelProfile, THINKING_FLOOR,
 } from '../src/config/model-profiles.js';
+import { CUSTOM_FLEET_PROFILE_NOTE, profileFleetRows } from '../src/providers/profile-rows.js';
 import { BaseProvider } from '../src/providers/base-provider.js';
 import type { ModelDefinition } from '../src/core/types.js';
 import type { ChatCompletionRequest } from '../src/providers/types.js';
@@ -77,6 +78,20 @@ describe('applying a profile', () => {
     await activate({ 'p:m': { temperature: 0.9 } }, { aurora: { temperature: 0.1 } });
     expect(applyModelProfile(req({ profile: { fleet: 'aurora' } }), model({})).temperature).toBe(0.1);
     expect(applyModelProfile(req({ profile: { fleet: 'auto' } }), model({})).temperature).toBeUndefined();
+  });
+
+  it('your own fleet has its own setting, which reaches every model in it', async () => {
+    await activate({ 'p:m': { temperature: 0.9 } }, { 'fleet:fleet-x': { temperature: 0.2, maxTokens: 9000 } });
+    const r = applyModelProfile(req({ profile: { fleet: 'fleet:fleet-x' } }), model({}));
+    expect(r.temperature).toBe(0.2);
+    expect(r.max_tokens).toBe(9000);
+    expect(applyModelProfile(req({ profile: { fleet: 'fleet:fleet-x' } }), model({ temperature: { fixed: 1 } } as never)).temperature).toBeUndefined();
+  });
+
+  it('your own fleets are rows in the editor, after the built-in ones', () => {
+    const rows = profileFleetRows([{ id: 'fleet-x', name: 'Mine' }]);
+    expect(rows.at(-1)).toMatchObject({ key: 'fleet:fleet-x', name: '✦ Mine', note: CUSTOM_FLEET_PROFILE_NOTE });
+    expect(rows.length).toBe(profileFleetRows().length + 1);
   });
 
   it('clamps a user-facing call to the answering model ceiling even with no profile (failover)', () => {
