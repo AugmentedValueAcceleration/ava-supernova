@@ -3,7 +3,8 @@
 // model: the first request went from 24,444 tokens to 3,765.
 import { describe, it, expect } from 'vitest';
 import { buildSystemPrompt, FULL_RULES } from '../src/agent/system-prompt.js';
-import { isLeanWindow, LEAN_TOOLS, LEAN_RULES, LEAN_CONTEXT_THRESHOLD, toLeanSystemPrompt } from '../src/agent/lean.js';
+import { isLeanWindow, keepInLean, LEAN_ROOM_MODES, LEAN_ROOM_TOOLS, LEAN_TOOLS, LEAN_RULES, LEAN_CONTEXT_THRESHOLD, toLeanSystemPrompt } from '../src/agent/lean.js';
+import { modeAllowedTools } from '../src/agent/agent.js';
 import { ToolRegistry } from '../src/tools/tool-registry.js';
 
 describe('the lean switch', () => {
@@ -22,6 +23,32 @@ describe('the lean switch', () => {
     reg.registerBuiltins();
     const names = new Set(reg.getSchemas().map((s) => s.function.name));
     for (const t of LEAN_TOOLS) expect(names.has(t), t).toBe(true);
+  });
+});
+
+describe('a lean Ava in the rooms (his question, 9 Dec)', () => {
+  it('keeps every tool of a room or desk, so a small model can still save a plan', () => {
+    for (const mode of LEAN_ROOM_MODES) {
+      const allowed = modeAllowedTools(mode);
+      expect(allowed, mode).not.toBeNull();
+      for (const t of allowed!) expect(keepInLean(t, mode), `${mode}: ${t}`).toBe(true);
+    }
+    expect(keepInLean('health_plan_create', 'health')).toBe(true);
+    expect(keepInLean('design_generate_image', 'design')).toBe(true);
+    expect(keepInLean('brainstorm_session', 'brainstorm')).toBe(true);
+  });
+
+  it('keeps the hand-offs into the rooms and the Learning room tools, each a real tool of its mode', () => {
+    const offered = new Set([...(modeAllowedTools('work') ?? []), ...(modeAllowedTools('chat') ?? []), ...(modeAllowedTools('teach') ?? [])]);
+    for (const t of LEAN_ROOM_TOOLS) expect(offered.has(t), t).toBe(true);
+    expect(keepInLean('open_health_room', 'chat')).toBe(true);
+    expect(keepInLean('learning_create', 'teach')).toBe(true);
+  });
+
+  it('still trims everything else outside the rooms', () => {
+    expect(keepInLean('git_commit', 'work')).toBe(false);
+    expect(keepInLean('browser', 'teach')).toBe(false);
+    expect(keepInLean('read', 'work')).toBe(true);
   });
 });
 

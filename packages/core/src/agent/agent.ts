@@ -76,7 +76,7 @@ import type { IntentClassifier, UserIntent } from './intent-classifier.js';
 import { PNG } from 'pngjs';
 import { personsWords } from '../tools/making-record.js';
 import { isUserMcpTool, mcpToolInMode } from '../mcp/permissions.js';
-import { CHAT_RULES, isLeanWindow, LEAN_TOOLS, toLeanSystemPrompt, toNoToolsSystemPrompt } from './lean.js';
+import { CHAT_RULES, isLeanWindow, keepInLean, toLeanSystemPrompt, toNoToolsSystemPrompt } from './lean.js';
 
 // ─── Image downsampling ────────────────────────────────────────────────────
 // Screenshots at native resolution are the single biggest token sink in
@@ -1966,7 +1966,8 @@ export class Agent {
     // Decided here, per run, so every surface and every model switch gets it.
     if (isLeanWindow(this.model.contextWindow)) {
       const before = filteredSchemas.length;
-      filteredSchemas = filteredSchemas.filter(s => LEAN_TOOLS.has(s.function.name));
+      // A room keeps its own tools; the main chat keeps its hand-offs to them.
+      filteredSchemas = filteredSchemas.filter(s => keepInLean(s.function.name, baseMode));
       if (messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
         messages = [{ ...messages[0], content: toLeanSystemPrompt(messages[0].content) }, ...messages.slice(1)];
       }

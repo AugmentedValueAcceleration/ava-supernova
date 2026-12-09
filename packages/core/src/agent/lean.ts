@@ -25,6 +25,27 @@ export const LEAN_TOOLS: ReadonlySet<string> = new Set([
   'memory_recall', 'memory_save',
 ]);
 
+/**
+ * The rooms and desks: each one's tools ARE its work (a health plan, a course,
+ * a brainstorm, a picture), and their lists are already short and focused, so
+ * a lean Ava keeps the whole list there. Without this a small model could talk
+ * in a room but save nothing (his question, 9 Dec).
+ */
+export const LEAN_ROOM_MODES: ReadonlySet<string> = new Set([
+  'health', 'brainstorm', 'design', 'pantry', 'gym', 'classroom', 'social', 'news',
+]);
+
+/** Outside the rooms, the hand-offs into them and the Learning room's own tools (it runs in Teach). */
+export const LEAN_ROOM_TOOLS: ReadonlySet<string> = new Set([
+  'open_health_room', 'open_learning_room', 'open_design_studio', 'open_brainstorm_room',
+  'learning_create', 'learning_teach', 'learning_progress',
+]);
+
+/** Whether a lean Ava keeps this tool in this mode (base mode, without a :talking suffix). */
+export function keepInLean(tool: string, mode: string): boolean {
+  return LEAN_TOOLS.has(tool) || LEAN_ROOM_TOOLS.has(tool) || LEAN_ROOM_MODES.has(mode);
+}
+
 /** Whether a model with this window gets the lean set. Unknown window = full. */
 export function isLeanWindow(contextWindow: number | undefined): boolean {
   return typeof contextWindow === 'number' && contextWindow > 0 && contextWindow < LEAN_CONTEXT_THRESHOLD;
