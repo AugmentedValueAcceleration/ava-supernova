@@ -5329,7 +5329,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.retired': '{from} बंद हो गया है, इसलिए यह फ़्लीट अब {to} इस्तेमाल करता है। इसे बनाए रखने के लिए फ़्लीट सहेजें।',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
-  'dash.profiles.fleet_note.custom': 'इस फ़्लीट के हर मॉडल तक पहुँचता है; हर मॉडल अपनी सीमा में रहता है, और जो मॉडल टेम्परेचर को अनदेखा करता है उस पर केवल अधिकतम टोकन लागू होते हैं।',
+  'dash.profiles.fleet_note.custom': 'इस फ़्लीट के हर मॉडल तक पहुँचता है; हर मॉडल अपनी सीमा में रहता है, और जो मॉडल तापमान को अनदेखा करता है उस पर केवल अधिकतम टोकन लागू होते हैं।',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'acp.fleet_custom': 'आपका फ़्लीट',

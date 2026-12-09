@@ -53,6 +53,7 @@ Or let a fleet route the work with `/route`:
 - **Maestro** — Qwen only. Needs a Qwen key.
 - **Supernova** — DeepSeek + Qwen. Needs both keys.
 - **Aurora** — every model from Mistral, a European lab. Needs a Mistral key.
+- **Your own fleets** — the fleets you build in the extension or the IDE (Settings → Models → Your fleets) are here too: `/route` lists them, and `/route <name>` switches to one. Each task goes to its own seat, as it does in the apps.
 
 Make Qwen keys in Alibaba Cloud Model Studio's **Singapore** region — keys are region-locked and Ava uses the international endpoint.
 
@@ -62,7 +63,7 @@ Make Qwen keys in Alibaba Cloud Model Studio's **Singapore** region — keys are
 |---|---|---|
 | `/help` | `/h` | Show all commands |
 | `/model [provider:id]` | `/m` | List models, or switch the active model |
-| `/route [fleet]` | `/r` | Switch the routing fleet — Maestro / Supernova / Aurora |
+| `/route [fleet]` | `/r` | Switch the routing fleet — Maestro / Supernova / Aurora, or one you built (by its name) |
 | `/provider [add <name>]` | `/p` | List providers, or add a provider API key |
 | `/permission [mode]` | `/perm` | View or set permission mode — strict / balanced / autonomous |
 | `/tools` | | List every tool available to the agent |

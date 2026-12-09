@@ -93,6 +93,8 @@ Every claim of completion — "it's fixed", "tests pass", "deployed" — is chec
 | **Supernova** | **DeepSeek + Qwen** keys | DeepSeek V4.1 Flash | DeepSeek does nearly everything — coding and the Builder, planning, chat, long context, security, teaching, brainstorming · Qwen 3.8 Flash reads and generates images |
 | **Aurora** | A **Mistral** key | Mistral Large 4 | Every model from Mistral, a European lab · Large 4 does the deep work — coding and the Builder, planning, security, teaching, image reading, 1M context · Small 4 handles chat, brainstorming and image requests |
 
+**Or build your own fleet** in Settings → Models → Your fleets, from any models you have: your keys, your local models, or both. Four seats, each with its own job — the **Coordinator** runs the conversation, plans and checks security; the **Builder** writes code; **Vision** reads pictures; **Quick** handles chat and quick replies in the rooms — and under Advanced any one kind of task can go to a model of its own. Start empty, from Ava's suggestion for what you have, or from a copy of a built-in fleet. Each fleet is checked as you build it (a missing key, a model without tools, a small window), an all-cloud fleet sits with the built-in ones and a fleet with a local model sits in the Local section, and a retired cloud model moves to its replacement by itself. In a fleet that mixes local and cloud, attached pictures are read by the cloud Vision seat, and the chat says so. Your fleets live in `~/.ava`, shared by the extension, the IDE, the terminal and Ava in Unreal.
+
 **Or skip the orchestration entirely and pick one model.** Single models sit in the same picker as the fleets, and your own key reaches whatever that provider offers.
 
 ### Every model, and where it runs
@@ -110,7 +112,7 @@ Every claim of completion — "it's fixed", "tests pass", "deployed" — is chec
 | **BYOK — NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Nemotron 3.5 Lightning *(open-weight; Super VL reads images)* |
 | **Local** | Ollama, LM Studio, vLLM, any standard API endpoint |
 
-**Model profiles** (Settings → Advanced): set the temperature and a maximum answer length for each model and each fleet, under a name you choose, and switch profiles in one click. Blank means the model's own default; where a provider fixes the temperature itself, the row says why and nothing is sent. Profiles are shared by the extension and the IDE.
+**Model profiles** (Settings → Advanced): set the temperature and a maximum answer length for each model and each fleet (your own fleets included), under a name you choose, and switch profiles in one click. Blank means the model's own default; where a provider fixes the temperature itself, the row says why and nothing is sent. Profiles are shared by the extension and the IDE.
 
 Make Qwen keys in Alibaba Cloud Model Studio's **Singapore** region — keys are region-locked and Ava uses the international endpoint. **Web search** works out of the box with DuckDuckGo; add a Brave Search key for better results.
 
