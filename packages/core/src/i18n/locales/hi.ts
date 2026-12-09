@@ -5321,7 +5321,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'खाली: यह काम समन्वयक करता है।',
   'dash.fleets.check.no_vision': 'इस फ़्लीट का कोई भी मॉडल तस्वीरें नहीं पढ़ सकता, इसलिए जोड़ी गई तस्वीरें नहीं पढ़ी जाएँगी।',
   'dash.fleets.check.small_window': 'इसकी विंडो {window} टोकन है, 64K से कम: Ava इस पर हल्के मोड में, कम टूल्स के साथ चलती है।',
-  'dash.fleets.check.quick_no_tools': 'यह मॉडल टूल्स इस्तेमाल नहीं कर सकता: रूम्स इस पर बात कर सकते हैं पर सहेज नहीं सकते।',
+  'dash.fleets.check.quick_no_tools': 'यह मॉडल टूल्स इस्तेमाल नहीं कर सकता: रूम्स इस पर बात कर सकते हैं पर सहेज नहीं सकते, और यह तस्वीरें नहीं मँगवा सकता।',
   'dash.fleets.check.local_swap': '{count} लोकल मॉडल एक ग्राफ़िक्स कार्ड पर बारी-बारी से चलते हैं, जो धीमा हो सकता है।',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': '{theirs} की जगह आपका {mine} इस्तेमाल करता है।',
   'dash.fleets.import_retired': '{from} बंद हो गया, इसलिए यह {to} इस्तेमाल करता है।',
   'dash.fleets.import_add': 'मेरे फ़्लीट में जोड़ें',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'तस्वीरें Qwen का इमेज मॉडल आपकी Qwen कुंजी से बनाता है; यह मॉडल उन्हें मँगवाता है, इसलिए इसे टूल्स इस्तेमाल करने आने चाहिए।',
 
 };

@@ -46,7 +46,10 @@ export interface FleetCheck {
   ok: boolean;
 }
 
-const TOOL_TASKS: ReadonlySet<TaskCategory> = new Set(['coding', 'design']);
+/** Tasks whose model must use tools: coding and design write files; image
+ *  making calls the image tool (the picture itself is Qwen's image model). */
+export const FLEET_TOOL_TASKS: ReadonlySet<TaskCategory> = new Set(['coding', 'design', 'image_gen']);
+const TOOL_TASKS = FLEET_TOOL_TASKS;
 
 /** Find a model by its `provider:id` key. Local ids may contain colons (`generic:qwen3:8b`). */
 export function findListedModel(models: readonly ListedModel[], key: string): ListedModel | undefined {

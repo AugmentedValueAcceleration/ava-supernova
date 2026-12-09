@@ -5321,7 +5321,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': '비어 있음: 코디네이터가 이 일을 맡습니다.',
   'dash.fleets.check.no_vision': '이 플릿에는 사진을 읽을 수 있는 모델이 없어 첨부한 이미지는 읽히지 않습니다.',
   'dash.fleets.check.small_window': '창 크기가 {window} 토큰으로 64K 미만입니다: Ava가 도구를 줄인 가벼운 모드로 실행됩니다.',
-  'dash.fleets.check.quick_no_tools': '이 모델은 도구를 쓸 수 없습니다: 룸에서 대화는 되지만 저장은 할 수 없습니다.',
+  'dash.fleets.check.quick_no_tools': '이 모델은 도구를 쓸 수 없습니다: 룸에서 대화는 되지만 저장은 할 수 없고, 그림을 요청할 수도 없습니다.',
   'dash.fleets.check.local_swap': '로컬 모델 {count}개가 그래픽 카드 한 장을 번갈아 사용하므로 느릴 수 있습니다.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': '{theirs} 대신 내 {mine}을(를) 사용합니다.',
   'dash.fleets.import_retired': '{from}이(가) 지원 종료되어 {to}을(를) 사용합니다.',
   'dash.fleets.import_add': '내 플릿에 추가',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': '그림은 내 Qwen 키로 Qwen의 이미지 모델이 만듭니다. 이 모델은 그림을 요청하므로 도구를 쓸 수 있어야 합니다.',
 
 };

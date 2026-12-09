@@ -5321,7 +5321,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Trống: Điều phối làm việc này.',
   'dash.fleets.check.no_vision': 'Không mô hình nào trong đội này đọc được ảnh, nên ảnh đính kèm sẽ không được đọc.',
   'dash.fleets.check.small_window': 'Cửa sổ của nó là {window} token, dưới 64K: Ava chạy gọn nhẹ trên nó, với ít công cụ hơn.',
-  'dash.fleets.check.quick_no_tools': 'Mô hình này không dùng được công cụ: các phòng có thể trò chuyện trên nó nhưng không lưu được.',
+  'dash.fleets.check.quick_no_tools': 'Mô hình này không dùng được công cụ: các phòng có thể trò chuyện trên nó nhưng không lưu được, và nó không thể yêu cầu ảnh.',
   'dash.fleets.check.local_swap': '{count} mô hình cục bộ thay phiên nhau trên một card đồ họa, có thể chậm.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Dùng {mine} của bạn thay cho {theirs}.',
   'dash.fleets.import_retired': '{from} đã ngừng, nên dùng {to}.',
   'dash.fleets.import_add': 'Thêm vào các đội của tôi',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Ảnh do mô hình tạo ảnh của Qwen tạo bằng khóa Qwen của bạn; mô hình này là bên yêu cầu ảnh, nên cần dùng được công cụ.',
 
 };

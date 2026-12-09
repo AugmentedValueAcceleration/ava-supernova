@@ -5319,7 +5319,7 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Vazio: o Coordenador faz esta tarefa.',
   'dash.fleets.check.no_vision': 'Nenhum modelo desta frota consegue ler imagens, então as imagens anexadas não serão lidas.',
   'dash.fleets.check.small_window': 'A janela dele é de {window} tokens, abaixo de 64K: a Ava roda enxuta nele, com menos ferramentas.',
-  'dash.fleets.check.quick_no_tools': 'Este modelo não consegue usar ferramentas: as salas podem conversar nele, mas não salvar.',
+  'dash.fleets.check.quick_no_tools': 'Este modelo não consegue usar ferramentas: as salas podem conversar nele, mas não salvar, e ele não consegue pedir imagens.',
   'dash.fleets.check.local_swap': '{count} modelos locais se revezam em uma só placa de vídeo, o que pode ser lento.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5347,5 +5347,8 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Usa o seu {mine} no lugar de {theirs}.',
   'dash.fleets.import_retired': '{from} foi aposentado, então ela usa {to}.',
   'dash.fleets.import_add': 'Adicionar às minhas frotas',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'As imagens são feitas pelo modelo de imagem da Qwen com a sua chave Qwen; este modelo as pede, então precisa conseguir usar ferramentas.',
 
 };

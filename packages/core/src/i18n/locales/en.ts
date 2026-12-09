@@ -5590,7 +5590,7 @@ export const enStrings = {
   'dash.fleets.check.uses_coordinator': 'Empty: the Coordinator does this job.',
   'dash.fleets.check.no_vision': 'No model in this fleet can read pictures, so attached images won’t be read.',
   'dash.fleets.check.small_window': 'Its window is {window} tokens, under 64K: Ava runs lean on it, with fewer tools.',
-  'dash.fleets.check.quick_no_tools': 'This model can’t use tools: the rooms can talk on it but not save.',
+  'dash.fleets.check.quick_no_tools': 'This model can’t use tools: the rooms can talk on it but not save, and it can’t ask for pictures.',
   'dash.fleets.check.local_swap': '{count} local models take turns on one graphics card, which can be slow.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5618,6 +5618,9 @@ export const enStrings = {
   'dash.fleets.import_matched': 'Uses your {mine} for {theirs}.',
   'dash.fleets.import_retired': '{from} was retired, so it uses {to}.',
   'dash.fleets.import_add': 'Add to my fleets',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Pictures are made by Qwen’s image model with your Qwen key; this model asks for them, so it needs to use tools.',
 
 };
 

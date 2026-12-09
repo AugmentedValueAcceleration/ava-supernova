@@ -5323,7 +5323,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': '空き:コーディネーターがこの仕事を担当します。',
   'dash.fleets.check.no_vision': 'このフリートには画像を読めるモデルがないため、添付画像は読み取られません。',
   'dash.fleets.check.small_window': 'ウィンドウは {window} トークンで 64K 未満です。Ava はツールを減らした軽量モードで動きます。',
-  'dash.fleets.check.quick_no_tools': 'このモデルはツールを使えません。ルームでの会話はできますが、保存はできません。',
+  'dash.fleets.check.quick_no_tools': 'このモデルはツールを使えません。ルームでの会話はできますが、保存はできず、画像を依頼することもできません。',
   'dash.fleets.check.local_swap': '{count} 個のローカルモデルが1枚のグラフィックカードを交代で使うため、遅くなることがあります。',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5351,5 +5351,8 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': '{theirs} の代わりにあなたの {mine} を使います。',
   'dash.fleets.import_retired': '{from} は提供終了になったため、{to} を使います。',
   'dash.fleets.import_add': 'マイフリートに追加',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': '画像は Qwen の画像モデルがあなたの Qwen キーで作ります。このモデルは画像を依頼する役なので、ツールを使える必要があります。',
 
 };

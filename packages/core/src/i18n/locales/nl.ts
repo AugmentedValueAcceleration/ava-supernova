@@ -5321,7 +5321,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Leeg: de Coördinator doet deze taak.',
   'dash.fleets.check.no_vision': 'Geen enkel model in deze vloot kan afbeeldingen lezen, dus bijgevoegde afbeeldingen worden niet gelezen.',
   'dash.fleets.check.small_window': 'Het venster is {window} tokens, onder 64K: Ava draait er licht op, met minder tools.',
-  'dash.fleets.check.quick_no_tools': 'Dit model kan geen tools gebruiken: de ruimtes kunnen ermee praten maar niet opslaan.',
+  'dash.fleets.check.quick_no_tools': 'Dit model kan geen tools gebruiken: de ruimtes kunnen ermee praten maar niet opslaan, en het kan niet om afbeeldingen vragen.',
   'dash.fleets.check.local_swap': '{count} lokale modellen wisselen elkaar af op één grafische kaart, wat traag kan zijn.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Gebruikt jouw {mine} voor {theirs}.',
   'dash.fleets.import_retired': '{from} is met pensioen, dus hij gebruikt {to}.',
   'dash.fleets.import_add': 'Toevoegen aan mijn vloten',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Afbeeldingen worden gemaakt door het beeldmodel van Qwen met je Qwen-sleutel; dit model vraagt erom en moet dus tools kunnen gebruiken.',
 
 };

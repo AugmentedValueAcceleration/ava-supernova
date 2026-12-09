@@ -5321,7 +5321,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'ว่าง: ผู้ประสานงานทำงานนี้แทน',
   'dash.fleets.check.no_vision': 'ไม่มีโมเดลใดในฟลีตนี้อ่านรูปภาพได้ ดังนั้นรูปภาพที่แนบจะไม่ถูกอ่าน',
   'dash.fleets.check.small_window': 'หน้าต่างของโมเดลนี้มี {window} โทเค็น ต่ำกว่า 64K: Ava จะทำงานแบบประหยัดบนโมเดลนี้ โดยใช้เครื่องมือน้อยลง',
-  'dash.fleets.check.quick_no_tools': 'โมเดลนี้ใช้เครื่องมือไม่ได้: ห้องต่าง ๆ สนทนาบนโมเดลนี้ได้ แต่บันทึกไม่ได้',
+  'dash.fleets.check.quick_no_tools': 'โมเดลนี้ใช้เครื่องมือไม่ได้: ห้องต่าง ๆ สนทนาบนโมเดลนี้ได้ แต่บันทึกไม่ได้ และขอรูปภาพไม่ได้',
   'dash.fleets.check.local_swap': 'โมเดลในเครื่อง {count} ตัวผลัดกันใช้การ์ดจอใบเดียว ซึ่งอาจช้า',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'ใช้ {mine} ของคุณแทน {theirs}',
   'dash.fleets.import_retired': '{from} เลิกให้บริการแล้ว จึงใช้ {to}',
   'dash.fleets.import_add': 'เพิ่มในฟลีตของฉัน',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'รูปภาพสร้างโดยโมเดลรูปภาพของ Qwen ด้วยคีย์ Qwen ของคุณ โมเดลนี้เป็นผู้ขอรูป จึงต้องใช้เครื่องมือได้',
 
 };

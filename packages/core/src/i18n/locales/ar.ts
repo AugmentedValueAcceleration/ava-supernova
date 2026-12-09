@@ -5321,7 +5321,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'فارغ: المنسق يؤدي هذه المهمة.',
   'dash.fleets.check.no_vision': 'لا يوجد نموذج في هذا الأسطول يستطيع قراءة الصور، لذا لن تُقرأ الصور المرفقة.',
   'dash.fleets.check.small_window': 'نافذته {window} رمز، أقل من 64K: تعمل Ava عليه بشكل خفيف، بأدوات أقل.',
-  'dash.fleets.check.quick_no_tools': 'هذا النموذج لا يستطيع استخدام الأدوات: يمكن للغرف التحدث عليه لكن دون الحفظ.',
+  'dash.fleets.check.quick_no_tools': 'هذا النموذج لا يستطيع استخدام الأدوات: يمكن للغرف التحدث عليه لكن دون الحفظ، ولا يستطيع طلب الصور.',
   'dash.fleets.check.local_swap': '{count} نماذج محلية تتناوب على بطاقة رسومات واحدة، وقد يكون ذلك بطيئًا.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'يستخدم {mine} الخاص بك بدلًا من {theirs}.',
   'dash.fleets.import_retired': 'أُوقف {from}، لذا يستخدم {to}.',
   'dash.fleets.import_add': 'أضف إلى أساطيلي',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'تُصنع الصور بنموذج الصور من Qwen باستخدام مفتاح Qwen الخاص بك؛ هذا النموذج يطلبها، لذا يجب أن يستطيع استخدام الأدوات.',
 
 };

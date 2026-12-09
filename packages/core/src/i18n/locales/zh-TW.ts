@@ -5322,7 +5322,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': '空：由協調者完成這項工作。',
   'dash.fleets.check.no_vision': '此艦隊中沒有模型能讀取圖片，因此附加的圖片不會被讀取。',
   'dash.fleets.check.small_window': '它的視窗為 {window} token，低於 64K：Ava 會在它上面以精簡模式執行，使用較少的工具。',
-  'dash.fleets.check.quick_no_tools': '此模型無法使用工具：房間可以用它對話，但無法儲存。',
+  'dash.fleets.check.quick_no_tools': '此模型無法使用工具：房間可以用它對話，但無法儲存，也無法請求圖片。',
   'dash.fleets.check.local_swap': '{count} 個本機模型在一張顯示卡上輪流執行，可能會較慢。',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5350,5 +5350,8 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': '用你的 {mine} 代替 {theirs}。',
   'dash.fleets.import_retired': '{from} 已停用，因此改用 {to}。',
   'dash.fleets.import_add': '加入我的艦隊',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': '圖片由 Qwen 的影像模型用你的 Qwen 金鑰產生；此模型負責請求圖片，因此需要能使用工具。',
 
 };

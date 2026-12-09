@@ -5301,7 +5301,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Порожньо: цю роботу виконує Координатор.',
   'dash.fleets.check.no_vision': 'Жодна модель у цьому флоті не читає зображень, тож додані зображення не буде прочитано.',
   'dash.fleets.check.small_window': 'Її вікно — {window} токенів, менше за 64K: Ava працює на ній у полегшеному режимі, з меншою кількістю інструментів.',
-  'dash.fleets.check.quick_no_tools': 'Ця модель не вміє користуватися інструментами: кімнати можуть на ній спілкуватися, але не зберігати.',
+  'dash.fleets.check.quick_no_tools': 'Ця модель не вміє користуватися інструментами: кімнати можуть на ній спілкуватися, але не зберігати, і вона не може замовляти зображення.',
   'dash.fleets.check.local_swap': 'Локальні моделі ({count}) працюють по черзі на одній відеокарті, а це може бути повільно.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5329,5 +5329,8 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Використовує вашу {mine} замість {theirs}.',
   'dash.fleets.import_retired': '{from} знято з підтримки, тож використовується {to}.',
   'dash.fleets.import_add': 'Додати до моїх флотів',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Зображення створює модель зображень Qwen з вашим ключем Qwen; ця модель їх замовляє, тож має вміти користуватися інструментами.',
 
 };

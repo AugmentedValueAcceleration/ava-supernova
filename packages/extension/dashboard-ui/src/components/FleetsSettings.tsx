@@ -4,7 +4,7 @@ import { tt, useLocale } from '../i18n';
 import { Select } from './Select';
 import { providerLabel } from '../chat/components/ModelSelector';
 import {
-  FLEET_SEATS, FLEET_OVERRIDE_TASKS, SEAT_FOR_TASK, checkFleet, modelsForSeat, findListedModel, fleetKind, isLocalModelKey, fleetToText,
+  FLEET_SEATS, FLEET_OVERRIDE_TASKS, FLEET_TOOL_TASKS, SEAT_FOR_TASK, checkFleet, modelsForSeat, findListedModel, fleetKind, isLocalModelKey, fleetToText,
   type CustomFleet, type FleetSeat, type FleetProblem, type ListedModel, type FleetStart, type FleetImportPreview,
 } from '@ava/core/fleets';
 import type { FleetEdit, FleetsStatePayload, FleetImportPreviewPayload } from '../types/messages';
@@ -33,6 +33,7 @@ const TASK_NAME: Record<string, string> = {
   coding: 'Coding', vision: 'Pictures', image_gen: 'Image making', design: 'Design', planning: 'Planning',
   chat: 'Chat', brainstorm: 'Brainstorming', security: 'Security', teach: 'Teaching', long_context: 'Long documents',
 };
+const IMAGE_GEN_NOTE = 'Pictures are made by Qwen’s image model with your Qwen key; this model asks for them, so it needs to use tools.';
 const KIND_NAME = { cloud: 'Cloud', local: 'Local', mixed: 'Mixed' } as const;
 
 const PROBLEM: Record<string, string> = {
@@ -44,7 +45,7 @@ const PROBLEM: Record<string, string> = {
   uses_coordinator: 'Empty: the Coordinator does this job.',
   no_vision: 'No model in this fleet can read pictures, so attached images won’t be read.',
   small_window: 'Its window is {window} tokens, under 64K: Ava runs lean on it, with fewer tools.',
-  quick_no_tools: 'This model can’t use tools: the rooms can talk on it but not save.',
+  quick_no_tools: 'This model can’t use tools: the rooms can talk on it but not save, and it can’t ask for pictures.',
   local_swap: '{count} local models take turns on one graphics card, which can be slow.',
   local_missing: '{model} isn’t on your local server right now: load it there. Until then, another seat does this job.',
 };
@@ -323,7 +324,7 @@ export function FleetsSettings() {
             {FLEET_OVERRIDE_TASKS.map((task) => {
               const seat = SEAT_FOR_TASK[task];
               const seatModel = findListedModel(data.models, editing.seats[seat] ?? '') ?? findListedModel(data.models, editing.seats.coordinator ?? '');
-              const pool = data.models.filter((m) => (task === 'vision' ? m.supportsVision === true : task === 'coding' || task === 'design' ? m.supportsToolCalls !== false : true));
+              const pool = data.models.filter((m) => (task === 'vision' ? m.supportsVision === true : FLEET_TOOL_TASKS.has(task) ? m.supportsToolCalls !== false : true));
               const current = (editing.overrides as Record<string, string> | undefined)?.[task];
               return (
                 <div key={task} className="grid items-start gap-3 py-2" style={{ gridTemplateColumns: 'minmax(0, 9rem) minmax(0, 1fr)' }}>
@@ -336,6 +337,7 @@ export function FleetsSettings() {
                       options={options(data.models, pool, current, tt('dash.fleets.advanced_seat', 'Its seat ({model})').replace('{model}', seatModel?.name ?? '—'))}
                     />
                     <Problems list={check.overrides[task]} />
+                    {task === 'image_gen' && <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">{tt('dash.fleets.image_gen_note', IMAGE_GEN_NOTE)}</p>}
                   </div>
                 </div>
               );

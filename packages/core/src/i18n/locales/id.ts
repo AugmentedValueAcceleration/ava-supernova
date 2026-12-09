@@ -5319,7 +5319,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Kosong: Koordinator yang mengerjakan tugas ini.',
   'dash.fleets.check.no_vision': 'Tidak ada model di armada ini yang bisa membaca gambar, jadi gambar lampiran tidak akan dibaca.',
   'dash.fleets.check.small_window': 'Jendelanya {window} token, di bawah 64K: Ava berjalan ringkas di model ini, dengan lebih sedikit alat.',
-  'dash.fleets.check.quick_no_tools': 'Model ini tidak bisa memakai alat: ruang bisa mengobrol dengannya tetapi tidak bisa menyimpan.',
+  'dash.fleets.check.quick_no_tools': 'Model ini tidak bisa memakai alat: ruang bisa mengobrol dengannya tetapi tidak bisa menyimpan, dan model ini tidak bisa meminta gambar.',
   'dash.fleets.check.local_swap': '{count} model lokal bergantian di satu kartu grafis, yang bisa lambat.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5347,5 +5347,8 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Memakai {mine} milik Anda untuk {theirs}.',
   'dash.fleets.import_retired': '{from} sudah dipensiunkan, jadi memakai {to}.',
   'dash.fleets.import_add': 'Tambahkan ke armada saya',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Gambar dibuat oleh model gambar Qwen dengan kunci Qwen Anda; model ini yang memintanya, jadi harus bisa memakai alat.',
 
 };

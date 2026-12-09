@@ -5321,7 +5321,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Boş: bu işi Koordinatör yapar.',
   'dash.fleets.check.no_vision': 'Bu filodaki hiçbir model resim okuyamıyor, bu yüzden eklenen resimler okunmayacak.',
   'dash.fleets.check.small_window': 'Penceresi {window} token, 64K’nın altında: Ava bu modelde daha az araçla, hafif modda çalışır.',
-  'dash.fleets.check.quick_no_tools': 'Bu model araç kullanamıyor: odalar bu modelle konuşabilir ama kaydedemez.',
+  'dash.fleets.check.quick_no_tools': 'Bu model araç kullanamıyor: odalar bu modelle konuşabilir ama kaydedemez ve resim isteyemez.',
   'dash.fleets.check.local_swap': '{count} yerel model tek bir ekran kartında sırayla çalışır, bu yavaş olabilir.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5349,5 +5349,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': '{theirs} yerine sizin {mine} modelinizi kullanır.',
   'dash.fleets.import_retired': '{from} emekliye ayrıldı, bu yüzden {to} kullanılır.',
   'dash.fleets.import_add': 'Filolarıma ekle',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Resimleri Qwen anahtarınızla Qwen\'in resim modeli yapar; bu model onları ister, bu yüzden araç kullanabilmesi gerekir.',
 
 };

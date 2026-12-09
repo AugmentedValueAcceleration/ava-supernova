@@ -59,8 +59,10 @@ describe('seat checks', () => {
   });
 
   it('checks overrides by their task', () => {
-    const c = checkFleet({ seats: seats({ coordinator: 'qwen:qwen3.7-plus' }), overrides: { coding: 'generic:gemma3:4b', vision: 'generic:qwen3:8b', chat: 'deepseek:deepseek-flash' } }, MODELS);
+    const c = checkFleet({ seats: seats({ coordinator: 'qwen:qwen3.7-plus' }), overrides: { coding: 'generic:gemma3:4b', vision: 'generic:qwen3:8b', chat: 'deepseek:deepseek-flash', image_gen: 'generic:gemma3:4b' } }, MODELS);
     expect(codes(c.overrides.coding!)).toEqual(['block:needs_tools']);
+    // Image making calls the image tool, so its model must use tools too.
+    expect(codes(c.overrides.image_gen!)).toEqual(['block:needs_tools']);
     expect(codes(c.overrides.vision!)).toEqual(['block:needs_vision']);
     expect(codes(c.overrides.chat!)).toEqual(['block:no_key']);
   });

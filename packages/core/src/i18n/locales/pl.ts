@@ -5301,7 +5301,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.check.uses_coordinator': 'Puste: tym zadaniem zajmuje się Koordynator.',
   'dash.fleets.check.no_vision': 'Żaden model w tej flocie nie potrafi odczytywać obrazów, więc dołączone obrazy nie zostaną odczytane.',
   'dash.fleets.check.small_window': 'Jego okno to {window} tokenów, poniżej 64K: Ava działa na nim w trybie oszczędnym, z mniejszą liczbą narzędzi.',
-  'dash.fleets.check.quick_no_tools': 'Ten model nie potrafi używać narzędzi: pokoje mogą na nim rozmawiać, ale nie zapisywać.',
+  'dash.fleets.check.quick_no_tools': 'Ten model nie potrafi używać narzędzi: pokoje mogą na nim rozmawiać, ale nie zapisywać, i nie może prosić o obrazy.',
   'dash.fleets.check.local_swap': 'Modele lokalne ({count}) pracują po kolei na jednej karcie graficznej, co może być wolne.',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
@@ -5329,5 +5329,8 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.fleets.import_matched': 'Używa Twojego {mine} zamiast {theirs}.',
   'dash.fleets.import_retired': '{from} został wycofany, więc używa {to}.',
   'dash.fleets.import_add': 'Dodaj do moich flot',
+
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.image_gen_note': 'Obrazy tworzy model obrazów Qwen z Twoim kluczem Qwen; ten model o nie prosi, więc musi umieć używać narzędzi.',
 
 };
