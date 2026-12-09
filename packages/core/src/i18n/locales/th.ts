@@ -5336,4 +5336,18 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} เริ่มที่นี่ไม่ได้: เข้าถึงผู้ประสานงานไม่ได้ด้วยคีย์และโมเดลในเครื่องของคอมพิวเตอร์นี้ ตรวจสอบได้ที่ "ฟลีตของคุณ" ในการตั้งค่าของ VS Code หรือ Ava IDE',
   'acp.fleet_missing.custom_gone': 'ไม่มีฟลีตนั้นแล้ว เลือกโมเดลอื่น',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'คัดลอกเป็นข้อความ',
+  'dash.fleets.copied': 'คัดลอกแล้ว',
+  'dash.fleets.import': 'นำเข้าฟลีต',
+  'dash.fleets.import_hint': 'วางฟลีตที่มีคนแชร์ไว้ โดยจะขึ้นต้นด้วย “Ava fleet:” ไม่มีอะไรถูกบันทึกจนกว่าคุณจะเพิ่ม',
+  'dash.fleets.import_check': 'ตรวจสอบ',
+  'dash.fleets.import_not_fleet': 'นี่ไม่ใช่ฟลีต ให้วางข้อความจาก คัดลอกเป็นข้อความ ซึ่งขึ้นต้นด้วย “Ava fleet:”',
+  'dash.fleets.import_needs': 'สิ่งที่ต้องมีในคอมพิวเตอร์เครื่องนี้',
+  'dash.fleets.import_ready': 'มีทุกอย่างที่ต้องใช้แล้ว',
+  'dash.fleets.import_download': 'ไม่มี {model} ในคอมพิวเตอร์ของคุณ: ดาวน์โหลดใน Ollama หรือ LM Studio แล้วโหลดโมเดล',
+  'dash.fleets.import_matched': 'ใช้ {mine} ของคุณแทน {theirs}',
+  'dash.fleets.import_retired': '{from} เลิกให้บริการแล้ว จึงใช้ {to}',
+  'dash.fleets.import_add': 'เพิ่มในฟลีตของฉัน',
+
 };

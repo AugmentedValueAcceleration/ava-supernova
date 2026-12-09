@@ -5334,4 +5334,18 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} tidak bisa dimulai di sini: Koordinatornya tidak dapat dijangkau dengan kunci dan model lokal di komputer ini. Periksa di "Armada Anda" pada pengaturan VS Code atau Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Armada itu sudah tidak ada. Pilih model lain.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Salin sebagai teks',
+  'dash.fleets.copied': 'Disalin',
+  'dash.fleets.import': 'Impor armada',
+  'dash.fleets.import_hint': 'Tempel armada yang dibagikan seseorang. Diawali dengan “Ava fleet:”. Tidak ada yang disimpan sampai Anda menambahkannya.',
+  'dash.fleets.import_check': 'Periksa',
+  'dash.fleets.import_not_fleet': 'Itu bukan armada. Tempel teks dari Salin sebagai teks: diawali dengan “Ava fleet:”.',
+  'dash.fleets.import_needs': 'Yang dibutuhkan di komputer ini',
+  'dash.fleets.import_ready': 'Semua yang dibutuhkan sudah ada.',
+  'dash.fleets.import_download': '{model} tidak ada di komputer Anda: unduh di Ollama atau LM Studio, lalu muat.',
+  'dash.fleets.import_matched': 'Memakai {mine} milik Anda untuk {theirs}.',
+  'dash.fleets.import_retired': '{from} sudah dipensiunkan, jadi memakai {to}.',
+  'dash.fleets.import_add': 'Tambahkan ke armada saya',
+
 };

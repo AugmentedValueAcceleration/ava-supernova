@@ -5336,4 +5336,18 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} không thể khởi động ở đây: không kết nối được với Điều phối bằng các khóa và mô hình cục bộ trên máy này. Hãy kiểm tra trong "Các đội của bạn" ở phần cài đặt của VS Code hoặc Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Đội đó không còn tồn tại. Hãy chọn mô hình khác.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Sao chép dạng văn bản',
+  'dash.fleets.copied': 'Đã sao chép',
+  'dash.fleets.import': 'Nhập một đội',
+  'dash.fleets.import_hint': 'Dán một đội mà ai đó đã chia sẻ. Nó bắt đầu bằng “Ava fleet:”. Không có gì được lưu cho đến khi bạn thêm nó.',
+  'dash.fleets.import_check': 'Kiểm tra',
+  'dash.fleets.import_not_fleet': 'Đó không phải là một đội. Hãy dán văn bản từ Sao chép dạng văn bản: nó bắt đầu bằng “Ava fleet:”.',
+  'dash.fleets.import_needs': 'Những gì nó cần trên máy này',
+  'dash.fleets.import_ready': 'Mọi thứ nó cần đều có ở đây.',
+  'dash.fleets.import_download': '{model} không có trên máy bạn: hãy tải về trong Ollama hoặc LM Studio, rồi nạp nó.',
+  'dash.fleets.import_matched': 'Dùng {mine} của bạn thay cho {theirs}.',
+  'dash.fleets.import_retired': '{from} đã ngừng, nên dùng {to}.',
+  'dash.fleets.import_add': 'Thêm vào các đội của tôi',
+
 };

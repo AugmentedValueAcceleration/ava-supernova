@@ -5316,4 +5316,18 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} kann hier nicht starten: Der Koordinator ist mit den Schlüsseln und lokalen Modellen auf diesem Computer nicht erreichbar. Prüfe ihn unter „Deine Flotten“ in den Einstellungen von VS Code oder der Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Diese Flotte gibt es nicht mehr. Wähle ein anderes Modell.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Als Text kopieren',
+  'dash.fleets.copied': 'Kopiert',
+  'dash.fleets.import': 'Flotte importieren',
+  'dash.fleets.import_hint': 'Füge eine Flotte ein, die jemand geteilt hat. Sie beginnt mit „Ava fleet:“. Gespeichert wird erst, wenn du sie hinzufügst.',
+  'dash.fleets.import_check': 'Prüfen',
+  'dash.fleets.import_not_fleet': 'Das ist keine Flotte. Füge den Text aus „Als Text kopieren“ ein: Er beginnt mit „Ava fleet:“.',
+  'dash.fleets.import_needs': 'Was sie auf diesem Computer braucht',
+  'dash.fleets.import_ready': 'Alles, was sie braucht, ist da.',
+  'dash.fleets.import_download': '{model} ist nicht auf deinem Computer: Lade es in Ollama oder LM Studio herunter und lade es dann.',
+  'dash.fleets.import_matched': 'Nutzt dein {mine} für {theirs}.',
+  'dash.fleets.import_retired': '{from} wurde eingestellt, daher nutzt sie {to}.',
+  'dash.fleets.import_add': 'Zu meinen Flotten hinzufügen',
+
 };

@@ -5336,4 +5336,18 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': 'لا يمكن تشغيل {name} هنا: المنسق غير متاح بالمفاتيح والنماذج المحلية الموجودة على هذا الحاسوب. تحقّق منه ضمن «أساطيلك» في إعدادات VS Code أو Ava IDE.',
   'acp.fleet_missing.custom_gone': 'هذا الأسطول لم يعد موجودًا. اختر نموذجًا آخر.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'نسخ كنص',
+  'dash.fleets.copied': 'تم النسخ',
+  'dash.fleets.import': 'استيراد أسطول',
+  'dash.fleets.import_hint': 'الصق أسطولًا شاركه أحدهم. يبدأ بـ “Ava fleet:”. لا يُحفظ شيء حتى تضيفه.',
+  'dash.fleets.import_check': 'تحقق',
+  'dash.fleets.import_not_fleet': 'هذا ليس أسطولًا. الصق النص من «نسخ كنص»: يبدأ بـ “Ava fleet:”.',
+  'dash.fleets.import_needs': 'ما يحتاجه على هذا الحاسوب',
+  'dash.fleets.import_ready': 'كل ما يحتاجه موجود.',
+  'dash.fleets.import_download': '{model} غير موجود على حاسوبك: نزّله في Ollama أو LM Studio ثم حمّله.',
+  'dash.fleets.import_matched': 'يستخدم {mine} الخاص بك بدلًا من {theirs}.',
+  'dash.fleets.import_retired': 'أُوقف {from}، لذا يستخدم {to}.',
+  'dash.fleets.import_add': 'أضف إلى أساطيلي',
+
 };

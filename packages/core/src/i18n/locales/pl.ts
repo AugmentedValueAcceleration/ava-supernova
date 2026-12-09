@@ -5316,4 +5316,18 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} nie może tu wystartować: koordynator jest nieosiągalny przy kluczach i lokalnych modelach na tym komputerze. Sprawdź go w sekcji „Twoje floty” w ustawieniach VS Code lub Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Ta flota już nie istnieje. Wybierz inny model.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Kopiuj jako tekst',
+  'dash.fleets.copied': 'Skopiowano',
+  'dash.fleets.import': 'Importuj flotę',
+  'dash.fleets.import_hint': 'Wklej flotę, którą ktoś udostępnił. Zaczyna się od „Ava fleet:”. Nic nie zostanie zapisane, dopóki jej nie dodasz.',
+  'dash.fleets.import_check': 'Sprawdź',
+  'dash.fleets.import_not_fleet': 'To nie jest flota. Wklej tekst z Kopiuj jako tekst: zaczyna się od „Ava fleet:”.',
+  'dash.fleets.import_needs': 'Czego potrzebuje na tym komputerze',
+  'dash.fleets.import_ready': 'Jest wszystko, czego potrzebuje.',
+  'dash.fleets.import_download': '{model} nie ma na Twoim komputerze: pobierz go w Ollama lub LM Studio, a potem załaduj.',
+  'dash.fleets.import_matched': 'Używa Twojego {mine} zamiast {theirs}.',
+  'dash.fleets.import_retired': '{from} został wycofany, więc używa {to}.',
+  'dash.fleets.import_add': 'Dodaj do moich flot',
+
 };

@@ -5336,4 +5336,18 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} не может запуститься здесь: координатор недоступен с ключами и локальными моделями на этом компьютере. Проверьте его в разделе «Ваши флоты» в настройках VS Code или Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Этого флота больше нет. Выберите другую модель.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Копировать как текст',
+  'dash.fleets.copied': 'Скопировано',
+  'dash.fleets.import': 'Импортировать флот',
+  'dash.fleets.import_hint': 'Вставьте флот, которым кто-то поделился. Он начинается с «Ava fleet:». Ничего не сохранится, пока вы его не добавите.',
+  'dash.fleets.import_check': 'Проверить',
+  'dash.fleets.import_not_fleet': 'Это не флот. Вставьте текст из «Копировать как текст»: он начинается с «Ava fleet:».',
+  'dash.fleets.import_needs': 'Что ему нужно на этом компьютере',
+  'dash.fleets.import_ready': 'Всё, что ему нужно, уже есть.',
+  'dash.fleets.import_download': '{model} нет на вашем компьютере: скачайте её в Ollama или LM Studio, затем загрузите.',
+  'dash.fleets.import_matched': 'Использует вашу {mine} вместо {theirs}.',
+  'dash.fleets.import_retired': '{from} снята с поддержки, поэтому используется {to}.',
+  'dash.fleets.import_add': 'Добавить в мои флоты',
+
 };

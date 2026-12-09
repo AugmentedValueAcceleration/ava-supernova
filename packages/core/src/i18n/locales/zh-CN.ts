@@ -5316,4 +5316,18 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} 无法在此启动：用这台电脑上的密钥和本地模型无法连接它的协调者。请在 VS Code 或 Ava IDE 设置的“你的舰队”中检查。',
   'acp.fleet_missing.custom_gone': '该舰队已不存在。请选择其他模型。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': '复制为文本',
+  'dash.fleets.copied': '已复制',
+  'dash.fleets.import': '导入舰队',
+  'dash.fleets.import_hint': '粘贴别人分享的舰队。它以“Ava fleet:”开头。在你添加之前不会保存任何内容。',
+  'dash.fleets.import_check': '检查',
+  'dash.fleets.import_not_fleet': '这不是舰队。请粘贴“复制为文本”得到的文本：它以“Ava fleet:”开头。',
+  'dash.fleets.import_needs': '在这台电脑上需要什么',
+  'dash.fleets.import_ready': '所需的一切都已具备。',
+  'dash.fleets.import_download': '你的电脑上没有 {model}：请在 Ollama 或 LM Studio 中下载，然后加载。',
+  'dash.fleets.import_matched': '用你的 {mine} 代替 {theirs}。',
+  'dash.fleets.import_retired': '{from} 已停用，因此改用 {to}。',
+  'dash.fleets.import_add': '添加到我的舰队',
+
 };

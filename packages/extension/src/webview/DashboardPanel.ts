@@ -61,7 +61,7 @@ import {
   MemorySession, profileOverview, writeProfileVisibility,
   McpServers, mcpPage, brainstormPage,
   listModelProfiles, saveModelProfile, deleteModelProfile, setActiveModelProfile, profileModelRows, profileFleetRows, THINKING_FLOOR,
-  fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet, readCustomFleets,
+  fleetSeatModels, fleetsState, createCustomFleet, updateCustomFleet, deleteCustomFleet, readCustomFleets, previewFleetImport, importCustomFleet,
 } from '@ava/core';
 import type { Personality, ModelDefinition } from '@ava/core';
 import type { TaskEntry as CoreTaskEntry, JournalDay, JournalEntry, JournalKind } from '@ava/core';
@@ -2359,14 +2359,21 @@ export class DashboardPanel {
         await this.postFleets();
         break;
 
+      // A fleet shared as text (part 6): read it against what this computer has, then save it.
+      case 'fleet_import_preview':
+        this.post({ type: 'fleet_import_preview', ...previewFleetImport(String(msg.text ?? ''), await this.fleetSeatModels()) });
+        break;
+
       case 'fleet_create':
       case 'fleet_save':
+      case 'fleet_import':
       case 'fleet_delete': {
         let error: string | undefined;
         let createdId: string | undefined;
         try {
           if (msg.type === 'fleet_create') createdId = (await createCustomFleet(msg.name, msg.from, await this.fleetSeatModels())).id;
           else if (msg.type === 'fleet_save') await updateCustomFleet(msg.fleet);
+          else if (msg.type === 'fleet_import') createdId = (await importCustomFleet(msg.fleet)).id;
           else await deleteCustomFleet(msg.id);
         } catch (err) {
           error = err instanceof Error ? err.message : String(err);

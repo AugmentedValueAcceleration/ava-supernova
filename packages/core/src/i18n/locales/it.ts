@@ -5336,4 +5336,18 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} non può avviarsi qui: il suo coordinatore non è raggiungibile con le chiavi e i modelli locali di questo computer. Controllalo in «Le tue flotte», nelle impostazioni di VS Code o di Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Quella flotta non esiste più. Scegli un altro modello.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Copia come testo',
+  'dash.fleets.copied': 'Copiato',
+  'dash.fleets.import': 'Importa una flotta',
+  'dash.fleets.import_hint': 'Incolla una flotta condivisa da qualcuno. Inizia con “Ava fleet:”. Non viene salvato nulla finché non la aggiungi.',
+  'dash.fleets.import_check': 'Controlla',
+  'dash.fleets.import_not_fleet': 'Questa non è una flotta. Incolla il testo di Copia come testo: inizia con “Ava fleet:”.',
+  'dash.fleets.import_needs': 'Cosa le serve su questo computer',
+  'dash.fleets.import_ready': 'C’è tutto quello che le serve.',
+  'dash.fleets.import_download': '{model} non è sul tuo computer: scaricalo in Ollama o LM Studio, poi caricalo.',
+  'dash.fleets.import_matched': 'Usa il tuo {mine} al posto di {theirs}.',
+  'dash.fleets.import_retired': '{from} è stato ritirato, quindi usa {to}.',
+  'dash.fleets.import_add': 'Aggiungi alle mie flotte',
+
 };

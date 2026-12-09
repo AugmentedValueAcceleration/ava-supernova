@@ -5605,6 +5605,20 @@ export const enStrings = {
   'acp.fleet_missing.custom': '{name} can\'t start here: its Coordinator isn\'t reachable with the keys and local models on this computer. Check it under Your fleets in the settings of VS Code or the Ava IDE.',
   'acp.fleet_missing.custom_gone': 'That fleet no longer exists. Pick another model.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Copy as text',
+  'dash.fleets.copied': 'Copied',
+  'dash.fleets.import': 'Import a fleet',
+  'dash.fleets.import_hint': 'Paste a fleet someone shared. It starts with “Ava fleet:”. Nothing is saved until you add it.',
+  'dash.fleets.import_check': 'Check it',
+  'dash.fleets.import_not_fleet': 'That isn’t a fleet. Paste the text from Copy as text: it starts with “Ava fleet:”.',
+  'dash.fleets.import_needs': 'What it needs on this computer',
+  'dash.fleets.import_ready': 'Everything it needs is here.',
+  'dash.fleets.import_download': '{model} isn’t on your computer: download it in Ollama or LM Studio, then load it.',
+  'dash.fleets.import_matched': 'Uses your {mine} for {theirs}.',
+  'dash.fleets.import_retired': '{from} was retired, so it uses {to}.',
+  'dash.fleets.import_add': 'Add to my fleets',
+
 };
 
 export type StringKey = keyof typeof enStrings;

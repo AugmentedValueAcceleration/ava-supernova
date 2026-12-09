@@ -5336,4 +5336,18 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} यहाँ शुरू नहीं हो सकता: इस कंप्यूटर की कुंजियों और लोकल मॉडलों से इसका समन्वयक उपलब्ध नहीं है। VS Code या Ava IDE की सेटिंग्स में "आपके फ़्लीट" में इसे जाँचें।',
   'acp.fleet_missing.custom_gone': 'वह फ़्लीट अब मौजूद नहीं है। कोई दूसरा मॉडल चुनें।',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'टेक्स्ट के रूप में कॉपी करें',
+  'dash.fleets.copied': 'कॉपी हो गया',
+  'dash.fleets.import': 'फ़्लीट इम्पोर्ट करें',
+  'dash.fleets.import_hint': 'किसी का शेयर किया हुआ फ़्लीट पेस्ट करें। यह “Ava fleet:” से शुरू होता है। जब तक आप इसे जोड़ते नहीं, कुछ भी सेव नहीं होता।',
+  'dash.fleets.import_check': 'जाँचें',
+  'dash.fleets.import_not_fleet': 'यह फ़्लीट नहीं है। टेक्स्ट के रूप में कॉपी करें से मिला टेक्स्ट पेस्ट करें: यह “Ava fleet:” से शुरू होता है।',
+  'dash.fleets.import_needs': 'इस कंप्यूटर पर इसे क्या चाहिए',
+  'dash.fleets.import_ready': 'इसे जो चाहिए, सब यहाँ है।',
+  'dash.fleets.import_download': '{model} आपके कंप्यूटर पर नहीं है: इसे Ollama या LM Studio में डाउनलोड करें, फिर लोड करें।',
+  'dash.fleets.import_matched': '{theirs} की जगह आपका {mine} इस्तेमाल करता है।',
+  'dash.fleets.import_retired': '{from} बंद हो गया, इसलिए यह {to} इस्तेमाल करता है।',
+  'dash.fleets.import_add': 'मेरे फ़्लीट में जोड़ें',
+
 };

@@ -5336,4 +5336,18 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} burada başlatılamıyor: koordinatörüne bu bilgisayardaki anahtarlar ve yerel modellerle ulaşılamıyor. VS Code veya Ava IDE ayarlarında "Filolarınız" bölümünden kontrol edin.',
   'acp.fleet_missing.custom_gone': 'O filo artık yok. Başka bir model seçin.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Metin olarak kopyala',
+  'dash.fleets.copied': 'Kopyalandı',
+  'dash.fleets.import': 'Filo içe aktar',
+  'dash.fleets.import_hint': 'Birinin paylaştığı bir filoyu yapıştırın. “Ava fleet:” ile başlar. Siz ekleyene kadar hiçbir şey kaydedilmez.',
+  'dash.fleets.import_check': 'Kontrol et',
+  'dash.fleets.import_not_fleet': 'Bu bir filo değil. Metin olarak kopyala ile alınan metni yapıştırın: “Ava fleet:” ile başlar.',
+  'dash.fleets.import_needs': 'Bu bilgisayarda neye ihtiyacı var',
+  'dash.fleets.import_ready': 'İhtiyacı olan her şey burada.',
+  'dash.fleets.import_download': '{model} bilgisayarınızda yok: Ollama veya LM Studio\'da indirin, sonra yükleyin.',
+  'dash.fleets.import_matched': '{theirs} yerine sizin {mine} modelinizi kullanır.',
+  'dash.fleets.import_retired': '{from} emekliye ayrıldı, bu yüzden {to} kullanılır.',
+  'dash.fleets.import_add': 'Filolarıma ekle',
+
 };

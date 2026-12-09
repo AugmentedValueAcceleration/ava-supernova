@@ -9,7 +9,7 @@ import type { LearnerProgression, GradeResult } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
-import type { CustomFleet, FleetsState, FleetStart } from '@ava/core/fleets';
+import type { CustomFleet, FleetsState, FleetStart, FleetImportPreview, SharedFleet } from '@ava/core/fleets';
 /** What a local server reported about one model (core LocalModelInfo, kept structural so the webview needs no core import). */
 export interface LocalModelInfo { id: string; contextLength?: number; contextSource?: 'server' | 'user'; tools?: boolean; vision?: boolean; thinking?: boolean; chat?: boolean }
 /** A saved local server (core LocalServerEntry) as the Settings page sees it. */
@@ -143,6 +143,11 @@ export interface FleetsStatePayload extends FleetsState {
   createdId?: string;
   /** A change that was refused, in words. */
   error?: string;
+}
+
+/** Host → dashboard: a pasted fleet, read and matched to this computer (part 6). Nothing is saved yet. */
+export interface FleetImportPreviewPayload extends FleetImportPreview {
+  type: 'fleet_import_preview';
 }
 
 /** Dashboard → host: an edited fleet. */
@@ -1512,6 +1517,7 @@ export type ExtToDashboardMessage =
   /** The model-profile editor's data (reply to model_profiles_list, and after every change). */
   | ModelProfilesPayload
   | FleetsStatePayload
+  | FleetImportPreviewPayload
   /** Memory v4 is on (the Memory page becomes "What Ava knows"), and how many things wait for a yes. */
   | { type: 'memory_v4_status'; on: boolean; pending: number }
   /** Reply to a `memory_v4` request: core's memoryPage() result. */
@@ -2287,6 +2293,9 @@ export type DashboardToExtMessage =
   | { type: 'fleet_create'; name: string; from: FleetStart }
   | { type: 'fleet_save'; fleet: FleetEdit }
   | { type: 'fleet_delete'; id: string }
+  /** Read a pasted fleet (shared as text) without saving it; then save it as a new fleet. */
+  | { type: 'fleet_import_preview'; text: string }
+  | { type: 'fleet_import'; fleet: SharedFleet }
   | { type: 'model_profile_save'; profile: ModelProfileDraft }
   | { type: 'model_profile_delete'; id: string }
   | { type: 'model_profile_activate'; id: string | null }

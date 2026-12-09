@@ -5336,4 +5336,18 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} kan hier niet starten: de coördinator is niet bereikbaar met de sleutels en lokale modellen op deze computer. Controleer hem onder "Jouw vloten" in de instellingen van VS Code of de Ava IDE.',
   'acp.fleet_missing.custom_gone': 'Die vloot bestaat niet meer. Kies een ander model.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'Kopiëren als tekst',
+  'dash.fleets.copied': 'Gekopieerd',
+  'dash.fleets.import': 'Een vloot importeren',
+  'dash.fleets.import_hint': 'Plak een vloot die iemand heeft gedeeld. Hij begint met “Ava fleet:”. Er wordt niets bewaard totdat je hem toevoegt.',
+  'dash.fleets.import_check': 'Controleren',
+  'dash.fleets.import_not_fleet': 'Dat is geen vloot. Plak de tekst van Kopiëren als tekst: die begint met “Ava fleet:”.',
+  'dash.fleets.import_needs': 'Wat hij op deze computer nodig heeft',
+  'dash.fleets.import_ready': 'Alles wat hij nodig heeft is er.',
+  'dash.fleets.import_download': '{model} staat niet op je computer: download het in Ollama of LM Studio en laad het daarna.',
+  'dash.fleets.import_matched': 'Gebruikt jouw {mine} voor {theirs}.',
+  'dash.fleets.import_retired': '{from} is met pensioen, dus hij gebruikt {to}.',
+  'dash.fleets.import_add': 'Toevoegen aan mijn vloten',
+
 };

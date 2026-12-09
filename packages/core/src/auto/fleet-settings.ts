@@ -13,6 +13,7 @@ import { FLEET_SEATS, FLEET_OVERRIDE_TASKS, type FleetSeat } from './fleet-shape
 import { COPYABLE_FLEETS, builtInFleetTemplate, suggestFleet, type CopyableFleet, type FleetTemplate } from './fleet-templates.js';
 import type { ListedModel } from './fleet-checks.js';
 import { rollForwardFleet, type FleetRetirement } from './fleet-retirements.js';
+import { parseFleetText, matchLocalModels, type SharedFleet, type LocalMatch } from './fleet-share.js';
 
 /** The key names the apps store, where they differ from the catalogue's. */
 const KEY_ALIASES: Record<string, string> = { glm: 'zhipu', moonshot: 'kimi' };
@@ -81,4 +82,39 @@ export async function updateCustomFleet(edit: Pick<CustomFleet, 'id' | 'name' | 
 
 export async function deleteCustomFleet(id: string): Promise<void> {
   await saveCustomFleets(readCustomFleets().filter((f) => f.id !== id));
+}
+
+// ── Import (part 6): a fleet shared as text ─────────────────────────────────
+
+/** What a pasted fleet becomes on this computer, before it is saved. */
+export interface FleetImportPreview {
+  /** Null when the text isn't a fleet. */
+  fleet: SharedFleet | null;
+  /** Each local model it names, and what it is here (null: not on this computer). */
+  local: LocalMatch[];
+  /** Retired cloud models moved to their replacement. */
+  retired: FleetRetirement[];
+}
+
+/** Read a pasted fleet, match its local models to yours and move retired cloud ones on. Saves nothing. */
+export function previewFleetImport(text: string, models: readonly ListedModel[]): FleetImportPreview {
+  const parsed = parseFleetText(text);
+  if (!parsed) return { fleet: null, local: [], retired: [] };
+  const { fleet: matched, local } = matchLocalModels(parsed, models);
+  const rolled = rollForwardFleet({ ...matched, id: '', createdAt: '', updatedAt: '' });
+  const { seats, overrides } = rolled.fleet;
+  return { fleet: { ...matched, seats, overrides: overrides ?? {} }, local, retired: rolled.retired };
+}
+
+/** Save an imported fleet as a new one of yours. A name you already use gets a number. */
+export async function importCustomFleet(shared: SharedFleet): Promise<CustomFleet> {
+  const fleets = readCustomFleets();
+  const base = String(shared.name ?? '').trim().slice(0, 60) || 'My fleet';
+  const taken = new Set(fleets.map((f) => f.name.toLowerCase()));
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+  const fleet = { ...newCustomFleet(name, shared.seats ?? {}, shared.overrides), team: shared.team === true };
+  if (shared.goodFor?.trim()) fleet.goodFor = shared.goodFor.trim().slice(0, 120);
+  await saveCustomFleets([...fleets, fleet]);
+  return fleet;
 }

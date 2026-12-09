@@ -5338,4 +5338,18 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} はここでは開始できません：このコンピューターのキーとローカルモデルでは、コーディネーターに接続できません。VS Code か Ava IDE の設定の「あなたのフリート」で確認してください。',
   'acp.fleet_missing.custom_gone': 'そのフリートはもう存在しません。別のモデルを選んでください。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': 'テキストとしてコピー',
+  'dash.fleets.copied': 'コピーしました',
+  'dash.fleets.import': 'フリートをインポート',
+  'dash.fleets.import_hint': '誰かが共有したフリートを貼り付けてください。「Ava fleet:」で始まります。追加するまで何も保存されません。',
+  'dash.fleets.import_check': '確認する',
+  'dash.fleets.import_not_fleet': 'これはフリートではありません。「テキストとしてコピー」のテキストを貼り付けてください。「Ava fleet:」で始まります。',
+  'dash.fleets.import_needs': 'このコンピューターで必要なもの',
+  'dash.fleets.import_ready': '必要なものはすべて揃っています。',
+  'dash.fleets.import_download': '{model} はこのコンピューターにありません。Ollama か LM Studio でダウンロードしてから読み込んでください。',
+  'dash.fleets.import_matched': '{theirs} の代わりにあなたの {mine} を使います。',
+  'dash.fleets.import_retired': '{from} は提供終了になったため、{to} を使います。',
+  'dash.fleets.import_add': 'マイフリートに追加',
+
 };

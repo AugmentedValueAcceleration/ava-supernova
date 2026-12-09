@@ -5336,4 +5336,18 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name}을(를) 여기서 시작할 수 없습니다: 이 컴퓨터의 키와 로컬 모델로는 코디네이터에 연결할 수 없습니다. VS Code 또는 Ava IDE 설정의 "내 플릿"에서 확인하세요.',
   'acp.fleet_missing.custom_gone': '그 플릿은 더 이상 없습니다. 다른 모델을 고르세요.',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': '텍스트로 복사',
+  'dash.fleets.copied': '복사됨',
+  'dash.fleets.import': '플릿 가져오기',
+  'dash.fleets.import_hint': '누군가 공유한 플릿을 붙여 넣으세요. “Ava fleet:”로 시작합니다. 추가하기 전에는 아무것도 저장되지 않습니다.',
+  'dash.fleets.import_check': '확인',
+  'dash.fleets.import_not_fleet': '플릿이 아닙니다. 텍스트로 복사에서 가져온 텍스트를 붙여 넣으세요. “Ava fleet:”로 시작합니다.',
+  'dash.fleets.import_needs': '이 컴퓨터에 필요한 것',
+  'dash.fleets.import_ready': '필요한 것이 모두 있습니다.',
+  'dash.fleets.import_download': '{model}이(가) 컴퓨터에 없습니다. Ollama나 LM Studio에서 내려받은 뒤 로드하세요.',
+  'dash.fleets.import_matched': '{theirs} 대신 내 {mine}을(를) 사용합니다.',
+  'dash.fleets.import_retired': '{from}이(가) 지원 종료되어 {to}을(를) 사용합니다.',
+  'dash.fleets.import_add': '내 플릿에 추가',
+
 };

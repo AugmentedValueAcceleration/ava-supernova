@@ -5337,4 +5337,18 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'acp.fleet_missing.custom': '{name} 無法在此啟動：用這台電腦上的金鑰和本機模型無法連線到它的協調者。請在 VS Code 或 Ava IDE 設定的「你的艦隊」中檢查。',
   'acp.fleet_missing.custom_gone': '該艦隊已不存在。請選擇其他模型。',
 
+  // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
+  'dash.fleets.copy_text': '複製為文字',
+  'dash.fleets.copied': '已複製',
+  'dash.fleets.import': '匯入艦隊',
+  'dash.fleets.import_hint': '貼上別人分享的艦隊。它以「Ava fleet:」開頭。在你加入之前不會儲存任何內容。',
+  'dash.fleets.import_check': '檢查',
+  'dash.fleets.import_not_fleet': '這不是艦隊。請貼上「複製為文字」得到的文字：它以「Ava fleet:」開頭。',
+  'dash.fleets.import_needs': '在這台電腦上需要什麼',
+  'dash.fleets.import_ready': '所需的一切都已具備。',
+  'dash.fleets.import_download': '你的電腦上沒有 {model}：請在 Ollama 或 LM Studio 中下載，然後載入。',
+  'dash.fleets.import_matched': '用你的 {mine} 代替 {theirs}。',
+  'dash.fleets.import_retired': '{from} 已停用，因此改用 {to}。',
+  'dash.fleets.import_add': '加入我的艦隊',
+
 };
