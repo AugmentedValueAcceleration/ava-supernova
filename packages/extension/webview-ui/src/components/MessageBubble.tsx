@@ -544,6 +544,28 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
         // the switch above covers every Segment kind.
         void isFirst;
       })}
+
+        {/* Nothing has come back yet: a local model reading Ava's instructions
+            can take minutes before its first word, and an empty bubble reads
+            as broken (his test, 9 Dec 2026). Gone the moment anything arrives. */}
+        {message.isStreaming && segments.length === 0 && (
+          <div
+            role="status"
+            className="flex items-center gap-2 text-xs"
+            style={{
+              padding: '8px 14px', borderRadius: 10,
+              background: 'color-mix(in srgb, var(--accent) 6%, transparent)',
+              borderLeft: '2px solid color-mix(in srgb, var(--accent) 45%, transparent)',
+              borderRight: '2px solid color-mix(in srgb, var(--accent) 45%, transparent)',
+            }}
+          >
+            <span
+              className="inline-block w-3 h-3 border-2 rounded-full animate-spin"
+              style={{ borderColor: 'var(--vscode-textLink-foreground, #3794ff)', borderTopColor: 'transparent' }}
+            />
+            <span className="font-medium opacity-80">{t('thinking.thinking')}</span>
+          </div>
+        )}
       </div>
     </div>
   );
