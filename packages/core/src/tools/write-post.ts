@@ -27,8 +27,8 @@ export class WritePostTool implements Tool {
       properties: {
         platform: {
           type: 'string',
-          enum: ['tweet', 'linkedin', 'thread', 'facebook', 'instagram', 'bluesky', 'eurosky', 'reddit', 'discord', 'youtube', 'tiktok', 'producthunt', 'blog', 'post'],
-          description: 'Target platform. "tweet" for X, "bluesky" for Bluesky (300 char cap), "tiktok" for TikTok, "youtube" for YouTube Shorts. "post" only if none of the above fit.',
+          enum: ['tweet', 'linkedin', 'thread', 'facebook', 'instagram', 'bluesky', 'eurosky', 'reddit', 'discord', 'ailounge', 'youtube', 'tiktok', 'producthunt', 'blog', 'post'],
+          description: 'Target platform. "tweet" for X, "bluesky" for Bluesky (300 char cap), "tiktok" for TikTok, "youtube" for YouTube Shorts, "ailounge" for AI Lounge (body only, no tags). "post" only if none of the above fit.',
         },
         content: { type: 'string', description: 'The finalized post content, ready to publish. Include the hashtags and link inline per the platform tag policy — content must be copy-paste ready.' },
         title: { type: 'string', description: 'Short title for the library (e.g. "Monday Motivation v1"). Auto-generated if omitted — EXCEPT on Reddit, where the title is published content, is REQUIRED, caps at 300 characters, and does most of the work of the post.' },
@@ -117,7 +117,7 @@ export class WritePostTool implements Tool {
         success: false,
         output:
           `This ${platform} post has no hashtags. Posts always carry tags (the operator's rule) — every platform ` +
-          'except Reddit and Discord. Pick them from research for THIS post\'s subject (research_post gives ' +
+          'except Reddit, Discord and AI Lounge. Pick them from research for THIS post\'s subject (research_post gives ' +
           'measured Bluesky use), within the platform tag policy, put them in the content AND in `hashtags`, ' +
           'and call write_post again.',
       };

@@ -35,9 +35,11 @@ describe('tags always', () => {
     expect(r.success).toBe(true);
   });
 
-  it('leaves Reddit and Discord untagged', async () => {
+  it('leaves Reddit, Discord and AI Lounge untagged', async () => {
     expect((await run({ platform: 'reddit', title: 'We added a Talk switch', content: 'Here is why.' })).r.success).toBe(true);
     expect((await run({ platform: 'discord', content: 'New in the extension today.' })).r.success).toBe(true);
+    // AI Lounge: he picks the tags on the site, so the post is the body only (10 Dec 2026).
+    expect((await run({ platform: 'ailounge', content: 'We shipped local models this week. Here is what we learned.' })).r.success).toBe(true);
   });
 
   it('does not mistake a heading or a channel for a tag', () => {
