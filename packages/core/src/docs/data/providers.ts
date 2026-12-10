@@ -36,7 +36,7 @@ export const PROVIDERS: ProviderFact[] = [
     id: 'maestro',
     name: '✦ Maestro — Qwen only',
     kind: 'orchestration',
-    notes: 'Every model in a Maestro turn is a Qwen model, on your Qwen key. Qwen 3.8 Flash coordinates and handles chat, image reading, image generation and long context; Qwen 3.7 Plus does the deep work — coding (and the Builder), planning, security, teaching and brainstorming. The persona teams run on the model their task is routed to. A fast Qwen 3.7 Flash gate decides whether a turn needs the team at all.',
+    notes: 'Every model in a Maestro turn is a Qwen model, on your Qwen key. Qwen 3.8 Flash coordinates and handles chat, image reading, image generation and long context; Qwen 3.7 Plus does coding (and the Builder), teaching and brainstorming; Qwen 4 Max leads planning and security. The persona teams run on the model their task is routed to. A fast Qwen 3.7 Flash gate decides whether a turn needs the team at all.',
     models: [
       { id: 'qwen3.8-flash', displayName: 'Qwen 3.8 Flash — coordinator, chat, vision, image generation, long context', inputPricePerM: 0.15, outputPricePerM: 0.47, contextWindow: 1_000_000, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
       { id: 'qwen3.7-plus', displayName: 'Qwen 3.7 Plus — coding + Builder, planning, security, teaching, brainstorming; fallback for every 3.8 Flash seat', inputPricePerM: 0.40, outputPricePerM: 1.60, contextWindow: 1_000_000, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
