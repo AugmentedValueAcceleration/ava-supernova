@@ -697,6 +697,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
   pantry: new Set([
     'propose_seeds', 'find_recipe', 'read_recipe', 'write_recipe', 'check_recipe',
     'add_ingredient', 'set_nutrition', 'regenerate_hero', 'revise_section',
+    // His decisions, asked for and acted on only after his yes in a later turn.
+    'publish_recipe', 'clear_false_alarm',
     // A recipe's picture may already exist in the library.
     'browse_library',
     // Continuity: the cooking standard, what was fixed last time.

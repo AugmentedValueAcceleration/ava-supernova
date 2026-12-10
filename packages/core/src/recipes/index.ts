@@ -104,6 +104,26 @@ export interface RecipeCheckResult {
   status: 'pass' | 'fail';
   checked_at: string;
   findings: RecipeCheckFinding[];
+  /** Flags the operator agreed were false alarms. Still found by the check,
+   *  kept here so they stay visible and can be restored — but they no longer
+   *  count against the recipe. */
+  dismissed?: Array<RecipeCheckFinding & { reason?: string }>;
+}
+
+/**
+ * Something Ava asked the operator, recorded so the answer can be acted on in
+ * a LATER turn. Publishing a recipe and clearing a flag are his decisions: the
+ * tool records the question in one turn and refuses to act until a later one,
+ * so there is always a reply of his between the ask and the act.
+ */
+export interface OperatorAsk {
+  /** 'publish', or `clear:<level>:<term>` for one flag. */
+  key: string;
+  action: 'publish' | 'clear_flag';
+  level?: SkillLevel;
+  term?: string;
+  reason?: string;
+  asked_at: string;
 }
 
 // ─── Surface-injected backend ────────────────────────────────────────────────
@@ -120,6 +140,8 @@ export interface RecipeCheckResult {
 export interface RecipeSnapshot {
   id: string;
   name: string;
+  /** Live (published) or a draft. Optional: older hosts do not report it. */
+  visible?: boolean;
   ingredients: Array<{ name: string; level: SkillLevel | null }>;
   /** has_nutrition matters: a version without it is a hole a meal plan falls
    *  through, and the absence is invisible unless we say so here. */
@@ -209,6 +231,17 @@ export interface RecipeStore {
 
   /** Re-run the check on an EXISTING recipe (by id) and return what's missing. */
   recheck(recipeId: string): Promise<RecipeCheckResult | null>;
+
+  /** Record a question for the operator (see OperatorAsk); replaces one with the same key. */
+  recordAsk?(recipeId: string, ask: OperatorAsk): Promise<{ ok: boolean; error?: string }>;
+  /** The recorded question with this key, if there is one. */
+  findAsk?(recipeId: string, key: string): Promise<OperatorAsk | null>;
+  /** Make the recipe live. Refuses unless its check passes. Clears the publish ask. */
+  publishRecipe?(recipeId: string): Promise<{ ok: boolean; error?: string; name?: string }>;
+  /** Mark one flag a false alarm: it moves to `dismissed` and stops counting. Clears its ask. */
+  dismissFinding?(recipeId: string, d: { level: SkillLevel; term: string; reason: string }): Promise<{ ok: boolean; error?: string; validation?: RecipeCheckResult }>;
+  /** Undo a dismissal: the flag counts again from the next check. */
+  restoreFinding?(recipeId: string, level: SkillLevel, term: string): Promise<{ ok: boolean; error?: string; validation?: RecipeCheckResult }>;
 
   /** Find gaps in the catalogue for a region/collection — the honest additions. */
   proposeSeeds(brief: { region?: string; collection?: string; count?: number }): Promise<SeedSuggestion[]>;
@@ -325,9 +358,21 @@ const SYNONYMS: string[][] = [
 const synGroup = new Map<string, number>();
 SYNONYMS.forEach((grp, i) => grp.forEach((w) => synGroup.set(w, i)));
 
+/** The -ves plurals that really come from -f/-fe. Anything else ending -ves
+ *  just drops its "s" (olives, chives, endives, cloves). */
+const VES_TO_F: Record<string, string> = {
+  leaves: 'leaf', halves: 'half', loaves: 'loaf', calves: 'calf', shelves: 'shelf',
+  knives: 'knife', wolves: 'wolf', lives: 'life', wives: 'wife', scarves: 'scarf',
+};
+
 function stem(w: string): string {
   if (w.endsWith('ies') && w.length > 4) return `${w.slice(0, -3)}y`;
-  if (w.endsWith('ves') && w.length > 4) return `${w.slice(0, -3)}f`;
+  // -ves → -f only for the words that really make it (leaf, half, loaf…).
+  // Everywhere else the "e" is the word's own: olives → olive, chives →
+  // chive. The blanket rule turned them into "olif" and "chif", which matched
+  // nothing on a list, and flagged 5 recipes for missing what they had.
+  const vesToF = VES_TO_F[w];
+  if (vesToF) return vesToF;
   if (w.endsWith('oes') && w.length > 4) return w.slice(0, -2);
   // Only after a sibilant, where English actually adds "es" (dishes→dish);
   // elsewhere only the "s" is plural (chives→chive, NOT chiv).
@@ -441,4 +486,45 @@ export function checkRecipeShoppingList(
   }
 
   return { status: findings.length ? 'fail' : 'pass', checked_at: now, findings };
+}
+
+// ─── False alarms the operator cleared ──────────────────────────────────────
+
+/** One flag the operator agreed was a false alarm, as stored on the recipe. */
+export interface RecipeDismissal {
+  level: SkillLevel;
+  term: string;
+  reason: string;
+  at: string;
+}
+
+/** The key that identifies one flag across checks: level + the term, case and space folded. */
+export const flagKey = (level: string, term: string): string =>
+  `${level}:${String(term ?? '').toLowerCase().replace(/\s+/g, ' ').trim()}`;
+
+/**
+ * Apply the operator's cleared flags to a fresh verdict.
+ *
+ * The check runs from scratch every time, so a dismissal cannot live inside the
+ * verdict — the next recheck would bring the flag straight back. It lives on
+ * the recipe, and every verdict is passed through here before it is stored. A
+ * cleared flag moves to `dismissed` (still visible, still restorable); the
+ * status is decided by what is left.
+ */
+export function applyDismissals(verdict: RecipeCheckResult, dismissals: RecipeDismissal[] | null | undefined): RecipeCheckResult {
+  const cleared = new Map((dismissals ?? []).map((d) => [flagKey(d.level, d.term), d]));
+  if (!cleared.size) return { ...verdict, dismissed: undefined };
+  const findings: RecipeCheckFinding[] = [];
+  const dismissed: Array<RecipeCheckFinding & { reason?: string }> = [];
+  for (const f of verdict.findings) {
+    const d = cleared.get(flagKey(f.level, f.term));
+    if (d) dismissed.push({ ...f, reason: d.reason });
+    else findings.push(f);
+  }
+  return {
+    ...verdict,
+    findings,
+    ...(dismissed.length ? { dismissed } : { dismissed: undefined }),
+    status: findings.length ? 'fail' : 'pass',
+  };
 }

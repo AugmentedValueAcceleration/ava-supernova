@@ -67,7 +67,7 @@ import { ResearchStoryTool } from './research-story.js';
 import { FactCheckTool } from './fact-check.js';
 import { WriteArticleTool } from './write-article.js';
 import { WriteRecipeTool } from './write-recipe.js';
-import { AddIngredientTool, SetNutritionTool, RegenerateHeroTool, CheckRecipeTool, ReviseSectionTool, ProposeSeedsTool, ReadRecipeTool, FindRecipeTool } from './recipe-repair.js';
+import { AddIngredientTool, SetNutritionTool, RegenerateHeroTool, CheckRecipeTool, ReviseSectionTool, ProposeSeedsTool, ReadRecipeTool, FindRecipeTool, PublishRecipeTool, ClearFalseAlarmTool } from './recipe-repair.js';
 import { WriteExerciseTool } from './write-exercise.js';
 import { ReadExerciseTool, FindExerciseTool, ReviseExerciseTool, AddEquipmentTool, AddContraindicationTool, ProposeConditionTool, SetMusclesTool, RegenerateDemoTool, CheckExerciseTool, ProposeExerciseSeedsTool } from './exercise-repair.js';
 import { ProposeCoursesTool, FindCourseTool, ReadCourseTool, WriteCourseTool, ReviseCourseTool, CheckCourseTool, ReviewCourseTool, SharpenSeedTool, RegenerateCoverTool, ProposeCategoryTool } from './course-tools.js';
@@ -574,6 +574,8 @@ export class ToolRegistry {
       new RegenerateCoverTool(),
       new ProposeCategoryTool(),
       new CheckRecipeTool(),
+      new PublishRecipeTool(),
+      new ClearFalseAlarmTool(),
       new ReviseSectionTool(),
       new ProposeSeedsTool(),
       new PostPerformanceTool(),

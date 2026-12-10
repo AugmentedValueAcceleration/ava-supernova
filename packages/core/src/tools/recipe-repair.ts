@@ -1,6 +1,7 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import type { RecipeStore, SkillLevel } from '../recipes/index.js';
+import { flagKey } from '../recipes/index.js';
 
 const LEVELS: SkillLevel[] = ['beginner', 'intermediate', 'expert'];
 
@@ -449,3 +450,212 @@ export class ProposeSeedsTool implements Tool {
     };
   }
 }
+
+/* ── Asking the operator ─────────────────────────────────────────────────
+ *
+ * Publishing a recipe and clearing a flag are HIS decisions (10 Dec 2026: "the
+ * idea here is to work with us as a team"). A tool cannot hear his reply, so
+ * the rule is enforced by time instead: the ask is recorded in one turn, and
+ * the act is refused in that same turn. Between them there is always a reply
+ * of his — and the act only happens if the reply was yes, because the next
+ * turn is where Ava reads it.
+ */
+
+const ASK_TTL_MS = 24 * 60 * 60 * 1000;
+const ASKED_THIS_TURN = '__pantryAsksThisTurn';
+
+function askedThisTurn(context: ToolExecutionContext): Set<string> {
+  const shared = (context.sharedState ?? {}) as Record<string, unknown>;
+  let set = shared[ASKED_THIS_TURN] as Set<string> | undefined;
+  if (!set) {
+    set = new Set<string>();
+    if (context.sharedState) context.sharedState[ASKED_THIS_TURN] = set;
+  }
+  return set;
+}
+
+/** Why an ask cannot be acted on yet, or null when it can. */
+async function askBlocks(store: RecipeStore, recipeId: string, key: string, context: ToolExecutionContext, what: string, toolName: string): Promise<string | null> {
+  if (askedThisTurn(context).has(`${recipeId}|${key}`)) {
+    return `You asked about ${what} in THIS turn — the operator has not answered yet. Stop here and wait for their reply; only a yes in their next message lets you call ${toolName} with step "confirm".`;
+  }
+  const ask = await store.findAsk!(recipeId, key);
+  if (!ask) return `Nothing has been asked about ${what}. Call ${toolName} with step "ask" first, put the question to the operator, and act only on their yes.`;
+  if (Date.now() - Date.parse(ask.asked_at) > ASK_TTL_MS) {
+    return `The question about ${what} was asked more than a day ago. Ask again with step "ask" — a yes that old is not a yes to the recipe as it is now.`;
+  }
+  return null;
+}
+
+const parseStep = (v: unknown, allowed: string[]): string | null => {
+  const s = String(v ?? '').trim().toLowerCase();
+  return allowed.includes(s) ? s : null;
+};
+
+/**
+ * publish_recipe — offer to put a fixed recipe live, and do it on his yes.
+ */
+export class PublishRecipeTool implements Tool {
+  readonly name = 'publish_recipe';
+  readonly description =
+    'Publish a draft recipe — only ever on the operator\'s yes. step "ask" (after a repair, once the check passes) records the question; then ASK them and stop. step "confirm" in a LATER turn, only if they said yes, makes it live.';
+  readonly riskLevel: ToolRiskLevel = 'write';
+  readonly requiresConfirmation = false;
+
+  readonly schema: FunctionSchema = {
+    name: 'publish_recipe',
+    description:
+      'Two steps, two turns. "ask": the recipe must pass its check and be a draft; records that you are asking — then ask the operator whether to publish it and STOP. "confirm": only in a later turn and only if they said yes; makes it live. Refused in the same turn as the ask.',
+    parameters: {
+      type: 'object',
+      properties: {
+        recipe_id: { type: 'string' },
+        step: { type: 'string', enum: ['ask', 'confirm'] },
+      },
+      required: ['recipe_id', 'step'],
+    },
+  };
+
+  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
+    const store = context.sharedState?.recipeStore as RecipeStore | undefined;
+    if (!store) return { success: false, output: 'Recipe storage is not available in this context.' };
+    if (!store.recordAsk || !store.findAsk || !store.publishRecipe) return { success: false, output: 'Publishing is not available here — the operator publishes on the Recipes page.' };
+
+    const recipeId = String(args.recipe_id ?? args.id ?? '').trim();
+    const step = parseStep(args.step, ['ask', 'confirm']);
+    if (!recipeId || !step) return { success: false, output: 'publish_recipe requires recipe_id and step ("ask" or "confirm").' };
+
+    if (step === 'ask') {
+      const snap = await store.readRecipe(recipeId);
+      if (!snap) return { success: false, output: 'No recipe with that id.' };
+      if (snap.visible) return { success: true, output: JSON.stringify({ already_live: true, note: `"${snap.name}" is already live — there is nothing to ask.` }) };
+      const verdict = await store.recheck(recipeId);
+      if (!verdict) return { success: false, output: 'The check could not run, so this cannot be offered for publishing yet.' };
+      if (verdict.status !== 'pass') {
+        return {
+          success: false,
+          output: JSON.stringify({
+            not_ready: true,
+            still_flagged: verdict.findings.map((f) => `${f.level}: ${f.term}`),
+            next: 'Not ready to offer. Fix what is genuinely missing; for a flag you believe is a false alarm, explain why and ask with clear_false_alarm. Offer publishing once the check passes.',
+          }),
+        };
+      }
+      const asked = await store.recordAsk(recipeId, { key: 'publish', action: 'publish', asked_at: new Date().toISOString() });
+      if (!asked.ok) return { success: false, output: `Could not record the question: ${asked.error ?? 'unknown error'}` };
+      askedThisTurn(context).add(`${recipeId}|publish`);
+      return {
+        success: true,
+        output: JSON.stringify({
+          asked: true,
+          recipe: snap.name,
+          next: `Now ask the operator, in your own words, whether to publish "${snap.name}" — then STOP. Publish only if their reply is yes, with step "confirm". A no, or no answer, leaves it a draft.`,
+        }),
+      };
+    }
+
+    const blocked = await askBlocks(store, recipeId, 'publish', context, 'publishing this recipe', 'publish_recipe');
+    if (blocked) return { success: false, output: blocked };
+    const done = await store.publishRecipe(recipeId);
+    if (!done.ok) return { success: false, output: `Not published: ${done.error ?? 'unknown error'}` };
+    return { success: true, output: JSON.stringify({ published: true, recipe: done.name, note: 'Live now. Cooks can find it.' }) };
+  }
+}
+
+/**
+ * clear_false_alarm — agree with the operator that a check flag is wrong.
+ */
+export class ClearFalseAlarmTool implements Tool {
+  readonly name = 'clear_false_alarm';
+  readonly description =
+    'Clear ONE shopping-list flag that is a false alarm — only on the operator\'s yes. step "ask" records it with your reason; tell them why and ask, then stop. step "confirm" in a LATER turn, if they agreed, clears it. step "restore" brings a cleared flag back.';
+  readonly riskLevel: ToolRiskLevel = 'write';
+  readonly requiresConfirmation = false;
+
+  readonly schema: FunctionSchema = {
+    name: 'clear_false_alarm',
+    description:
+      'For a flag that is NOT a real gap (the item is on the list under another name or form). "ask": give level, term exactly as flagged, and reason (why it is already covered); records it — then explain to the operator and ask, and STOP. "confirm": a later turn, only on their yes. "restore": undo a cleared flag. Never use this to hide something genuinely missing — add_ingredient fixes those.',
+    parameters: {
+      type: 'object',
+      properties: {
+        recipe_id: { type: 'string' },
+        step: { type: 'string', enum: ['ask', 'confirm', 'restore'] },
+        level: { type: 'string', enum: LEVELS },
+        term: { type: 'string', description: 'The flagged ingredient, exactly as the check reported it.' },
+        reason: { type: 'string', description: 'For "ask": why it is a false alarm — what on the list already covers it.' },
+      },
+      required: ['recipe_id', 'step', 'level', 'term'],
+    },
+  };
+
+  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
+    const store = context.sharedState?.recipeStore as RecipeStore | undefined;
+    if (!store) return { success: false, output: 'Recipe storage is not available in this context.' };
+    if (!store.recordAsk || !store.findAsk || !store.dismissFinding || !store.restoreFinding) return { success: false, output: 'Clearing flags is not available here.' };
+
+    const recipeId = String(args.recipe_id ?? args.id ?? '').trim();
+    const step = parseStep(args.step, ['ask', 'confirm', 'restore']);
+    const level = String(args.level ?? '').trim().toLowerCase() as SkillLevel;
+    const term = String(args.term ?? '').trim();
+    if (!recipeId || !step || !(LEVELS as string[]).includes(level) || !term) {
+      return { success: false, output: 'clear_false_alarm requires recipe_id, step ("ask" | "confirm" | "restore"), level (beginner | intermediate | expert) and term.' };
+    }
+    const key = `clear:${flagKey(level, term)}`;
+    const what = `clearing the ${level} flag "${term}"`;
+
+    if (step === 'restore') {
+      const r = await store.restoreFinding(recipeId, level, term);
+      if (!r.ok) return { success: false, output: `Not restored: ${r.error ?? 'unknown error'}` };
+      return { success: true, output: JSON.stringify({ restored: true, status: r.validation?.status ?? 'unknown', note: 'The flag counts again.' }) };
+    }
+
+    if (step === 'ask') {
+      const reason = String(args.reason ?? '').trim();
+      if (reason.length < 10) return { success: false, output: 'Give the reason — what on the list already covers it. The operator decides on your reason, so it has to be there.' };
+      if (term.startsWith('(')) return { success: false, output: 'That is not an ingredient flag — the check itself did not run. Re-run check_recipe instead.' };
+      const verdict = await store.recheck(recipeId);
+      if (!verdict) return { success: false, output: 'The check could not run on this recipe.' };
+      const flagged = verdict.findings.some((f) => flagKey(f.level, f.term) === flagKey(level, term));
+      if (!flagged) {
+        return {
+          success: false,
+          output: JSON.stringify({
+            not_flagged: `${level}: ${term}`,
+            current_flags: verdict.findings.map((f) => `${f.level}: ${f.term}`),
+            note: 'That is not one of the current flags. Use the level and term exactly as the check reports them.',
+          }),
+        };
+      }
+      const asked = await store.recordAsk(recipeId, { key, action: 'clear_flag', level, term, reason, asked_at: new Date().toISOString() });
+      if (!asked.ok) return { success: false, output: `Could not record the question: ${asked.error ?? 'unknown error'}` };
+      askedThisTurn(context).add(`${recipeId}|${key}`);
+      return {
+        success: true,
+        output: JSON.stringify({
+          asked: true,
+          flag: `${level}: ${term}`,
+          next: 'Now tell the operator why you think this flag is a false alarm and ask whether to clear it — then STOP. Clear it only if their reply is yes, with step "confirm".',
+        }),
+      };
+    }
+
+    const blocked = await askBlocks(store, recipeId, key, context, what, 'clear_false_alarm');
+    if (blocked) return { success: false, output: blocked };
+    const ask = await store.findAsk(recipeId, key);
+    const r = await store.dismissFinding(recipeId, { level, term, reason: ask?.reason ?? '' });
+    if (!r.ok) return { success: false, output: `Not cleared: ${r.error ?? 'unknown error'}` };
+    return {
+      success: true,
+      output: JSON.stringify({
+        cleared: `${level}: ${term}`,
+        status: r.validation?.status ?? 'unknown',
+        remaining: r.validation?.findings.map((f) => `${f.level}: ${f.term}`) ?? [],
+        note: r.validation?.status === 'pass'
+          ? 'The check now passes. If it is a draft, offer to publish it (publish_recipe, step "ask").'
+          : 'Cleared. Other flags remain.',
+      }),
+    };
+  }
+}
+
