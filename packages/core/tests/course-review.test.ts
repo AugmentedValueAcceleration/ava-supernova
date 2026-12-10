@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  parseReviewFinding, reviewFindingToRevision, describeReviewKinds,
+  parseReviewFinding, reviewFindingToRevision, reviewFixProblem, describeReviewKinds,
   isRepairKind, REVIEW_KINDS, REVIEW_REPAIR_KINDS, REVIEW_RAISE_KINDS,
 } from '../src/learning/course-review.js';
 import type { CourseModuleInput } from '../src/learning/course-store.js';
@@ -220,7 +220,7 @@ describe('one unusable finding does not throw away the rest', () => {
     return {
       reviews,
       store: {
-        async readCourse() { return { id: 'c1', title: 'JavaScript from Scratch', modules: [{ title: 'M', lessons: [{ title: 'L', steps: [] }] }] }; },
+        async readCourse() { return { id: 'c1', title: 'JavaScript from Scratch', modules: [{ title: 'M', lessons: [{ title: 'L', steps: Array.from({ length: 8 }, () => step()) }] }] }; },
         async saveReview(r: { findings: Array<Record<string, unknown>> }) { reviews.push(r); return { ok: true }; },
         async identify() { return { kind: 'unknown' as const }; },
       },
@@ -253,7 +253,7 @@ describe('one unusable finding does not throw away the rest', () => {
     // The demoted one is recorded, and its reason is said out loud.
     expect(o.no_button).toHaveLength(1);
     expect(o.no_button[0]).toContain('estimate_wrong');
-    expect(o.next).toContain('give fix.to next time');
+    expect(o.next).toContain('review_course again with the WHOLE list');
     expect(o.not_recorded).toBeUndefined();
   });
 
@@ -271,6 +271,25 @@ describe('one unusable finding does not throw away the rest', () => {
     expect(o.not_recorded[0]).toContain('is not a review kind');
   });
 
+  // 10 Dec 2026: 23 of 90 filed repairs quoted the course loosely, so their
+  // Apply could only ever refuse. Checked at filing now: no button, reason said.
+  it('a repair whose fix.from does not quote the course gets no button', async () => {
+    const { store: st, reviews } = store();
+    const { ReviewCourseTool } = await import('../src/tools/course-tools.js');
+    const r = await new ReviewCourseTool().execute({
+      course_id: 'c1',
+      findings: [good(1), { ...good(2), fix: { from: 'fifteen', to: '"105"' } }],
+    }, { sharedState: { courseStore: st } } as never);
+    expect(r.success).toBe(true);
+    expect(reviews[0].findings).toHaveLength(2);
+    expect(reviews[0].findings[0].fix).toBeDefined();
+    expect(reviews[0].findings[1].fix).toBeUndefined();
+    expect(String(reviews[0].findings[1].note)).toContain('must quote the answer exactly');
+    const o = JSON.parse(r.output);
+    expect(o.proposed_repairs).toHaveLength(1);
+    expect(o.no_button[0]).toContain('It reads "15"');
+  });
+
   it('only when NOTHING survives is the review refused', async () => {
     const { store: st, reviews } = store();
     const { ReviewCourseTool } = await import('../src/tools/course-tools.js');
@@ -280,5 +299,31 @@ describe('one unusable finding does not throw away the rest', () => {
     expect(r.success).toBe(false);
     expect(r.output).toContain('None of the 1 findings could be read');
     expect(reviews).toHaveLength(0);
+  });
+});
+
+describe('a repair is checked against the course when it is filed', () => {
+  const f = (over: Record<string, unknown>) => ok(parseReviewFinding({
+    kind: 'answer_wrong', message: 'wrong key',
+    location: { module_index: 1, lesson_index: 2, step_index: 1, field: 'answer' },
+    fix: { from: '15', to: '"105"' },
+    ...over,
+  }, 0)) as never;
+
+  it('passes an exact quote, ignoring surrounding whitespace', () => {
+    expect(reviewFixProblem(f({}), modules())).toBeNull();
+    expect(reviewFixProblem(f({ fix: { from: ' 15 ', to: '"105"' } }), modules())).toBeNull();
+  });
+  it('names a paraphrase, with what the field really says', () => {
+    expect(reviewFixProblem(f({ fix: { from: 'fifteen', to: '"105"' } }), modules())).toContain('It reads "15"');
+  });
+  it('an empty from on a field with text is a mismatch, not a blank fill', () => {
+    expect(reviewFixProblem(f({ fix: { from: '', to: '"105"' } }), modules())).toContain('must quote');
+  });
+  it('a step that does not exist is named', () => {
+    expect(reviewFixProblem(f({ location: { module_index: 1, lesson_index: 2, step_index: 9, field: 'answer' } }), modules())).toContain('does not exist');
+  });
+  it('a judgement has nothing to check', () => {
+    expect(reviewFixProblem(ok(parseReviewFinding({ kind: 'goal_not_met', message: 'x', location: { field: 'goal' } }, 0)) as never, modules())).toBeNull();
   });
 });

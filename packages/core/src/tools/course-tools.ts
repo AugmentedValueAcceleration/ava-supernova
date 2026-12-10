@@ -10,7 +10,7 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { checkCourse, COURSE_REFUSAL_KINDS, COURSE_INCOMPLETE_KINDS } from '../learning/course-check.js';
-import { parseReviewFinding, describeReviewKinds, type ReviewFinding } from '../learning/course-review.js';
+import { parseReviewFinding, describeReviewKinds, reviewFixProblem, type ReviewFinding } from '../learning/course-review.js';
 import { parseJsonForgivingly } from '../utils/json-repair.js';
 import {
   COURSE_LEVELS, COURSE_AUDIENCES, LESSON_TYPES, LESSON_DIFFICULTIES,
@@ -1103,8 +1103,16 @@ export class ReviewCourseTool implements Tool {
     const unusable: string[] = [];
     raw.forEach((r, i) => {
       const parsed = parseReviewFinding(r, i);
-      if (typeof parsed === 'string') unusable.push(parsed);
-      else findings.push(parsed);
+      if (typeof parsed === 'string') { unusable.push(parsed); return; }
+      // A repair whose fix would not apply to THIS course gets no button —
+      // otherwise the card offers an Apply that can only ever refuse.
+      const problem = reviewFixProblem(parsed, snapshot.modules);
+      if (problem) {
+        const { fix: _unapplied, ...rest } = parsed;
+        findings.push({ ...rest, note: `No Apply button: ${problem}` });
+        return;
+      }
+      findings.push(parsed);
     });
     if (!findings.length && unusable.length) {
       return {
@@ -1146,7 +1154,7 @@ export class ReviewCourseTool implements Tool {
         next: findings.length === 0
           ? 'Recorded as read with nothing found. It is ready for the operator to translate.'
           : `Recorded. NOTHING has been changed: the operator approves each repair with a button, and the raised items are for them to decide. Say in your report what you found, ${repairs.length} to approve and ${raised.length} to consider.`
-            + (demoted.length ? ` ${demoted.length} of them arrived without an exact replacement, so they were kept as judgements with no button — give fix.to next time and they become one-click.` : '')
+            + (demoted.length ? ` ${demoted.length} of them have no button (each reason is under no_button) — usually fix.from not quoting the course exactly. read_course, then call review_course again with the WHOLE list and fix.from copied character for character: the new filing replaces this one, and those become one-click.` : '')
             + (unusable.length ? ` ${unusable.length} could not be read at all and were NOT recorded; they are listed under not_recorded, and are yours to send again.` : ''),
       }),
     };

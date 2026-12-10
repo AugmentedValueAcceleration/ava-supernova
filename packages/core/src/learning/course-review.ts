@@ -265,7 +265,7 @@ export function reviewFindingToRevision(
     : field === 'prompt' ? (step.interaction?.prompt ?? '')
       : field === 'answer' ? (step.interaction?.answer ?? '')
         : (step.interaction?.evaluation ?? '');
-  if (from && current.trim() !== from.trim()) {
+  if (current.trim() !== (from ?? '').trim()) {
     return `The ${field} has changed since the review: it now reads ${JSON.stringify(current.slice(0, 80))}, not ${JSON.stringify(from.slice(0, 80))}. Nothing was applied — review the course again.`;
   }
 
@@ -281,6 +281,45 @@ export function reviewFindingToRevision(
     },
   };
   return { step: { module_index: mi, lesson_index: li, index: si, step: next } };
+}
+
+/**
+ * Whether a repair, as filed, would actually apply to the course it was filed
+ * against. Returns why not, or null when Apply would work.
+ *
+ * Run when the review is FILED, not only when Apply is pressed. Until 10 Dec
+ * 2026 nothing checked `fix.from` against the course at filing time, so a
+ * reviewer that paraphrased the text it was replacing produced a card with a
+ * button that could only ever refuse — 23 of 90 repairs were like that. A
+ * repair that cannot apply is a judgement in practice, and is better shown as
+ * one, with the reason, than as a button that fails.
+ */
+export function reviewFixProblem(finding: ReviewFinding, modules: CourseModuleInput[]): string | null {
+  if (!finding.fix) return null;
+  const { field } = finding.location;
+  if (COURSE_FIELDS.has(field)) {
+    if (field === 'estimated_hours' && !Number.isFinite(Number(finding.fix.to))) {
+      return `estimated_hours must be a number; fix.to is ${JSON.stringify(finding.fix.to)}.`;
+    }
+    return null;
+  }
+  const step = modules[(finding.location.module_index ?? 0) - 1]
+    ?.lessons?.[(finding.location.lesson_index ?? 0) - 1]
+    ?.steps?.[(finding.location.step_index ?? 0) - 1];
+  if (!step) {
+    return `module ${finding.location.module_index} › lesson ${finding.location.lesson_index} › step ${finding.location.step_index} does not exist in this course.`;
+  }
+  const current = field === 'teach' ? (step.teach ?? '')
+    : field === 'prompt' ? (step.interaction?.prompt ?? '')
+      : field === 'answer' ? (step.interaction?.answer ?? '')
+        : (step.interaction?.evaluation ?? '');
+  // An empty `from` on a field that has text would overwrite it while the card
+  // showed "(empty)" — the same mismatch, so the same answer.
+  const from = finding.fix.from ?? '';
+  if (current.trim() !== from.trim()) {
+    return `fix.from must quote the ${field} exactly as it stands, and it does not. It reads ${JSON.stringify(current.length > 160 ? `${current.slice(0, 160)}…` : current)}.`;
+  }
+  return null;
 }
 
 /* ── The brief ─────────────────────────────────────────────────────────── */
