@@ -24,6 +24,7 @@ import {
   createEmbeddingServiceFromConfig,
   customFleetKey,
   findCustomFleet,
+  fleetKind,
   isCustomFleetId,
   isRoutingMode,
   readCustomFleets,
@@ -56,6 +57,13 @@ export interface ModelChoice {
   value: string;
   name: string;
   description?: string;
+}
+
+/** One section of the panel's model menu, as the extension's picker has them. */
+export interface ModelGroup {
+  group: string;
+  name: string;
+  options: ModelChoice[];
 }
 
 export class AvaHost {
@@ -151,31 +159,62 @@ export class AvaHost {
    * "it should also show the single models shouldnt it".
    */
   modelChoices(): ModelChoice[] {
-    const out: ModelChoice[] = [];
+    return this.modelGroups().flatMap((g) => g.options);
+  }
+
+  /**
+   * The menu in the sections of the extension's picker (fleet-copy.ts
+   * groupPickerModels; his ask, 12 Dec): Orchestrated — the built-in fleets,
+   * then his fleets that run on cloud models only; Local — his fleets that use
+   * a local model, then his local models; then one section per provider, by
+   * name. Within a section, by name, as the extension sorts them.
+   */
+  modelGroups(): ModelGroup[] {
+    const byName = (a: ModelChoice, b: ModelChoice) => a.name.localeCompare(b.name);
+    const fleets: ModelChoice[] = [];
     const order = ['aurora', 'supernova', 'auto', 'longxiang'].filter((m) => (VISIBLE_ROUTING_MODES as readonly string[]).includes(m));
     for (const m of order) {
-      if (this.fleetSeat(m)) out.push({ value: m, name: FLEET_NAMES[m] ?? m, description: t('acp.fleet') });
+      if (this.fleetSeat(m)) fleets.push({ value: m, name: FLEET_NAMES[m] ?? m, description: t('acp.fleet') });
     }
+    const localFleets: ModelChoice[] = [];
     for (const f of readCustomFleets()) {
       const value = customFleetKey(f);
-      if (this.customFleetSeat(value)) out.push({ value, name: f.name, description: t('acp.fleet_custom') });
+      if (!this.customFleetSeat(value)) continue;
+      (fleetKind(f) === 'cloud' ? fleets : localFleets).push({ value, name: f.name, description: t('acp.fleet_custom') });
     }
+    const localModels: ModelChoice[] = [];
+    const providers = new Map<string, { name: string; options: ModelChoice[] }>();
     const seen = new Set<string>();
+    const add = (provider: string, label: string, choice: ModelChoice) => {
+      if (provider === 'generic') { localModels.push(choice); return; }
+      const p = providers.get(provider) ?? { name: label, options: [] };
+      p.options.push(choice);
+      providers.set(provider, p);
+    };
     for (const m of this.providerRegistry.listAllPossibleModels()) {
       if (!m.available || m.hiddenFromPicker || seen.has(m.id)) continue;
       seen.add(m.id);
       const value = `${m.provider}:${m.id}`;
       const r = this.providerRegistry.resolveModel(value);
       if (!r) continue;
-      out.push({ value, name: m.name ?? m.id, description: r.provider.displayName ?? m.provider });
+      const label = r.provider.displayName ?? m.provider;
+      add(m.provider, label, { value, name: m.name ?? m.id, description: label });
     }
     // His pick from another app, if it's a model this machine runs but isn't listed (an older id).
     const picked = sharedSetting<string>('chat_model');
-    if (picked && !isRoutingMode(picked) && !isCustomFleetId(picked) && !out.some((c) => c.value === picked)) {
+    if (picked && !isRoutingMode(picked) && !isCustomFleetId(picked)
+      && !localModels.some((c) => c.value === picked) && ![...providers.values()].some((p) => p.options.some((c) => c.value === picked))) {
       const r = this.providerRegistry.resolveModel(picked);
-      if (r) out.push({ value: picked, name: r.model.name ?? r.model.id });
+      if (r) add(r.provider.name, r.provider.displayName ?? r.provider.name, { value: picked, name: r.model.name ?? r.model.id });
     }
-    return out;
+    const groups: ModelGroup[] = [];
+    if (fleets.length) groups.push({ group: 'fleets', name: t('dash.model.orchestrated'), options: fleets });
+    const local = [...localFleets.sort(byName), ...localModels.sort(byName)];
+    if (local.length) groups.push({ group: 'local', name: t('model.local'), options: local });
+    for (const [id, p] of [...providers.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+      groups.push({ group: `provider:${id}`, name: p.name, options: p.options.sort(byName) });
+    }
+    return groups;
   }
 
   /** The panel opens on the fleet or model last picked in any Ava app, if this machine can run it. */

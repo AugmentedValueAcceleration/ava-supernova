@@ -298,12 +298,15 @@ export class AcpServer {
   // ── modes and the model ───────────────────────────────────────────────────
 
   private configOptions(s: Session) {
-    const models = this.host?.modelChoices() ?? [];
+    const groups = this.host?.modelGroups() ?? [];
+    const models = groups.flatMap((g) => g.options);
     return [
       { id: 'mode', name: t('dash.docs.col_mode'), category: 'mode', type: 'select', currentValue: s.mode,
         options: modes().map((m) => ({ value: m.id, name: m.name, description: m.description })) },
       ...(models.length ? [{ id: 'model', name: t('dash.docs.col_model'), category: 'model', type: 'select', currentValue: s.model ?? models[0].value,
-        options: models.map((c) => ({ value: c.value, name: c.name, ...(c.description ? { description: c.description } : {}) })) }] : []),
+        // In sections, like the extension's picker (ACP's grouped select options).
+        options: groups.map((g) => ({ group: g.group, name: g.name,
+          options: g.options.map((c) => ({ value: c.value, name: c.name, ...(c.description ? { description: c.description } : {}) })) })) }] : []),
     ];
   }
 
