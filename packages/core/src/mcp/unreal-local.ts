@@ -77,6 +77,9 @@ export function engineVersionOf(uproject: string | undefined, exe?: string): str
  * steps show only to someone who has it). From the Launcher's own list
  * (LauncherInstalled.dat, read on his machine 20 Nov). Source builds aren't
  * in it; a running editor still counts (runningUnrealEditors). Never throws.
+ *
+ * Epic's new launcher (12 Dec 2026, his machine) no longer writes
+ * LauncherInstalled.dat: it keeps a log, installations.jsonl, read too.
  */
 export function unrealInstalls(): string[] {
   const files = process.platform === 'win32'
@@ -92,6 +95,10 @@ export function unrealInstalls(): string[] {
         if (v) out.add(v);
       }
     } catch { /* no Launcher list here */ }
+  }
+  if (process.platform === 'win32') {
+    const dir = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'com.epicgames.eglv2');
+    for (const v of launcherV2Engines(join(dir, 'installations.jsonl'))) out.add(v);
   }
   return [...out].sort(compareVersions).reverse();
 }
@@ -154,4 +161,30 @@ export async function unrealEditorAt(url: string | undefined): Promise<UnrealEdi
   } catch {
     return undefined;
   }
+}
+
+
+/**
+ * The engine versions in the new launcher's installations.jsonl: one JSON
+ * record per line, the last record for an installation is its current state
+ * (a header line has no installationId). An engine counts when its record is
+ * complete and its folder is still there. Exported for tests. Never throws.
+ */
+export function launcherV2Engines(file: string): string[] {
+  let text: string;
+  try { text = readFileSync(file, 'utf8').replace(/^\uFEFF/, ''); } catch { return []; }
+  const latest = new Map<string, { complete?: boolean; dir?: string; artifactId?: string }>();
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const r = JSON.parse(line) as { installationId?: unknown; complete?: boolean; dir?: string; artifactId?: string };
+      if (typeof r.installationId === 'string') latest.set(r.installationId, r);
+    } catch { /* a half-written line */ }
+  }
+  const out = new Set<string>();
+  for (const r of latest.values()) {
+    const v = /^UE_(\d+\.\d+)$/.exec(r.artifactId ?? '')?.[1];
+    if (v && r.complete === true && r.dir && existsSync(join(r.dir, 'Engine'))) out.add(v);
+  }
+  return [...out];
 }
