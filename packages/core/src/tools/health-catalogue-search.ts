@@ -1,6 +1,7 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { allowedCostTiers, withinBudget } from '../health/cost.js';
+import { getLocale } from '../i18n/index.js';
 import { loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipe, checkExercise, type SafetyResult } from '../health/safety.js';
 
 /**
@@ -175,6 +176,9 @@ export class HealthCatalogueSearchTool implements Tool {
     const path = kind === 'exercise' ? '/api/health/exercises' : '/api/health/recipes';
     const url = new URL(`${apiBase}${path}`);
     if (query) url.searchParams.set('q', query);
+    // Names and details in the user's language — the catalogue is translated,
+    // and Ava answers in that language.
+    { const locale = getLocale(); if (locale && locale !== 'en') url.searchParams.set('locale', locale); }
     // Their hard rules (Part 1, 11 Nov 2026): results that break them are left
     // out, so ask for more than we show and trim after the check.
     const { profile: safety, level, costTier } = await loadSafetyProfile();

@@ -479,4 +479,12 @@ export const nlStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Jouw vloot · Gemengd',
   'conversation.picture_read_by': 'Je afbeelding is gelezen door {model} in de cloud: je lokale model kan geen afbeeldingen zien.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Het model heeft dit gesprek geweigerd, dus ik heb het hersteld en voortgezet.',
+  'compression.context_truncated': 'Context afgekapt: {count} berichten verwijderd.',
+  'dash.cc.storage': 'Opslagruimte',
+  'input.attach_image_unsupported': 'Dit model is alleen tekst — schakel over naar een model met visiemogelijkheden (Qwen 3.7 Plus) om afbeeldingen bij te voegen.',
+  'model.no_vision_title': 'Alleen tekst — dit model kan geen afbeeldingsbijlagen lezen',
+  'dash.model.orchestrated': 'Georkestreerd',
+  'tool.always_allow_tool_tip': 'Niet meer vragen voor deze tool',
 };

@@ -479,4 +479,12 @@ export const koStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': '내 플릿 · 혼합',
   'conversation.picture_read_by': '사진은 클라우드의 {model}이(가) 읽었습니다: 로컬 모델은 사진을 볼 수 없습니다.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': '모델이 이 대화를 거절했으나, 자동으로 복구하여 계속 이어갔습니다.',
+  'compression.context_truncated': '컨텍스트 잘림: {count}개 메시지가 삭제되었습니다.',
+  'dash.cc.storage': '저장 공간',
+  'input.attach_image_unsupported': '이 모델은 텍스트 전용입니다 — 이미지를 첨부하려면 비전 기능을 지원하는 모델 (Qwen 3.7 Plus) 으로 전환하세요.',
+  'model.no_vision_title': '텍스트 전용 — 이 모델은 이미지 첨부 파일을 읽을 수 없습니다',
+  'dash.model.orchestrated': '오케스트레이션됨',
+  'tool.always_allow_tool_tip': '이 도구는 다시 묻지 않기',
 };

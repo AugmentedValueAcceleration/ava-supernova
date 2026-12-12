@@ -479,4 +479,12 @@ export const trStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Filonuz · Karma',
   'conversation.picture_read_by': 'Resminiz bulutta {model} tarafından okundu: yerel modeliniz resimleri göremiyor.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Model bu sohbeti reddetti, ancak düzeltildi ve devam edildi.',
+  'compression.context_truncated': 'Bağlam kırpıldı: {count} mesaj silindi.',
+  'dash.cc.storage': 'Depolama',
+  'input.attach_image_unsupported': 'Bu model sadece metin desteklidir — resim eklemek için görüntü yeteneğine sahip bir modele geçin (Qwen 3.7 Plus)',
+  'model.no_vision_title': 'Sadece metin — bu model resim eklerini okuyamaz',
+  'dash.model.orchestrated': 'Yönetilen',
+  'tool.always_allow_tool_tip': 'Bu araç için bir daha sorma',
 };

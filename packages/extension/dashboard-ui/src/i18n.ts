@@ -85,10 +85,24 @@ export function pendingLocaleRequest(): string | null {
 }
 
 
+/**
+ * A language tag matched to one the dashboard can show. Was
+ * `split('-')[0]`, which turned "zh-CN" into "zh" (no such locale), so Chinese
+ * systems on auto-detect got English. Exact tag, then Chinese by region/script,
+ * then the bare language ("pt-BR" → "pt").
+ */
+export function matchSupported(tag: string): string {
+  const lower = tag.toLowerCase();
+  for (const c of AVAILABLE) if (c.toLowerCase() === lower) return c;
+  if (lower.startsWith('zh')) return /-(tw|hk|mo|hant)\b/.test(lower) ? 'zh-TW' : 'zh-CN';
+  const base = lower.split('-')[0];
+  return AVAILABLE.has(base) ? base : 'en';
+}
+
 /** Set locale. Call on startup or language switch. */
 export async function initLocale(locale?: string): Promise<void> {
   const stored = locale || localStorage.getItem('ava-dashboard-language') || 'auto';
-  const resolved = stored === 'auto' ? (navigator.language?.split('-')[0] || 'en') : stored;
+  const resolved = stored === 'auto' ? matchSupported(navigator.language || 'en') : stored;
   // Gate on what the host CAN serve, not on what we already hold. The old test
   // was `translations[resolved]`, which was true for all twenty because all
   // twenty were bundled; now only English is, so that test would pin every user

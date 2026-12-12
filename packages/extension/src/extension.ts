@@ -20,6 +20,7 @@ import {
   setMcpKeychain,
   setMcpBrowserOpener,
   McpServers,
+  resolveLocale,
 } from '@ava/core';
 import { withSharedProviderKeys } from './secrets/shared-keychain.js';
 import { syncSharedOnboarding } from './webview/onboarding-state.js';
@@ -350,7 +351,11 @@ async function checkForReleaseNotes(context: vscode.ExtensionContext): Promise<v
     const timeout = setTimeout(() => ctrl.abort(), 5000);
     let res: Response;
     try {
-      res = await fetch(`https://avasupernova.com/api/releases?version=${currentVersion}`, { signal: ctrl.signal });
+      // In the Ava language (or VS Code's on "auto") — the notes are translated.
+      const langSetting = vscode.workspace.getConfiguration('ava-supernova').get<string>('preferences.language') ?? 'auto';
+      const relLocale = resolveLocale(langSetting === 'auto' ? vscode.env.language : langSetting);
+      const relQs = relLocale === 'en' ? '' : `&locale=${encodeURIComponent(relLocale)}`;
+      res = await fetch(`https://avasupernova.com/api/releases?version=${currentVersion}${relQs}`, { signal: ctrl.signal });
     } finally {
       clearTimeout(timeout);
     }

@@ -479,4 +479,12 @@ export const zhTWStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': '你的艦隊 · 混合',
   'conversation.picture_read_by': '你的圖片由雲端的 {model} 讀取：你的本機模型無法查看圖片。',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': '模型拒絕了此對話，已修復並繼續。',
+  'compression.context_truncated': '上下文已截斷：已捨棄 {count} 則訊息。',
+  'dash.cc.storage': '儲存空間',
+  'input.attach_image_unsupported': '此模型僅支援文字 — 請切換至具備視覺能力的模型（Qwen 3.5 全能增強版 / 全能閃電，Qwen 3.6 增強版）以附加圖片。',
+  'model.no_vision_title': '僅限文字 — 此模型無法讀取圖片附件',
+  'dash.model.orchestrated': '已協調',
+  'tool.always_allow_tool_tip': '此工具不再詢問',
 };

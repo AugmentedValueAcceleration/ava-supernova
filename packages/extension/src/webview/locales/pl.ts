@@ -479,4 +479,12 @@ export const plStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Twoja flota · Mieszana',
   'conversation.picture_read_by': 'Twój obraz odczytał {model} w chmurze: Twój model lokalny nie widzi obrazów.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Model odrzucił tę rozmowę, więc naprawiłem ją i kontynuowałem.',
+  'compression.context_truncated': 'Kontekst obcięty: pominięto {count} wiadomości.',
+  'dash.cc.storage': 'Przechowywanie',
+  'input.attach_image_unsupported': 'Ten model obsługuje tylko tekst — przełącz się na model z obsługą wizji (Qwen 3.7 Plus), aby dołączyć obrazy.',
+  'model.no_vision_title': 'Tylko tekst — ten model nie może odczytywać załączników obrazowych',
+  'dash.model.orchestrated': 'Zorchestrowane',
+  'tool.always_allow_tool_tip': 'Nie pytaj więcej o to narzędzie',
 };

@@ -479,4 +479,12 @@ export const jaStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'あなたのフリート · 混合',
   'conversation.picture_read_by': '画像はクラウドの {model} が読み取りました。ローカルモデルは画像を見られません。',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'モデルはこの会話を拒否しましたが、修復して続行しました。',
+  'compression.context_truncated': 'コンテキストを切り詰めました：{count} 件のメッセージを削除しました。',
+  'dash.cc.storage': 'ストレージ',
+  'input.attach_image_unsupported': 'このモデルはテキスト専用です — 画像を添付するには、ビジョン対応モデル (Qwen 3.5 オムニ プラス / オムニ フラッシュ、Qwen 3.6 プラス) に切り替えてください。',
+  'model.no_vision_title': 'テキストのみ — このモデルは画像添付を読み取れません',
+  'dash.model.orchestrated': 'オーケストレート済み',
+  'tool.always_allow_tool_tip': 'このツールは今後確認しない',
 };

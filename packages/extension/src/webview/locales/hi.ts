@@ -479,4 +479,12 @@ export const hiStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'आपका फ़्लीट · मिश्रित',
   'conversation.picture_read_by': 'आपकी तस्वीर क्लाउड में {model} ने पढ़ी: आपका लोकल मॉडल तस्वीरें नहीं देख सकता।',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'मॉडल ने इस बातचीत को अस्वीकार कर दिया था, इसलिए इसे सुधारा गया और बातचीत जारी रखी गई।',
+  'compression.context_truncated': 'कॉन्टेक्स्ट काटा गया: {count} संदेश हटाए गए।',
+  'dash.cc.storage': 'भंडारण',
+  'input.attach_image_unsupported': 'यह मॉडल केवल पाठ है — छवियां संलग्न करने के लिए दृष्टि-क्षमता वाले मॉडल पर स्विच करें (Qwen 3.7 Plus)।',
+  'model.no_vision_title': 'केवल पाठ — यह मॉडल छवि संलग्नक नहीं पढ़ सकता',
+  'dash.model.orchestrated': 'समन्वित',
+  'tool.always_allow_tool_tip': 'इस टूल के लिए दोबारा न पूछें',
 };

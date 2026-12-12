@@ -1,5 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
+import { getLocale } from '../i18n/index.js';
 
 const PLATFORM_URL = 'https://avasupernova.com';
 
@@ -41,6 +42,9 @@ export class ReleaseNotesTool implements Tool {
         ? `${PLATFORM_URL}/api/releases?version=${encodeURIComponent(version)}`
         : `${PLATFORM_URL}/api/releases?limit=${limit}`;
       if (platform && !version) url += `&platform=${encodeURIComponent(platform)}`;
+      // The notes are translated; quote them in the language Ava is speaking.
+      const locale = getLocale();
+      if (locale && locale !== 'en') url += `&locale=${encodeURIComponent(locale)}`;
 
       const res = await fetch(url, {
         headers: { 'Accept': 'application/json' },

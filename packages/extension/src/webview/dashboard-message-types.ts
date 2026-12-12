@@ -1548,6 +1548,10 @@ export type ExtToDashboardMessage =
       account: null;
       settings: DashboardSettings;
       providerKeys: ProviderKeyStatus;
+      /** The language the dashboard must show: the Ava language setting, or
+       *  VS Code's display language when that is "auto" — already resolved to
+       *  one of the twenty. The dashboard used to ignore this and go by its own
+       *  storage or the browser's language. */
       locale: string;
       /** Which onboarding to show: all four screens (a new install), only the
        *  key screen (used Ava before, still no key), or none. */

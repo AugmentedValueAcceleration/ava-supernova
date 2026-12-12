@@ -295,6 +295,42 @@ function auditEmittedLabelKeys() {
   return { errors, warnings: [] };
 }
 
+// ── The sidebar renders only its OWN locale set ─────────────────────────────
+//
+// webview-ui's t() looks a key up in packages/extension/src/webview/locales and
+// nowhere else. Seven keys it used (the model picker's fleet heading among
+// them) existed only in core's locales, so every user, in every language,
+// saw the raw key. Each file was internally consistent, so parity could not
+// see it. This compares what the sidebar ASKS for with what it HAS.
+function auditSidebarUsedKeys() {
+  const errors = [];
+  const srcDir = path.join(repoRoot, 'packages/extension/webview-ui/src');
+  const enFile = path.join(repoRoot, 'packages/extension/src/webview/locales/en.ts');
+  if (!fs.existsSync(srcDir) || !fs.existsSync(enFile)) {
+    errors.push('sidebar source or its en locale not found — this check is now blind.');
+    return { errors, warnings: [] };
+  }
+  const en = fs.readFileSync(enFile, 'utf8');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const p = path.join(dir, d.name);
+    if (d.isDirectory()) return d.name === 'node_modules' ? [] : walk(p);
+    return /\.tsx?$/.test(d.name) ? [p] : [];
+  });
+  const seen = new Set();
+  for (const file of walk(srcDir)) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/\bt\(\s*['"`]([a-zA-Z0-9_.-]+)['"`]/g)) {
+      const key = m[1];
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!en.includes("'" + key + "':") && !en.includes('"' + key + '":')) {
+        errors.push(`sidebar uses '${key}' (${path.relative(repoRoot, file)}) but its locales have no such key — it renders the raw key`);
+      }
+    }
+  }
+  return { errors, warnings: [] };
+}
+
 const perSurface = [];
 
 for (const surface of SURFACES) {
@@ -309,6 +345,13 @@ for (const surface of SURFACES) {
   totalErrors += errors.length;
   totalWarnings += warnings.length;
   perSurface.push({ surface: { name: 'progress-keys' }, errors, warnings });
+}
+
+{
+  const { errors, warnings } = auditSidebarUsedKeys();
+  totalErrors += errors.length;
+  totalWarnings += warnings.length;
+  perSurface.push({ surface: { name: 'sidebar-keys' }, errors, warnings });
 }
 
 if (!summaryOnly) {

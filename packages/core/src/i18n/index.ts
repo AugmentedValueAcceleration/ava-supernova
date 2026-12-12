@@ -151,20 +151,7 @@ export function resolveLocale(locale: string): string {
     return detectSystemLocale();
   }
 
-  // Exact match
-  if ((SUPPORTED_LOCALES as readonly string[]).includes(locale)) {
-    return locale;
-  }
-
-  // Partial match: 'zh' → 'zh-CN', 'pt-BR' → 'pt'
-  const prefix = locale.split('-')[0].toLowerCase();
-  for (const supported of SUPPORTED_LOCALES) {
-    if (supported.toLowerCase().startsWith(prefix)) {
-      return supported;
-    }
-  }
-
-  return 'en';
+  return resolveLocaleCode(locale);
 }
 
 function detectSystemLocale(): string {
@@ -197,9 +184,17 @@ function resolveLocaleCode(code: string): string {
     }
   }
 
-  const prefix = code.split('-')[0].toLowerCase();
+  // Chinese by region or script. VS Code reports "zh-tw" (lower case), and the
+  // prefix match below took the FIRST zh locale, so Traditional Chinese users
+  // were shown Simplified.
+  if (lower.startsWith('zh')) {
+    return /[-_](tw|hk|mo|hant)\b/.test(lower) ? 'zh-TW' : 'zh-CN';
+  }
+
+  // Partial match: 'pt-BR' → 'pt', 'en_GB' → 'en'
+  const prefix = lower.split(/[-_]/)[0];
   for (const supported of SUPPORTED_LOCALES) {
-    if (supported.toLowerCase().startsWith(prefix)) {
+    if (supported.toLowerCase() === prefix) {
       return supported;
     }
   }

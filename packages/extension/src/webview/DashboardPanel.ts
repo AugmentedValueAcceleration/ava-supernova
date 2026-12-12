@@ -982,6 +982,9 @@ export class DashboardPanel {
           // short page would silently drop entire shelves from the filter —
           // a browse UI that hides categories is worse than no browse UI.
           params.set('limit', '100');
+          // In the user's language — the platform translates every course.
+          const libLocale = this.effectiveLocale();
+          if (libLocale !== 'en') params.set('locale', libLocale);
           const url = `/learning/library?${params.toString()}`;
           // Public endpoint — no account needed.
           const res = await apiFetch(url, {});
@@ -995,7 +998,7 @@ export class DashboardPanel {
 
       case 'load_library_path_detail': {
         try {
-          const res = await fetch(`https://avasupernova.com/api/learning/library/${msg.id}`);
+          const res = await fetch(`https://avasupernova.com/api/learning/library/${msg.id}${this.localeQs()}`);
           const data = (await res.json()) as LibraryPathDetail | null;
           if (data && data.id) {
             this.post({ type: 'library_path_detail_loaded', path: data });
@@ -1010,7 +1013,9 @@ export class DashboardPanel {
         // users can start library courses too. The server fork (learner-count
         // analytics) is a best-effort extra only when signed in. No gate.
         try {
-          const res = await fetch(`https://avasupernova.com/api/learning/library/${msg.id}`);
+          // In the user's language: the course is saved locally as fetched, so
+          // fetching English here kept it English for good.
+          const res = await fetch(`https://avasupernova.com/api/learning/library/${msg.id}${this.localeQs()}`);
           const detail = (await res.json()) as (LibraryPathInput & { id?: string }) | null;
           if (!detail || !detail.title) {
             this.post({ type: 'error', message: 'Could not load this course to start it.' });
@@ -1197,7 +1202,9 @@ export class DashboardPanel {
         // `roadmap_loaded` (success OR failure) so the page's
         // loading state clears.
         try {
-          const locale = (vscode.env.language || 'en').split('-')[0];
+          // The Ava language (or VS Code's on "auto"), resolved — was VS Code's
+          // cut to two letters, so Chinese got English and the Ava setting was ignored.
+          const locale = this.effectiveLocale();
           const url = `https://avasupernova.com/api/roadmap?locale=${encodeURIComponent(locale)}`;
           this.log(`[roadmap] load locale=${locale}`);
           const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
@@ -1485,7 +1492,7 @@ export class DashboardPanel {
       // one promise the feature makes — a good week on day one, for free.
       case 'load_curated_plans': {
         try {
-          const raw = await httpGetJson('https://avasupernova.com/api/health/curated-plans') as
+          const raw = await httpGetJson(`https://avasupernova.com/api/health/curated-plans${this.localeQs()}`) as
             { plans?: CuratedPlanSummary[] } | CuratedPlanSummary[] | null;
           const plans = Array.isArray(raw) ? raw : (raw?.plans ?? []);
           this.log(`[health] curated plans loaded n=${plans.length}`);
@@ -1554,7 +1561,7 @@ export class DashboardPanel {
         await Promise.all((msg.ids ?? []).slice(0, 24).map(async (id) => {
           try {
             const raw = await httpGetJson(
-              `https://avasupernova.com/api/health/curated-plans?id=${encodeURIComponent(id)}`,
+              `https://avasupernova.com/api/health/curated-plans?id=${encodeURIComponent(id)}${this.localeQs('&')}`,
             ) as { plan?: CuratedPlanDetail } | CuratedPlanDetail | null;
             const plan = (raw && 'plan' in (raw as object) ? (raw as { plan?: CuratedPlanDetail }).plan : raw as CuratedPlanDetail) ?? null;
             if (plan?.id) refs[id] = planRefs(plan.days ?? []);
@@ -1567,7 +1574,7 @@ export class DashboardPanel {
         const id = msg.id;
         try {
           const raw = await httpGetJson(
-            `https://avasupernova.com/api/health/curated-plans?id=${encodeURIComponent(id)}`,
+            `https://avasupernova.com/api/health/curated-plans?id=${encodeURIComponent(id)}${this.localeQs('&')}`,
           ) as { plan?: CuratedPlanDetail } | CuratedPlanDetail | null;
           const plan = (raw && 'plan' in (raw as object) ? (raw as { plan?: CuratedPlanDetail }).plan : raw as CuratedPlanDetail) ?? null;
           if (!plan || !plan.id) throw new Error('Plan not found');
@@ -1887,6 +1894,7 @@ export class DashboardPanel {
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.workoutType === 'warmup' || msg.workoutType === 'cooldown') params.set('session_role', msg.workoutType);
         else if (msg.workoutType) params.set('workout_type', msg.workoutType);
+        { const l = this.effectiveLocale(); if (l !== 'en') params.set('locale', l); }
         try {
           const res = await apiFetch(`/health/exercises?${params.toString()}`, { method: 'GET', timeoutMs: 8000 });
           const data = (res.ok ? res.data : {}) as { exercises?: HealthExerciseSummary[]; total?: number };
@@ -1902,6 +1910,7 @@ export class DashboardPanel {
         const params = new URLSearchParams({ limit: '24', offset: String(msg.offset ?? 0) });
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.course) params.set('course', msg.course);
+        { const l = this.effectiveLocale(); if (l !== 'en') params.set('locale', l); }
         try {
           const res = await apiFetch(`/health/recipes?${params.toString()}`, { method: 'GET', timeoutMs: 8000 });
           const data = (res.ok ? res.data : {}) as { recipes?: HealthRecipeSummary[]; total?: number };
@@ -1915,7 +1924,7 @@ export class DashboardPanel {
       case 'load_plan_exercise_detail': {
         const slug = msg.slug;
         try {
-          const res = await apiFetch(`/health/exercises/${encodeURIComponent(slug)}`, { method: 'GET', timeoutMs: 8000 });
+          const res = await apiFetch(`/health/exercises/${encodeURIComponent(slug)}${this.localeQs()}`, { method: 'GET', timeoutMs: 8000 });
           const data = (res.ok ? res.data : {}) as { exercise?: HealthExerciseDetail | null };
           this.post({ type: 'plan_exercise_detail_loaded', slug, exercise: data.exercise ?? null });
         } catch {
@@ -1927,7 +1936,7 @@ export class DashboardPanel {
       case 'load_plan_recipe_detail': {
         const slug = msg.slug;
         try {
-          const res = await apiFetch(`/health/recipes/${encodeURIComponent(slug)}`, { method: 'GET', timeoutMs: 8000 });
+          const res = await apiFetch(`/health/recipes/${encodeURIComponent(slug)}${this.localeQs()}`, { method: 'GET', timeoutMs: 8000 });
           const data = (res.ok ? res.data : {}) as { recipe?: HealthRecipeDetail | null };
           this.post({ type: 'plan_recipe_detail_loaded', slug, recipe: data.recipe ?? null });
         } catch {
@@ -3152,7 +3161,8 @@ export class DashboardPanel {
     // Settings + provider keys come from this machine only.
     const settings = this.readSettings();
     const providerKeys = await this.getProviderKeyStatus();
-    const locale = vscode.workspace.getConfiguration('ava-supernova').get<string>('preferences.language') ?? 'auto';
+    // Resolved (never "auto") — the dashboard applies it as-is.
+    const locale = this.effectiveLocale();
     // Onboarding (rebuilt key-first, 1 Nov 2026). A new install gets all four
     // screens, once. Someone who used Ava before the rebuild and still has no
     // key gets ONLY the key screen, once. Anyone already set up sees nothing.
@@ -4347,7 +4357,7 @@ export class DashboardPanel {
     try {
       const https = await import('node:https');
       const releases = await new Promise<ReleaseNote[]>((resolve) => {
-        https.get('https://avasupernova.com/api/releases', (res) => {
+        https.get(`https://avasupernova.com/api/releases${this.localeQs()}`, (res) => {
           let raw = '';
           res.on('data', (chunk: string) => (raw += chunk));
           res.on('end', () => {
@@ -5123,6 +5133,12 @@ export class DashboardPanel {
     return resolveLocale(setting === 'auto' ? vscode.env.language : setting);
   }
 
+  /** `?locale=xx` (or `&locale=xx`) for the platform, or '' in English. */
+  private localeQs(sep: '?' | '&' = '?'): string {
+    const l = this.effectiveLocale();
+    return l === 'en' ? '' : `${sep}locale=${encodeURIComponent(l)}`;
+  }
+
   private async handleLoadNews(category?: string): Promise<void> {
     try {
       const params = new URLSearchParams({ limit: '24' });
@@ -5474,7 +5490,7 @@ export class DashboardPanel {
 
   private async handleLoadLatestRelease(): Promise<void> {
     try {
-      const data = await httpGetJson('https://avasupernova.com/api/releases?limit=25') as
+      const data = await httpGetJson(`https://avasupernova.com/api/releases?limit=25${this.localeQs('&')}`) as
         { releases?: Array<{ version: string; title: string; published_at: string; platform?: string }> } | Array<{ version: string; title: string; published_at: string; platform?: string }>;
       const list = Array.isArray(data) ? data : ((data as any).releases ?? []);
 

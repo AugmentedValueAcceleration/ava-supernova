@@ -479,4 +479,12 @@ export const idStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Armada Anda · Campuran',
   'conversation.picture_read_by': 'Gambar Anda dibaca oleh {model} di cloud: model lokal Anda tidak bisa melihat gambar.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Model menolak percakapan ini, jadi saya memperbaikinya dan melanjutkan.',
+  'compression.context_truncated': 'Konteks terpotong: {count} pesan dihapus.',
+  'dash.cc.storage': 'Penyimpanan',
+  'input.attach_image_unsupported': 'Model ini hanya teks — beralih ke model yang mampu visi (Qwen 3.7 Plus) untuk melampirkan gambar.',
+  'model.no_vision_title': 'Hanya teks — model ini tidak dapat membaca lampiran gambar',
+  'dash.model.orchestrated': 'Terkoordinasi',
+  'tool.always_allow_tool_tip': 'Jangan tanya lagi untuk alat ini',
 };

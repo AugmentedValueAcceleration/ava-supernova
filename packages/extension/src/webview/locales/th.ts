@@ -479,4 +479,12 @@ export const thStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'ฟลีตของคุณ · ผสม',
   'conversation.picture_read_by': 'รูปภาพของคุณถูกอ่านโดย {model} บนคลาวด์: โมเดลในเครื่องของคุณมองไม่เห็นรูปภาพ',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'โมเดลปฏิเสธบทสนทนานี้ จึงได้รับการแก้ไขและดำเนินการต่อ',
+  'compression.context_truncated': 'บริบทถูกตัด: ลบ {count} ข้อความ',
+  'dash.cc.storage': 'พื้นที่จัดเก็บ',
+  'input.attach_image_unsupported': 'โมเดลนี้เป็นข้อความเท่านั้น — สลับไปใช้โมเดลที่รองรับภาพ (Qwen 3.7 Plus) เพื่อแนบรูปภาพ',
+  'model.no_vision_title': 'เฉพาะข้อความ — โมเดลนี้ไม่สามารถอ่านไฟล์แนบรูปภาพได้',
+  'dash.model.orchestrated': 'ประสานงาน',
+  'tool.always_allow_tool_tip': 'ไม่ต้องถามอีกสำหรับเครื่องมือนี้',
 };

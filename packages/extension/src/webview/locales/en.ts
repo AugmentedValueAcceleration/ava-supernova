@@ -490,6 +490,14 @@ export const enStrings = {
   'model.fleet_kind.mixed': 'Your fleet · Mixed',
   'conversation.picture_read_by': 'Your picture was read by {model} in the cloud: your local model can’t see pictures.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'The model refused this conversation, so I repaired it and carried on.',
+  'compression.context_truncated': 'Context truncated: {count} messages dropped.',
+  'dash.cc.storage': 'Storage',
+  'input.attach_image_unsupported': 'This model is text-only — switch to a vision-capable model (Qwen 3.7 Plus) to attach images.',
+  'model.no_vision_title': 'Text only — this model cannot read image attachments',
+  'dash.model.orchestrated': 'Orchestrated',
+  'tool.always_allow_tool_tip': "Don't ask again for this tool",
 };
 
 export type StringKey = keyof typeof enStrings;

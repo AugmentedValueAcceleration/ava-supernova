@@ -479,4 +479,12 @@ export const ukStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Ваш флот · Змішаний',
   'conversation.picture_read_by': 'Ваше зображення прочитала {model} у хмарі: ваша локальна модель не бачить зображень.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Модель відмовилася від цієї розмови, тому я її відновив і продовжив.',
+  'compression.context_truncated': 'Контекст обрізано: відкинуто {count} повідомлень.',
+  'dash.cc.storage': 'Сховище',
+  'input.attach_image_unsupported': 'Ця модель лише для тексту — перейдіть на модель з підтримкою зображень (Qwen 3.7 Plus) для прикріплення зображень.',
+  'model.no_vision_title': 'Тільки текст — ця модель не може читати вкладення зображень',
+  'dash.model.orchestrated': 'Оркестровано',
+  'tool.always_allow_tool_tip': 'Більше не питати для цього інструмента',
 };

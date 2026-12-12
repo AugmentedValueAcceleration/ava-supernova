@@ -477,4 +477,12 @@ export const esStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Tu flota · Mixta',
   'conversation.picture_read_by': '{model} leyó tu imagen en la nube: tu modelo local no puede ver imágenes.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'El modelo rechazó esta conversación, así que la restauré y continué.',
+  'compression.context_truncated': 'Contexto truncado: {count} mensajes descartados.',
+  'dash.cc.storage': 'Almacenamiento',
+  'input.attach_image_unsupported': 'Este modelo es solo texto: cambia a un modelo con capacidad de visión (Qwen 3.7 Plus) para adjuntar imágenes.',
+  'model.no_vision_title': 'Solo texto — este modelo no puede leer archivos adjuntos de imagen',
+  'dash.model.orchestrated': 'Orquestado',
+  'tool.always_allow_tool_tip': 'No volver a preguntar por esta herramienta',
 };

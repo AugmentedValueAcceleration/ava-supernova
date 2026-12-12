@@ -19,6 +19,7 @@
 
 import { checkExercise, checkRecipe, fetchSafetyFacts, safetyProfileFrom, hasHardRules, type SafetyProfile } from './safety.js';
 import { orderByPreference } from './library-fit.js';
+import { getLocale } from '../i18n/index.js';
 import type { HealthPlanRecord, HealthPlanMeal } from './types.js';
 import type { ForYouAction } from './for-you-plan.js';
 export { applyForYouAction, type ForYouAction, type ForYouTodayItems } from './for-you-plan.js';
@@ -226,7 +227,13 @@ interface RecipeRow { slug: string; name: string; cuisine_name: string | null; c
 interface ExerciseRow { slug: string; name: string; workout_type: string; difficulty: number; thumbnail_url?: string | null }
 
 async function getJson<T>(path: string, f: typeof fetch): Promise<T> {
-  const res = await f(`${BASE()}${path}`, { headers: { Accept: 'application/json' } });
+  // Names in the user's language — the library is translated. Added here, not
+  // to the query the day's pick is seeded from, so the pick stays the same.
+  const locale = getLocale();
+  const url = locale && locale !== 'en'
+    ? `${BASE()}${path}${path.includes('?') ? '&' : '?'}locale=${encodeURIComponent(locale)}`
+    : `${BASE()}${path}`;
+  const res = await f(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${path}`);
   return res.json() as Promise<T>;
 }

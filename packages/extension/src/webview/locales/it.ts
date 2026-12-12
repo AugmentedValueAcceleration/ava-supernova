@@ -479,4 +479,12 @@ export const itStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'La tua flotta · Mista',
   'conversation.picture_read_by': 'La tua immagine è stata letta da {model} nel cloud: il tuo modello locale non può vedere le immagini.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Il modello ha rifiutato questa conversazione, quindi l\'ho corretta e proseguita.',
+  'compression.context_truncated': 'Contesto troncato: {count} messaggi scartati.',
+  'dash.cc.storage': 'Archiviazione',
+  'input.attach_image_unsupported': 'Questo modello è solo testo — passa a un modello con capacità visive (Qwen 3.7 Plus) per allegare immagini.',
+  'model.no_vision_title': 'Solo testo — questo modello non può leggere allegati immagine',
+  'dash.model.orchestrated': 'Orchestrato',
+  'tool.always_allow_tool_tip': 'Non chiedere più per questo strumento',
 };

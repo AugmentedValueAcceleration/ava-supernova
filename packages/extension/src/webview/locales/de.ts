@@ -479,4 +479,12 @@ export const deStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Deine Flotte · Gemischt',
   'conversation.picture_read_by': 'Dein Bild wurde von {model} in der Cloud gelesen: Dein lokales Modell kann keine Bilder sehen.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Das Modell hat dieses Gespräch abgelehnt, daher wurde es repariert und fortgesetzt.',
+  'compression.context_truncated': 'Kontext gek\u00fcrzt: {count} Nachrichten verworfen.',
+  'dash.cc.storage': 'Speicher',
+  'input.attach_image_unsupported': 'Dieses Modell ist nur für Text — wechsle zu einem Modell mit Bilderkennung (Qwen 3.7 Plus), um Bilder anzuhängen.',
+  'model.no_vision_title': 'Nur Text — dieses Modell kann Bildanhänge nicht lesen',
+  'dash.model.orchestrated': 'Orchestriert',
+  'tool.always_allow_tool_tip': 'Für dieses Tool nicht mehr fragen',
 };

@@ -949,6 +949,17 @@ export function App() {
 
       case 'init':
         setSettings(msg.settings);
+        // The host's language wins: it is the Ava setting, or VS Code's
+        // language on "auto". The dashboard used to go by its own storage or
+        // the browser's language and could disagree with everything else.
+        if (msg.locale && msg.locale !== getLocale()) {
+          initLocale(msg.locale)
+            .then(() => {
+              const want = pendingLocaleRequest();
+              if (want) post({ type: 'request_locale_strings', locale: want });
+            })
+            .catch(() => {});
+        }
         setProviderKeys(msg.providerKeys);
         setOnboarding(msg.onboarding ?? null);
         setConsentAccepted(!!msg.consentAccepted);

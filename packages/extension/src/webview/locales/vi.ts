@@ -479,4 +479,12 @@ export const viStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'Đội của bạn · Kết hợp',
   'conversation.picture_read_by': 'Ảnh của bạn đã được {model} đọc trên đám mây: mô hình cục bộ của bạn không xem được ảnh.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'Mô hình đã từ chối cuộc trò chuyện này, nên tôi đã khôi phục và tiếp tục.',
+  'compression.context_truncated': 'Ngữ cảnh bị cắt: {count} tin nhắn đã bị loại bỏ.',
+  'dash.cc.storage': 'Lưu trữ',
+  'input.attach_image_unsupported': 'Mô hình này chỉ hỗ trợ văn bản — chuyển sang mô hình có khả năng xử lý hình ảnh (Qwen 3.7 Plus) để đính kèm hình ảnh.',
+  'model.no_vision_title': 'Chỉ văn bản — mô hình này không thể đọc tệp đính kèm hình ảnh',
+  'dash.model.orchestrated': 'Đã điều phối',
+  'tool.always_allow_tool_tip': 'Không hỏi lại với công cụ này',
 };

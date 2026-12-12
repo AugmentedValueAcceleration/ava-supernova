@@ -1,4 +1,11 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
+import { getLocale } from '../i18n/index.js';
+
+/** `&locale=xx` for the course library, or '' in English. */
+function libraryLocaleQs(): string {
+  const l = getLocale();
+  return l && l !== 'en' ? `&locale=${encodeURIComponent(l)}` : '';
+}
 import type { FunctionSchema } from '../providers/types.js';
 
 /**
@@ -1512,7 +1519,9 @@ export class LearningProgressTool implements Tool {
         // The Library is public — no account needed (1 Nov 2026). This used to
         // refuse without one, though the server never asked for it.
         try {
-          const res = await fetch(`https://avasupernova.com/api/learning/library?search=${encodeURIComponent(query)}&limit=5`, {
+          // In the user's language — the platform translates every course, and
+          // Ava answers in that language; fetching English made her translate on the fly.
+          const res = await fetch(`https://avasupernova.com/api/learning/library?search=${encodeURIComponent(query)}&limit=5${libraryLocaleQs()}`, {
             signal: AbortSignal.timeout(8000),
           });
           if (!res.ok) return { success: false, output: 'Failed to search library' };
@@ -1547,7 +1556,7 @@ export class LearningProgressTool implements Tool {
                 ? 'advanced'
                 : 'beginner';
 
-            const res = await fetch(`https://avasupernova.com/api/learning/library?sort=popular&level=${nextLevel}&limit=3`, {
+            const res = await fetch(`https://avasupernova.com/api/learning/library?sort=popular&level=${nextLevel}&limit=3${libraryLocaleQs()}`, {
               signal: AbortSignal.timeout(5000),
             });
             if (res.ok) {

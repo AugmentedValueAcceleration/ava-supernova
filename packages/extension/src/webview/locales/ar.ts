@@ -479,4 +479,12 @@ export const arStrings: Record<StringKey, string> = {
   'model.fleet_kind.mixed': 'أسطولك · مختلط',
   'conversation.picture_read_by': 'قرأ {model} صورتك في السحابة: نموذجك المحلي لا يستطيع رؤية الصور.',
 
+  // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
+  'conversation.repaired': 'رفض النموذج هذه المحادثة، لذا أصلحتها وواصلت.',
+  'compression.context_truncated': 'تم اقتطاع السياق: تم حذف {count} رسائل.',
+  'dash.cc.storage': 'التخزين',
+  'input.attach_image_unsupported': 'هذا النموذج للنصوص فقط — انتقل إلى نموذج يدعم الرؤية (Qwen 3.7 Plus) لإرفاق الصور.',
+  'model.no_vision_title': 'نص فقط — لا يمكن لهذا النموذج قراءة مرفقات الصور',
+  'dash.model.orchestrated': 'مدارة',
+  'tool.always_allow_tool_tip': 'لا تسأل مجددًا عن هذه الأداة',
 };
