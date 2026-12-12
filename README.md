@@ -61,7 +61,7 @@ Your keys and everything Ava knows about you — profile, personality, settings,
 - **She picks the right fleet for the work.** You pick the job; the right multi-model fleet falls out of it (see [Models & Fleets](#models--fleets)).
 - **She teaches.** Switch to Teach mode, say "teach me Rust," and she builds a personalised curriculum and teaches it lesson by lesson — fact-checked against the live web.
 - **She explains herself.** Ask "how does your memory work?" and she reads her own implementation and walks you through it.
-- **She's yours to design.** Name, pronouns, tone, energy, communication style — same brain, your personality. The whole UI translates into 20 languages and switches live the moment you change it — no restart.
+- **She's yours to design.** Name, pronouns, tone, energy, communication style — same brain, your personality. The whole UI translates into 20 languages and switches live the moment you change it — no restart. Courses, curated health plans, recipes, exercises and release notes come in your language too, and what she saves for you (tasks, plans, memories) is written in it.
 
 ## 6 Modes — States of Thought
 

@@ -338,7 +338,7 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 - **Energy** — calm, enthusiastic, measured, excitable
 - **Style** — concise, detailed, conversational, structured
 
-**20 languages** — the whole interface translates, not just the chat, and switches **live the moment you change it** — no restart. Pick your language right from the welcome tour or in Settings; auto-detected from your locale or set manually. Each language is shown in both your current language and its own, so yours is easy to find. Code stays English; conversation matches you.
+**20 languages** — the whole interface translates, not just the chat, and switches **live the moment you change it** — no restart. Pick your language right from the welcome tour or in Settings; auto-detected from your locale or set manually. Each language is shown in both your current language and its own, so yours is easy to find. Code stays English; conversation matches you. The library follows you too: courses, curated health plans, recipes, exercises and release notes arrive in your language, and what Ava saves for you (tasks, plans, memories) is written in it.
 
 **Local-only storage** — memory, tasks, journal, learning, history, usage, settings, personality all stored on your machine. None of it is copied to the cloud.
 
