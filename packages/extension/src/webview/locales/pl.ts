@@ -487,4 +487,23 @@ export const plStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Tylko tekst — ten model nie może odczytywać załączników obrazowych',
   'dash.model.orchestrated': 'Zorchestrowane',
   'tool.always_allow_tool_tip': 'Nie pytaj więcej o to narzędzie',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Porozmawiajmy o tym — będę czytać, nie zmieniając niczego',
+  'input.talk_switch_aria': 'Rozmowa lub budowanie',
+  'input.talk': 'Rozmowa',
+  'input.talk_hint': 'Porozmawiajmy o tym — Ava czyta i szuka, ale nic nie zmienia',
+  'input.build': 'Buduj',
+  'input.build_hint': 'Buduj — Ava może edytować pliki i uruchamiać polecenia',
+  'tasks.collapse': 'Zwiń',
+  'tasks.add_task': 'Dodaj zadanie',
+  'tasks.add_placeholder': 'Co trzeba zrobić?',
+  'tasks.priority': 'Priorytet',
+  'tasks.category': 'Kategoria',
+  'tasks.due_date': 'Termin',
+  'tasks.add': 'Dodaj',
+  'tasks.cancel': 'Anuluj',
+  'tasks.open': 'Otwórz zadania',
+  'tasks.title': 'Zadania',
+  'library.view': 'Zobacz',
 };

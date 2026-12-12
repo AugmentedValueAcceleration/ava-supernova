@@ -487,4 +487,23 @@ export const hiStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'केवल पाठ — यह मॉडल छवि संलग्नक नहीं पढ़ सकता',
   'dash.model.orchestrated': 'समन्वित',
   'tool.always_allow_tool_tip': 'इस टूल के लिए दोबारा न पूछें',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'आइए इस पर चर्चा करें — मैं पढ़ूँगा, कुछ नहीं बदलूँगा',
+  'input.talk_switch_aria': 'बातचीत या निर्माण',
+  'input.talk': 'बातचीत',
+  'input.talk_hint': 'इसे विस्तार से बताएं — Ava पढ़ती और खोजती है, लेकिन कुछ नहीं बदलती',
+  'input.build': 'निर्माण',
+  'input.build_hint': 'निर्माण — Ava फ़ाइलों को संपादित और कमांड चलाने के लिए स्वतंत्र है',
+  'tasks.collapse': 'संकुचित करें',
+  'tasks.add_task': 'कार्य जोड़ें',
+  'tasks.add_placeholder': 'क्या करना बाकी है?',
+  'tasks.priority': 'प्राथमिकता',
+  'tasks.category': 'श्रेणी',
+  'tasks.due_date': 'निर्धारित तिथि',
+  'tasks.add': 'जोड़ें',
+  'tasks.cancel': 'रद्द करें',
+  'tasks.open': 'कार्य खोलें',
+  'tasks.title': 'कार्य',
+  'library.view': 'दृश्य',
 };

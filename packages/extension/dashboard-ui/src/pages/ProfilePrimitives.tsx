@@ -123,15 +123,15 @@ export function HeightField({ cm, onChange }: { cm: number | null; onChange: (cm
   return (
     <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-center">
       <div>
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">cm</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.cm')}</div>
         <NumberInput value={cm} onChange={onChange} placeholder="178" />
       </div>
       <div className="w-16">
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">ft</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.ft')}</div>
         <NumberInput value={ft} onChange={v => setFromImperial(v, inches)} placeholder="5" />
       </div>
       <div className="w-16">
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">in</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.in')}</div>
         <NumberInput value={inches} onChange={v => setFromImperial(ft, v)} placeholder="10" />
       </div>
     </div>
@@ -166,19 +166,19 @@ export function WeightField({ kg, onChange }: { kg: number | null; onChange: (kg
   return (
     <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-center">
       <div>
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">kg</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.kg')}</div>
         <NumberInput value={kg} onChange={onChange} placeholder="78" step={0.1} />
       </div>
       <div className="w-16">
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">lbs</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.lbs')}</div>
         <NumberInput value={lbs} onChange={setFromLbs} placeholder="172" />
       </div>
       <div className="w-14">
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">st</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.st')}</div>
         <NumberInput value={stone} onChange={v => setFromStone(v, stoneLb)} placeholder="12" />
       </div>
       <div className="w-14">
-        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">lb</div>
+        <div className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mb-1">{t('dash.unit.lb')}</div>
         <NumberInput value={stoneLb} onChange={v => setFromStone(stone, v)} placeholder="4" />
       </div>
     </div>

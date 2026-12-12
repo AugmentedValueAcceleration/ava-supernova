@@ -498,6 +498,25 @@ export const enStrings = {
   'model.no_vision_title': 'Text only — this model cannot read image attachments',
   'dash.model.orchestrated': 'Orchestrated',
   'tool.always_allow_tool_tip': "Don't ask again for this tool",
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Let\'s talk it through — I\'ll read, not change anything',
+  'input.talk_switch_aria': 'Talk or build',
+  'input.talk': 'Talk',
+  'input.talk_hint': 'Talk it through — Ava reads and searches, but changes nothing',
+  'input.build': 'Build',
+  'input.build_hint': 'Build — Ava is free to edit files and run commands',
+  'tasks.collapse': 'Collapse',
+  'tasks.add_task': 'Add a task',
+  'tasks.add_placeholder': 'What needs doing?',
+  'tasks.priority': 'Priority',
+  'tasks.category': 'Category',
+  'tasks.due_date': 'Due date',
+  'tasks.add': 'Add',
+  'tasks.cancel': 'Cancel',
+  'tasks.open': 'Open tasks',
+  'tasks.title': 'Tasks',
+  'library.view': 'View',
 };
 
 export type StringKey = keyof typeof enStrings;

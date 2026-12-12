@@ -10,6 +10,10 @@ import type { StringKey } from './locales/en.js';
  * Used by `scripts/i18n-check.mjs` to skip English-leak warnings on these keys.
  */
 export const KEEP_ENGLISH: ReadonlySet<StringKey> = new Set<StringKey>([
+  // SI unit symbols: cm and kg are written the same in every Latin-script language
+  'dash.unit.cm',
+  'dash.unit.kg',
+
   // Brand / product names
   'welcome.title',
   'dash.titlebar.title',

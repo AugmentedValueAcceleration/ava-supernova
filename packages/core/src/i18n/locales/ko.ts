@@ -5353,4 +5353,14 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': '그림은 내 Qwen 키로 Qwen의 이미지 모델이 만듭니다. 이 모델은 그림을 요청하므로 도구를 쓸 수 있어야 합니다.',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'cm',
+  'dash.unit.ft': '피트',
+  'dash.unit.in': '인치',
+  'dash.unit.kg': 'kg',
+  'dash.unit.lbs': '파운드',
+  'dash.unit.st': '스톤',
+  'dash.unit.lb': '파운드',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count}개 더',
 };

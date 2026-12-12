@@ -487,4 +487,23 @@ export const viStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Chỉ văn bản — mô hình này không thể đọc tệp đính kèm hình ảnh',
   'dash.model.orchestrated': 'Đã điều phối',
   'tool.always_allow_tool_tip': 'Không hỏi lại với công cụ này',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Hãy nói rõ ra — Tôi sẽ đọc, không thay đổi gì cả',
+  'input.talk_switch_aria': 'Nói chuyện hoặc xây dựng',
+  'input.talk': 'Nói chuyện',
+  'input.talk_hint': 'Nói rõ ra — Ava đọc và tìm kiếm, nhưng không thay đổi gì',
+  'input.build': 'Xây dựng',
+  'input.build_hint': 'Xây dựng — Ava tự do chỉnh sửa tệp và chạy lệnh',
+  'tasks.collapse': 'Thu gọn',
+  'tasks.add_task': 'Thêm nhiệm vụ',
+  'tasks.add_placeholder': 'Cần làm gì?',
+  'tasks.priority': 'Ưu tiên',
+  'tasks.category': 'Danh mục',
+  'tasks.due_date': 'Ngày hết hạn',
+  'tasks.add': 'Thêm',
+  'tasks.cancel': 'Hủy',
+  'tasks.open': 'Mở tác vụ',
+  'tasks.title': 'Tác vụ',
+  'library.view': 'Xem',
 };

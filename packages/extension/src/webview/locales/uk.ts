@@ -487,4 +487,23 @@ export const ukStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Тільки текст — ця модель не може читати вкладення зображень',
   'dash.model.orchestrated': 'Оркестровано',
   'tool.always_allow_tool_tip': 'Більше не питати для цього інструмента',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Давайте обговоримо це — я прочитаю, але нічого не зміню',
+  'input.talk_switch_aria': 'Розмова чи створення',
+  'input.talk': 'Розмова',
+  'input.talk_hint': 'Обговоріть це — Ava читає і шукає, але нічого не змінює',
+  'input.build': 'Створити',
+  'input.build_hint': 'Створити — Ava може редагувати файли та запускати команди',
+  'tasks.collapse': 'Згорнути',
+  'tasks.add_task': 'Додати завдання',
+  'tasks.add_placeholder': 'Що потрібно зробити?',
+  'tasks.priority': 'Пріоритет',
+  'tasks.category': 'Категорія',
+  'tasks.due_date': 'Строк виконання',
+  'tasks.add': 'Додати',
+  'tasks.cancel': 'Скасувати',
+  'tasks.open': 'Відкрити завдання',
+  'tasks.title': 'Завдання',
+  'library.view': 'Перегляд',
 };

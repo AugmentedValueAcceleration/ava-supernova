@@ -5353,4 +5353,14 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'तस्वीरें Qwen का इमेज मॉडल आपकी Qwen कुंजी से बनाता है; यह मॉडल उन्हें मँगवाता है, इसलिए इसे टूल्स इस्तेमाल करने आने चाहिए।',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'सेमी',
+  'dash.unit.ft': 'फुट',
+  'dash.unit.in': 'इंच',
+  'dash.unit.kg': 'किग्रा',
+  'dash.unit.lbs': 'पाउंड',
+  'dash.unit.st': 'स्टोन',
+  'dash.unit.lb': 'पाउंड',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} और',
 };

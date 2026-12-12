@@ -487,4 +487,23 @@ export const trStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Sadece metin — bu model resim eklerini okuyamaz',
   'dash.model.orchestrated': 'Yönetilen',
   'tool.always_allow_tool_tip': 'Bu araç için bir daha sorma',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Hadi konuşalım — Okuyacağım, hiçbir şey değiştirmeyeceğim',
+  'input.talk_switch_aria': 'Konuş veya oluştur',
+  'input.talk': 'Konuş',
+  'input.talk_hint': 'Konuşarak ilerle — Ava okur ve arar, ancak hiçbir şeyi değiştirmez',
+  'input.build': 'Oluştur',
+  'input.build_hint': 'Oluştur — Ava dosyaları düzenleyebilir ve komutları çalıştırabilir',
+  'tasks.collapse': 'Daralt',
+  'tasks.add_task': 'Görev ekle',
+  'tasks.add_placeholder': 'Ne yapılması gerekiyor?',
+  'tasks.priority': 'Öncelik',
+  'tasks.category': 'Kategori',
+  'tasks.due_date': 'Son tarih',
+  'tasks.add': 'Ekle',
+  'tasks.cancel': 'İptal',
+  'tasks.open': 'Görevleri aç',
+  'tasks.title': 'Görevler',
+  'library.view': 'Görüntüle',
 };

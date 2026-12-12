@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Icon } from '../components/Icon';
-import { t, tt, useLocale } from '../i18n';
+import { t, tt, useLocale, dateLocale } from '../i18n';
 import { Select } from '../components/Select';
 // The rich, tabbed catalogue detail bodies — reused so a recipe/exercise opened
 // from a plan or the day view reads identically to the library, with the full
@@ -1809,7 +1809,7 @@ function MonthCalendar({ month, onMonthChange, marks, content, selected, onSelec
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, mon, d));
   while (cells.length % 7 !== 0) cells.push(null);
   const today = todayISO();
-  const monthLabel = new Date(year, mon, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const monthLabel = new Date(year, mon, 1).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 
   return (
     <div className={`overflow-hidden rounded-xl border border-[var(--accent)]/18 bg-gradient-to-br from-[#100d1a] to-[#181327] shadow-[0_4px_28px_rgba(0,0,0,0.28)] ${fill ? 'flex flex-1 flex-col' : ''}`}>
@@ -1888,7 +1888,7 @@ function MonthCalendar({ month, onMonthChange, marks, content, selected, onSelec
                         <span className="truncate">{it.name}</span>
                       </div>
                     ))}
-                    {extra > 0 && <div className="text-[8px] text-[var(--text-muted)]">+{extra} more</div>}
+                    {extra > 0 && <div className="text-[8px] text-[var(--text-muted)]">{t('health.plans.more', { count: extra })}</div>}
                     {c.title && items.length === 0 && <div className="text-[9px] italic text-[var(--text-muted)]">{t('health.week.rest')}</div>}
                   </div>
                 )}

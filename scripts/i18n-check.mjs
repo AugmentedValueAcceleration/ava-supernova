@@ -319,12 +319,15 @@ function auditSidebarUsedKeys() {
   const seen = new Set();
   for (const file of walk(srcDir)) {
     const src = fs.readFileSync(file, 'utf8');
-    for (const m of src.matchAll(/\bt\(\s*['"`]([a-zA-Z0-9_.-]+)['"`]/g)) {
-      const key = m[1];
+    // t('key') AND tt('key', 'fallback'): a tt() key missing here does not
+    // show a raw key, it shows ENGLISH to every locale (17 found 12 Dec:
+    // the task form, Talk/Build, the tasks header).
+    for (const m of src.matchAll(/\b(tt?)\(\s*['"`]([a-zA-Z0-9_.-]+)['"`]/g)) {
+      const key = m[2];
       if (seen.has(key)) continue;
       seen.add(key);
       if (!en.includes("'" + key + "':") && !en.includes('"' + key + '":')) {
-        errors.push(`sidebar uses '${key}' (${path.relative(repoRoot, file)}) but its locales have no such key — it renders the raw key`);
+        errors.push(`sidebar uses '${key}' (${path.relative(repoRoot, file)}) but its locales have no such key — it renders ${m[1] === 'tt' ? 'English in every language' : 'the raw key'}`);
       }
     }
   }

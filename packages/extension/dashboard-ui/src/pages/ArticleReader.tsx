@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { t, useLocale } from '../i18n';
+import { t, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 
 /* ── Types ─────────────────────────────────────────────────────────── */
@@ -304,7 +304,7 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
 
       {/* Header meta */}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-muted)]">
-        <span>{new Date(article.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+        <span>{new Date(article.created_at).toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric' })}</span>
         {article.reading_time && (
           <>
             <span>&middot;</span>
@@ -592,7 +592,7 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
                     <div className="mt-1 flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]">
                       {rel.reading_time && <span>{t('dash.article.m_read', { n: rel.reading_time })}</span>}
                       {rel.reading_time && <span>&middot;</span>}
-                      <span>{new Date(rel.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                      <span>{new Date(rel.created_at).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}</span>
                     </div>
                   </div>
                 </button>

@@ -487,4 +487,23 @@ export const zhTWStrings: Record<StringKey, string> = {
   'model.no_vision_title': '僅限文字 — 此模型無法讀取圖片附件',
   'dash.model.orchestrated': '已協調',
   'tool.always_allow_tool_tip': '此工具不再詢問',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': '讓我們溝通一下 — 我會閱讀，但不會更改任何內容',
+  'input.talk_switch_aria': '對話或構建',
+  'input.talk': '對話',
+  'input.talk_hint': '溝通一下 — Ava 會閱讀和搜尋，但不會更改任何內容',
+  'input.build': '構建',
+  'input.build_hint': '構建 — Ava 可自由編輯檔案並執行指令',
+  'tasks.collapse': '摺疊',
+  'tasks.add_task': '新增任務',
+  'tasks.add_placeholder': '需要做什麼？',
+  'tasks.priority': '優先級',
+  'tasks.category': '類別',
+  'tasks.due_date': '截止日期',
+  'tasks.add': '新增',
+  'tasks.cancel': '取消',
+  'tasks.open': '開啟任務',
+  'tasks.title': '任務',
+  'library.view': '查看',
 };

@@ -65,7 +65,9 @@
         "brainstorm.room.tab.plan": "Plan",
         "mcp.unreal_panel.step1": "1. In Unreal: Edit → Editor Preferences → Unreal Assistant → External Agent.",
         "dash.usage.tl.tokens": "Tokens",
-        "profile.area.training": "Training"
+        "profile.area.training": "Training",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "es": {
         "health.plans.n_cook": "{n} min",
@@ -99,7 +101,9 @@
         "brainstorm.room.tab.ideas": "Ideas",
         "brainstorm.room.tab.plan": "Plan",
         "dash.usage.tl.tokens_word": "tokens",
-        "dash.usage.tl.tokens": "Tokens"
+        "dash.usage.tl.tokens": "Tokens",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "fr": {
         "health.plans.n_cook": "{n} min",
@@ -160,7 +164,9 @@
         "brainstorm.room.tab.plan": "Plan",
         "dash.usage.tl.tokens_word": "tokens",
         "dash.usage.tl.tokens": "Tokens",
-        "dash.usage.tl.by_mode": "Mode"
+        "dash.usage.tl.by_mode": "Mode",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "hi": {
         "learning.room.tab.ava": "Ava",
@@ -239,7 +245,9 @@
         "dash.studio.asset.model_mcp": "Blender (MCP)",
         "dash.studio.live.mcp": "MCP",
         "mcp.page.online": "Online",
-        "mcp.unreal_panel.step1": "1. In Unreal: Edit → Editor Preferences → Unreal Assistant → External Agent."
+        "mcp.unreal_panel.step1": "1. In Unreal: Edit → Editor Preferences → Unreal Assistant → External Agent.",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "ja": {
         "learning.room.tab.ava": "Ava",
@@ -332,7 +340,9 @@
         "dash.usage.tl.per_week": "Per week",
         "dash.usage.tl.tokens": "Tokens",
         "dash.usage.tl.by_model": "Model",
-        "profile.area.training": "Training"
+        "profile.area.training": "Training",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "pl": {
         "learning.room.tab.ava": "Ava",
@@ -355,7 +365,9 @@
         "dash.studio.live.mcp": "MCP",
         "mcp.page.online": "Online",
         "brainstorm.room.tab.plan": "Plan",
-        "dash.usage.tl.by_model": "Model"
+        "dash.usage.tl.by_model": "Model",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "pt": {
         "health.plans.n_cook": "{n} min",
@@ -387,7 +399,9 @@
         "dash.studio.asset.model_mcp": "Blender (MCP)",
         "dash.studio.live.mcp": "MCP",
         "dash.usage.tl.tokens_word": "tokens",
-        "dash.usage.tl.tokens": "Tokens"
+        "dash.usage.tl.tokens": "Tokens",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "ru": {
         "learning.room.tab.ava": "Ava",
@@ -428,7 +442,9 @@
         "dash.studio.asset.model_mcp": "Blender (MCP)",
         "dash.studio.live.mcp": "MCP",
         "brainstorm.room.tab.plan": "Plan",
-        "dash.usage.tl.by_model": "Model"
+        "dash.usage.tl.by_model": "Model",
+        "dash.unit.st": "st",
+        "dash.unit.lb": "lb"
       },
       "uk": {
         "learning.room.tab.ava": "Ava",

@@ -5353,4 +5353,14 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'تُصنع الصور بنموذج الصور من Qwen باستخدام مفتاح Qwen الخاص بك؛ هذا النموذج يطلبها، لذا يجب أن يستطيع استخدام الأدوات.',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'سم',
+  'dash.unit.ft': 'قدم',
+  'dash.unit.in': 'بوصة',
+  'dash.unit.kg': 'كغ',
+  'dash.unit.lbs': 'رطل',
+  'dash.unit.st': 'ستون',
+  'dash.unit.lb': 'رطل',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} أخرى',
 };

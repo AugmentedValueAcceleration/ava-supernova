@@ -5353,4 +5353,14 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'Ảnh do mô hình tạo ảnh của Qwen tạo bằng khóa Qwen của bạn; mô hình này là bên yêu cầu ảnh, nên cần dùng được công cụ.',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'cm',
+  'dash.unit.ft': 'feet',
+  'dash.unit.in': 'inch',
+  'dash.unit.kg': 'kg',
+  'dash.unit.lbs': 'pound',
+  'dash.unit.st': 'stone',
+  'dash.unit.lb': 'pound',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} nữa',
 };

@@ -5,7 +5,7 @@ import { ThinkingIndicator } from './ThinkingIndicator';
 import { PersonaStatus } from './PersonaStatus';
 import { Icon } from '../../components/Icon';
 // ContextBar is rendered by Chat.tsx above the composer — not in here anymore
-import { t, useLocale } from '../../i18n';
+import { t, useLocale, dateLocale } from '../../i18n';
 
 interface PersonaInfo {
   id: string;
@@ -177,7 +177,7 @@ export function ChatContainer({ messages, isThinking, thinkingLabel, onConfirmat
 function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | 'learning' | 'design' | 'brainstorm' = 'main', designRoom: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit' = 'icon'): string {
   const now = new Date();
   const h = now.getHours();
-  const day = now.toLocaleDateString('en-GB', { weekday: 'long' });
+  const day = now.toLocaleDateString(dateLocale(), { weekday: 'long' });
   const name = userName ? `, ${userName}` : '';
 
   // The Ava Health room has its own warm, health-scoped greeting — no code talk.

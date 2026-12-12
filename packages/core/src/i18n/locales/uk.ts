@@ -5333,4 +5333,14 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'Зображення створює модель зображень Qwen з вашим ключем Qwen; ця модель їх замовляє, тож має вміти користуватися інструментами.',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'см',
+  'dash.unit.ft': 'фут',
+  'dash.unit.in': 'дюйм',
+  'dash.unit.kg': 'кг',
+  'dash.unit.lbs': 'фунт',
+  'dash.unit.st': 'стоун',
+  'dash.unit.lb': 'фунт',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': 'ще {count}',
 };

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react';
-import { t, tt, useLocale } from '../i18n';
+import { t, tt, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import { Select } from '../components/Select';
 import { Icon } from '../components/Icon';
@@ -404,8 +404,8 @@ function ConversationsView({ conversations, loaded, onNavigate }: { conversation
             // /conversations endpoint returns snake_case rows. Read
             // both so neither source renders as a row of empty dots.
             const updated = (conv as any).updatedAt || conv.updated_at || (conv as any).createdAt || (conv as any).created_at || '';
-            const date = updated ? new Date(updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-            const time = updated ? new Date(updated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+            const date = updated ? new Date(updated).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+            const time = updated ? new Date(updated).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
             // Local list rows don't carry messages; cloud rows do. Only
             // surface a count when we actually have one — better silence
             // than "0 messages" lying about a real conversation.
@@ -721,7 +721,7 @@ function AuditView({ entries, findings, loading }: { entries: AuditEntry[]; find
             // page 1, flipping to page 2, then back, sees their row
             // still open).
             const i = pageStart + localI;
-            const time = new Date(entry.timestamp).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            const time = new Date(entry.timestamp).toLocaleString(dateLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
             const isExpanded = expandedIdx === i;
             return (
               <div key={i}>

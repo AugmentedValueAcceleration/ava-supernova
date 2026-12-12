@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { t, useLocale } from '../i18n';
+import { t, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import { Select } from '../components/Select';
 import type { ReleaseNote } from '../types/messages';
 
 function formatMonth(date: Date): string {
-  return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return date.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 }
 
 function getMonthKey(dateStr: string): string {
@@ -157,7 +157,7 @@ export function Releases({ releases }: { releases: ReleaseNote[] }) {
                     {t('dash.releases.tools_count', { count: release.tool_count })}
                   </span>
                   <span className="text-[10px] text-[var(--text-muted)]">
-                    {new Date(release.published_at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    {new Date(release.published_at).toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' })}
                   </span>
                   <svg
                     className={`w-4 h-4 text-[var(--text-muted)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}

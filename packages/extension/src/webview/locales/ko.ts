@@ -487,4 +487,23 @@ export const koStrings: Record<StringKey, string> = {
   'model.no_vision_title': '텍스트 전용 — 이 모델은 이미지 첨부 파일을 읽을 수 없습니다',
   'dash.model.orchestrated': '오케스트레이션됨',
   'tool.always_allow_tool_tip': '이 도구는 다시 묻지 않기',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': '이야기해 봅시다 — 제가 읽기만 하고 변경하지는 않습니다',
+  'input.talk_switch_aria': '대화 또는 구현',
+  'input.talk': '대화',
+  'input.talk_hint': '이야기해 보세요 — Ava 가 읽고 검색하지만 변경하지는 않습니다',
+  'input.build': '구현',
+  'input.build_hint': '구현 — Ava 가 파일을 편집하고 명령을 실행할 수 있습니다',
+  'tasks.collapse': '접기',
+  'tasks.add_task': '작업 추가',
+  'tasks.add_placeholder': '무엇을 해야 할까요?',
+  'tasks.priority': '우선순위',
+  'tasks.category': '카테고리',
+  'tasks.due_date': '마감일',
+  'tasks.add': '추가',
+  'tasks.cancel': '취소',
+  'tasks.open': '작업 열기',
+  'tasks.title': '작업',
+  'library.view': '보기',
 };

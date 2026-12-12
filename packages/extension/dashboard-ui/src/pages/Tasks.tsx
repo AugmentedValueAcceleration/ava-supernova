@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { t, tt, useLocale, getLocale } from '../i18n';
+import { t, tt, useLocale, getLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import { SectionGroup } from '../components/SectionGroup';
 import { Icon } from '../components/Icon';
@@ -62,7 +62,7 @@ function categoryLabel(c: string): string {
 
 function formatDate(dateStr: string | undefined): string {
   if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(dateStr).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 function isOverdue(task: DashboardTaskEntry): boolean {

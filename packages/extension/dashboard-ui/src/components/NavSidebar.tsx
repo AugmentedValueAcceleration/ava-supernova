@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
-import { t, tt, useLocale } from '../i18n';
+import { t, tt, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import type { Page, DashboardJournalDaySummary, HealthPlanSummary, ProviderKeyStatus } from '../types/messages';
 import {
@@ -799,7 +799,7 @@ function TaskCalendar({
         >
           <span className="flex items-center gap-2">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[9px] font-semibold text-white">{now.getDate()}</span>
-            <span className="text-[11px]">{now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+            <span className="text-[11px]">{now.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           </span>
           <span className="text-[9px] text-[var(--text-muted)]">{'▼'}</span>
         </button>
@@ -813,7 +813,7 @@ function TaskCalendar({
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-  const label = target.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const label = target.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' });
 
   return (
     <div className="border-t border-[var(--border-card)] px-3 py-2.5 shrink-0">

@@ -487,4 +487,23 @@ export const arStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'نص فقط — لا يمكن لهذا النموذج قراءة مرفقات الصور',
   'dash.model.orchestrated': 'مدارة',
   'tool.always_allow_tool_tip': 'لا تسأل مجددًا عن هذه الأداة',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'دعنا نناقش الأمر — سأقرأ ولا أغير شيئاً',
+  'input.talk_switch_aria': 'تحدث أو ابنِ',
+  'input.talk': 'تحدث',
+  'input.talk_hint': 'تحدث في الأمر — تقرأ Ava وتبحث، لكنها لا تغير شيئاً',
+  'input.build': 'ابنِ',
+  'input.build_hint': 'بناء — Ava حرة لتعديل الملفات وتشغيل الأوامر',
+  'tasks.collapse': 'طي',
+  'tasks.add_task': 'إضافة مهمة',
+  'tasks.add_placeholder': 'ما الذي يحتاج إلى إنجاز؟',
+  'tasks.priority': 'الأولوية',
+  'tasks.category': 'الفئة',
+  'tasks.due_date': 'تاريخ الاستحقاق',
+  'tasks.add': 'إضافة',
+  'tasks.cancel': 'إلغاء',
+  'tasks.open': 'فتح المهام',
+  'tasks.title': 'المهام',
+  'library.view': 'عرض',
 };

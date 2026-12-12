@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t, useLocale } from '../i18n';
+import { t, useLocale, dateLocale } from '../i18n';
 
 /**
  * Creative Studio output card — extension/webview equivalent of the IDE
@@ -111,7 +111,7 @@ export function CreativeOutputCard({ item, onRegenerate, onDelete, onSendTo }: O
   };
 
   const date = item.createdAt ? new Date(item.createdAt) : null;
-  const dateLabel = date ? date.toLocaleString('en-GB', {
+  const dateLabel = date ? date.toLocaleString(dateLocale(), {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
   }) : '';
 

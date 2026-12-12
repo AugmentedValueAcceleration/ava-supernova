@@ -487,4 +487,23 @@ export const zhCNStrings: Record<StringKey, string> = {
   'model.no_vision_title': '仅文本 — 此模型无法读取图片附件',
   'dash.model.orchestrated': '已编排',
   'tool.always_allow_tool_tip': '此工具不再询问',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': '让我们聊聊吧——我会阅读，但不做任何更改',
+  'input.talk_switch_aria': '交谈或构建',
+  'input.talk': '交谈',
+  'input.talk_hint': '畅所欲言——Ava 会阅读和搜索，但不会更改任何内容',
+  'input.build': '构建',
+  'input.build_hint': '构建——Ava 可以自由编辑文件和运行命令',
+  'tasks.collapse': '收起',
+  'tasks.add_task': '添加任务',
+  'tasks.add_placeholder': '需要做什么？',
+  'tasks.priority': '优先级',
+  'tasks.category': '类别',
+  'tasks.due_date': '截止日期',
+  'tasks.add': '添加',
+  'tasks.cancel': '取消',
+  'tasks.open': '打开任务',
+  'tasks.title': '任务',
+  'library.view': '查看',
 };

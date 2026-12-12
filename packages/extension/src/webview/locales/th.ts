@@ -487,4 +487,23 @@ export const thStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'เฉพาะข้อความ — โมเดลนี้ไม่สามารถอ่านไฟล์แนบรูปภาพได้',
   'dash.model.orchestrated': 'ประสานงาน',
   'tool.always_allow_tool_tip': 'ไม่ต้องถามอีกสำหรับเครื่องมือนี้',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'มาคุยกันให้ชัดเจน — ผมจะอ่าน ไม่แก้ไขอะไร',
+  'input.talk_switch_aria': 'คุยหรือสร้าง',
+  'input.talk': 'คุย',
+  'input.talk_hint': 'คุยกันให้ชัดเจน — Ava อ่านและค้นหา แต่ไม่มีการเปลี่ยนแปลง',
+  'input.build': 'สร้าง',
+  'input.build_hint': 'สร้าง — Ava สามารถแก้ไขไฟล์และรันคำสั่งได้',
+  'tasks.collapse': 'ย่อ',
+  'tasks.add_task': 'เพิ่มงาน',
+  'tasks.add_placeholder': 'มีอะไรต้องทำบ้าง?',
+  'tasks.priority': 'ความสำคัญ',
+  'tasks.category': 'หมวดหมู่',
+  'tasks.due_date': 'กำหนดส่ง',
+  'tasks.add': 'เพิ่ม',
+  'tasks.cancel': 'ยกเลิก',
+  'tasks.open': 'เปิดงาน',
+  'tasks.title': 'งาน',
+  'library.view': 'ดู',
 };

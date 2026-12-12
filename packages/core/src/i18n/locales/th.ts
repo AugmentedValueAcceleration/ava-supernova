@@ -5353,4 +5353,14 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'รูปภาพสร้างโดยโมเดลรูปภาพของ Qwen ด้วยคีย์ Qwen ของคุณ โมเดลนี้เป็นผู้ขอรูป จึงต้องใช้เครื่องมือได้',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'ซม.',
+  'dash.unit.ft': 'ฟุต',
+  'dash.unit.in': 'นิ้ว',
+  'dash.unit.kg': 'กก.',
+  'dash.unit.lbs': 'ปอนด์',
+  'dash.unit.st': 'สโตน',
+  'dash.unit.lb': 'ปอนด์',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': 'อีก {count}',
 };

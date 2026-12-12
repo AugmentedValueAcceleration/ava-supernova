@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { tt, useLocale } from '../i18n';
+import { tt, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import { Icon } from '../components/Icon';
 import type {
@@ -141,7 +141,7 @@ export function Progression({ payload, userName, userAvatarUrl }: Props) {
                 <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{c.subject} · {c.level}</div>
                 <div className="mt-2 flex items-center gap-3 text-[11px] text-[var(--text-secondary)] tabular-nums">
                   <span>✓ {c.score}%</span>
-                  <span>{c.completedAt ? new Date(c.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
+                  <span>{c.completedAt ? new Date(c.completedAt).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
                 </div>
                 <button onClick={() => post({ type: 'export_certificate', certId: c.id })} className="mt-3 w-full rounded-lg border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] py-1.5 text-[11px] font-medium text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_18%,transparent)]">{tt('learning.progression.export_cert', 'Export certificate')}</button>
               </div>

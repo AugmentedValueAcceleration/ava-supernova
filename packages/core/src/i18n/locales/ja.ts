@@ -5355,4 +5355,14 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': '画像は Qwen の画像モデルがあなたの Qwen キーで作ります。このモデルは画像を依頼する役なので、ツールを使える必要があります。',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'cm',
+  'dash.unit.ft': 'フィート',
+  'dash.unit.in': 'インチ',
+  'dash.unit.kg': 'kg',
+  'dash.unit.lbs': 'ポンド',
+  'dash.unit.st': 'ストーン',
+  'dash.unit.lb': 'ポンド',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} 件',
 };

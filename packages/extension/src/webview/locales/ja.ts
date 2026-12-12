@@ -487,4 +487,23 @@ export const jaStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'テキストのみ — このモデルは画像添付を読み取れません',
   'dash.model.orchestrated': 'オーケストレート済み',
   'tool.always_allow_tool_tip': 'このツールは今後確認しない',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': '話し合いましょう — 私は読みますが、変更は行いません',
+  'input.talk_switch_aria': '会話またはビルド',
+  'input.talk': '会話',
+  'input.talk_hint': '話し合いましょう — Ava は読み取り・検索しますが、変更は行いません',
+  'input.build': 'ビルド',
+  'input.build_hint': 'ビルド — Ava はファイル編集やコマンド実行が可能です',
+  'tasks.collapse': '折りたたむ',
+  'tasks.add_task': 'タスクを追加',
+  'tasks.add_placeholder': 'やることは？',
+  'tasks.priority': '優先度',
+  'tasks.category': 'カテゴリ',
+  'tasks.due_date': '期限',
+  'tasks.add': '追加',
+  'tasks.cancel': 'キャンセル',
+  'tasks.open': 'タスクを開く',
+  'tasks.title': 'タスク',
+  'library.view': '表示',
 };

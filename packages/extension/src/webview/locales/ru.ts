@@ -487,4 +487,23 @@ export const ruStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Только текст — эта модель не может читать изображения во вложениях',
   'dash.model.orchestrated': 'Оркестрированный',
   'tool.always_allow_tool_tip': 'Больше не спрашивать для этого инструмента',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Давайте обсудим это — я прочитаю, но ничего не изменю',
+  'input.talk_switch_aria': 'Обсуждать или создавать',
+  'input.talk': 'Обсуждать',
+  'input.talk_hint': 'Обсудим это — Ava читает и ищет, но ничего не меняет',
+  'input.build': 'Создавать',
+  'input.build_hint': 'Создавать — Ava может редактировать файлы и запускать команды',
+  'tasks.collapse': 'Свернуть',
+  'tasks.add_task': 'Добавить задачу',
+  'tasks.add_placeholder': 'Что нужно сделать?',
+  'tasks.priority': 'Приоритет',
+  'tasks.category': 'Категория',
+  'tasks.due_date': 'Срок выполнения',
+  'tasks.add': 'Добавить',
+  'tasks.cancel': 'Отмена',
+  'tasks.open': 'Открыть задачи',
+  'tasks.title': 'Задачи',
+  'library.view': 'Просмотр',
 };

@@ -487,4 +487,23 @@ export const nlStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Alleen tekst — dit model kan geen afbeeldingsbijlagen lezen',
   'dash.model.orchestrated': 'Georkestreerd',
   'tool.always_allow_tool_tip': 'Niet meer vragen voor deze tool',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Laten we het doornemen — ik lees mee, maar verander niets',
+  'input.talk_switch_aria': 'Praten of bouwen',
+  'input.talk': 'Praten',
+  'input.talk_hint': 'Praat erover — Ava leest en zoekt, maar verandert niets',
+  'input.build': 'Bouwen',
+  'input.build_hint': 'Bouwen — Ava mag bestanden bewerken en commando\'s uitvoeren',
+  'tasks.collapse': 'Inklappen',
+  'tasks.add_task': 'Taak toevoegen',
+  'tasks.add_placeholder': 'Wat moet er gebeuren?',
+  'tasks.priority': 'Prioriteit',
+  'tasks.category': 'Categorie',
+  'tasks.due_date': 'Vervaldatum',
+  'tasks.add': 'Toevoegen',
+  'tasks.cancel': 'Annuleren',
+  'tasks.open': 'Taken openen',
+  'tasks.title': 'Taken',
+  'library.view': 'Bekijken',
 };

@@ -148,6 +148,13 @@ export function useLocale(): string {
   return currentLocale;
 }
 
+/** The locale for dates and times: the UI language, but British order for
+ *  English (31 Mar, 24-hour) as before. Every date was hard-coded to en-GB,
+ *  so Chinese and every other language saw English month and day names. */
+export function dateLocale(): string {
+  return currentLocale === 'en' ? 'en-GB' : currentLocale;
+}
+
 /** Get current locale code */
 export function getLocale(): string {
   return currentLocale;
@@ -187,25 +194,25 @@ export function languageOptions(): { value: string; label: string }[] {
 /** Format time in 24-hour format (HH:mm) */
 export function formatTime(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 /** Format date as DD/MM/YYYY */
 export function formatDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 /** Format date as "31 Mar 2026" */
 export function formatDateShort(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Format date as "31 Mar" (no year) */
 export function formatDateCompact(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** Set locale directly (used by chat init) */

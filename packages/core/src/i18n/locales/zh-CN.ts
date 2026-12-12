@@ -5333,4 +5333,14 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': '图片由 Qwen 的图像模型用你的 Qwen 密钥生成；此模型负责请求图片，因此需要能使用工具。',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': '厘米',
+  'dash.unit.ft': '英尺',
+  'dash.unit.in': '英寸',
+  'dash.unit.kg': '公斤',
+  'dash.unit.lbs': '磅',
+  'dash.unit.st': '英石',
+  'dash.unit.lb': '磅',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} 项',
 };

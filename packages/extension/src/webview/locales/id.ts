@@ -487,4 +487,23 @@ export const idStrings: Record<StringKey, string> = {
   'model.no_vision_title': 'Hanya teks — model ini tidak dapat membaca lampiran gambar',
   'dash.model.orchestrated': 'Terkoordinasi',
   'tool.always_allow_tool_tip': 'Jangan tanya lagi untuk alat ini',
+
+  // ── Sidebar tt() keys that were only in core (task form, Talk/Build, tasks header) ──
+  'input.placeholder.talk': 'Mari kita bicarakan — saya akan membaca, tidak mengubah apa pun',
+  'input.talk_switch_aria': 'Bicara atau bangun',
+  'input.talk': 'Bicara',
+  'input.talk_hint': 'Bicarakan — Ava membaca dan mencari, tetapi tidak mengubah apa pun',
+  'input.build': 'Bangun',
+  'input.build_hint': 'Bangun — Ava bebas mengedit file dan menjalankan perintah',
+  'tasks.collapse': 'Tutup',
+  'tasks.add_task': 'Tambah tugas',
+  'tasks.add_placeholder': 'Apa yang perlu dilakukan?',
+  'tasks.priority': 'Prioritas',
+  'tasks.category': 'Kategori',
+  'tasks.due_date': 'Tanggal jatuh tempo',
+  'tasks.add': 'Tambah',
+  'tasks.cancel': 'Batal',
+  'tasks.open': 'Buka tugas',
+  'tasks.title': 'Tugas',
+  'library.view': 'Lihat',
 };

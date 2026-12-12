@@ -5333,4 +5333,14 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
   'dash.fleets.image_gen_note': 'Bilder macht das Bildmodell von Qwen mit deinem Qwen-Schlüssel; dieses Modell fordert sie an und muss daher Werkzeuge nutzen können.',
 
+  // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
+  'dash.unit.cm': 'cm',
+  'dash.unit.ft': 'Fuß',
+  'dash.unit.in': 'Zoll',
+  'dash.unit.kg': 'kg',
+  'dash.unit.lbs': 'lb',
+  'dash.unit.st': 'st',
+  'dash.unit.lb': 'lb',
+  // Calendar cell overflow: more items that day than fit
+  'health.plans.more': '+{count} weitere',
 };

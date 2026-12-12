@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps } from 'react';
-import { t, tt, useLocale } from '../i18n';
+import { t, tt, useLocale, dateLocale } from '../i18n';
 import { Skeleton } from '../components/Skeleton';
 import { Icon } from '../components/Icon';
 import { post } from '../App';
@@ -79,7 +79,7 @@ function formatRelativeDate(dateStr: string): string {
   if (diffDays === 0) return t('dash.tasks.today');
   if (diffDays === 1) return t('dash.cc.yesterday');
   if (diffDays < 7) return t('dash.cc.days_ago', { n: diffDays });
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 function truncate(str: string, len: number): string {
@@ -207,7 +207,7 @@ export function Overview({
     setEditingName(false);
   };
 
-  const dateStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dateStr = new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const workStart = (() => {
     try { return Number(localStorage.getItem('ava-work-start')) || 9; } catch { return 9; }
   })();

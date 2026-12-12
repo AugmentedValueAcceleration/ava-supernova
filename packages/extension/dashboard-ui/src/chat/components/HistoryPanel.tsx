@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { t, useLocale } from '../../i18n';
+import { t, useLocale, dateLocale } from '../../i18n';
 
 interface HistoryPanelProps {
   conversations: Array<{ id: string; title: string; updatedAt: string; pinned?: boolean }>;
@@ -27,7 +27,7 @@ function formatRelativeDate(isoString: string): string {
   if (diffDays < 7) return `${diffDays}d ago`;
 
   // Use locale-aware date format (day/month/year for non-US)
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function HistoryPanel({
