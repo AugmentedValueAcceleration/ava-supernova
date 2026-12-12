@@ -115,7 +115,7 @@ export const ALL_MCP_SUGGESTIONS: McpSuggestion[] = [
     id: 'unreal', name: 'Unreal MCP', publisher: 'Epic Games', kind: 'local',
     url: 'http://127.0.0.1:8000/mcp', docs: 'https://avasupernova.com/guides/unreal-mcp-setup',
     what: 'Work inside your open Unreal project: levels, actors, assets, Blueprints, materials, test play and screenshots.',
-    view: "Epic's own server, in Unreal Engine 5.8. It runs inside the editor on your computer: no account, and nothing leaves your machine. Unreal doesn't mark which of its tools only look, so each one asks the first time, until you choose Always. Switch it on in Unreal first: Edit → Plugins, tick Unreal MCP and All Toolsets; Edit → Editor Preferences → General → Model Context Protocol, tick Auto Start Server; then restart the editor with your project open.",
+    view: "Epic's own server, in Unreal Engine 5.8 and 5.9. It runs inside the editor on your computer: no account, and nothing leaves your machine. In 5.9, tools that only look run straight away; 5.8 doesn't mark them, so there each one asks the first time, until you choose Always. Switch it on in Unreal first: Edit → Plugins, tick Unreal MCP and All Toolsets (5.9 has Unreal MCP on already); in 5.8, also tick Auto Start Server under Edit → Editor Preferences → General → Model Context Protocol; then restart the editor with your project open.",
   },
 ];
 
@@ -123,9 +123,9 @@ export const ALL_MCP_SUGGESTIONS: McpSuggestion[] = [
  * Unreal Engine in the Suggested list. Held back on 19 Nov 2026 (the 5.9
  * preview's animation generation leaned Manny and Quinn back); RELEASED for
  * Unreal 5.8 — a full release — on 20 Nov 2026 (his call), with ext 0.120.0 /
- * IDE 0.65.0. 5.9 works but isn't advertised until its full release: the card
- * and the setup guide speak of 5.8, and 5.9's steps show only to someone who
- * has 5.9 installed (ConnectionsPage UnrealSetup).
+ * IDE 0.65.0. 5.9 advertised from its full release (5.9.0, 12 Dec 2026): the
+ * card, docs and guide speak of 5.8 and 5.9, and the setup steps follow the
+ * versions installed (ConnectionsPage UnrealSetup).
  */
 export const UNREAL_RELEASED = true;
 

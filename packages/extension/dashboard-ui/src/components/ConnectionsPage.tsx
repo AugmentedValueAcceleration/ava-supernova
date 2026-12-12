@@ -327,8 +327,8 @@ function ServerCard({ s, request, onState }: { s: Server; request: ConnectionsRe
 
 /**
  * Setting up Unreal, by the versions on this computer (his call, 20 Nov 2026):
- * 5.8 is what Ava offers until 5.9's full release; 5.9's steps show only to
- * someone who has 5.9 (it works, but isn't advertised). Versions come from the
+ * each installed version gets its steps (5.8, 5.9 — both advertised since 5.9's
+ * full release, 12 Dec); with none found, both show. Versions come from the
  * Epic Games Launcher's list and any editor running (core unreal-local.ts).
  */
 function UnrealSetup({ request }: { request: ConnectionsRequest }) {
@@ -366,7 +366,7 @@ function UnrealSetup({ request }: { request: ConnectionsRequest }) {
           </ol>
         </>
       )}
-      {has59 && (
+      {(has59 || nothing) && (
         <>
           <div style={{ marginTop: 6, color: C.text2 }}>Unreal Engine 5.9</div>
           <ol style={step}>
@@ -429,7 +429,7 @@ function UnrealPanelSetup({ request }: { request: ConnectionsRequest }) {
     <div style={{ marginTop: 12, borderTop: `1px solid ${C.border}`, paddingTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ fontSize: 13.5, color: C.text, fontWeight: 500 }}>{tt('mcp.unreal_panel.title', "Ava in Unreal's Assistant panel")}</div>
+          <div style={{ fontSize: 13.5, color: C.text, fontWeight: 500 }}>{tt('mcp.unreal_panel.title', "Ava in Unreal's Assistant panel (5.9)")}</div>
           <div style={note}>{p.installed && p.current
             ? tt('mcp.unreal_panel.ready', "Set up. Chat with me inside Unreal Editor, beside your project — same memory, same keys.")
             : p.installed
