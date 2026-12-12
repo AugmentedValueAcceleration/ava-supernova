@@ -134,6 +134,11 @@
       "require": "./dist/health/session-summary.js",
       "types": "./dist/health/session-summary.d.ts"
     },
+    "./health/catalogue-names": {
+      "import": "./dist/health/catalogue-names.js",
+      "require": "./dist/health/catalogue-names.js",
+      "types": "./dist/health/catalogue-names.d.ts"
+    },
     "./health/types": {
       "import": "./dist/health/types.js",
       "require": "./dist/health/types.js",

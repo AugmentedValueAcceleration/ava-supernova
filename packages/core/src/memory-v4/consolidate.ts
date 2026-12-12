@@ -28,6 +28,7 @@ import { today as todayFn } from './files.js';
 import { logger } from '../core/logger.js';
 import { stripModePrefix } from '../memory/ambient-capture.js';
 import { suggestPromotion } from './promotion.js';
+import { getLocale, getLanguageName } from '../i18n/index.js';
 import {
   getWorkModePrefix, getWorkTalkPrefix, getChatModePrefix, getPlanModePrefix,
   getWriteModePrefix, getSecurityModePrefix, getDesktopModePrefix, getTeachModePrefix,
@@ -148,6 +149,8 @@ export async function consolidateSession(opts: {
 
     const user = [
       `Today: ${date}. Open project: ${session.project?.name ?? 'none'}.`,
+      // Memories follow the app's language like every other saved entry.
+      `Write every text field in ${getLocale() === 'en' ? 'English' : getLanguageName(getLocale())} (the app's language), whatever language the conversation is in. A quote stays in their exact words.`,
       '',
       'Facts already in memory that this conversation may repeat or change:',
       ...(related.length ? related.map((h) => `- [${h.fact.id}] ${h.fact.text.slice(0, 300)}`) : ['- (none)']),

@@ -104,6 +104,7 @@ import type { GymSession } from '@ava/core/health';
 import { readGeneralProfile, writeGeneralProfile, emptyGeneralProfile } from './general-file-store.js';
 import { readLearnerProfile, writeLearnerProfile } from './learner-file-store.js';
 import { planRefs } from '@ava/core/health/library-fit';
+import { catalogueNamesUrl, mergeCatalogueNames, emptyCatalogueNames, type CatalogueNames } from '@ava/core/health/catalogue-names';
 import { buildForYou, applyForYouAction } from '@ava/core/health/for-you';
 import { decodeResults, sessionFromResults } from '@ava/core/health/share-results';
 import { progressionAfterSession, lastTimesForDay, applyProgression } from '@ava/core/health/progression';
@@ -1490,6 +1491,20 @@ export class DashboardPanel {
       // The shelf, and one template in full. Read-only and unauthenticated:
       // a starter is public, and gating it behind an account would break the
       // one promise the feature makes — a good week on day one, for free.
+      // Library names for linked plan rows, in the language the dashboard
+      // asked for (it sends its own, so a reply that lands after a language
+      // switch is recognisably stale and ignored there).
+      case 'load_catalogue_names': {
+        const url = catalogueNamesUrl(msg.locale, { exercise: msg.exercise ?? [], recipe: msg.recipe ?? [] });
+        if (!url) break;
+        try {
+          const raw = await httpGetJson(url) as Partial<CatalogueNames> | null;
+          this.post({ type: 'catalogue_names_loaded', locale: msg.locale, names: mergeCatalogueNames(emptyCatalogueNames(), raw) });
+        } catch (err) {
+          this.log(`[health] catalogue names failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+        break;
+      }
       case 'load_curated_plans': {
         try {
           const raw = await httpGetJson(`https://avasupernova.com/api/health/curated-plans${this.localeQs()}`) as

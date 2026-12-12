@@ -1636,6 +1636,7 @@ export type ExtToDashboardMessage =
   // Health submission flow (community contributions)
   | { type: 'health_taxonomies_loaded'; taxonomies: HealthTaxonomies }
   | { type: 'curated_plans_loaded'; plans: CuratedPlanSummary[] }
+  | { type: 'catalogue_names_loaded'; locale: string; names: { exercise: Record<string, { name: string; known: string[] }>; recipe: Record<string, { name: string; known: string[] }> } }
   | { type: 'curated_plans_failed'; error: string }
   | { type: 'curated_plan_loaded'; plan: CuratedPlanDetail; thumbnails?: Record<string, string | null> }
   | { type: 'curated_plan_failed'; id: string; error: string }
@@ -2083,6 +2084,8 @@ export type DashboardToExtMessage =
   | { type: 'save_training_session'; session: unknown }
   | { type: 'delete_training_session'; id: string }
   | { type: 'load_curated_plans' }
+  /** Library names in the app's language for linked plan rows (/api/health/names). */
+  | { type: 'load_catalogue_names'; locale: string; exercise: string[]; recipe: string[] }
   | { type: 'load_curated_plan_refs'; ids: string[] }
   | { type: 'load_for_you' }
   | { type: 'decode_results'; text: string }

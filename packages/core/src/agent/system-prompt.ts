@@ -2,7 +2,7 @@ import { unrealPromptSection, unrealToolNames } from '../mcp/unreal-context.js';
 import { PRODUCT_FACTS, SOCIAL_POSITIONING, ANGLE_FRAMEWORKS, SOCIAL_VOICE, SUPPORT_ASK, SOCIAL_STRATEGY, SPONSOR_OUTREACH } from './social-craft.js';
 import { APP_DISPLAY_NAME, APP_VERSION } from '../core/constants.js';
 import type { PermissionMode } from '../tools/types.js';
-import { getLanguageName } from '../i18n/index.js';
+import { getLanguageName, getLocale } from '../i18n/index.js';
 import type { Personality } from '../config/personality.js';
 import { buildPersonalityPrefix, DEFAULT_PERSONALITY } from '../config/personality.js';
 import { BlenderLive } from '../tools/blender/live.js';
@@ -174,6 +174,15 @@ export function buildSystemPrompt(opts: SystemPromptOptions): string {
   } else if (effectiveLang !== 'en') {
     const nativeName = getLanguageName(effectiveLang);
     if (nativeName) langLine = `Respond in ${nativeName}. Code stays English.`;
+  }
+  // What she SAVES follows the app's language, not the chat's: an entry stays
+  // in the language it was written in, so a task written in English while the
+  // app is in Chinese is English forever. getLocale() is the resolved app
+  // locale (set by the extension and the IDE sidecar), so "auto" counts too.
+  const appLocale = getLocale();
+  if (appLocale !== 'en' || effectiveLang === 'auto') {
+    const saveLang = appLocale === 'en' ? 'English' : getLanguageName(appLocale);
+    langLine += `${langLine ? ' ' : ''}Write everything you save (tasks, plans, calendar days, memories) in ${saveLang}, the app's language, whatever language the chat is in; a quote stays in the words they used.`;
   }
 
   // User line

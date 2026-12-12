@@ -2,6 +2,7 @@ import type { ProjectsUsage } from '@ava/core/projects/storage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initLocale, useLocale, getLocale, loadStrings, pendingLocaleRequest, t } from './i18n';
 import { post } from './vscode';
+import { applyCatalogueNames, missingCatalogueSlugs, emptyCatalogueNames, mergeCatalogueNames, type CatalogueNames } from '../../../core/dist/health/catalogue-names.js';
 
 import { NavSidebar } from './components/NavSidebar';
 import type { GenerationJobLite } from './components/NavSidebar';
@@ -92,7 +93,7 @@ console.log(`[health-perf] webview bundle eval at ${HEALTH_PERF_BUNDLE_EVAL}`);
 const healthPerfPostTs = new Map<number, number>(); // seq -> post Date.now()
 
 export function App() {
-  useLocale(); // re-render on language change
+  const uiLocale = useLocale(); // re-render on language change
   const [initialized, setInitialized] = useState(false);
   const [page, setPage] = useState<Page>('overview');
   // First-run welcome overlay — shows over the dashboard on startup for everyone
@@ -458,6 +459,31 @@ export function App() {
   const [healthSafety, setHealthSafety] = useState<{ results: Record<string, HealthSafetyVerdict>; checked: boolean; rules: boolean }>({ results: {}, checked: true, rules: false });
   // Full data for active, dated plans — feeds the Command Center Today/Week view.
   const [activeHealthPlans, setActiveHealthPlans] = useState<HealthPlan[]>([]);
+  // Plan rows that still carry the LIBRARY's name show it in the app's
+  // language; rows the person named stay in their words (core
+  // health/catalogue-names). Names are fetched once per slug per language.
+  const catNamesRef = useRef<{ locale: string; names: CatalogueNames; asked: Set<string> }>({ locale: getLocale(), names: emptyCatalogueNames(), asked: new Set() });
+  const withNames = useCallback(<T extends HealthPlan | null>(p: T): T => {
+    if (!p) return p;
+    if (catNamesRef.current.locale !== getLocale()) {
+      catNamesRef.current = { locale: getLocale(), names: emptyCatalogueNames(), asked: new Set() };
+    }
+    const cur = catNamesRef.current;
+    const miss = missingCatalogueSlugs([p], cur.names);
+    const exercise = miss.exercise.filter(s => !cur.asked.has(`e:${s}`));
+    const recipe = miss.recipe.filter(s => !cur.asked.has(`r:${s}`));
+    if (exercise.length || recipe.length) {
+      exercise.forEach(s => cur.asked.add(`e:${s}`));
+      recipe.forEach(s => cur.asked.add(`r:${s}`));
+      post({ type: 'load_catalogue_names', locale: cur.locale, exercise, recipe });
+    }
+    return applyCatalogueNames(p, cur.names);
+  }, []);
+  // A language switch re-reads the names for the plans already on screen.
+  useEffect(() => {
+    setActiveHealthPlans(prev => prev.map(p => withNames(p)));
+    setHealthPlanOpen(prev => withNames(prev));
+  }, [uiLocale, withNames]);
   // Catalog search results for the plan editor's "+ Add" picker — kept
   // separate from the Health page's grid state. seq drops stale hits.
   const [planExerciseResults, setPlanExerciseResults] = useState<HealthExerciseSummary[]>([]);
@@ -1251,11 +1277,20 @@ export function App() {
         setHealthPlans(msg.plans);
         break;
       case 'active_health_plans_loaded':
-        setActiveHealthPlans(msg.plans);
+        setActiveHealthPlans((msg.plans as HealthPlan[]).map(p => withNames(p)));
         break;
       case 'health_plan_loaded':
-        setHealthPlanOpen(msg.plan);
+        setHealthPlanOpen(withNames(msg.plan));
         break;
+      case 'catalogue_names_loaded': {
+        // A reply for a language we have since left is stale.
+        if (msg.locale !== catNamesRef.current.locale) break;
+        const names = mergeCatalogueNames(catNamesRef.current.names, msg.names);
+        catNamesRef.current.names = names;
+        setActiveHealthPlans(prev => prev.map(p => applyCatalogueNames(p, names)));
+        setHealthPlanOpen(prev => (prev ? applyCatalogueNames(prev, names) : prev));
+        break;
+      }
       case 'health_safety_result':
         setHealthSafety(prev => ({ results: { ...prev.results, ...msg.results }, checked: msg.checked, rules: msg.rules }));
         break;
@@ -1264,7 +1299,7 @@ export function App() {
         // Only refresh the plan if its editor is already open — never OPEN it.
         // A silent day-view edit autosaves through here; it must not pop the
         // full PlanBuilder over the day view.
-        setHealthPlanOpen(prev => (prev && prev.id === msg.plan.id ? msg.plan : prev));
+        setHealthPlanOpen(prev => (prev && prev.id === msg.plan.id ? withNames(msg.plan) : prev));
         post({ type: 'load_active_health_plans' });
         break;
       case 'health_plan_deleted':
