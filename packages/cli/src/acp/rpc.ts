@@ -27,6 +27,8 @@ export class RpcError extends Error {
 export const METHOD_NOT_FOUND = -32601;
 export const INVALID_PARAMS = -32602;
 export const INTERNAL_ERROR = -32603;
+/** ACP: the thing asked for (a saved chat) doesn't exist. */
+export const RESOURCE_NOT_FOUND = -32002;
 
 export class JsonRpc {
   private nextId = 1;

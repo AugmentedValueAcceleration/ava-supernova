@@ -13,14 +13,21 @@
  *  - The panel shows Markdown and tool calls; not plans, images or cards. Its
  *    permission prompt has Deny / Allow Once only.
  *  - New Chat starts a new program, so one program is usually one chat.
+ *  - session/load (12 Dec 2026, his report on the 5.9 full release: a restart
+ *    left the panel blank): Epic's panel page resumes the last chat when the
+ *    agent can load one. The session id IS the saved conversation's id, and a
+ *    small record of what the panel showed (his words, her replies, tool
+ *    calls) is kept beside it, so the chat comes back as he saw it.
  */
 
-import { resolve as resolvePath } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import {
   APP_VERSION,
   AVA_HOME,
   isRoutingMode,
   Conversation,
+  conversationFromRecord,
   HistoryManager,
   McpServers,
   MemorySession,
@@ -52,7 +59,7 @@ import {
 } from '@ava/core';
 import { platform } from 'node:os';
 import { AvaHost } from './ava-host.js';
-import { INVALID_PARAMS, JsonRpc, RpcError } from './rpc.js';
+import { INVALID_PARAMS, JsonRpc, RESOURCE_NOT_FOUND, RpcError } from './rpc.js';
 import { toolKind, toolTitle } from './tool-title.js';
 
 /** Her modes in the panel: the ones that reach Unreal's tools. Words in his language (core i18n). */
@@ -69,8 +76,24 @@ const RESULT_CHARS = 4000;
 
 interface Block { type?: string; text?: string; data?: string; mimeType?: string; uri?: string; resource?: { uri?: string; text?: string } }
 
+/** One line of what the panel showed, kept so a reloaded chat looks the same. */
+type PanelEntry =
+  | { kind: 'user'; text: string }
+  | { kind: 'agent'; text: string }
+  | { kind: 'tool'; id: string; title: string; toolKind?: string; status: string };
+
+/** What the panel keeps per chat, beside the saved conversation. */
+interface PanelRecord { v: 1; mode: PanelMode; model?: string; unrealNotes?: string; entries: PanelEntry[] }
+
+const PANEL_DIR = join(AVA_HOME, 'unreal-panel');
+const PANEL_ENTRIES_MAX = 600;
+const panelFile = (id: string) => join(PANEL_DIR, `${id}.json`);
+const SAFE_ID = /^[\w-]{1,80}$/;
+
 class Session {
-  readonly conversation = new Conversation();
+  conversation: Conversation;
+  /** What the panel has shown, in order (see PanelEntry). */
+  entries: PanelEntry[] = [];
   mode: PanelMode = 'code';
   model: string | undefined;
   /** Unreal's notes for assistants, from the chat's first message. */
@@ -93,6 +116,8 @@ class Session {
 
   constructor(readonly id: string, readonly root: string, readonly history: HistoryManager, base: Record<string, unknown>) {
     this.sharedState = { ...base };
+    // The chat's id is the panel's session id, so Unreal can ask for it back.
+    this.conversation = new Conversation(id);
   }
 }
 
@@ -108,6 +133,7 @@ export class AcpServer {
     rpc.onRequest('initialize', (p) => this.initialize(p));
     rpc.onRequest('authenticate', () => ({}));
     rpc.onRequest('session/new', (p) => this.newSession(p));
+    rpc.onRequest('session/load', (p) => this.loadSession(p));
     rpc.onRequest('session/prompt', (p) => this.prompt(p));
     rpc.onRequest('session/set_mode', (p) => this.setMode(p));
     rpc.onRequest('session/set_config_option', (p) => this.setConfigOption(p));
@@ -134,7 +160,7 @@ export class AcpServer {
     return {
       protocolVersion: Math.min(asked, 1),
       agentCapabilities: {
-        loadSession: false,
+        loadSession: true,
         promptCapabilities: { image: true, audio: false, embeddedContext: true },
         mcpCapabilities: { http: true, sse: false },
       },
@@ -173,6 +199,69 @@ export class AcpServer {
       modes: { currentModeId: s.mode, availableModes: modes() },
       configOptions: this.configOptions(s),
     };
+  }
+
+  // ── session/load ──────────────────────────────────────────────────────────
+
+  /**
+   * Unreal reopening a chat (after an editor restart): the saved conversation
+   * comes back for Ava, and what the panel showed is sent again, in order,
+   * before the answer — as ACP asks.
+   */
+  private async loadSession(p: Record<string, unknown>) {
+    const host = await this.bootHost();
+    const id = String(p.sessionId ?? '');
+    const cwd = typeof p.cwd === 'string' && p.cwd.trim() ? resolvePath(p.cwd) : null;
+    if (!SAFE_ID.test(id) || !cwd) throw new RpcError(INVALID_PARAMS, 'session/load needs a chat id and the project folder (cwd).');
+    const root = detectProjectRoot(cwd) ?? cwd;
+    const history = new HistoryManager(root);
+    await history.init();
+    const record = await history.resumeConversation(id).catch(() => null);
+    const panel = await readPanelRecord(id);
+    if (!record && !panel) throw new RpcError(RESOURCE_NOT_FOUND, 'That chat is no longer saved.');
+
+    const s = new Session(id, root, history, host.baseSharedState());
+    if (record) s.conversation = conversationFromRecord(record);
+    s.model = panel?.model ?? host.defaultModel();
+    if (panel) {
+      s.mode = panel.mode;
+      s.unrealNotes = panel.unrealNotes;
+      s.entries = panel.entries;
+    }
+    this.sessions.set(id, s);
+    try {
+      s.memory = await MemorySession.open({ root: memoryV4Root(), projectPath: root, embeddingService: host.embeddingService, profileHome: AVA_HOME });
+      s.sharedState.memorySession = s.memory;
+    } catch (e) {
+      this.log(`Memory didn't open: ${e instanceof Error ? e.message : e}`);
+    }
+    if (!host.canChat) s.blocked = t('acp.no_key');
+    await this.connectEditor(s, p.mcpServers);
+
+    for (const e of s.entries) this.replay(s, e);
+    return { modes: { currentModeId: s.mode, availableModes: modes() }, configOptions: this.configOptions(s) };
+  }
+
+  /** One saved panel line, sent again without being recorded twice. */
+  private replay(s: Session, e: PanelEntry): void {
+    const send = (update: Record<string, unknown>) => this.rpc.notify('session/update', { sessionId: s.id, update });
+    if (e.kind === 'user') send({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: e.text } });
+    else if (e.kind === 'agent') send({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: e.text } });
+    else send({ sessionUpdate: 'tool_call', toolCallId: e.id, title: e.title, ...(e.toolKind ? { kind: e.toolKind } : {}), status: e.status === 'in_progress' || e.status === 'pending' ? 'failed' : e.status });
+  }
+
+  /** Keep what the panel showed, beside the saved conversation. */
+  private async savePanel(s: Session): Promise<void> {
+    if (!s.entries.length) return;
+    const rec: PanelRecord = { v: 1, mode: s.mode, ...(s.model ? { model: s.model } : {}), ...(s.unrealNotes ? { unrealNotes: s.unrealNotes } : {}), entries: s.entries.slice(-PANEL_ENTRIES_MAX) };
+    try {
+      await mkdir(PANEL_DIR, { recursive: true });
+      const tmp = `${panelFile(s.id)}.${process.pid}.tmp`;
+      await writeFile(tmp, JSON.stringify(rec), 'utf8');
+      await rename(tmp, panelFile(s.id));
+    } catch (e) {
+      this.log(`The panel record didn't save: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   /** Unreal's server, as Unreal hands it over: in his Connections (decision 4), connected, 5.9 or later. */
@@ -248,6 +337,26 @@ export class AcpServer {
 
   private update(s: Session, update: Record<string, unknown>): void {
     this.rpc.notify('session/update', { sessionId: s.id, update });
+    this.record(s, update);
+  }
+
+  /** What the panel shows, kept for a reload (thinking and mode changes aren't). */
+  private record(s: Session, u: Record<string, unknown>): void {
+    const kind = u.sessionUpdate;
+    if (kind === 'agent_message_chunk') {
+      const text = (u.content as { text?: string } | undefined)?.text ?? '';
+      if (!text) return;
+      const last = s.entries[s.entries.length - 1];
+      if (last?.kind === 'agent') last.text += text;
+      else s.entries.push({ kind: 'agent', text });
+    } else if (kind === 'tool_call' && typeof u.toolCallId === 'string') {
+      s.entries.push({ kind: 'tool', id: u.toolCallId, title: String(u.title ?? ''), ...(typeof u.kind === 'string' ? { toolKind: u.kind } : {}), status: String(u.status ?? 'in_progress') });
+    } else if (kind === 'tool_call_update' && typeof u.toolCallId === 'string' && typeof u.status === 'string') {
+      for (let i = s.entries.length - 1; i >= 0; i--) {
+        const e = s.entries[i];
+        if (e.kind === 'tool' && e.id === u.toolCallId) { e.status = u.status as string; break; }
+      }
+    }
   }
 
   private say(s: Session, text: string): void {
@@ -270,6 +379,7 @@ export class AcpServer {
     const images: ContentPart[] = blocks
       .filter((b) => b.type === 'image' && b.data && b.mimeType)
       .map((b) => ({ type: 'image_url', image_url: { url: `data:${b.mimeType};base64,${b.data}` } }));
+    s.entries.push({ kind: 'user', text: said || (images.length || blocks.some((b) => b.type === 'resource') ? '…' : '') });
 
     if (s.notice) { this.say(s, `${s.notice}\n\n`); s.notice = undefined; }
     if (s.blocked) { this.say(s, s.blocked); return { stopReason: 'end_turn' }; }
@@ -294,6 +404,7 @@ export class AcpServer {
     const cancelled = s.abort.signal.aborted;
     s.abort = null;
     await s.history.saveConversation(s.conversation).catch(() => {});
+    await this.savePanel(s);
     return { stopReason: cancelled ? 'cancelled' : 'end_turn' };
   }
 
@@ -430,6 +541,7 @@ export class AcpServer {
     const host = this.host;
     const work = [...this.sessions.values()].map(async (s) => {
       await s.history.saveConversation(s.conversation).catch(() => {});
+      await this.savePanel(s);
       if (!host || !s.memory || s.conversation.getMessages().length < 3) return;
       const made = host.runnerFor(s.model ?? '', s.root, s.sharedState);
       // A fleet he built is not a built-in fleet: memory goes by its Coordinator seat (as the IDE does).
@@ -459,5 +571,16 @@ function parseArgs(raw: string): Record<string, unknown> {
     return v && typeof v === 'object' ? v as Record<string, unknown> : {};
   } catch {
     return {};
+  }
+}
+
+/** A chat's panel record, or null when there is none (or it can't be read). */
+async function readPanelRecord(id: string): Promise<PanelRecord | null> {
+  try {
+    const r = JSON.parse(await readFile(panelFile(id), 'utf8')) as PanelRecord;
+    if (r?.v !== 1 || !Array.isArray(r.entries)) return null;
+    return { ...r, mode: isPanelMode(r.mode) ? r.mode : 'code' };
+  } catch {
+    return null;
   }
 }
