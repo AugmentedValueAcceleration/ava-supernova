@@ -382,3 +382,17 @@ describe('reading what Unreal says', () => {
     expect(mcpToolNeedsAsking(CALL, call('EditorToolset.ActorToolset', 'SpawnActor'))).toBe(true);
   });
 });
+
+describe('Unreal still opening its project (12 Dec 2026)', () => {
+  it('reads the toolsets again until they arrive, with no "tools changed" from Unreal', async () => {
+    const { m, s } = await startUnreal(['--late', '1500']);
+    expect(s.state).toBe('ready');
+    expect(s.unreal?.tools).toBe(0);
+    let changed = false;
+    const off = m.onChange(() => { changed = true; });
+    for (let i = 0; i < 160 && !(m.status()[0].unreal?.tools); i++) await new Promise((r) => setTimeout(r, 50));
+    off();
+    expect(m.status()[0].unreal?.tools).toBe(7);
+    expect(changed).toBe(true);
+  }, 20_000);
+});

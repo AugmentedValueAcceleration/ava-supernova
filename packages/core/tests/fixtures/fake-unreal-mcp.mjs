@@ -8,6 +8,8 @@
 //   --58              shaped like his 5.8 editor (20 Nov 2026): a BLANK name and version, three
 //                     meta-tools (describe_toolset, one at a time), 5.8's toolset names, no labels
 //   --version <v>     report this engine version (default 5.9.0-test)
+//   --late <ms>       an editor still opening its project: list_toolsets is empty for the
+//                     first <ms>, and no "tools changed" is sent when they arrive (5.9 full release)
 //   --http <port>     serve over HTTP at http://127.0.0.1:<port>/mcp, as the real editor does (0 = any
 //                     free port; prints "listening <url>" on stdout) — the panel tests (plan Phase 2)
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -15,6 +17,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 const off = process.argv.includes('--off');
+const lateAt = process.argv.indexOf('--late');
+const readyAt = Date.now() + (lateAt === -1 ? 0 : Number(process.argv[lateAt + 1]));
 const v58 = process.argv.includes('--58');
 const versionAt = process.argv.indexOf('--version');
 const version = v58 ? '' : versionAt === -1 ? '5.9.0-test' : process.argv[versionAt + 1];
@@ -64,6 +68,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => (v58 ? {
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args = {} } = req.params;
   if (name === 'list_toolsets') {
+    if (Date.now() < readyAt) return text('');
     // Like the real one: "- Name: description", and descriptions may run over lines that also start with "- ".
     return text(Object.entries(TOOLSETS).map(([n, s]) => `- ${n}: ${s.description}\n- Graph\n  more words`).join('\n'));
   }

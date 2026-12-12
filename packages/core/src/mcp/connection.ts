@@ -239,6 +239,7 @@ export class McpConnection {
         conn.callTimeoutMs = UNREAL_CALL_TIMEOUT_MS;
         conn.unrealEditor = editor;
         conn.unreal = await UnrealCatalog.load(conn, !names.includes('describe_toolsets'));
+        if (conn.unreal.size === 0) conn.fillEmptyCatalog();
       }
     } catch (err) {
       await client.close().catch(() => {});
@@ -252,6 +253,29 @@ export class McpConnection {
       throw out;
     }
     return conn;
+  }
+
+  /**
+   * An editor still opening its project answers before its toolsets exist, so
+   * the catalog reads empty — and Unreal never says when they arrive (its four
+   * outer tools don't change, so no "tools changed"). Found 12 Dec 2026 on the
+   * 5.9 full release: "Connected · 0 Unreal tools" until he pressed Restart.
+   * Read it again every few seconds until it fills, for a few minutes at most.
+   */
+  private fillEmptyCatalog(everyMs = 5_000, forMs = 180_000): void {
+    const until = Date.now() + forMs;
+    const tick = async (): Promise<void> => {
+      if (this.closed || !this.unreal || this.unreal.size > 0 || Date.now() > until) return;
+      const next = await UnrealCatalog.load(this, this.unreal.oneAtATime);
+      if (this.closed) return;
+      if (next.size > 0) {
+        this.unreal = next;
+        this.emitChange();
+        return;
+      }
+      setTimeout(() => { void tick(); }, everyMs).unref?.();
+    };
+    setTimeout(() => { void tick(); }, everyMs).unref?.();
   }
 
   /** The server's name and version, as it reports them. */
