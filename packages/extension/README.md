@@ -185,7 +185,7 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 | **Video** | Short clips with synchronised audio |
 | **Voice** | Voiceovers and narration — same voice, any of 19 languages |
 | **Background removal** | Cut out subjects from existing images |
-| **2D in GIMP** | Icon sets, game UI, sprites, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself |
+| **2D in GIMP** | Icon sets, game UI, sprites, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects stay editable, and logos and icons can be sharp vector shapes finished as SVG or PDF |
 | **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, exported as .glb and .fbx (smoothing and textures carried inside the .fbx) |
 
 **Logos and icons are built, not guessed.** Ava composes them from geometric primitives and real fonts into clean, resolution-independent SVG — so a mark stays razor-sharp at any size and drops straight into your favicon or JSX. She'll show you **several directions and let you pick** the one that fits.
