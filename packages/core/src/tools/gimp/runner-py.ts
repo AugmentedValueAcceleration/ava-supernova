@@ -348,6 +348,8 @@ def ava_filter(layer, op, name=None, apply=False, **props):
     GIMP, and you can change next run with ava_effect. apply=True bakes it into
     the pixels instead, only when a next step needs those pixels. Underscores in
     setting names become dashes."""
+    if apply:
+        _keep_shape(layer, 'apply=True')
     short = op.split(':')[-1]
     base = name or _EFFECT_NAMES.get(short) or short.replace('-', ' ').capitalize()
     taken = {f.get_name() for f in layer.get_filters()}
@@ -404,17 +406,101 @@ def ava_find(image, name):
     """The layer called 'name' in an image, e.g. to change its effects."""
     return _named(image, name)
 
-def ava_export(image, filename, size=None):
-    """Export a flattened copy into ASSET_DIR/exports — size=(w, h) for an
-    exact size; PNG keeps transparency. The layered source is untouched."""
-    filename = _out_name(filename)
+# SVG and PDF keep the layers apart instead of flattening, so vector shapes stay
+# shapes. Seen on 3.2.6 (13 Dec 2026): a vector layer becomes a real <path>,
+# a text layer a <text> naming its font, hidden layers are left out, and
+# anything else (painted layers, any layer with an effect) becomes an embedded
+# picture. Scaling the image turns text into pictures, and SVG has no blend
+# modes, so both are handled here rather than left to surprise anyone.
+_VECTOR_EXT = ('.svg', '.pdf')
+
+def _all_layers(layers):
+    for l in layers:
+        yield l
+        if l.is_group():
+            yield from _all_layers(l.get_children())
+
+def _is_shape(l):
+    return l.is_vector_layer() and not l.is_rasterized()
+
+def _text_to_outlines(img):
+    """Swap each visible text layer for a vector shape of its letters, so the
+    SVG looks the same on a computer without the font. Effects stay on text."""
+    for t in [l for l in _all_layers(img.get_layers()) if l.is_text_layer() and l.get_visible()]:
+        if t.get_filters():
+            continue   # it becomes a picture either way
+        path = Gimp.Path.new_from_text_layer(img, t)
+        img.insert_path(path, None, 0)
+        path.set_name(t.get_name())
+        v = Gimp.VectorLayer.new(img, path)
+        img.insert_layer(v, t.get_parent(), img.get_item_position(t))
+        v.set_fill_color(t.get_color())
+        v.set_enable_fill(True)
+        v.set_enable_stroke(False)
+        v.refresh()
+        v.set_name(t.get_name())
+        v.set_opacity(t.get_opacity())
+        v.set_mode(t.get_mode())
+        img.remove_layer(t)
+
+def _vector_notes(img, rel):
+    """What the file really holds, so nobody is told 'SVG' about a picture."""
+    shown = [l for l in _all_layers(img.get_layers()) if l.get_visible() and not l.is_group()]
+    pictures, modes = [], []
+    for l in shown:
+        if l.get_mode().value_nick != 'normal':
+            modes.append(f'"{l.get_name()}" ({l.get_mode().value_nick})')
+        if l.get_filters():
+            pictures.append(f'"{l.get_name()}" (it has an effect)')
+        elif not (_is_shape(l) or l.is_text_layer()):
+            pictures.append(f'"{l.get_name()}"')
+    if modes and rel.endswith('.svg'):
+        result['warnings'].append(f'{rel}: SVG has no blend modes, so {", ".join(modes)} show as Normal there. Check it looks right, or keep this piece as PNG.')
+    if pictures:
+        kind = 'all pictures' if len(pictures) == len(shown) else 'pictures inside it'
+        result['warnings'].append(f'{rel} has {kind}, not shapes: {", ".join(pictures)}. Those parts look right at this size but go soft when enlarged. Draw them with ava_shape to keep them sharp.')
+
+def _write_out(image, rel, size):
+    filename = os.path.basename(rel)
     _visible(image)
     copy = image.duplicate()
+    low = filename.lower()
+    if low.endswith(_VECTOR_EXT):
+        if low.endswith('.pdf') and size:
+            copy.delete()
+            raise ValueError("A PDF keeps the image's own size, because resizing turns text and shapes into pictures. Leave out size=, or export a PNG at that size.")
+        # SVG text is always outlines: GIMP 3.2.6 writes a <text> with the layer's top
+        # as its baseline, so it lands too high, and it needs the font installed.
+        if low.endswith('.svg'):
+            _text_to_outlines(copy)
+        _vector_notes(copy, rel)
+        _save(copy, rel)
+        copy.delete()
+        if low.endswith('.svg'):   # size it in pixels, not GIMP's inches: the drawing itself is never resized
+            w, h = (int(size[0]), int(size[1])) if size else (image.get_width(), image.get_height())
+            full = _staged(rel)
+            with open(full, encoding='utf-8') as fh:
+                svg = fh.read()
+            head = re.search(r'<svg\b[^>]*>', svg)
+            if head:
+                tag = re.sub(r'\swidth="[^"]*"', f' width="{w}"', head.group(0), count=1)
+                tag = re.sub(r'\sheight="[^"]*"', f' height="{h}"', tag, count=1)
+                svg = svg[:head.start()] + tag + svg[head.end():]
+                with open(full, 'w', encoding='utf-8') as fh:
+                    fh.write(svg)
+        return
     copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
     if size:
         copy.scale(int(size[0]), int(size[1]))
-    _save(copy, 'exports/' + filename)
+    _save(copy, rel)
     copy.delete()
+
+def ava_export(image, filename, size=None):
+    """Export a copy into ASSET_DIR/exports — size=(w, h) for an exact size;
+    PNG keeps transparency. .svg and .pdf keep shapes sharp at any size (see
+    ava_shape). The layered source is untouched."""
+    filename = _out_name(filename)
+    _write_out(image, 'exports/' + filename, size)
     print(f'AVA_EXPORT: exports/{filename}')
     return 'exports/' + filename
 
@@ -424,15 +510,10 @@ _new_finals = []
 def ava_final(image, filename, size=None):
     """Make a finished file: the real thing, not a test. It goes in final/, shows
     on the stage and in the Library, and is what brand kits offer. Use it when
-    the piece is done and they are happy. A run that fails adds nothing."""
+    the piece is done and they are happy. A run that fails adds nothing.
+    .svg/.pdf as for ava_export."""
     filename = _out_name(filename)
-    _visible(image)
-    copy = image.duplicate()
-    copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
-    if size:
-        copy.scale(int(size[0]), int(size[1]))
-    _save(copy, 'final/' + filename)
-    copy.delete()
+    _write_out(image, 'final/' + filename, size)
     _new_finals.append('final/' + filename)
     print(f'AVA_FINAL: final/{filename}')
     return 'final/' + filename
@@ -485,6 +566,7 @@ def ava_fill(layer, shape, colour):
     """Fill a shape on a layer. shape: [x1,y1,x2,y2,...], dict(rect=(x,y,w,h),
     radius=12), dict(ellipse=(x,y,w,h)), or dict(svg="M 10 10 C ... Z") for
     smooth curves. Several shapes as a tuple are filled together."""
+    _keep_shape(layer, 'ava_fill')
     image = layer.get_image()
     for i, s in enumerate(_shapes(shape)):
         _select(image, s, 'replace' if i == 0 else 'add')
@@ -495,6 +577,7 @@ def ava_fill(layer, shape, colour):
 
 def ava_cut(layer, shape):
     """Remove a shape from a layer: real transparency, for negative space."""
+    _keep_shape(layer, 'ava_cut')
     image = layer.get_image()
     for i, s in enumerate(_shapes(shape)):
         _select(image, s, 'replace' if i == 0 else 'add')
@@ -505,6 +588,7 @@ def ava_cut(layer, shape):
 def ava_gradient(layer, shape, start, end, y0, y1):
     """Fill a shape with a vertical gradient between two colours, top to bottom
     from y0 to y1. Good for edge light and metal on a flat mark."""
+    _keep_shape(layer, 'ava_gradient')
     image = layer.get_image()
     for i, s in enumerate(_shapes(shape)):
         _select(image, s, 'replace' if i == 0 else 'add')
@@ -514,6 +598,84 @@ def ava_gradient(layer, shape, start, end, y0, y1):
     layer.edit_gradient_fill(Gimp.GradientType.LINEAR, 0.0, False, 1, 0.0, False, 0.0, float(y0), 0.0, float(y1))
     Gimp.Selection.none(image)
     return layer
+
+# ── Vector shapes ────────────────────────────────────────────────────────────
+# A vector layer is a path with a fill and a stroke: sharp at any size, editable
+# in GIMP, and a real <path> in an SVG (13 Dec 2026). Same shape words as ava_fill.
+def _num(n):
+    return f'{float(n):g}'
+
+def _shape_d(shape):
+    if isinstance(shape, dict):
+        if 'rect' in shape:
+            x, y, w, h = [float(n) for n in shape['rect']]
+            r = min(float(shape.get('radius', 0)), w / 2, h / 2)
+            if not r:
+                return f'M {_num(x)} {_num(y)} H {_num(x + w)} V {_num(y + h)} H {_num(x)} Z'
+            a = f'A {_num(r)} {_num(r)} 0 0 1'
+            return (f'M {_num(x + r)} {_num(y)} H {_num(x + w - r)} {a} {_num(x + w)} {_num(y + r)} '
+                    f'V {_num(y + h - r)} {a} {_num(x + w - r)} {_num(y + h)} H {_num(x + r)} {a} {_num(x)} {_num(y + h - r)} '
+                    f'V {_num(y + r)} {a} {_num(x + r)} {_num(y)} Z')
+        if 'ellipse' in shape:
+            x, y, w, h = [float(n) for n in shape['ellipse']]
+            rx, ry, cy = w / 2, h / 2, y + h / 2
+            a = f'A {_num(rx)} {_num(ry)} 0 1 0'
+            return f'M {_num(x)} {_num(cy)} {a} {_num(x + w)} {_num(cy)} {a} {_num(x)} {_num(cy)} Z'
+        if 'svg' in shape:
+            return str(shape['svg'])
+        raise ValueError('A shape is a list of points, or rect=(x,y,w,h), ellipse=(x,y,w,h), or svg="M ... Z"')
+    pts = [float(n) for n in shape]
+    if len(pts) < 6 or len(pts) % 2:
+        raise ValueError('A polygon is a flat list: [x1, y1, x2, y2, x3, y3, ...]')
+    return 'M ' + ' L '.join(f'{_num(pts[i])} {_num(pts[i + 1])}' for i in range(0, len(pts), 2)) + ' Z'
+
+def _style(lay, fill, stroke, width):
+    if fill is not None:
+        lay.set_enable_fill(bool(fill))
+        if fill:
+            lay.set_fill_color(Gegl.Color.new(fill))
+    if stroke is not None:
+        lay.set_enable_stroke(bool(stroke))
+        if stroke:
+            lay.set_stroke_color(Gegl.Color.new(stroke))
+    if width is not None:
+        lay.set_stroke_width(float(width))
+    lay.refresh()
+
+def ava_shape(image, shape, fill='#ffffff', stroke=None, width=4.0, name='Shape'):
+    """A VECTOR shape on its own new layer: sharp at any size, editable in GIMP,
+    a real shape in an SVG. Same shapes as ava_fill (several in a tuple make one
+    shape, e.g. a ring from two ellipses). fill and stroke are colours, or None
+    for none; width is the stroke width in pixels."""
+    if not fill and not stroke:
+        raise ValueError('A shape with no fill and no stroke shows nothing. Give fill="#hex" or stroke="#hex".')
+    d = ' '.join(_shape_d(s) for s in _shapes(shape))
+    w, h = image.get_width(), image.get_height()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><path d="{d}"/></svg>'
+    ok, paths = image.import_paths_from_string(svg, len(svg), True, False)
+    if not ok or not paths:
+        raise ValueError('That shape could not be read. An SVG path uses d-attribute syntax: "M 10 10 C 40 0, 60 0, 90 10 Z"')
+    path = paths[0]
+    path.set_name(name)
+    lay = Gimp.VectorLayer.new(image, path)
+    image.insert_layer(lay, None, 0)
+    lay.set_name(name)
+    _style(lay, fill or False, stroke or False, width)   # None here means none, not "leave as is"
+    return lay
+
+def ava_shape_style(layer, fill=None, stroke=None, width=None):
+    """Change a vector shape's fill, stroke or stroke width; only what you give
+    changes. fill=False or stroke=False takes it away."""
+    if not _is_shape(layer):
+        raise ValueError(f'"{layer.get_name()}" is not a vector shape. ava_shape makes one.')
+    _style(layer, fill, stroke, width)
+    return layer
+
+def _keep_shape(layer, what):
+    """Pixel tools turn a vector shape into a picture for good: say so instead."""
+    if _is_shape(layer):
+        raise ValueError(f'"{layer.get_name()}" is a vector shape, and {what} would turn it into pixels for good, so it would no longer be sharp or a shape in an SVG. '
+                         'Change it with ava_shape_style, add another ava_shape, or use a normal layer (ava_layer) for painted work.')
 
 def ava_fonts(match=''):
     """Font names installed here that contain 'match'."""
@@ -801,7 +963,7 @@ def _report(name, img):
             ink = (l.histogram(Gimp.HistogramChannel.ALPHA, 0.0, 1.0)[1] / 255) if l.has_alpha() else 1.0
         except Exception:
             ink = None
-        kind = 'text, ' if l.is_text_layer() else ''
+        kind = 'text, ' if l.is_text_layer() else 'vector shape, ' if _is_shape(l) else ''
         try:
             fx = [f'{f.get_name()} ({f.get_operation_name().split(":")[-1]}{"" if f.get_visible() else ", off"})' for f in l.get_filters()]
         except Exception:
@@ -856,7 +1018,8 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
-      'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts}
+      'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts,
+      'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style}
 try:
     with open(script_path, encoding='utf-8') as f:
         code = compile(f.read(), 'script.py', 'exec')

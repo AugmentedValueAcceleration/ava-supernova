@@ -309,6 +309,78 @@ describe.skipIf(!gimp)('in GIMP', () => {
     expect(existsSync(stage)).toBe(false);
   }, 120_000);
 
+  // Phase 3 (13 Dec 2026): vector shapes and SVG/PDF.
+  it('ava_shape makes vector layers that become real shapes in an SVG, text as outlines', async () => {
+    await proposeBrief('Vector Badge');
+    await agreeImageBrief('vector-badge');
+    const res = await run({ name: 'Vector Badge', script: [
+      'img = ava_image("badge", 200, 100)',
+      'ava_shape(img, dict(rect=(10, 10, 180, 80), radius=20), fill="#f0a24b", name="Plate")',
+      'ava_shape(img, (dict(ellipse=(20, 20, 60, 60)), dict(ellipse=(35, 35, 30, 30))), fill=None, stroke="#112233", width=3.0, name="Ring")',
+      'ava_shape(img, [100, 20, 180, 20, 140, 80], fill="#3366ff", name="Tri")',
+      'ava_text(img, "GO", size=40, colour="#ffffff", x=110, y=30, name="Word")',
+      'print("PX", ava_pixel(img, 50, 15))',
+      'ava_final(img, "badge.svg")',
+      'ava_export(img, "badge-big.svg", size=(800, 400))',
+    ].join('\n') });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('PX #F0A24B');
+    expect(res.output).toContain('"Plate" vector shape, ');
+    expect(res.output).not.toContain('not shapes');
+    const folder = join(dir, 'gimp', 'vector-badge');
+    const svg = await readFile(join(folder, 'final', 'badge.svg'), 'utf-8');
+    expect(svg).toMatch(/<svg[^>]*\swidth="200"\s+height="100"/);
+    expect(svg.match(/<path /g)?.length).toBe(4);   // three shapes + the word as outlines
+    expect(svg).toContain('fill="#F0A24B"');
+    expect(svg).toMatch(/fill="none"\s+stroke="#112233"/);
+    expect(svg).not.toContain('<text');
+    expect(svg).not.toContain('<image');
+    const big = await readFile(join(folder, 'exports', 'badge-big.svg'), 'utf-8');
+    expect(big).toMatch(/<svg[^>]*\swidth="800"\s+height="400"[^>]*viewBox="0 0 200 100"/);
+    expect(await readImageFinals('vector-badge')).toContain('final/badge.svg');
+    // The saved .xcf still has the real text and the shapes.
+    const again = await run({ name: 'Vector Badge', script: 'img = ava_image("badge")' });
+    expect(again.output).toContain('"Word" text, ');
+    expect(again.output).toContain('"Ring" vector shape, ');
+  }, 200_000);
+
+  it('a shape is changed with ava_shape_style, and pixel tools refuse it', async () => {
+    const style = await run({ name: 'Vector Badge', script: 'img = ava_image("badge")\nava_shape_style(ava_find(img, "Plate"), fill="#00aa55")\nava_export(img, "restyled.svg")' });
+    expect(style.success, style.output).toBe(true);
+    expect(await readFile(join(dir, 'gimp', 'vector-badge', 'exports', 'restyled.svg'), 'utf-8')).toContain('fill="#00AA55"');
+    for (const call of ['ava_fill(p, dict(rect=(0, 0, 5, 5)), "#ffffff")', 'ava_cut(p, dict(rect=(0, 0, 5, 5)))', 'ava_filter(p, "gegl:gaussian-blur", apply=True)']) {
+      const res = await run({ name: 'Vector Badge', script: `img = ava_image("badge")\np = ava_find(img, "Plate")\n${call}` });
+      expect(res.success).toBe(false);
+      expect(res.output).toContain('"Plate" is a vector shape');
+    }
+    const none = await run({ name: 'Vector Badge', script: 'img = ava_image("badge")\nava_shape(img, dict(rect=(0, 0, 5, 5)), fill=None)' });
+    expect(none.output).toContain('shows nothing');
+  }, 300_000);
+
+  it('an SVG says plainly which parts went in as pictures, and a PDF keeps its size', async () => {
+    const res = await run({ name: 'Vector Badge', script: [
+      'img = ava_image("badge")',
+      'ava_filter(ava_find(img, "Tri"), "gegl:dropshadow", name="Shadow")',
+      'paint = ava_layer(img, "Paint")',
+      'ava_fill(paint, dict(ellipse=(150, 60, 30, 30)), "#ff0000")',
+      'paint.set_mode(Gimp.LayerMode.SCREEN)',
+      'ava_export(img, "mixed.svg")',
+      'ava_final(img, "badge.pdf")',
+    ].join('\n') });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('exports/mixed.svg has pictures inside it, not shapes: "Paint", "Tri" (it has an effect)');
+    expect(res.output).toContain('SVG has no blend modes, so "Paint" (screen)');
+    const folder = join(dir, 'gimp', 'vector-badge');
+    expect((await readFile(join(folder, 'final', 'badge.pdf'))).subarray(0, 5).toString()).toBe('%PDF-');
+    const sized = await run({ name: 'Vector Badge', script: 'img = ava_image("badge")\nava_export(img, "x.pdf", size=(10, 10))' });
+    expect(sized.output).toContain("A PDF keeps the image's own size");
+    // Finals: an SVG or PDF can be marked; only an SVG can be shown as an option.
+    expect((await new DesignMarkFinalTool().execute({ name: 'Vector Badge', files: ['exports/mixed.svg'] })).success).toBe(true);
+    const opts = await new DesignShowOptionsTool().execute({ name: 'Vector Badge', question: 'Which?', options: [{ label: 'A', file: 'exports/mixed.svg' }, { label: 'B', file: 'final/badge.pdf' }] });
+    expect(opts.output).toContain('"final/badge.pdf" is not an image');
+    await removeImageFinal('vector-badge', 'exports/mixed.svg');
+  }, 300_000);
+
   it.each([
     // Disguised so the script check misses them — this is the guard INSIDE GIMP.
     ['__import__("sub" + "process").run(["cmd"])', 'starting other programs'],

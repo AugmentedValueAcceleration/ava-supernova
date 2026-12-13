@@ -364,7 +364,11 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
                 )}
                 {active.finals?.map((f) => (
                   <div key={f.file} title={f.file} className="relative shrink-0 group">
-                    <img src={f.url} alt={f.file} className="ava-checker h-10 w-10 rounded border border-[var(--border-card)] object-contain" />
+                    {/\.pdf$/i.test(f.file) ? (
+                      <span className="flex h-10 w-10 items-center justify-center rounded border border-[var(--border-card)] text-[10px] font-semibold text-[var(--text-muted)]">PDF</span>
+                    ) : (
+                      <img src={f.url} alt={f.file} className="ava-checker h-10 w-10 rounded border border-[var(--border-card)] object-contain" />
+                    )}
                     <button
                       onClick={() => post({ type: 'remove_image_final', slug: active.slug, file: f.file })}
                       aria-label={tt('dash.studio.finals_remove', 'Remove from finals')}

@@ -89,6 +89,10 @@ export interface ImageWorkSummary {
 export interface ImageStep { number: number; label: string; at: string; preview: string | null }
 
 const IMAGE_FILE = /\.(png|jpe?g|webp)$/i;
+/** What can be a final (13 Dec 2026: SVG and PDF too) and what can be shown as
+ *  an option to pick by eye (SVG shows as a picture; a PDF can't). */
+const FINAL_FILE = /\.(png|jpe?g|webp|svg|pdf)$/i;
+const OPTION_FILE = /\.(png|jpe?g|webp|svg)$/i;
 const MAX_ART_BYTES = 50 * 1024 * 1024;
 
 /** A work makes dozens of tests and comparisons on the way to a few finished
@@ -566,6 +570,8 @@ export class DesignBuildImageTool implements Tool {
       'Next run, ava_effect(ava_find(img, "Logo"), "Shadow", radius=6.0) changes only that setting, ava_effect_off / ava_effect_on / ava_effect_remove(layer, "Shadow") switch or remove it, ava_effects(layer) lists them. apply=True bakes an effect in, only when a next step needs those pixels. ' +
       'COLOUR changes are effects too, so they stay editable: gimp:hue-saturation, gimp:levels, gimp:curves, gimp:brightness-contrast, gimp:colorize, gimp:color-balance, gimp:desaturate. Never the old layer.hue_saturation()/levels()/desaturate() calls: GIMP 3.2 deprecated them and they bake in. design_api_lookup("filters") lists every effect. ava_export(image, "name-64.png", size=(64, 64)) writes an exact size into exports/. ' +
       'DRAWING — use these, they are the verified GIMP 3.2 calls: ava_fill(layer, shape, "#hex") and ava_cut(layer, shape) (real transparency, for negative space). A shape is a flat point list [x1,y1,x2,y2,...], dict(rect=(x,y,w,h), radius=12), dict(ellipse=(x,y,w,h)), or dict(svg="M 10 10 C 40 0, 60 0, 90 10 Z") for SMOOTH CURVES; several shapes in a tuple act together. ava_gradient(layer, shape, "#top", "#bottom", y0, y1) fills with a vertical gradient. ' +
+      'VECTOR SHAPES: ava_shape(image, shape, fill="#hex", stroke="#hex" or None, width=4.0, name="Badge") makes the same shapes as a vector layer: sharp at any size, editable in GIMP, a real shape in an SVG. ava_shape_style(layer, fill=, stroke=, width=) changes it later. Pixel tools (ava_fill, ava_cut, ava_gradient, apply=True) refuse a vector shape, because they would turn it into pixels. ' +
+      'Choose VECTOR (ava_shape) for logos, icons, UI shapes and anything for the web or print at many sizes; choose PIXELS (ava_layer + ava_fill) for textures, painted light, glows and soft looks. SVG and PDF: ava_export / ava_final(image, "logo.svg") keep shapes as shapes. In an SVG, text becomes letter outlines, so it looks the same everywhere with no font needed (the .xcf keeps the editable text); a PDF keeps real text with its font inside. Any painted layer, or any layer with an effect, goes into an SVG or PDF as a picture, and the run warns you which. ' +
       'LOOK: ava_show(image_or_file, crop=(x,y,w,h), on="#hex" or a picture, label="...") brings it back to you at up to 1024px, up to 4 per run; with none, you see the images this run touched. ava_proof(image_or_file, on=("#f4f4f4","#101014"), widths=(256,120,64)) makes the proof sheet: large on each background, plus its real small sizes. Use these and judge by eye; never measure pixels to find out whether something shows. ' +
       'LAYERS: ava_copy_layer(layer, "name", into=other_image), ava_remove(layer), ava_move(layer, to="top"|"bottom", above=other, below=other). ava_merged(image, layers, "name") is a merged copy as one new layer in the same image, originals untouched. ava_glow(image, layers, radius=24.0, opacity=50.0, colour="#hex", name="Glow") is a real switchable glow; call twice for bloom plus halo. ava_pixel(image, x, y) reads the true "#RRGGBB" there. ava_images() lists the saved images. os is predefined. ' +
       'Layer OPACITY IS 0-100: set_opacity(55.0), never 0.55. ' +
@@ -846,7 +852,7 @@ export class DesignMarkFinalTool implements Tool {
     for (const raw of files) {
       const file = raw.replace(/\\/g, '/').replace(/^\.\//, '');
       const full = resolve(root, file);
-      if (!full.startsWith(root + sep) || !IMAGE_FILE.test(file)) return { success: false, output: `"${file}" is not an image inside this work.` };
+      if (!full.startsWith(root + sep) || !FINAL_FILE.test(file)) return { success: false, output: `"${file}" is not an image inside this work.` };
       if (!existsSync(full)) return { success: false, output: `There is no file at ${file}. The files are listed in your last run.` };
       clean.push(file);
     }
@@ -908,7 +914,7 @@ export class DesignShowOptionsTool implements Tool {
     for (const o of raw) {
       const file = String(o.file ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
       const full = resolve(root, file);
-      if (!full.startsWith(root + sep) || !IMAGE_FILE.test(file)) return { success: false, output: `"${file}" is not an image inside this work. Use a path like exports/option-a.png.` };
+      if (!full.startsWith(root + sep) || !OPTION_FILE.test(file)) return { success: false, output: `"${file}" is not an image inside this work. Use a path like exports/option-a.png.` };
       if (!existsSync(full)) return { success: false, output: `There is no file at ${file}. Export it first with ava_export; the files are listed in your last run.` };
       options.push({ label: String(o.label ?? '').trim() || `Option ${options.length + 1}`, file, ...(o.note ? { note: String(o.note).trim() } : {}) });
     }
