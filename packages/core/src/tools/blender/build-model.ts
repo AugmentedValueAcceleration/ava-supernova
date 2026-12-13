@@ -543,9 +543,9 @@ export class DesignRestoreModelTool implements Tool {
 }
 
 /** A going-back changes the files without a build: move the entry's time so every view refreshes. */
-export async function touchLibraryEntry(slug: string): Promise<void> {
+export async function touchLibraryEntry(slug: string, kind: 'model' | 'gimp' = 'model'): Promise<void> {
   const items = JSON.parse(await readFile(metadataFile(), 'utf-8')) as Array<Record<string, unknown>>;
-  const entry = items.find((i) => i.id === `model_${slug}`);
+  const entry = items.find((i) => i.id === `${kind}_${slug}`);
   if (!entry) return;
   entry.updatedAt = new Date().toISOString();
   await writeFile(metadataFile(), JSON.stringify(items, null, 2), 'utf-8');

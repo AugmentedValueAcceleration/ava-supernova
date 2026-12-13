@@ -69,7 +69,7 @@ async function readInstalledFonts(): Promise<string[] | null> {
   ].join('\n'), 'utf-8');
   try {
     return await new Promise<string[] | null>((resolve) => {
-      const child = spawn(gimp.path, ['-n', '-i', '--batch-interpreter', 'python-fu-eval', '-b', `exec(open(${JSON.stringify(script)}).read())`, '--quit'], { windowsHide: true });
+      const child = spawn(gimp.path, ['-n', '-i', '--batch-interpreter', 'python-fu-eval', '-b', `exec(open(${JSON.stringify(script)}, encoding='utf-8').read())`, '--quit'], { windowsHide: true });
       let out = '';
       child.stdout.on('data', (d) => { out += d; });
       child.stderr.on('data', (d) => { out += d; });

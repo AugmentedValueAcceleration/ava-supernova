@@ -2425,7 +2425,10 @@ export class DashboardPanel {
         break;
 
       case 'restore_image_step':
-        await restoreImageStep(msg.slug, msg.number);
+        // As for models: the Library entry follows the piece back to that step.
+        if (await restoreImageStep(msg.slug, msg.number).catch(() => null)) {
+          await touchLibraryEntry(msg.slug, 'gimp').catch(() => {});
+        }
         await Promise.all([this.loadImageWork(), this.loadLocalCreative()]);
         break;
 

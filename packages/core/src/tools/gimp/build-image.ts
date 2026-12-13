@@ -302,7 +302,7 @@ export async function keepImageVersion(slug: string, name: string): Promise<stri
   await writeFile(join(dir, 'finals.json'), JSON.stringify([`${name}.png`]), 'utf-8');
   const brief = await readImageBrief(slug);
   if (brief) await store.write(to, { ...brief, name: kept });
-  await upsertLibraryEntry({ slug: to, name: kept, files: [`${name}.xcf`, `${name}.png`, 'preview.png'], gimpVersion: '', imageCount: 1 });
+  await upsertLibraryEntry({ slug: to, name: kept, files: [`${name}.xcf`, `${name}.png`, 'preview.png'], gimpVersion: (await findGimp().catch(() => null))?.version ?? '', imageCount: 1 });
   await removeVersionFiles(slug, name);
   await appendMaking(dir, {
     event: 'copied_from', by: 'person', tool: 'gimp', from: (await readImageBrief(slug))?.name ?? slug, version: name,
@@ -408,7 +408,7 @@ export class DesignProposeImageBriefTool implements Tool {
 const SCRIPT_RULES: Array<{ re: RegExp; why: string }> = [
   { re: /\bsubprocess\b|\bos\.(system|popen|exec\w*|spawn\w*|startfile|kill)\b/, why: 'it starts other programs' },
   { re: /\b(socket|urllib|requests|http\.client|ftplib|smtplib)\b/, why: 'it uses the network' },
-  { re: /\b(ctypes|cffi|winreg|_winapi|msvcrt)\b/, why: 'it reaches native code or the registry' },
+  { re: /\b(ctypes|cffi|winreg|_winapi|msvcrt)\b|_introspection_module|GIRepository|\bgi\._gi\b/, why: 'it reaches native code or the registry' },
   { re: /\bGimp\.(file_save|quit)\b/, why: 'it saves or closes GIMP itself — the tool saves your images after your script; use ava_export for exact sizes' },
   { re: /\bexpanduser\b|Path\.home\b|\bos\.environ\b|\bgetenv\b/, why: 'it builds a path outside the work\'s folder' },
   { re: /["'](?:[A-Za-z]:[\\/]|\\\\|~[\\/]|\/(?:Users|home|etc|tmp|var|Applications|mnt|opt)\b)/, why: 'it contains an absolute path — build every path from ASSET_DIR' },
@@ -501,6 +501,10 @@ interface RunnerResult {
   images: Array<{ name: string; width: number; height: number; layers: number }>;
   report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[];
   fonts?: Record<string, string[]>; placed?: string[]; kit_logos?: string[];
+  /** The run's files were put in place (the work changed). */
+  committed?: boolean;
+  /** Saving stopped while files were being put in place: some changed, some did not. */
+  partial?: boolean;
 }
 
 function runGimp(exe: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number, signal?: AbortSignal):
@@ -672,6 +676,15 @@ export class DesignBuildImageTool implements Tool {
     }
 
     const printed = scriptOutput(run.out);
+    if (!result.ok && (result.committed || result.partial)) {
+      return {
+        success: false,
+        output: (result.partial
+          ? `Saving stopped part-way through putting this run's files in place, so some files in "${name}" changed and some did not. Look at the work (ava_show) before the next step, and tell them plainly.`
+          : `This run's work on "${name}" was saved, but the step could not finish its report.`) +
+          `\n\n${(result.error ?? '').trim()}`,
+      };
+    }
     if (!result.ok) {
       return {
         success: false,
@@ -944,7 +957,7 @@ export class DesignDuplicateImageTool implements Tool {
     });
     const files = (await readdir(dst, { withFileTypes: true })).filter((e) => e.isFile() && e.name !== 'brief.json').map((e) => e.name);
     if (existsSync(join(dst, 'preview.png'))) {
-      await upsertLibraryEntry({ slug: to, name: toName, files, gimpVersion: '', imageCount: files.filter((f) => f.endsWith('.xcf')).length }).catch(() => {});
+      await upsertLibraryEntry({ slug: to, name: toName, files, gimpVersion: (await findGimp().catch(() => null))?.version ?? '', imageCount: files.filter((f) => f.endsWith('.xcf')).length }).catch(() => {});
     }
     return { success: true, output: `Copied "${fromName}" to "${toName}". The original is untouched. Continue on the copy with design_build_image, name "${toName}".`, metadata: { work: to, folder: dst } };
   }

@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdir, mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -213,6 +213,62 @@ describe.skipIf(!gimp)('in GIMP', () => {
     expect(res.output).toContain('Nothing was saved');
     expect(res.output).toContain('broken on purpose');
     expect((await readFile(xcf)).equals(before)).toBe(true);
+  }, 120_000);
+
+  // Phase 1 of the GIMP room upgrade (13 Dec 2026): a failed run left its
+  // exports and finals behind, and GIMP 3.2.6 fails a save in silence.
+  it('a failed run leaves no exports or finals behind either', async () => {
+    const folder = join(dir, 'gimp', 'stat-icons');
+    const res = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_export(img, "left-behind.png")\nava_final(img, "left-final.png")\nraise ValueError("broken after exporting")' });
+    expect(res.success).toBe(false);
+    expect(res.output).toContain('Nothing was saved');
+    expect(existsSync(join(folder, 'exports', 'left-behind.png'))).toBe(false);
+    expect(existsSync(join(folder, 'final', 'left-final.png'))).toBe(false);
+    expect(existsSync(join(folder, '.stage'))).toBe(false);
+  }, 120_000);
+
+  it('a save GIMP cannot make stops the run instead of passing in silence', async () => {
+    const res = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_export(img, "integrity.nope")' });
+    expect(res.success).toBe(false);
+    expect(res.output).toContain('exports/integrity.nope');
+    expect(existsSync(join(dir, 'gimp', 'stat-icons', 'exports', 'integrity.nope'))).toBe(false);
+  }, 120_000);
+
+  it('an export name is a file name, not a path', async () => {
+    const res = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_export(img, "sub/x.png")' });
+    expect(res.output).toContain('is not a file name');
+  }, 120_000);
+
+  it.each([
+    // Paths built at run time, so only the guard inside GIMP can catch them.
+    ['import os\nimg = ava_image("integrity")\nava_place(img, os.path.join(os.path.dirname(ASSET_DIR), "x.png"))', 'opening a file outside this work'],
+    ['import os\nGimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(os.path.join(os.path.dirname(ASSET_DIR), "x.xcf")))', 'opening a file outside this work'],
+    ['import os\nimg = ava_image("integrity")\ngetattr(Gimp, "file_" + "save")(Gimp.RunMode.NONINTERACTIVE, img, Gio.File.new_for_path(os.path.join(os.path.dirname(ASSET_DIR), "x.png")), None)', 'saving outside this work'],
+    ['Gimp.get_pdb().lookup_procedure("file-" + "png-export")', 'running "file-png-export" directly'],
+    ['Gimp.get_pdb().lookup_procedure("python-fu-" + "eval")', 'running "python-fu-eval" directly'],
+  ])('GIMP itself only opens and saves inside the work: %s', async (script, why) => {
+    const res = await run({ name: 'Stat Icons', script });
+    expect(res.success).toBe(false);
+    expect(res.output).toContain(`Blocked by the Design Studio guard: ${why}`);
+  }, 120_000);
+
+  it('a wrong filter or setting name says what is right', async () => {
+    const op = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_filter(img.get_layers()[0], "gegl:drop-shadow")' });
+    expect(op.output).toContain('There is no filter called "gegl:drop-shadow"');
+    expect(op.output).toContain('gegl:dropshadow');
+    const prop = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_filter(img.get_layers()[0], "gegl:dropshadow", blur=3.0)' });
+    expect(prop.output).toContain('has no setting "blur"');
+    expect(prop.output).toContain('radius');
+  }, 200_000);
+
+  it('a run stopped while putting files in place is noticed by the next one', async () => {
+    const stage = join(dir, 'gimp', 'stat-icons', '.stage');
+    await mkdir(stage, { recursive: true });
+    await writeFile(join(stage, '.committing'), '');
+    const res = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('stopped while its files were being put in place');
+    expect(existsSync(stage)).toBe(false);
   }, 120_000);
 
   it.each([

@@ -12,7 +12,7 @@ export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_
 # with AVA_GIMP_JOB pointing at the job file. It installs the guard, runs Ava's
 # script, then saves every image she touched as .xcf, exports a PNG of each and
 # builds a preview. The last line it prints is the result.
-import sys, os, json, time, traceback, shutil
+import sys, os, re, json, time, traceback, shutil
 import gi
 gi.require_version('Gimp', '3.0')
 gi.require_version('Gegl', '0.4')
@@ -80,6 +80,159 @@ def _hook(event, args):
         for i in _WRITE_ARGS[event]:
             if i < len(args) and args[i] is not None and not isinstance(args[i], int) and not _inside(args[i]):
                 _refuse(f'changing files outside the folder ({os.fsdecode(args[i])})')
+
+# GIMP opens and saves files in its own plug-in processes, which the hook above
+# never sees. So its loaders and savers are wrapped: open only files in this
+# work (references/ included) or the linked kit's logos; save only inside the
+# work; and no running GIMP's file, eval or web procedures directly. Every
+# load and save is also CHECKED: since GIMP 3.2.6 a failed save returns False
+# and says nothing in headless mode, and a missing file loads as None (both
+# seen on 3.2.6, 13 Dec 2026). Installed just before her script runs.
+_KIT_FILES = set()
+for _p in ((JOB.get('kit') or {}).get('logos') or {}).values():
+    if isinstance(_p, str):
+        _KIT_FILES.add(os.path.normcase(os.path.realpath(_p)))
+
+def _gpath(f):
+    try:
+        return f.get_path() if hasattr(f, 'get_path') else os.fsdecode(f)
+    except Exception:
+        return None
+
+def _rel(f):
+    p = _gpath(f) or '?'
+    try:
+        r = os.path.relpath(p, ASSET_DIR).replace(os.sep, '/')
+    except ValueError:
+        return p
+    return r[len('.stage/'):] if r.startswith('.stage/') else p if r.startswith('..') else r
+
+def _may_open(f):
+    p = _gpath(f)
+    if p and (_inside(p) or os.path.normcase(os.path.realpath(p)) in _KIT_FILES):
+        return
+    _refuse(f'opening a file outside this work ({p}). Bring their art in with the Add your art button; it lands in references/')
+
+def _may_save(f):
+    p = _gpath(f)
+    if not p or not _inside(p):
+        _refuse(f'saving outside this work ({p})')
+
+_g_load, _g_load_layer, _g_load_layers, _g_save = Gimp.file_load, Gimp.file_load_layer, Gimp.file_load_layers, Gimp.file_save
+_g_lookup = Gimp.PDB.lookup_procedure
+
+def _cannot_open(f):
+    return ValueError(f'GIMP could not open {_rel(f)}: the file is missing, or it is not an image GIMP can read.')
+
+def _file_load(mode, f):
+    _may_open(f)
+    img = _g_load(mode, f)
+    if img is None:
+        raise _cannot_open(f)
+    return img
+
+def _file_load_layer(mode, image, f):
+    _may_open(f)
+    lay = _g_load_layer(mode, image, f)
+    if lay is None:
+        raise _cannot_open(f)
+    return lay
+
+def _file_load_layers(mode, image, f):
+    _may_open(f)
+    lays = _g_load_layers(mode, image, f)
+    if not lays:
+        raise _cannot_open(f)
+    return lays
+
+def _file_save(mode, image, f, options):
+    _may_save(f)
+    if not _g_save(mode, image, f, options) or not os.path.exists(_gpath(f)):
+        raise RuntimeError(f'GIMP could not write {_rel(f)}. Check the name ends in a type GIMP can save, such as .png, .jpg or .webp.')
+    return True
+
+_PROC_BLOCKED = re.compile(r'^(gimp-)?file-|^gimp-xcf-|^gimp-quit$|eval|^python-fu|^script-fu|^plug-in-script-fu|web-page|-(load|save|export)$')
+
+def _lookup(self, name):
+    if isinstance(name, str) and _PROC_BLOCKED.search(name):
+        _refuse(f'running "{name}" directly. Open and save through ava_image, ava_place, ava_export and ava_final')
+    return _g_lookup(self, name)
+
+def _guard_method(name, write=False):
+    orig = getattr(Gimp.Image, name, None)
+    if orig is None:
+        return
+    def wrapped(self, f, *a, **k):
+        (_may_save if write else _may_open)(f)
+        return orig(self, f, *a, **k)
+    setattr(Gimp.Image, name, wrapped)
+
+def _install_gimp_guard():
+    Gimp.file_load, Gimp.file_load_layer, Gimp.file_load_layers, Gimp.file_save = _file_load, _file_load_layer, _file_load_layers, _file_save
+    Gimp.PDB.lookup_procedure = _lookup
+    for n in ('import_paths_from_file', 'convert_color_profile_from_file', 'set_color_profile_from_file', 'set_simulation_profile_from_file'):
+        _guard_method(n)
+    _guard_method('export_path_to_file', write=True)
+
+# ── The holding area ─────────────────────────────────────────────────────────
+# Everything a run writes waits in .stage/ and is moved into place only when
+# the whole run has worked, so a failed run really leaves the work as it was.
+# Before this, ava_export and ava_final wrote straight away and a later error
+# left their files behind while the room said nothing was saved (13 Dec 2026).
+_STAGE = os.path.join(ASSET_DIR, '.stage')
+_COMMITTING = os.path.join(_STAGE, '.committing')
+if os.path.exists(_COMMITTING):
+    result['warnings'].append('The run before this one was stopped while its files were being put in place, so some files here may be from that run and some from the one before it. Look at the work before going on.')
+shutil.rmtree(_STAGE, ignore_errors=True)
+
+def _staged(rel):
+    full = os.path.join(_STAGE, rel)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    return full
+
+def _save(img, rel):
+    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, img, _file(_staged(rel)), None)
+
+def _where(rel):
+    """A file of this work as it will be after this run: written this run, else saved before."""
+    for base in (_STAGE, ASSET_DIR):
+        full = os.path.join(base, rel)
+        if os.path.exists(full):
+            return full
+    return None
+
+def _out_name(filename):
+    filename = str(filename)
+    if not filename or os.path.basename(filename) != filename or filename in ('.', '..'):
+        raise ValueError(f'"{filename}" is not a file name. Give the name only, like "icon-64.png".')
+    return filename
+
+def _commit():
+    """Move this run's files into place. Only called once everything worked."""
+    open(_COMMITTING, 'w').close()
+    vdir = os.path.join(ASSET_DIR, 'versions')
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    finals = None
+    for root, _dirs, files in os.walk(_STAGE):
+        for fn in files:
+            src = os.path.join(root, fn)
+            rel = os.path.relpath(src, _STAGE)
+            if rel in ('.committing', 'finals.json'):
+                if rel == 'finals.json':
+                    finals = src
+                continue
+            dst = os.path.join(ASSET_DIR, rel)
+            if os.sep not in rel and fn.endswith('.xcf') and os.path.exists(dst):   # keep the last 5 versions
+                os.makedirs(vdir, exist_ok=True)
+                shutil.copy2(dst, os.path.join(vdir, f'{fn[:-4]}.{stamp}.xcf'))
+                old = sorted(f for f in os.listdir(vdir) if f.startswith(fn[:-4] + '.'))
+                for f in old[:-5]:
+                    os.remove(os.path.join(vdir, f))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.replace(src, dst)
+    if finals:   # last, so a run that fails part-way can't add a final
+        os.replace(finals, os.path.join(ASSET_DIR, 'finals.json'))
+    shutil.rmtree(_STAGE, ignore_errors=True)
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 _open = {}   # name -> Gimp.Image she touched this run
@@ -159,7 +312,7 @@ def ava_layer(image, name='Layer', fill=None):
 def ava_place(image, path, name=None):
     """Bring an image file into 'image' as a new layer — a Blender render, a
     generated reference, another piece of the set. 'path' inside ASSET_DIR."""
-    full = path if os.path.isabs(path) else os.path.join(ASSET_DIR, path)
+    full = path if os.path.isabs(path) else (_where(path) or os.path.join(ASSET_DIR, path))
     lay = Gimp.file_load_layer(Gimp.RunMode.NONINTERACTIVE, image, _file(full))
     # The making record lists what was brought in. A kit logo is named by KIT.
     inside = os.path.normcase(os.path.abspath(full)).startswith(os.path.normcase(os.path.abspath(ASSET_DIR)) + os.sep)
@@ -175,10 +328,18 @@ def ava_filter(layer, op, **props):
     """Run a GEGL filter on a layer and keep the result, e.g.
     ava_filter(lay, 'gegl:dropshadow', x=4.0, y=4.0, radius=8.0).
     Underscores in names become dashes."""
-    f = Gimp.DrawableFilter.new(layer, op, '')
+    try:
+        f = Gimp.DrawableFilter.new(layer, op, '')
+    except TypeError:
+        key = op.split(':')[-1][:4]
+        near = [o for o in Gimp.DrawableFilter.operation_get_available() if key in o][:12]
+        raise ValueError(f'There is no filter called "{op}". Close matches: {near}. design_api_lookup shows a filter and its settings.')
     cfg = f.get_config()
+    names = [p.name for p in cfg.list_properties()]
     for k, v in props.items():
         k = k.replace('_', '-')
+        if k not in names:
+            raise ValueError(f'"{op}" has no setting "{k}". Its settings: {names}.')
         if isinstance(v, str) and v.startswith('#'):
             v = Gegl.Color.new(v)
         cfg.set_property(k, v)
@@ -189,14 +350,13 @@ def ava_filter(layer, op, **props):
 def ava_export(image, filename, size=None):
     """Export a flattened copy into ASSET_DIR/exports — size=(w, h) for an
     exact size; PNG keeps transparency. The layered source is untouched."""
-    out = os.path.join(ASSET_DIR, 'exports')
-    os.makedirs(out, exist_ok=True)
+    filename = _out_name(filename)
     _visible(image)
     copy = image.duplicate()
     copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
     if size:
         copy.scale(int(size[0]), int(size[1]))
-    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, copy, _file(os.path.join(out, filename)), None)
+    _save(copy, 'exports/' + filename)
     copy.delete()
     print(f'AVA_EXPORT: exports/{filename}')
     return 'exports/' + filename
@@ -208,14 +368,13 @@ def ava_final(image, filename, size=None):
     """Make a finished file: the real thing, not a test. It goes in final/, shows
     on the stage and in the Library, and is what brand kits offer. Use it when
     the piece is done and they are happy. A run that fails adds nothing."""
+    filename = _out_name(filename)
     _visible(image)
-    out = os.path.join(ASSET_DIR, 'final')
-    os.makedirs(out, exist_ok=True)
     copy = image.duplicate()
     copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
     if size:
         copy.scale(int(size[0]), int(size[1]))
-    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, copy, _file(os.path.join(out, filename)), None)
+    _save(copy, 'final/' + filename)
     copy.delete()
     _new_finals.append('final/' + filename)
     print(f'AVA_FINAL: final/{filename}')
@@ -419,7 +578,10 @@ def _is_test(name):
 
 def ava_images():
     """The saved images in this work, by name."""
-    return sorted(f[:-4] for f in os.listdir(ASSET_DIR) if f.endswith('.xcf'))
+    names = {f[:-4] for f in os.listdir(ASSET_DIR) if f.endswith('.xcf')}
+    if os.path.isdir(_STAGE):
+        names |= {f[:-4] for f in os.listdir(_STAGE) if f.endswith('.xcf')}
+    return sorted(names)
 
 # ── Seeing the work ──────────────────────────────────────────────────────────
 # She only ever got the preview: every image in the folder on one sheet at
@@ -430,7 +592,7 @@ MAX_LOOKS = 4
 _looks = []
 
 def _path(p):
-    full = p if os.path.isabs(p) else os.path.join(ASSET_DIR, p)
+    full = p if os.path.isabs(p) else (_where(p) or os.path.join(ASSET_DIR, p))
     if not os.path.exists(full):
         raise ValueError(f'There is no file at {p}. Paths are relative to the work, e.g. exports/name.png or references/art.png.')
     return full
@@ -559,9 +721,7 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
     if left_out:
         result['warnings'].append(f'The proof sheet had no room for widths {sorted(left_out)}px. Use fewer backgrounds or show that size with ava_show.')
     sheet.flatten()
-    out = os.path.join(ASSET_DIR, 'exports')
-    os.makedirs(out, exist_ok=True)
-    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, sheet, _file(os.path.join(out, 'proof.png')), None)
+    _save(sheet, 'exports/proof.png')
     print('AVA_EXPORT: exports/proof.png')
     _keep_look(sheet, label or f'proof sheet, small widths {list(widths)}px')
     sheet.delete()
@@ -622,6 +782,7 @@ def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0
     return lay
 
 shutil.rmtree(_LOOK_DIR, ignore_errors=True)
+_install_gimp_guard()
 sys.addaudithook(_hook)
 
 # ── Ava's script ─────────────────────────────────────────────────────────────
@@ -639,6 +800,8 @@ try:
     exec(code, ns)
 except BaseException as e:   # the saved work must stay as it was
     result['error'] = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-12:])
+    shutil.rmtree(_STAGE, ignore_errors=True)
+    shutil.rmtree(_TMP, ignore_errors=True)
     emit()
     raise SystemExit(0)
 
@@ -646,8 +809,6 @@ except BaseException as e:   # the saved work must stay as it was
 try:
     if not _open:
         raise RuntimeError('The script made no image. Start with: img = ava_image("name", 512, 512)')
-    vdir = os.path.join(ASSET_DIR, 'versions')
-    stamp = time.strftime('%Y%m%d-%H%M%S')
     saved_any = False
     for name, img in _open.items():
         if not img.get_layers():
@@ -656,17 +817,10 @@ try:
             result['warnings'].append(f'"{name}" has no layers, so it was not saved. Saved images here: {ava_images()}.')
             continue
         saved_any = True
-        xcf = os.path.join(ASSET_DIR, name + '.xcf')
-        if os.path.exists(xcf):   # keep the last 5 versions of each image
-            os.makedirs(vdir, exist_ok=True)
-            shutil.copy2(xcf, os.path.join(vdir, f'{name}.{stamp}.xcf'))
-            old = sorted(f for f in os.listdir(vdir) if f.startswith(name + '.'))
-            for f in old[:-5]:
-                os.remove(os.path.join(vdir, f))
-        Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, img, _file(xcf), None)
+        _save(img, name + '.xcf')
         copy = img.duplicate()
         copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
-        Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, copy, _file(os.path.join(ASSET_DIR, name + '.png')), None)
+        _save(copy, name + '.png')
         copy.delete()
         result['images'].append({'name': name, 'width': img.get_width(), 'height': img.get_height(),
                                  'layers': len(img.get_layers())})
@@ -676,7 +830,7 @@ try:
         result['fonts'][name] = _fonts_in(img)
     if not saved_any:
         raise RuntimeError(f'Nothing to save: no image here has any layers. Saved images in this work: {ava_images()}. Open one by name, or add a layer.')
-    # Finals are written last, so a failed run can't add one.
+    # Finals are put in place last, so a failed run can't add one.
     finals_path = os.path.join(ASSET_DIR, 'finals.json')
     try:
         finals = json.load(open(finals_path, encoding='utf-8'))
@@ -684,12 +838,13 @@ try:
         finals = []
     finals += [f for f in _new_finals if f not in finals]
     if _new_finals:
-        json.dump(finals, open(finals_path, 'w', encoding='utf-8'), indent=2)
+        with open(_staged('finals.json'), 'w', encoding='utf-8') as fh:
+            json.dump(finals, fh, indent=2)
         result['newFinals'] = _new_finals
     # Preview: the finished files once there are any. Until then, the piece being
     # worked on: what this run touched, leaving out her tests, so the person can
     # always tell what the focus is. Every image at once told them nothing.
-    shown = [os.path.join(ASSET_DIR, f) for f in finals if os.path.exists(os.path.join(ASSET_DIR, f))]
+    shown = [_where(f) for f in finals if _where(f)]
     if not shown:
         saved_names = ava_images()
         pieces = [n for n in saved_names if not _is_test(n)]
@@ -700,7 +855,7 @@ try:
                 focus = [chosen]
         except Exception:
             pass
-        shown = [os.path.join(ASSET_DIR, n + '.png') for n in focus if os.path.exists(os.path.join(ASSET_DIR, n + '.png'))]
+        shown = [_where(n + '.png') for n in focus if _where(n + '.png')]
     names = shown
     cols = (min(len(names), 3) if len(names) <= 6 else 6) or 1
     rows = (len(names) + cols - 1) // cols
@@ -718,7 +873,7 @@ try:
         lay.scale(nw, nh, False)
         lay.set_offsets((i % cols) * cell + (cell - nw) // 2, (i // cols) * cell + (cell - nh) // 2)
     sheet.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
-    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, sheet, _file(os.path.join(ASSET_DIR, 'preview.png')), None)
+    _save(sheet, 'preview.png')
     sheet.delete()
     # What comes back to her: what she asked to see, else what this run touched.
     try:
@@ -729,6 +884,9 @@ try:
         result['looks'] = _looks
     except Exception as e:
         result['warnings'].append(f'Could not prepare the look: {e}')
+    # Everything worked: now, and only now, the work changes.
+    _commit()
+    result['committed'] = True
     result['files'] = sorted(f for f in os.listdir(ASSET_DIR) if f.endswith(('.xcf', '.png')))
     ex = os.path.join(ASSET_DIR, 'exports')
     if os.path.isdir(ex):
@@ -740,6 +898,10 @@ try:
 except BaseException as e:
     result['error'] = 'The script ran, but saving failed:\n' + \
         ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-8:])
+    if os.path.exists(_COMMITTING):
+        result['partial'] = True   # part-way through putting files in place: leave the marker
+    else:
+        shutil.rmtree(_STAGE, ignore_errors=True)
 shutil.rmtree(_TMP, ignore_errors=True)
 emit()
 for img in list(_open.values()):
