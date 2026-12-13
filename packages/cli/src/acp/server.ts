@@ -53,7 +53,13 @@ import {
   syncMcpTools,
   toolRequestInWords,
   unrealPanelPrompt,
+  findHandoffChat,
+  handoffSummary,
+  handoffPromptSection,
+  getLocale,
+  HANDOFF_TIMEOUT_MS,
   type AgentEvent,
+  type PanelHandoff,
   type ContentPart,
   type Message,
 } from '@ava/core';
@@ -83,7 +89,7 @@ type PanelEntry =
   | { kind: 'tool'; id: string; title: string; toolKind?: string; status: string };
 
 /** What the panel keeps per chat, beside the saved conversation. */
-interface PanelRecord { v: 1; mode: PanelMode; model?: string; unrealNotes?: string; entries: PanelEntry[] }
+interface PanelRecord { v: 1; mode: PanelMode; model?: string; unrealNotes?: string; handoff?: PanelHandoff; entries: PanelEntry[] }
 
 const PANEL_DIR = join(AVA_HOME, 'unreal-panel');
 const PANEL_ENTRIES_MAX = 600;
@@ -98,6 +104,10 @@ class Session {
   model: string | undefined;
   /** Unreal's notes for assistants, from the chat's first message. */
   unrealNotes: string | undefined;
+  /** The folder Unreal opened the chat on (the root can be a folder above it). */
+  cwd: string | undefined;
+  /** The VS Code / IDE chat this one picked up (plan 2026-12-13-unreal-chat-handoff). */
+  handoff: PanelHandoff | undefined;
   prompts = 0;
   abort: AbortController | null = null;
   /** Why she can't work in this chat (Unreal too old, no keys…), said instead of running. */
@@ -180,6 +190,7 @@ export class AcpServer {
     await history.init();
     const id = `ava-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const s = new Session(id, root, history, host.baseSharedState());
+    s.cwd = cwd;
     s.model = host.defaultModel();
     this.sessions.set(id, s);
 
@@ -226,6 +237,7 @@ export class AcpServer {
     if (panel) {
       s.mode = panel.mode;
       s.unrealNotes = panel.unrealNotes;
+      s.handoff = panel.handoff;
       s.entries = panel.entries;
     }
     this.sessions.set(id, s);
@@ -253,7 +265,7 @@ export class AcpServer {
   /** Keep what the panel showed, beside the saved conversation. */
   private async savePanel(s: Session): Promise<void> {
     if (!s.entries.length) return;
-    const rec: PanelRecord = { v: 1, mode: s.mode, ...(s.model ? { model: s.model } : {}), ...(s.unrealNotes ? { unrealNotes: s.unrealNotes } : {}), entries: s.entries.slice(-PANEL_ENTRIES_MAX) };
+    const rec: PanelRecord = { v: 1, mode: s.mode, ...(s.model ? { model: s.model } : {}), ...(s.unrealNotes ? { unrealNotes: s.unrealNotes } : {}), ...(s.handoff ? { handoff: s.handoff } : {}), entries: s.entries.slice(-PANEL_ENTRIES_MAX) };
     try {
       await mkdir(PANEL_DIR, { recursive: true });
       const tmp = `${panelFile(s.id)}.${process.pid}.tmp`;
@@ -390,7 +402,21 @@ export class AcpServer {
     const made = host.runnerFor(s.model ?? '', s.root, s.sharedState);
     if (!made) { this.say(s, AvaHost.fleetMissing(s.model ?? '')); return { stopReason: 'end_turn' }; }
 
-    if (s.prompts === 1 || !s.conversation.getMessages().length) await this.setSystemPrompt(s, host, made.resolved.model.supportsVision);
+    // "Start fresh": the picked-up chat no longer applies (it was the wrong one).
+    const startFresh = isStartFresh(said);
+    if (startFresh && s.handoff) {
+      const title = s.handoff.title;
+      s.handoff = undefined;
+      await this.setSystemPrompt(s, host, made.resolved.model.supportsVision);
+      this.say(s, t('acp.handoff.dropped', { title }));
+      await s.history.saveConversation(s.conversation).catch(() => {});
+      await this.savePanel(s);
+      return { stopReason: 'end_turn' };
+    }
+    const newChat = !s.conversation.getMessages().length;
+    if (newChat && !startFresh && !s.handoff) await this.pickUp(s, host, made);
+
+    if (s.prompts === 1 || newChat) await this.setSystemPrompt(s, host, made.resolved.model.supportsVision);
     const prefixed = await this.withMode(s, `${said}${attached}`);
     s.conversation.addUserMessage(images.length ? [{ type: 'text', text: prefixed }, ...images] : prefixed);
 
@@ -429,7 +455,39 @@ export class AcpServer {
       decisionsFolderExists: decisions?.hasFolder ?? false,
       decisionsOptInStatus: decisions?.optInStatus ?? 'not-asked',
       coreMemory,
-    }) + unrealPanelPrompt(s.unrealNotes));
+    }) + unrealPanelPrompt(s.unrealNotes) + (s.handoff ? handoffPromptSection(s.handoff) : ''));
+  }
+
+  /**
+   * A new chat on an Unreal project picks up the newest VS Code / IDE chat on
+   * it (his call, 13 Dec: automatic). The panel says which one itself, so a
+   * wrong pick is seen at once; a failed summary is said, and the chat goes on.
+   */
+  private async pickUp(s: Session, host: AvaHost, made: NonNullable<ReturnType<AvaHost['runnerFor']>>): Promise<void> {
+    const chat = await findHandoffChat(s.cwd ?? s.root);
+    if (!chat) return;
+    // Summarised by the model memory uses (a fleet he built goes by its Coordinator seat).
+    const mode = made.fleet && isRoutingMode(made.fleet) ? made.fleet : undefined;
+    const model = resolveMemoryModel(host.providerRegistry, Object.keys(host.keys), mode, mode ? null : made.resolved);
+    let summary: string | undefined;
+    if (model) {
+      // Shown while she reads it; a thought, so it isn't kept in the chat.
+      this.rpc.notify('session/update', { sessionId: s.id, update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: `"${chat.title}"…` } } });
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), HANDOFF_TIMEOUT_MS);
+      try {
+        summary = await handoffSummary(chat, model, { signal: stop.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (!summary) {
+      this.log(`The chat to pick up ("${chat.title}") couldn't be summarised${model ? '' : ': no model for it'}.`);
+      this.say(s, `${t('acp.handoff.failed', { title: chat.title })}\n\n`);
+      return;
+    }
+    s.handoff = { chatId: chat.id, title: chat.title, updatedAt: chat.updatedAt, summary };
+    this.say(s, `${t('acp.handoff.picked_up', { title: chat.title, when: whenSaid(chat.updatedAt), fresh: t('acp.handoff.fresh') })}\n\n`);
   }
 
   /** His words, wrapped in the mode's own prompt — as the extension and the IDE do. */
@@ -566,6 +624,24 @@ export function sessionAllowKey(name: string, args: Record<string, unknown>): st
     return `${name}:${inner}`;
   }
   return name;
+}
+
+/** His whole message is "start fresh" (in English, or in his language's words). */
+export function isStartFresh(said: string): boolean {
+  const norm = (x: string) => x.trim().toLowerCase().replace(/[\s.!。！]+$/u, '').replace(/^["'“”„«»「」]+|["'“”„«»「」]+$/gu, '').trim();
+  const text = norm(said);
+  return !!text && (text === 'start fresh' || text === norm(t('acp.handoff.fresh')));
+}
+
+/** When the picked-up chat was last used, in his language. */
+function whenSaid(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return d.toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  } catch {
+    return d.toLocaleString();
+  }
 }
 
 function parseArgs(raw: string): Record<string, unknown> {

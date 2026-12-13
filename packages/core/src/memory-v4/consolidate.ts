@@ -80,7 +80,12 @@ export interface ConsolidateResult {
   changed: number;
 }
 
-function transcriptOf(messages: Message[]): string {
+/**
+ * A conversation as plain text, THEM/AVA, scaffolds stripped, each message cut
+ * to 3,000 characters, and the END kept when it is over `budget`. Also what the
+ * Unreal panel summarises when it picks up a chat (mcp/unreal-handoff.ts).
+ */
+export function transcriptOf(messages: Message[], budget = TRANSCRIPT_BUDGET): string {
   const lines: string[] = [];
   for (const m of messages) {
     if (m.role !== 'user' && m.role !== 'assistant') continue;
@@ -93,7 +98,7 @@ function transcriptOf(messages: Message[]): string {
   }
   let out = lines.join('\n\n');
   // Keep the end of a long session: that is where it landed.
-  if (out.length > TRANSCRIPT_BUDGET) out = `…\n${out.slice(out.length - TRANSCRIPT_BUDGET)}`;
+  if (out.length > budget) out = `…\n${out.slice(out.length - budget)}`;
   return out;
 }
 

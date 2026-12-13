@@ -40,6 +40,11 @@ function fakeModel(): Server {
     requests.push(r);
     const last = r.messages?.[r.messages.length - 1];
     if (!r.stream) {
+      // The panel summarising the VS Code / IDE chat it picks up.
+      if (textOf(r.messages?.[0]?.content).includes('You hand a piece of work over')) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: '## The plan\nBP_Door from ADoorActor (HANDOFF-SUMMARY).' }, finish_reason: 'stop' }] }));
+        return;
+      }
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
       return;
     }
@@ -80,6 +85,20 @@ beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), 'ava-panel-'));
   mkdirSync(join(home, '.ava'), { recursive: true });
   mkdirSync(join(home, 'UnrealTestProject'), { recursive: true });
+  // A real Unreal project, with a VS Code chat on it from an hour ago (plan 2026-12-13-unreal-chat-handoff).
+  mkdirSync(join(home, 'DawnGame'), { recursive: true });
+  writeFileSync(join(home, 'DawnGame', 'DawnGame.uproject'), '{"EngineAssociation":"5.9"}');
+  mkdirSync(join(home, '.ava', 'history'), { recursive: true });
+  const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+  writeFileSync(join(home, '.ava', 'history', '0d00d00d-0000-4000-8000-000000000001.json'), JSON.stringify({
+    id: '0d00d00d-0000-4000-8000-000000000001', title: 'Door class', createdAt: hourAgo, updatedAt: hourAgo,
+    projectPath: join(home, 'DawnGame'),
+    messages: [
+      { role: 'system', content: 'system' },
+      { role: 'user', content: 'Make a door class in C++ that opens on overlap' },
+      { role: 'assistant', content: 'Made ADoorActor. Next: BP_Door derived from it, in Unreal.' },
+    ],
+  }));
 
   model = fakeModel();
   await new Promise<void>((r) => model.listen(0, '127.0.0.1', () => r()));
@@ -151,7 +170,8 @@ describe('Ava in Unreal\'s panel', () => {
     // The guard: only the fake model, or nothing below runs.
     expect(modelOption.currentValue).toBe('generic:fake');
     // No keys: no built-in fleets; his fleet that runs here, then the local model.
-    expect(modelOption.options.map((o: { value: string }) => o.value)).toEqual(['fleet:fleet-mine', 'generic:fake']);
+    // In sections since 12 Dec (ext 0.138.1): the fleets, then local models.
+    expect(modelOption.options.flatMap((g: { options: Array<{ value: string }> }) => g.options.map((o) => o.value))).toEqual(['fleet:fleet-mine', 'generic:fake']);
     const mcp = JSON.parse(readFileSync(join(home, '.ava', 'mcp.json'), 'utf8'));
     expect(mcp.mcpServers.unreal.url).toBe(unrealUrl);
   }, 60_000);
@@ -250,6 +270,48 @@ describe('Ava in Unreal\'s panel', () => {
     expect(textSaid()).toContain('Hello.');
     await send('session/set_config_option', { sessionId, configId: 'model', value: 'generic:fake' });
   }, 60_000);
+
+  describe('picking up the VS Code / IDE chat (his call, 13 Dec: automatic)', () => {
+    let dawn = '';
+    const systemOfLast = () => textOf(requests.filter((q) => q.stream).pop()!.messages[0].content);
+
+    it('a new chat on an Unreal project says which chat it picked up, and she has its summary', async () => {
+      const r = await send('session/new', { cwd: join(home, 'DawnGame'), mcpServers: [{ name: 'unreal-mcp', type: 'http', url: unrealUrl, headers: [] }] });
+      dawn = (r.result as { sessionId: string }).sessionId;
+      updates.length = 0;
+      await send('session/prompt', { sessionId: dawn, prompt: [{ type: 'text', text: 'hi there' }, { type: 'text', text: UNREAL_NOTES }] });
+      expect(textSaid()).toContain('Picking up from your chat "Door class"');
+      expect(textSaid()).toContain('say "start fresh"');
+      expect(textSaid()).toContain('Hello.');
+      expect(systemOfLast()).toContain('Picked up from VS Code / the Ava IDE');
+      expect(systemOfLast()).toContain('HANDOFF-SUMMARY');
+      // The summary was asked for once, from the chat itself.
+      const asked = requests.filter((q) => !q.stream && textOf(q.messages?.[0]?.content).includes('You hand a piece of work over'));
+      expect(asked).toHaveLength(1);
+      expect(textOf(asked[0].messages[1].content)).toContain('ADoorActor');
+      // Kept beside the chat, so a restart keeps it.
+      const panel = JSON.parse(readFileSync(join(home, '.ava', 'unreal-panel', `${dawn}.json`), 'utf8'));
+      expect(panel.handoff.title).toBe('Door class');
+    }, 60_000);
+
+    it('"start fresh" sets it aside: said in the panel, no model run, and gone from her prompt', async () => {
+      const before = requests.length;
+      updates.length = 0;
+      await send('session/prompt', { sessionId: dawn, prompt: [{ type: 'text', text: 'Start fresh.' }] });
+      expect(textSaid()).toContain('set "Door class" aside');
+      expect(requests.length).toBe(before);
+      await send('session/prompt', { sessionId: dawn, prompt: [{ type: 'text', text: 'hi again' }] });
+      expect(systemOfLast()).not.toContain('HANDOFF-SUMMARY');
+      const panel = JSON.parse(readFileSync(join(home, '.ava', 'unreal-panel', `${dawn}.json`), 'utf8'));
+      expect(panel.handoff).toBeUndefined();
+    }, 60_000);
+
+    it('a project that isn\'t Unreal picks nothing up', () => {
+      // The chats above ran on UnrealTestProject (no .uproject): no line, no summary asked.
+      const first = requests.find((q) => q.stream)!;
+      expect(textOf(first.messages[0].content)).not.toContain('Picked up from VS Code');
+    });
+  });
 
   it('never writes anything but protocol on standard output', () => {
     expect(notJson).toEqual([]);
