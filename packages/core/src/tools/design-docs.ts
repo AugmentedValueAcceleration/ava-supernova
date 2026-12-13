@@ -170,7 +170,19 @@ def op_props(name):
         rng = f' range {lo:g} to {hi:g}' if lo is not None and hi is not None and abs(lo) < 1e9 and abs(hi) < 1e9 else ''
         out.append(f'  {p.get_name()} ({p.value_type.name}) default {d}{rng} — {p.get_blurb() or ""}'[:180])
     img.delete()
+def filters(word):
+    skip = ('-legacy', 'gimp:layer-mode', 'gimp:normal', 'gimp:merge', 'gimp:pass-through', 'gimp:buffer-source', 'gimp:fill-source',
+            'gimp:compose-crop', 'gimp:mask-components', 'gimp:anti-erase', 'gimp:behind', 'gimp:erase', 'gimp:overwrite',
+            'gimp:replace', 'gimp:dissolve', 'gimp:flood', 'gimp:grow', 'gimp:shrink', 'gimp:border', 'gimp:semi-flatten', 'gimp:threshold-alpha')
+    ops = [o for o in Gimp.DrawableFilter.operation_get_available() if not any(o.startswith(s) or o.endswith(s) for s in skip)]
+    if word:
+        ops = [o for o in ops if word in o]
+    out.append(f'Effects for ava_filter{" matching " + repr(word) if word else ""} ({len(ops)}); look one up by name for its settings:')
+    out.append(', '.join(sorted(ops)))
 def run():
+    if q in ('filters', 'effects') or q.startswith(('filters:', 'effects:')):
+        filters(q.split(':', 1)[1].strip() if ':' in q else '')
+        return True
     if q.startswith(('gegl:', 'gimp:', 'svg:')):
         op_props(q)
         return True
@@ -246,7 +258,7 @@ export class DesignApiLookupTool implements Tool {
     description:
       'Look up the REAL API in the installed Blender or GIMP before you write a script: no guessing from memory. Needs no brief and changes nothing. ' +
       'Blender: "bpy.ops.object.bake" (an operator and its options), "bpy.ops.uv" (a module\'s operators), "ShaderNodeMix" (a node\'s exact inputs and outputs), "bpy.types.Material" (properties). ' +
-      'GIMP: "Gimp.Image.select_ellipse" (the exact signature), "Gimp.ChannelOps" (values), "Gimp.TextLayer" (members), "gegl:dropshadow" (a filter\'s settings). ' +
+      'GIMP: "Gimp.Image.select_ellipse" (the exact signature), "Gimp.ChannelOps" (values), "Gimp.TextLayer" (members), "gegl:dropshadow" (a filter\'s settings), "filters" or "filters:blur" (every effect, or those matching a word). ' +
       'Any plain word searches the names, e.g. "bake" or "gradient". Use it BEFORE writing a call you are not certain of; use design_read_docs for how a technique is done.',
     parameters: {
       type: 'object',

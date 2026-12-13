@@ -261,6 +261,44 @@ describe.skipIf(!gimp)('in GIMP', () => {
     expect(prop.output).toContain('radius');
   }, 200_000);
 
+  // Phase 2 (13 Dec 2026, his call): effects stay editable by default.
+  it('an effect stays live and named, shows in the report, and still renders in the export', async () => {
+    const res = await run({ name: 'Stat Icons', script: [
+      'img = ava_image("fx", 256, 256)',
+      'box = ava_layer(img, "Box")',
+      'ava_fill(box, dict(rect=(60, 60, 100, 100)), "#3366ff")',
+      'ava_filter(box, "gegl:dropshadow", x=30.0, y=30.0, radius=2.0, opacity=1.0)',
+      'print("FX", ava_effects(box))',
+      'print("PX", ava_pixel(img, 180, 180))',
+    ].join('\n') });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain("FX [('Shadow', 'gegl:dropshadow', True)]");
+    expect(res.output).toMatch(/PX #000000/);
+    expect(res.output).toContain('effects: Shadow (dropshadow)');
+  }, 120_000);
+
+  it('next run changes one setting, switches it off and on, and removes it', async () => {
+    const change = await run({ name: 'Stat Icons', script: 'img = ava_image("fx")\nbox = ava_find(img, "Box")\nava_effect(box, "Shadow", x=0.0, y=0.0)\nprint("PX", ava_pixel(img, 180, 180))' });
+    expect(change.success, change.output).toBe(true);
+    expect(change.output).toContain('PX #00000000');
+    const off = await run({ name: 'Stat Icons', script: 'img = ava_image("fx")\nava_effect_off(ava_find(img, "Box"), "Shadow")' });
+    expect(off.output).toContain('effects: Shadow (dropshadow, off)');
+    const kept = await run({ name: 'Stat Icons', script: 'img = ava_image("fx")\nbox = ava_find(img, "Box")\nprint("FX", ava_effects(box))\nava_effect_on(box, "Shadow")\nava_filter(box, "gegl:dropshadow")\nprint("TWO", [e[0] for e in ava_effects(box)])\nava_effect_remove(box, "Shadow 2")' });
+    expect(kept.output).toContain("FX [('Shadow', 'gegl:dropshadow', False)]");
+    expect(kept.output).toContain("TWO ['Shadow 2', 'Shadow']");
+    expect(kept.output).toContain('effects: Shadow (dropshadow)');
+    expect(kept.output).not.toContain('Shadow 2 (');
+    const wrong = await run({ name: 'Stat Icons', script: 'img = ava_image("fx")\nava_effect(ava_find(img, "Box"), "Glow", radius=2.0)' });
+    expect(wrong.output).toContain('has no effect called "Glow"');
+  }, 300_000);
+
+  it('apply=True bakes an effect in, and an old colour call gets a note', async () => {
+    const res = await run({ name: 'Stat Icons', script: 'img = ava_image("fx")\nt = ava_layer(img, "Tint", fill="#808080")\nava_filter(t, "gimp:hue-saturation", apply=True)\nprint("FX", ava_effects(t))\nt.desaturate(Gimp.DesaturateMode.LUMINANCE)' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('FX []');
+    expect(res.output).toContain('"desaturate()" is deprecated in GIMP 3.2');
+  }, 120_000);
+
   it('a run stopped while putting files in place is noticed by the next one', async () => {
     const stage = join(dir, 'gimp', 'stat-icons', '.stage');
     await mkdir(stage, { recursive: true });

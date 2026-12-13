@@ -423,6 +423,15 @@ export function checkGimpScript(script: string): string | null {
   return null;
 }
 
+// GIMP 3.2 deprecated the colour calls that change pixels for good; each has an
+// editable filter instead (3.2 release notes). Not refused: she gets a note.
+const DEPRECATED_COLOUR = /\.(brightness_contrast|color_balance|colorize_hsl|curves_explicit|curves_spline|desaturate|hue_saturation|levels|posterize|invert|threshold)\(/;
+const DEPRECATED_AS_FILTER: Record<string, string> = {
+  brightness_contrast: 'gimp:brightness-contrast', color_balance: 'gimp:color-balance', colorize_hsl: 'gimp:colorize',
+  curves_explicit: 'gimp:curves', curves_spline: 'gimp:curves', desaturate: 'gimp:desaturate', hue_saturation: 'gimp:hue-saturation',
+  levels: 'gimp:levels', posterize: 'gimp:posterize', invert: 'gegl:invert-gamma', threshold: 'gimp:threshold',
+};
+
 // ── What a GIMP 2 habit means in GIMP 3 ─────────────────────────────────────
 // A traceback says what broke, not what to write instead. Each of these cost a
 // run on the first logo (4 Nov 2026).
@@ -553,7 +562,9 @@ export class DesignBuildImageTool implements Tool {
       'Run YOUR GIMP 3 Python on a piece of work and get back a preview image. Gimp, Gegl, Gio and ASSET_DIR are predefined, plus these helpers: ' +
       'ava_image(name, width, height) opens that image — its saved .xcf, INCLUDING anything the person changed by hand in GIMP — or makes a new transparent one the first time. A SET is several names in the same work. ' +
       'ava_layer(image, name, fill="#hex") adds a layer. ava_place(image, path, name) brings a file in as a layer (a Blender render, a generated reference; path relative to ASSET_DIR). ' +
-      'ava_filter(layer, "gegl:dropshadow", x=0.0, y=6.0, radius=14.0) runs a GEGL filter and keeps the result. ava_export(image, "name-64.png", size=(64, 64)) writes an exact size into exports/. ' +
+      'EFFECTS STAY EDITABLE: ava_filter(layer, "gegl:dropshadow", x=0.0, y=6.0, radius=14.0, name="Shadow") puts a live, named effect on the layer, saved in the .xcf; the person can change it in GIMP. ' +
+      'Next run, ava_effect(ava_find(img, "Logo"), "Shadow", radius=6.0) changes only that setting, ava_effect_off / ava_effect_on / ava_effect_remove(layer, "Shadow") switch or remove it, ava_effects(layer) lists them. apply=True bakes an effect in, only when a next step needs those pixels. ' +
+      'COLOUR changes are effects too, so they stay editable: gimp:hue-saturation, gimp:levels, gimp:curves, gimp:brightness-contrast, gimp:colorize, gimp:color-balance, gimp:desaturate. Never the old layer.hue_saturation()/levels()/desaturate() calls: GIMP 3.2 deprecated them and they bake in. design_api_lookup("filters") lists every effect. ava_export(image, "name-64.png", size=(64, 64)) writes an exact size into exports/. ' +
       'DRAWING — use these, they are the verified GIMP 3.2 calls: ava_fill(layer, shape, "#hex") and ava_cut(layer, shape) (real transparency, for negative space). A shape is a flat point list [x1,y1,x2,y2,...], dict(rect=(x,y,w,h), radius=12), dict(ellipse=(x,y,w,h)), or dict(svg="M 10 10 C 40 0, 60 0, 90 10 Z") for SMOOTH CURVES; several shapes in a tuple act together. ava_gradient(layer, shape, "#top", "#bottom", y0, y1) fills with a vertical gradient. ' +
       'LOOK: ava_show(image_or_file, crop=(x,y,w,h), on="#hex" or a picture, label="...") brings it back to you at up to 1024px, up to 4 per run; with none, you see the images this run touched. ava_proof(image_or_file, on=("#f4f4f4","#101014"), widths=(256,120,64)) makes the proof sheet: large on each background, plus its real small sizes. Use these and judge by eye; never measure pixels to find out whether something shows. ' +
       'LAYERS: ava_copy_layer(layer, "name", into=other_image), ava_remove(layer), ava_move(layer, to="top"|"bottom", above=other, below=other). ava_merged(image, layers, "name") is a merged copy as one new layer in the same image, originals untouched. ava_glow(image, layers, radius=24.0, opacity=50.0, colour="#hex", name="Glow") is a real switchable glow; call twice for bloom plus halo. ava_pixel(image, x, y) reads the true "#RRGGBB" there. ava_images() lists the saved images. os is predefined. ' +
@@ -730,6 +741,8 @@ export class DesignBuildImageTool implements Tool {
       if (inUse.kit && open.length) lines.push(`KIT: if this is one of "${inUse.kit.name}"'s pieces (${open.map((p) => `${p.label} [${p.id}]`).join(', ')}), ask whether to save it to the kit, then call design_save_to_kit once they say yes.`);
     }
     if (result.report?.length) lines.push(`The file now:\n${result.report.join('\n')}`);
+    const baked = script.match(DEPRECATED_COLOUR);
+    if (baked) result.warnings = [...(result.warnings ?? []), `"${baked[1]}()" is deprecated in GIMP 3.2 and bakes the change into the pixels. Use the effect instead, so it stays editable: ava_filter(layer, "${DEPRECATED_AS_FILTER[baked[1]] ?? 'gimp:levels'}", ...).`];
     if (result.warnings?.length) lines.push(`CHECK THESE:\n${result.warnings.map((w) => `- ${w}`).join('\n')}`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
 

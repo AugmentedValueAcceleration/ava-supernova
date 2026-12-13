@@ -85,6 +85,16 @@ describe.skipIf(!gimp)('asking the installed GIMP', () => {
     expect(res.output).toContain('SUBTRACT');
     expect(res.output).not.toContain('ADD_EXCLUDE');
   }, 60_000);
+  it('lists the effects ava_filter can use, or those matching a word', async () => {
+    const all = await ask('gimp', 'filters');
+    expect(all.output).toContain('gegl:dropshadow');
+    expect(all.output).toContain('gimp:hue-saturation');
+    expect(all.output).not.toContain('-legacy');
+    const blur = await ask('gimp', 'filters:blur');
+    expect(blur.output).toContain('gegl:gaussian-blur');
+    expect(blur.output).not.toContain('gegl:dropshadow');
+  }, 120_000);
+
   it('a filter\'s settings', async () => {
     const res = await ask('gimp', 'gegl:dropshadow');
     expect(res.output).toContain('radius');

@@ -324,16 +324,13 @@ def ava_place(image, path, name=None):
     image.insert_layer(lay, None, 0)
     return lay
 
-def ava_filter(layer, op, **props):
-    """Run a GEGL filter on a layer and keep the result, e.g.
-    ava_filter(lay, 'gegl:dropshadow', x=4.0, y=4.0, radius=8.0).
-    Underscores in names become dashes."""
-    try:
-        f = Gimp.DrawableFilter.new(layer, op, '')
-    except TypeError:
-        key = op.split(':')[-1][:4]
-        near = [o for o in Gimp.DrawableFilter.operation_get_available() if key in o][:12]
-        raise ValueError(f'There is no filter called "{op}". Close matches: {near}. design_api_lookup shows a filter and its settings.')
+# Effects stay LIVE (13 Dec 2026, his call): a named, non-destructive filter on
+# the layer, saved in the .xcf, which the person can change in GIMP and she can
+# change in one small step next run. Seen on 3.2.6: a live shadow spreads past
+# the layer's edge, survives save and reopen, and text stays editable under it.
+_EFFECT_NAMES = {'dropshadow': 'Shadow', 'gaussian-blur': 'Blur', 'color-overlay': 'Colour', 'long-shadow': 'Long shadow'}
+
+def _set_props(f, op, props):
     cfg = f.get_config()
     names = [p.name for p in cfg.list_properties()]
     for k, v in props.items():
@@ -344,8 +341,68 @@ def ava_filter(layer, op, **props):
             v = Gegl.Color.new(v)
         cfg.set_property(k, v)
     f.update()
-    layer.merge_filter(f)
+
+def ava_filter(layer, op, name=None, apply=False, **props):
+    """An effect on a layer, e.g. ava_filter(lay, 'gegl:dropshadow', x=4.0, y=4.0,
+    radius=8.0). It stays EDITABLE: a named, live effect the person can change in
+    GIMP, and you can change next run with ava_effect. apply=True bakes it into
+    the pixels instead, only when a next step needs those pixels. Underscores in
+    setting names become dashes."""
+    short = op.split(':')[-1]
+    base = name or _EFFECT_NAMES.get(short) or short.replace('-', ' ').capitalize()
+    taken = {f.get_name() for f in layer.get_filters()}
+    label, i = base, 2
+    while label in taken:
+        label, i = f'{base} {i}', i + 1
+    try:
+        f = Gimp.DrawableFilter.new(layer, op, label)
+    except TypeError:
+        key = short[:4]
+        near = [o for o in Gimp.DrawableFilter.operation_get_available() if key in o][:12]
+        raise ValueError(f'There is no filter called "{op}". Close matches: {near}. design_api_lookup("filters") lists them all, and design_api_lookup("{op}") shows the settings of one.')
+    _set_props(f, op, props)
+    if apply:
+        layer.merge_filter(f)
+    else:
+        layer.append_filter(f)
     return layer
+
+def _effect(layer, name):
+    fs = layer.get_filters()
+    for f in fs:
+        if f.get_name() == name:
+            return f
+    raise ValueError(f'"{layer.get_name()}" has no effect called "{name}". Its effects: {[f.get_name() for f in fs] or "none"}.')
+
+def ava_effects(layer):
+    """The live effects on a layer, newest (top of the stack) first, as GIMP lists
+    them: (name, filter, on)."""
+    return [(f.get_name(), f.get_operation_name(), f.get_visible()) for f in layer.get_filters()]
+
+def ava_effect(layer, name, **props):
+    """Change an effect already on a layer, e.g. ava_effect(lay, 'Shadow',
+    radius=4.0, opacity=0.4) for a softer shadow. Only what you name changes."""
+    f = _effect(layer, name)
+    _set_props(f, f.get_operation_name(), props)
+    return layer
+
+def ava_effect_off(layer, name):
+    """Switch an effect off without losing it; ava_effect_on brings it back."""
+    _effect(layer, name).set_visible(False)
+    return layer
+
+def ava_effect_on(layer, name):
+    _effect(layer, name).set_visible(True)
+    return layer
+
+def ava_effect_remove(layer, name):
+    """Take an effect off the layer for good."""
+    _effect(layer, name).delete()
+    return layer
+
+def ava_find(image, name):
+    """The layer called 'name' in an image, e.g. to change its effects."""
+    return _named(image, name)
 
 def ava_export(image, filename, size=None):
     """Export a flattened copy into ASSET_DIR/exports — size=(w, h) for an
@@ -546,8 +603,8 @@ def ava_glow(image, layers=None, radius=24.0, opacity=50.0, colour=None, name='G
     lay = ava_merged(image, layers, name)
     lay.resize_to_image_size()   # a blur cannot spread past the layer's edge
     if colour:
-        ava_filter(lay, 'gegl:color-overlay', value=colour)
-    ava_filter(lay, 'gegl:gaussian-blur', std_dev_x=float(radius), std_dev_y=float(radius))
+        ava_filter(lay, 'gegl:color-overlay', name='Glow colour', value=colour)
+    ava_filter(lay, 'gegl:gaussian-blur', name='Glow blur', std_dev_x=float(radius), std_dev_y=float(radius))
     lay.set_mode(Gimp.LayerMode.SCREEN)
     lay.set_opacity(float(opacity))
     return lay
@@ -745,8 +802,13 @@ def _report(name, img):
         except Exception:
             ink = None
         kind = 'text, ' if l.is_text_layer() else ''
+        try:
+            fx = [f'{f.get_name()} ({f.get_operation_name().split(":")[-1]}{"" if f.get_visible() else ", off"})' for f in l.get_filters()]
+        except Exception:
+            fx = []
         lines.append(f'  "{n}" {kind}{w}×{h} at {x},{y} · {mode} · opacity {op:g} · {"on" if on else "HIDDEN"}' +
-                     (f' · covers {ink * w * h / (W * H) * 100:.1f}% of the canvas' if ink is not None else ''))
+                     (f' · covers {ink * w * h / (W * H) * 100:.1f}% of the canvas' if ink is not None else '') +
+                     (f' · effects: {", ".join(fx)}' if fx else ''))
         if not on:
             continue
         if hiding:
@@ -792,7 +854,8 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
-      'ava_filter': ava_filter, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
+      'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
+      'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
       'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts}
 try:
     with open(script_path, encoding='utf-8') as f:
