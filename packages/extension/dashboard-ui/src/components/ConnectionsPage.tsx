@@ -220,7 +220,6 @@ function ServerCard({ s, request, onState }: { s: Server; request: ConnectionsRe
           <div style={{ fontSize: 12.5, marginTop: 3, color: C.text2, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={dot(st.color, st.glow)} /> <span>{st.text}</span>
           </div>
-          {s.state === 'error' && s.reason === 'unreal-closed' && <UnrealSetup request={request} />}
           {s.state === 'ready' && s.unreal?.toolsetsOff && (
             <div style={{ ...note, color: C.warn }}>{tt('mcp.page.unreal.toolsets_off', "Most of Unreal's tools are switched off in this project. In Unreal, open Edit → Plugins, turn on All Toolsets, then restart the editor.")}</div>
           )}
@@ -255,15 +254,12 @@ function ServerCard({ s, request, onState }: { s: Server; request: ConnectionsRe
         </div>
       )}
 
-      {s.ava?.view && (
-        <div style={opinion}><b style={{ color: C.text, fontWeight: 500 }}>{tt('mcp.page.my_view', 'My view:')}</b> {
-          // Unreal's view is read live, in his language: the copy saved when it
-          // was added goes stale (it still said "5.9 and later" on 20 Nov).
-          isUnrealCard(s) || s.id === 'unreal' ? tt('mcp.suggest.unreal.view', s.ava.view) : s.ava.view
-        }</div>
-      )}
-
-      {s.scope === 'user' && isUnrealCard(s) && s.unreal?.assistantPanel !== false && <UnrealPanelSetup request={request} />}
+      {/* Unreal: one tab per version, each with its own setup, view and (5.9) Assistant panel. */}
+      {isUnrealCard(s) || s.id === 'unreal'
+        ? <UnrealVersions s={s} request={request} />
+        : s.ava?.view && (
+          <div style={opinion}><b style={{ color: C.text, fontWeight: 500 }}>{tt('mcp.page.my_view', 'My view:')}</b> {s.ava.view}</div>
+        )}
       {s.state === 'ready' && (s.unreal?.asked?.length ?? 0) > 0 && (
         <UnrealAsked asked={s.unreal!.asked!} busy={busy} onAlways={(inner) => {
           const call = s.tools.find((t) => t.name === 'call_tool');
@@ -326,13 +322,23 @@ function ServerCard({ s, request, onState }: { s: Server; request: ConnectionsRe
 }
 
 /**
- * Setting up Unreal, by the versions on this computer (his call, 20 Nov 2026):
- * each installed version gets its steps (5.8, 5.9 — both advertised since 5.9's
- * full release, 12 Dec); with none found, both show. Versions come from the
- * Epic Games Launcher's list and any editor running (core unreal-local.ts).
+ * Unreal, by version (his call, 13 Dec 2026): one tab per version on this
+ * computer instead of every version's steps in one list. Each tab holds that
+ * version's setup, its own "My view", and for 5.9 the Assistant panel (5.8 has
+ * none, so there everything happens here). The tab opens on the version he is
+ * using: the connected editor, else a running one, else the newest installed.
+ * One version: no tabs. None found: both, with a line saying so.
+ *
+ * Versions come from the Epic Games Launcher's list and any editor running
+ * (core unreal-local.ts); the connected editor is 5.9 when it has the
+ * Assistant panel (5.8 describes its toolsets one at a time).
  */
-function UnrealSetup({ request }: { request: ConnectionsRequest }) {
+const UNREAL_VERSIONS = ['5.8', '5.9'] as const;
+type UnrealVersion = typeof UNREAL_VERSIONS[number];
+
+function UnrealVersions({ s, request }: { s: Server; request: ConnectionsRequest }) {
   const [info, setInfo] = useState<{ installed: string[]; running: Array<{ version?: string; project?: string }> } | null>(null);
+  const [picked, setPicked] = useState<UnrealVersion | null>(null);
   useEffect(() => {
     let live = true;
     request('unreal_setup')
@@ -345,37 +351,63 @@ function UnrealSetup({ request }: { request: ConnectionsRequest }) {
   if (!info) return null;
   const num = (v: string) => v.split('.').map(Number);
   const atLeast = (v: string, min: string) => { const [a, b] = [num(v), num(min)]; return a[0] > b[0] || (a[0] === b[0] && (a[1] ?? 0) >= (b[1] ?? 0)); };
+  const bucket = (v: string | undefined): UnrealVersion | null => !v ? null : atLeast(v, '5.9') ? '5.9' : atLeast(v, '5.8') ? '5.8' : null;
   const versions = [...new Set([...info.installed, ...info.running.map((r) => r.version).filter((v): v is string => !!v)])];
-  const has59 = versions.some((v) => atLeast(v, '5.9'));
-  const has58 = versions.some((v) => atLeast(v, '5.8') && !atLeast(v, '5.9'));
+  const found = UNREAL_VERSIONS.filter((u) => versions.some((v) => bucket(v) === u));
   const old = versions.filter((v) => !atLeast(v, '5.8'));
-  const nothing = !has58 && !has59;
+  const nothing = found.length === 0;
+  const tabs: UnrealVersion[] = nothing ? [...UNREAL_VERSIONS] : found;
+  // The version in use: the connected editor, an editor whose server is off, a running one.
+  const inUse: UnrealVersion | null = s.state === 'ready' && s.unreal
+    ? (s.unreal.assistantPanel === false ? '5.8' : '5.9')
+    : bucket(s.unrealOff?.version) ?? bucket(info.running.find((r) => bucket(r.version))?.version);
+  const current: UnrealVersion = picked && tabs.includes(picked) ? picked : inUse && tabs.includes(inUse) ? inUse : tabs[tabs.length - 1];
+  const connected = s.state === 'ready';
   const step: CSSProperties = { margin: '4px 0 0 18px', padding: 0 };
+  const tab = (on: boolean): CSSProperties => ({
+    ...btn, borderRadius: 999, padding: '3px 12px',
+    ...(on ? { background: C.soft, borderColor: C.strong, color: C.text } : {}),
+  });
   return (
-    <div style={{ ...note, marginTop: 10 }}>
-      <div style={{ fontWeight: 500, color: C.text }}>{tt('mcp.unreal.setup.title', 'Setting up Unreal')}</div>
-      {nothing && old.length > 0 && <div style={{ marginTop: 4, color: C.warn }}>{tt('mcp.unreal.setup.old', 'Unreal {versions} is older than 5.8: I work with Unreal Engine 5.8 and later.').replace('{versions}', old.join(', '))}</div>}
-      {nothing && old.length === 0 && <div style={{ marginTop: 4 }}>{tt('mcp.unreal.setup.none', "I couldn't find Unreal Engine installed through the Epic Games Launcher. I work with Unreal Engine 5.8 and later.")}</div>}
-      {(has58 || nothing) && (
-        <>
-          <div style={{ marginTop: 6, color: C.text2 }}>Unreal Engine 5.8</div>
-          <ol style={step}>
-            <li>{tt('mcp.unreal.setup.s58_plugins', 'Edit → Plugins: tick Unreal MCP and All Toolsets.')}</li>
-            <li>{tt('mcp.unreal.setup.s58_autostart', "Edit → Editor Preferences → General → Model Context Protocol: tick Auto Start Server (it's off in 5.8).")}</li>
-            <li>{tt('mcp.unreal.setup.restart', 'Restart Unreal with your project open. I connect by myself once its server is on.')}</li>
-          </ol>
-        </>
+    <div style={{ marginTop: 10 }}>
+      {nothing && old.length > 0 && <div style={{ ...note, color: C.warn }}>{tt('mcp.unreal.setup.old', 'Unreal {versions} is older than 5.8: I work with Unreal Engine 5.8 and later.').replace('{versions}', old.join(', '))}</div>}
+      {nothing && old.length === 0 && <div style={note}>{tt('mcp.unreal.setup.none', "I couldn't find Unreal Engine installed through the Epic Games Launcher. I work with Unreal Engine 5.8 and later.")}</div>}
+      {tabs.length > 1 ? (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} role="tablist">
+          {tabs.map((v) => (
+            <button key={v} role="tab" aria-selected={v === current} style={tab(v === current)} onClick={() => setPicked(v)}>
+              Unreal Engine {v}{v === inUse ? ` · ${tt('mcp.unreal.tab_open', 'open now')}` : ''}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div style={{ fontSize: 13.5, color: C.text, fontWeight: 500, marginTop: 6 }}>Unreal Engine {current}</div>
       )}
-      {(has59 || nothing) && (
-        <>
-          <div style={{ marginTop: 6, color: C.text2 }}>Unreal Engine 5.9</div>
-          <ol style={step}>
-            <li>{tt('mcp.unreal.setup.s59_plugins', 'Edit → Plugins: tick All Toolsets (Unreal MCP is on already).')}</li>
-            <li>{tt('mcp.unreal.setup.s59_server', "Its MCP server starts with the editor, so there's nothing to switch on.")}</li>
-            <li>{tt('mcp.unreal.setup.restart', 'Restart Unreal with your project open. I connect by myself once its server is on.')}</li>
-          </ol>
-        </>
+
+      {!connected && (
+        <div style={{ ...note, marginTop: 10 }}>
+          <div style={{ fontWeight: 500, color: C.text }}>{tt('mcp.unreal.setup.title', 'Setting up Unreal')}</div>
+          {current === '5.8' ? (
+            <ol style={step}>
+              <li>{tt('mcp.unreal.setup.s58_plugins', 'Edit → Plugins: tick Unreal MCP and All Toolsets.')}</li>
+              <li>{tt('mcp.unreal.setup.s58_autostart', "Edit → Editor Preferences → General → Model Context Protocol: tick Auto Start Server (it's off in 5.8).")}</li>
+              <li>{tt('mcp.unreal.setup.restart', 'Restart Unreal with your project open. I connect by myself once its server is on.')}</li>
+            </ol>
+          ) : (
+            <ol style={step}>
+              <li>{tt('mcp.unreal.setup.s59_plugins', 'Edit → Plugins: tick All Toolsets (Unreal MCP is on already).')}</li>
+              <li>{tt('mcp.unreal.setup.s59_server', "Its MCP server starts with the editor, so there's nothing to switch on.")}</li>
+              <li>{tt('mcp.unreal.setup.restart', 'Restart Unreal with your project open. I connect by myself once its server is on.')}</li>
+            </ol>
+          )}
+        </div>
       )}
+
+      <div style={opinion}><b style={{ color: C.text, fontWeight: 500 }}>{tt('mcp.page.my_view', 'My view:')}</b> {current === '5.8'
+        ? tt('mcp.unreal.view58', "Epic's own server, running inside the editor on your computer: no account, and nothing leaves your machine. 5.8 doesn't mark which of its tools only look, so each one asks the first time, until you choose Always. 5.8 has no Assistant panel, so you work with me here, and I reach the editor from here: your level, actors, assets and Blueprints.")
+        : tt('mcp.unreal.view59', "Epic's own server, running inside the editor on your computer: no account, and nothing leaves your machine. Tools that only look run straight away; before I change anything, I ask. You can also chat with me inside Unreal, in its Assistant panel (below).")}</div>
+
+      {current === '5.9' && s.scope === 'user' && <UnrealPanelSetup request={request} />}
     </div>
   );
 }
@@ -435,6 +467,8 @@ function UnrealPanelSetup({ request }: { request: ConnectionsRequest }) {
             : p.installed
               ? tt('mcp.unreal_panel.update_ready', 'An update for Ava in Unreal is ready.')
               : tt('mcp.unreal_panel.what', "Chat with me inside Unreal Editor, beside your project — same memory, same keys.")}</div>
+          {/* His finding, 13 Dec: C++ here, Blueprints in the panel, which picks up this chat. */}
+          <div style={{ ...note, color: C.text2 }}>{tt('mcp.unreal_panel.blueprints', "Best for Blueprint work. Plan and write the C++ here, then start a new chat in Unreal's panel: it picks up this chat, so I already know the plan.")}</div>
           {p.downloadsNode && (!p.installed || !p.current) && (
             <div style={note}>{tt('mcp.unreal_panel.download', 'Setting up downloads Node (36 MB) once from nodejs.org, checked before it is used.')}</div>
           )}
