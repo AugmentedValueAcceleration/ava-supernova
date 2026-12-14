@@ -413,7 +413,7 @@
             "type": "boolean",
             "default": false,
             "order": 8,
-            "markdownDescription": "Help improve Ava for everyone. When enabled, anonymised feedback data (ratings, model and mode used — no code, no conversation content) is shared to improve response quality. **Off by default.** See [Privacy Policy](https://avasupernova.com/privacy) for details."
+            "markdownDescription": "Help improve Ava for everyone. When on, each rating you give one of Ava's replies is sent to us: the thumbs up or down, the reason and any note you typed, the model (a local model by its name only) and mode, when you rated it, IDs for the message and chat, and an ID for this installation. Never your code or your conversation. Ratings are kept on your computer either way. **Off by default.** See [Privacy Policy](https://avasupernova.com/privacy) for details."
           },
           "ava-supernova.loopPrevention.enabled": {
             "scope": "application",

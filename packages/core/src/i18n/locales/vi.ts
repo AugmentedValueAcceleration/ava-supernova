@@ -939,7 +939,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Chỉ cục bộ',
   'dash.settings.local_only_desc': 'Ký ức luôn được lưu trữ trên máy này.',
   'dash.settings.shared_learning': 'Học tập chia sẻ',
-  'dash.settings.shared_learning_desc': 'Giúp cải thiện Ava cho tất cả mọi người. Chỉ các mẫu kỹ thuật ẩn danh.',
+  'dash.settings.shared_learning_desc': 'Giúp cải thiện Ava cho mọi người: mỗi đánh giá bạn đưa ra đều được chia sẻ, kèm lý do và ghi chú nếu có. Không bao giờ chia sẻ mã hay cuộc trò chuyện của bạn.',
   'dash.settings.contributing': 'Đang đóng góp vào học tập chia sẻ',
   'dash.settings.learnings_local': 'Tắt \u2014 kiến thức của bạn giữ cục bộ',
   'dash.settings.permission_desc': 'Kiểm soát khi nào Ava hỏi trước khi chạy công cụ.',

@@ -1441,7 +1441,7 @@ export const enStrings = {
   'dash.settings.local_only': 'Local Only',
   'dash.settings.local_only_desc': 'Memories are always stored on this machine.',
   'dash.settings.shared_learning': 'Shared Learning',
-  'dash.settings.shared_learning_desc': 'Help improve Ava for everyone. Anonymised technical patterns only.',
+  'dash.settings.shared_learning_desc': 'Help improve Ava for everyone: each rating you give is shared, with any reason and note. Never your code or conversation.',
   'dash.settings.contributing': 'Contributing to shared learning',
   'dash.settings.learnings_local': 'Off \u2014 your learnings stay local',
   'dash.settings.permission_desc': 'Controls when Ava asks before running tools.',

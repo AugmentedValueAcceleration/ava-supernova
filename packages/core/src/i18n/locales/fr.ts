@@ -935,7 +935,7 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Local uniquement',
   'dash.settings.local_only_desc': 'Les souvenirs sont toujours stockés sur cette machine.',
   'dash.settings.shared_learning': 'Apprentissage partag\u00e9',
-  'dash.settings.shared_learning_desc': 'Aidez \u00e0 am\u00e9liorer Ava pour tous. Uniquement des patterns techniques anonymis\u00e9s.',
+  'dash.settings.shared_learning_desc': 'Aidez à améliorer Ava pour tous : chaque évaluation que vous donnez est partagée, avec le motif et la note éventuels. Jamais votre code ni votre conversation.',
   'dash.settings.contributing': 'Contribution \u00e0 l\'apprentissage partag\u00e9',
   'dash.settings.learnings_local': 'D\u00e9sactiv\u00e9 \u2014 vos apprentissages restent en local',
   'dash.settings.permission_desc': 'Contr\u00f4le quand Ava demande avant d\'ex\u00e9cuter des outils.',

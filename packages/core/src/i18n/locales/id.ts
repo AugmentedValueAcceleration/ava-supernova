@@ -971,7 +971,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Hanya Lokal',
   'dash.settings.local_only_desc': 'Memori selalu disimpan di perangkat ini.',
   'dash.settings.shared_learning': 'Pembelajaran Bersama',
-  'dash.settings.shared_learning_desc': 'Bantu tingkatkan Ava untuk semua orang. Hanya pola teknis anonim.',
+  'dash.settings.shared_learning_desc': 'Bantu tingkatkan Ava untuk semua orang: setiap penilaian yang Anda berikan dibagikan, beserta alasan dan catatan jika ada. Tidak pernah kode atau percakapan Anda.',
   'dash.settings.contributing': 'Berkontribusi pada pembelajaran bersama',
   'dash.settings.learnings_local': 'Nonaktif \u2014 pembelajaran Anda tetap lokal',
   'dash.settings.permission_desc': 'Mengontrol kapan Ava bertanya sebelum menjalankan alat.',

@@ -889,7 +889,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Alleen lokaal',
   'dash.settings.local_only_desc': 'Herinneringen worden altijd op deze machine opgeslagen.',
   'dash.settings.shared_learning': 'Gedeeld leren',
-  'dash.settings.shared_learning_desc': 'Help Ava te verbeteren voor iedereen. Alleen geanonimiseerde technische patronen.',
+  'dash.settings.shared_learning_desc': 'Help Ava voor iedereen te verbeteren: elke beoordeling die je geeft wordt gedeeld, met de reden en notitie als je die geeft. Nooit je code of je gesprek.',
   'dash.settings.contributing': 'Bijdragen aan gedeeld leren',
   'dash.settings.learnings_local': 'Uit \u2014 je inzichten blijven lokaal',
   'dash.settings.permission_desc': 'Bepaalt wanneer Ava om toestemming vraagt voor het uitvoeren van tools.',

@@ -939,7 +939,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'ในเครื่องเท่านั้น',
   'dash.settings.local_only_desc': 'ความทรงจำจะถูกบันทึกไว้ในเครื่องนี้เสมอ',
   'dash.settings.shared_learning': 'การเรียนรู้ร่วมกัน',
-  'dash.settings.shared_learning_desc': 'ช่วยปรับปรุง Ava สำหรับทุกคน เฉพาะรูปแบบทางเทคนิคที่ไม่ระบุตัวตน',
+  'dash.settings.shared_learning_desc': 'ช่วยพัฒนา Ava ให้ทุกคน: ทุกคะแนนที่คุณให้จะถูกแชร์ พร้อมเหตุผลและบันทึกที่คุณเขียน (ถ้ามี) ไม่มีการแชร์โค้ดหรือบทสนทนาของคุณ',
   'dash.settings.contributing': 'กำลังมีส่วนร่วมในการเรียนรู้ร่วมกัน',
   'dash.settings.learnings_local': 'ปิด \u2014 การเรียนรู้ของคุณอยู่ในเครื่อง',
   'dash.settings.permission_desc': 'ควบคุมว่า Ava จะถามก่อนรันเครื่องมือเมื่อไหร่',

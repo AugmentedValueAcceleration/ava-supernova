@@ -380,7 +380,7 @@ export const nlStrings: Record<StringKey, string> = {
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Context',
   'shared_learning.title': '💡 Gedeeld Leren',
-  'shared_learning.body': 'Ava leert van elke sessie. U kunt haar verbeteren voor iedereen door Gedeeld Leren in Instellingen in te schakelen. Alleen geanonimiseerde technische patronen worden gedeeld — nooit persoonlijke gegevens, code of voorkeuren. Standaard uit.',
+  'shared_learning.body': 'Ava leert hoe dan ook op deze computer van je beoordelingen. Zet Gedeeld leren aan in Instellingen om ze ook naar ons te sturen en haar voor iedereen te verbeteren: de beoordeling, de reden en notitie als je die geeft, het model en de modus, en ID’s voor het bericht, de chat en de installatie. Nooit je code of je gesprek. Standaard uit.',
   'copy.copied': 'Gekopieerd!',
   'copy.copied_aria': 'Gekopieerd naar klembord',
   'copy.copy': 'Kopiëren',

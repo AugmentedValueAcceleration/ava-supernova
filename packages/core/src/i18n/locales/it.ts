@@ -889,7 +889,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Solo locale',
   'dash.settings.local_only_desc': 'Le memorie sono sempre archiviate su questo dispositivo.',
   'dash.settings.shared_learning': 'Apprendimento condiviso',
-  'dash.settings.shared_learning_desc': 'Aiuta a migliorare Ava per tutti. Solo pattern tecnici anonimizzati.',
+  'dash.settings.shared_learning_desc': 'Aiuta a migliorare Ava per tutti: ogni valutazione che dai viene condivisa, con il motivo e la nota, se presenti. Mai il tuo codice o la tua conversazione.',
   'dash.settings.contributing': 'Contribuzione all\'apprendimento condiviso',
   'dash.settings.learnings_local': 'Disattivato — i tuoi apprendimenti restano locali',
   'dash.settings.permission_desc': 'Controlla quando Ava chiede prima di eseguire gli strumenti.',

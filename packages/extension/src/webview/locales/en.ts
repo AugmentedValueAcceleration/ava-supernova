@@ -325,7 +325,7 @@ export const enStrings = {
 
   // Shared learning opt-in copy (home screen)
   'shared_learning.title': '💡 Shared Learning',
-  'shared_learning.body': 'Ava learns from every session. You can help improve her for everyone by enabling Shared Learning in Settings. Only anonymised technical patterns are shared \u2014 never personal data, code, or preferences. Off by default.',
+  'shared_learning.body': 'Ava learns from your ratings on this computer either way. Turn on Shared Learning in Settings to also send them to us and help improve her for everyone: the rating, any reason and note you give, the model and mode, and IDs for the message, chat and install. Never your code or conversation. Off by default.',
 
   // Accessibility — aria-labels
   'chat.messages_aria': 'Chat messages',

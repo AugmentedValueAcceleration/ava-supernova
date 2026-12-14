@@ -829,7 +829,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Nur lokal',
   'dash.settings.local_only_desc': 'Erinnerungen werden stets auf diesem Gerät gespeichert.',
   'dash.settings.shared_learning': 'Geteiltes Lernen',
-  'dash.settings.shared_learning_desc': 'Hilf, Ava für alle zu verbessern. Nur anonymisierte technische Muster.',
+  'dash.settings.shared_learning_desc': 'Hilf, Ava für alle besser zu machen: Jede Bewertung, die du abgibst, wird geteilt, mit Grund und Notiz, falls angegeben. Nie dein Code oder dein Gespräch.',
   'dash.settings.contributing': 'Trägt zum geteilten Lernen bei',
   'dash.settings.learnings_local': 'Aus — deine Erkenntnisse bleiben lokal',
   'dash.settings.permission_desc': 'Steuert, wann Ava vor dem Ausführen von Werkzeugen fragt.',

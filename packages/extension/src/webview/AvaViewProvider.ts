@@ -66,9 +66,8 @@ import {
   BriefingEngine,
   EventDetector,
   addLearning,
-  loadSelfImprovementStore,
-  saveSelfImprovementStore,
-  getRelevantLearnings,
+  recordFeedback,
+  sharedFeedback,
   GenerationManager,
   haltIntent,
   createEmbeddingServiceFromConfig,
@@ -2713,91 +2712,25 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       conversationId: this.conversation?.id ?? null,
     };
 
-    // Save locally to ~/.ava/feedback.json
-    try {
-      const fs = require('node:fs');
-      const path = require('node:path');
-      const feedbackPath = path.join(AVA_HOME, 'feedback.json');
-      let existing: unknown[] = [];
-      if (fs.existsSync(feedbackPath)) {
-        try {
-          existing = JSON.parse(fs.readFileSync(feedbackPath, 'utf-8'));
-          if (!Array.isArray(existing)) existing = [];
-        } catch { existing = []; }
-      }
-      existing.push(entry);
-      fs.writeFileSync(feedbackPath, JSON.stringify(existing, null, 2), 'utf-8');
-      this.log(`Feedback saved: ${message.rating}${message.reason ? ` (${message.reason})` : ''}`);
-    } catch (err) {
-      this.log(`Failed to save feedback locally: ${err}`);
-    }
+    // Kept on this computer and learned from, always (shared with the IDE).
+    await recordFeedback(AVA_HOME, entry);
+    this.log(`Feedback saved: ${message.rating}${message.reason ? ` (${message.reason})` : ''}`);
 
-    // POST to platform only if user has opted in to shared learning
+    // Sent to us only if they turned Shared Learning on. A local model's name
+    // is cut to its last part, so no file path (and user name) leaves.
     try {
       const config = vscode.workspace.getConfiguration('ava-supernova');
-      const contributeSharedLearning = config.get<boolean>('contributeSharedLearning', false);
-      if (contributeSharedLearning) {
+      if (config.get<boolean>('contributeSharedLearning', false)) {
         await apiFetch('/feedback', {
           method: 'POST',
           // Stable per install, not derived from hardware, and already what
           // VS Code uses to tell installs apart. Enough to stop one person's
           // rating counting twice; not enough to identify them.
-          body: { ...entry, deviceId: vscode.env.machineId },
+          body: sharedFeedback(entry, vscode.env.machineId),
         });
       }
     } catch (err) {
       this.log(`Failed to POST feedback to platform: ${err}`);
-    }
-
-    // Self-improvement: learn from negative feedback
-    try {
-      if (message.rating === 'down') {
-        const reasonMap: Record<string, string> = {
-          'wrong': 'Response was factually incorrect or gave wrong code',
-          'incomplete': 'Response was incomplete — missed parts of the task',
-          'too-verbose': 'Response was too verbose — user prefers concise answers',
-          'didnt-understand': 'Misunderstood the user\'s intent',
-          'off-topic': 'Response went off topic from what was asked',
-        };
-        const typeMap: Record<string, 'preference' | 'pattern'> = {
-          'too-verbose': 'preference',
-          'didnt-understand': 'pattern',
-        };
-        const learned = message.note?.trim()
-          ? message.note.trim().slice(0, 500)
-          : message.reason
-            ? reasonMap[message.reason] || `Negative feedback: ${message.reason}`
-            : 'Response quality issue flagged by user';
-        const learningType = message.reason
-          ? (typeMap[message.reason] || 'pattern')
-          : 'pattern';
-
-        addLearning(AVA_HOME, {
-          type: learningType,
-          category: 'general',
-          context: `mode:${entry.mode} model:${entry.model}`,
-          learned,
-          confidence: 0.4,
-          source: 'feedback-negative',
-        }).catch(() => { /* self-improvement is non-critical */ });
-      } else if (message.rating === 'up') {
-        // Reinforce existing relevant learnings
-        const relevant = getRelevantLearnings(AVA_HOME, `mode:${entry.mode} model:${entry.model}`, 3);
-        if (relevant.length > 0) {
-          const store = loadSelfImprovementStore(AVA_HOME);
-          for (const learning of relevant) {
-            const found = store.local.find(l => l.id === learning.id);
-            if (found) {
-              found.confirmations += 1;
-              found.confidence = Math.min(1, found.confidence + 0.05);
-              found.updatedAt = new Date().toISOString();
-            }
-          }
-          saveSelfImprovementStore(AVA_HOME, store);
-        }
-      }
-    } catch {
-      // Self-improvement is non-critical
     }
   }
 

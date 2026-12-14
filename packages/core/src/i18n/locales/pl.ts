@@ -829,7 +829,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Tylko lokalnie',
   'dash.settings.local_only_desc': 'Pamięci są zawsze przechowywane na tym urządzeniu.',
   'dash.settings.shared_learning': 'Wspólna nauka',
-  'dash.settings.shared_learning_desc': 'Pomóż ulepszyć Avę dla wszystkich. Tylko zanonimizowane wzorce techniczne.',
+  'dash.settings.shared_learning_desc': 'Pomóż ulepszyć Avę dla wszystkich: każda Twoja ocena jest udostępniana wraz z powodem i notatką, jeśli je dodasz. Nigdy Twój kod ani rozmowa.',
   'dash.settings.contributing': 'Uczestniczysz we wspólnej nauce',
   'dash.settings.learnings_local': 'Wyłączone — Twoja nauka pozostaje lokalna',
   'dash.settings.permission_desc': 'Kontroluje, kiedy Ava pyta przed uruchomieniem narzędzi.',

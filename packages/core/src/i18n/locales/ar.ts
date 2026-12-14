@@ -939,7 +939,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'محلي فقط',
   'dash.settings.local_only_desc': 'يتم تخزين الذكريات دائمًا على هذا الجهاز.',
   'dash.settings.shared_learning': 'التعلّم المشترك',
-  'dash.settings.shared_learning_desc': 'ساعد في تحسين Ava للجميع. أنماط تقنية مجهولة الهوية فقط.',
+  'dash.settings.shared_learning_desc': 'ساعد في تحسين Ava للجميع: تتم مشاركة كل تقييم تعطيه، مع السبب والملاحظة إن وُجدا. لا تتم مشاركة شيفرتك أو محادثتك أبدًا.',
   'dash.settings.contributing': 'المساهمة في التعلّم المشترك',
   'dash.settings.learnings_local': 'معطّل — تعلّمك يبقى محلياً',
   'dash.settings.permission_desc': 'يتحكم بموعد طلب Ava الإذن قبل تشغيل الأدوات.',

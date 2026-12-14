@@ -380,7 +380,7 @@ export const koStrings: Record<StringKey, string> = {
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': '컨텍스트',
   'shared_learning.title': '💡 공유 학습',
-  'shared_learning.body': 'Ava 는 모든 세션에서 학습합니다. 설정에서 공유 학습을 활성화하여 모두를 위해 Ava 를 개선하는 데 기여할 수 있습니다. 익명화된 기술 패턴만 공유되며 — 개인 데이터, 코드 또는 선호도는 공유되지 않습니다. 기본적으로 꺼져 있습니다.',
+  'shared_learning.body': 'Ava는 어느 경우든 이 컴퓨터에서 평가로부터 배웁니다. 설정에서 공유 학습을 켜면 평가가 저희에게도 전송되어 모두를 위한 개선에 쓰입니다. 평가, 선택한 이유와 메모, 모델과 모드, 메시지·채팅·설치 ID가 전송됩니다. 코드나 대화 내용은 전송되지 않습니다. 기본값은 꺼짐입니다.',
   'copy.copied': '복사됨!',
   'copy.copied_aria': '클립보드에 복사됨',
   'copy.copy': '복사',

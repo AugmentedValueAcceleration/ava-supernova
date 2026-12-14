@@ -889,7 +889,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'ローカルのみ',
   'dash.settings.local_only_desc': 'メモリは常にこのマシンに保存されます。',
   'dash.settings.shared_learning': '共有ラーニング',
-  'dash.settings.shared_learning_desc': 'すべてのユーザーのために Ava を改善。匿名化された技術パターンのみ。',
+  'dash.settings.shared_learning_desc': 'みんなのために Ava の改善に協力できます。評価するたびに、その評価と、選んだ理由や書いたメモが共有されます。コードや会話の内容は共有されません。',
   'dash.settings.contributing': '共有ラーニングに貢献中',
   'dash.settings.learnings_local': 'オフ — ラーニングはローカルに保持',
   'dash.settings.permission_desc': 'Ava がツール実行前に確認するタイミングを制御。',

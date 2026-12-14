@@ -399,7 +399,7 @@ Desktop automation — launching apps, clicking and typing across the whole mach
 
 ### Shared Learning (opt-in)
 
-An optional **Contribute Shared Learning** setting (off by default). When enabled, anonymised feedback signals — message ratings, the model and mode used, and a timestamp — are shared to improve response quality. **No code, no conversation content, no personal data is ever shared.** Disable any time in Settings.
+An optional **Contribute Shared Learning** setting, off by default. Your ratings of Ava's replies are always kept on your computer, and she learns from them either way. With Shared Learning on, each rating is also sent to us to improve Ava for everyone: the thumbs up or down, the reason you picked and any note you typed, the model and mode used (a model on your computer by its name only, never its file location; a fleet of your own by a random ID), when you rated it, IDs for the message and the chat, and an ID for your installation so one person's rating counts once. **Never your code or your conversation.** Turn it off any time in Settings.
 
 ---
 

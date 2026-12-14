@@ -251,6 +251,7 @@ export type { MemoryInsight } from './memory/insights.js';
 export { runConsolidation } from './memory/consolidation.js';
 export type { ConsolidationReport } from './memory/consolidation.js';
 export { loadStore as loadSelfImprovementStore, saveStore as saveSelfImprovementStore, addLearning, getRelevantLearnings, buildSelfImprovementPrompt } from './memory/self-improvement.js';
+export { recordFeedback, sharedFeedback, shareableModelName, type FeedbackEntry } from './memory/feedback.js';
 export type { SelfImprovement, SelfImprovementStore } from './memory/self-improvement.js';
 
 // Tasks

@@ -380,7 +380,7 @@ export const zhTWStrings: Record<StringKey, string> = {
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': '上下文',
   'shared_learning.title': '💡 共享學習',
-  'shared_learning.body': 'Ava 從每次會話中學習。您可以在「設定」中啟用共享學習來幫助改進她以造福所有人。僅共享匿名化技術模式 — 絕不共享個人數據、代碼或偏好設定。預設為關閉。',
+  'shared_learning.body': '無論如何，Ava 都會在這台電腦上從你的評價中學習。在設定中開啟共享學習，評價也會傳送給我們，協助為所有人改進她：評價、你選擇的原因和備註、模型和模式，以及訊息、對話和安裝的 ID。絕不包括你的程式碼或對話。預設關閉。',
   'copy.copied': '已複製！',
   'copy.copied_aria': '已複製到剪貼簿',
   'copy.copy': '複製',

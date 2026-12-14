@@ -889,7 +889,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': '로컬 전용',
   'dash.settings.local_only_desc': '메모리는 항상 이 기기에 저장됩니다.',
   'dash.settings.shared_learning': '공유 학습',
-  'dash.settings.shared_learning_desc': '모든 사용자를 위한 Ava 개선에 기여. 익명화된 기술 패턴만 사용.',
+  'dash.settings.shared_learning_desc': '모두를 위해 Ava를 개선하는 데 도움을 주세요. 평가할 때마다 평가와 선택한 이유, 작성한 메모가 공유됩니다. 코드나 대화 내용은 공유되지 않습니다.',
   'dash.settings.contributing': '공유 학습에 기여 중',
   'dash.settings.learnings_local': '꺼짐 — 학습이 로컬에 유지됨',
   'dash.settings.permission_desc': 'Ava가 도구를 실행하기 전에 확인하는 시점을 제어합니다.',

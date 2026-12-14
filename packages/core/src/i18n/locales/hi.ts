@@ -889,7 +889,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'केवल लोकल',
   'dash.settings.local_only_desc': 'स्मृतियाँ हमेशा इस मशीन पर संग्रहीत रहती हैं।',
   'dash.settings.shared_learning': 'साझा सीख',
-  'dash.settings.shared_learning_desc': 'सभी के लिए Ava बेहतर बनाने में मदद करें। केवल गुमनाम तकनीकी पैटर्न।',
+  'dash.settings.shared_learning_desc': 'सबके लिए Ava को बेहतर बनाने में मदद करें: आपकी हर रेटिंग साझा होती है, साथ में चुना गया कारण और लिखा गया नोट भी। आपका कोड या बातचीत कभी नहीं।',
   'dash.settings.contributing': 'साझा सीख में योगदान दे रहे हैं',
   'dash.settings.learnings_local': 'बंद — आपकी सीख लोकल रहती है',
   'dash.settings.permission_desc': 'नियंत्रित करता है कि Ava कब टूल चलाने से पहले पूछे।',

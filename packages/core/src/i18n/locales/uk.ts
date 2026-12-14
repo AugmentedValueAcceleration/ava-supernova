@@ -830,7 +830,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Тільки локально',
   'dash.settings.local_only_desc': 'Записи пам\'яті завжди зберігаються на цьому пристрої.',
   'dash.settings.shared_learning': 'Спільне навчання',
-  'dash.settings.shared_learning_desc': 'Допоможіть покращити Ava для всіх. Лише анонімізовані технічні патерни.',
+  'dash.settings.shared_learning_desc': 'Допоможіть покращити Ava для всіх: кожна ваша оцінка передається разом із причиною та приміткою, якщо вони є. Ніколи — ваш код чи розмова.',
   'dash.settings.contributing': 'Участь у спільному навчанні',
   'dash.settings.learnings_local': 'Вимкнено \u2014 ваші знання залишаються локальними',
   'dash.settings.permission_desc': 'Контролює, коли Ava запитує дозвіл перед виконанням інструментів.',

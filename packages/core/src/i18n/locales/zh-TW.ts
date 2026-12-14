@@ -890,7 +890,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': '僅限本地',
   'dash.settings.local_only_desc': '記憶內容始終儲存於本機。',
   'dash.settings.shared_learning': '共享學習',
-  'dash.settings.shared_learning_desc': '幫助改善 Ava 造福所有人。僅限匿名化的技術模式。',
+  'dash.settings.shared_learning_desc': '協助為所有人改進 Ava：你給出的每個評價都會分享，包括你選擇的原因和寫下的備註。絕不包括你的程式碼或對話。',
   'dash.settings.contributing': '正在貢獻共享學習',
   'dash.settings.learnings_local': '關閉——你的學習資料保留在本地',
   'dash.settings.permission_desc': '控制 Ava 在執行工具前何時徵求同意。',

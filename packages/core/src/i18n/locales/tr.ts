@@ -889,7 +889,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Yalnızca Yerel',
   'dash.settings.local_only_desc': 'Hafızalar her zaman bu cihazda saklanır.',
   'dash.settings.shared_learning': 'Paylaşılan Öğrenme',
-  'dash.settings.shared_learning_desc': "Ava'yı herkes için iyileştirmeye yardımcı olun. Yalnızca anonimleştirilmiş teknik kalıplar.",
+  'dash.settings.shared_learning_desc': 'Ava’yı herkes için geliştirmeye yardım edin: verdiğiniz her değerlendirme, varsa nedeni ve notuyla birlikte paylaşılır. Kodunuz veya konuşmanız asla paylaşılmaz.',
   'dash.settings.contributing': 'Paylaşılan öğrenmeye katkıda bulunuluyor',
   'dash.settings.learnings_local': 'Kapalı \u2014 öğrenmeleriniz yerel kalır',
   'dash.settings.permission_desc': "Ava'nın araç çalıştırmadan önce ne zaman soracağını kontrol eder.",

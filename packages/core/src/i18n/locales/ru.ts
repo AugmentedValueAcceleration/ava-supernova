@@ -889,7 +889,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': 'Только локально',
   'dash.settings.local_only_desc': 'Память всегда хранится на этом устройстве.',
   'dash.settings.shared_learning': 'Общее обучение',
-  'dash.settings.shared_learning_desc': 'Помогайте улучшать Ava для всех. Только анонимные технические паттерны.',
+  'dash.settings.shared_learning_desc': 'Помогите улучшить Ava для всех: каждая ваша оценка передаётся вместе с причиной и заметкой, если они есть. Никогда — ваш код или разговор.',
   'dash.settings.contributing': 'Вклад в общее обучение',
   'dash.settings.learnings_local': 'Выкл — ваши знания остаются локальными',
   'dash.settings.permission_desc': 'Определяет, когда Ava спрашивает перед запуском инструментов.',

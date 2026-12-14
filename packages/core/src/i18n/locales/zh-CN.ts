@@ -829,7 +829,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_only': '仅本地',
   'dash.settings.local_only_desc': '记忆始终存储在此设备上。',
   'dash.settings.shared_learning': '共享学习',
-  'dash.settings.shared_learning_desc': '帮助改进 Ava。仅限匿名化的技术模式。',
+  'dash.settings.shared_learning_desc': '帮助为所有人改进 Ava：你给出的每个评价都会共享，包括你选择的原因和写下的备注。绝不包括你的代码或对话。',
   'dash.settings.contributing': '正在贡献共享学习',
   'dash.settings.learnings_local': '已关闭 \u2014 你的学习成果保留在本地',
   'dash.settings.permission_desc': '控制 Ava 在运行工具前何时征求许可。',
