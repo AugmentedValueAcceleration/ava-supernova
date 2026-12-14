@@ -13,6 +13,10 @@
   --bg-input: rgba(49, 34, 68, 0.5);
 
   /* Border colors — faint purple tint */
+  /* --border is used across the dashboard (199 places) but was never set, so
+     those borders fell back to the text colour: bright outlines. Same value
+     as the IDE's --border. */
+  --border: rgba(168, 85, 247, 0.12);
   --border-card: rgba(168, 85, 247, 0.12);
   --border-input: rgba(168, 85, 247, 0.12);
 

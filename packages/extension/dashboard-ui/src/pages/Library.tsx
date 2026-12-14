@@ -1931,7 +1931,7 @@ function AssetCard({
   return (
     <button
       onClick={onSelect}
-      className={`group relative rounded-xl overflow-hidden border bg-[var(--bg-card)] text-left transition hover:border-[var(--accent)]/50 ${
+      className={`group relative block w-full rounded-xl overflow-hidden border bg-[var(--bg-card)] text-left transition hover:border-[var(--accent)]/50 ${
         selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
@@ -2038,7 +2038,7 @@ function DocumentCard({
   return (
     <button
       onClick={onSelect}
-      className={`group relative rounded-xl overflow-hidden border bg-[var(--bg-card)] text-left transition hover:border-[var(--accent)]/50 ${
+      className={`group relative block w-full rounded-xl overflow-hidden border bg-[var(--bg-card)] text-left transition hover:border-[var(--accent)]/50 ${
         selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
