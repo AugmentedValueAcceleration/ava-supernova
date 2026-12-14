@@ -1569,6 +1569,9 @@ def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0
     height fits the text. outline = a colour for a live outline around the
     letters, outline_width pixels, drawn outward so the letters keep their
     weight. Check names with ava_fonts('rajdhani')."""
+    # GIMP 3.2.8 loads fonts in the background: get_by_name answers None until
+    # they are in, while fonts_get_list waits for them (tested 14 Dec 2026).
+    Gimp.fonts_get_list(font)
     f = Gimp.Font.get_by_name(font)
     if f is None:
         near = ava_fonts(font.split()[0])[:12]
