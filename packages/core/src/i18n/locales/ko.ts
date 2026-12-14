@@ -2816,6 +2816,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': '다시 찾기',
   'dash.settings.local_found_all_added': '이 컴퓨터의 서버가 모두 추가되었습니다.',
   'dash.settings.local_found_none': '일반 포트에서 모델 서버를 찾지 못했습니다. Ollama 또는 LM Studio를 실행한 뒤 다시 찾으세요.',
+  'dash.settings.local_lmstudio_off': 'LM Studio는 열려 있지만 서버가 꺼져 있습니다. LM Studio의 Developer 탭에서 켠 다음 다시 시도하세요.',
   'dash.settings.local_models_count': '모델 {n}개',
   'dash.settings.local_adding': '추가하는 중…',
   'dash.settings.local_add': '추가',

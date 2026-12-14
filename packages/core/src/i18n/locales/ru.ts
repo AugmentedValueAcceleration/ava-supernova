@@ -2816,6 +2816,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Искать снова',
   'dash.settings.local_found_all_added': 'Все серверы на этом компьютере уже добавлены.',
   'dash.settings.local_found_none': 'На обычных портах не найден сервер моделей. Запустите Ollama или LM Studio и поищите снова.',
+  'dash.settings.local_lmstudio_off': 'LM Studio открыт, но его сервер выключен. Включите его на вкладке Developer в LM Studio и попробуйте снова.',
   'dash.settings.local_models_count': 'Моделей: {n}',
   'dash.settings.local_adding': 'Добавление…',
   'dash.settings.local_add': 'Добавить',

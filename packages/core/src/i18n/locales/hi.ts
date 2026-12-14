@@ -2816,6 +2816,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'फिर से खोजें',
   'dash.settings.local_found_all_added': 'इस कंप्यूटर के सभी सर्वर जोड़े जा चुके हैं।',
   'dash.settings.local_found_none': 'सामान्य पोर्ट पर कोई मॉडल सर्वर नहीं मिला। Ollama या LM Studio शुरू करें, फिर दोबारा खोजें।',
+  'dash.settings.local_lmstudio_off': 'LM Studio खुला है, लेकिन उसका सर्वर बंद है। LM Studio के Developer टैब में इसे चालू करें, फिर दोबारा कोशिश करें।',
   'dash.settings.local_models_count': '{n} मॉडल',
   'dash.settings.local_adding': 'जोड़ रहे हैं…',
   'dash.settings.local_add': 'जोड़ें',

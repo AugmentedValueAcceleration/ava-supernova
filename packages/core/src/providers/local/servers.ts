@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import type { CompletionResponse, ModelDefinition, StreamChunk } from '../../core/types.js';
 import type { ChatCompletionRequest, Provider } from '../types.js';
 import { AVA_HOME } from '../../core/constants.js';
@@ -124,6 +125,42 @@ export async function findLocalServers(timeoutMs = 1500): Promise<FoundServer[]>
     }
   }));
   return found.filter((f): f is FoundServer => f !== null);
+}
+
+// ── LM Studio open, but its server off ───────────────────────────────────────
+
+/** Is the LM Studio app running on this machine? Its window can be open
+ *  while its model server is off, which looks exactly like "no models". */
+export function lmStudioRunning(): Promise<boolean> {
+  const [cmd, args]: [string, string[]] =
+    process.platform === 'win32' ? ['tasklist', ['/FI', 'IMAGENAME eq LM Studio.exe', '/NH', '/FO', 'CSV']]
+    : process.platform === 'darwin' ? ['pgrep', ['-x', 'LM Studio']]
+    : ['pgrep', ['-if', 'lm.?studio']];
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: 3000, windowsHide: true }, (err, stdout) => {
+      if (process.platform === 'win32') resolve(!err && /LM Studio\.exe/i.test(String(stdout)));
+      else resolve(!err && String(stdout).trim().length > 0);
+    });
+  });
+}
+
+const isLmStudioPort = (baseUrl: string) => {
+  try { return new URL(baseUrl).port === '1234'; } catch { return false; }
+};
+
+/**
+ * True when LM Studio is open but nothing answers on its port (1234): its
+ * server is switched off. Pass what findLocalServers found to skip asking the
+ * port again.
+ */
+export async function lmStudioServerOff(found?: FoundServer[]): Promise<boolean> {
+  if (found ? found.some((f) => isLmStudioPort(f.baseUrl)) : (await findLocalServers()).some((f) => isLmStudioPort(f.baseUrl))) return false;
+  return lmStudioRunning();
+}
+
+/** For a server that did not answer: is it LM Studio's port, with the app open? */
+export async function lmStudioOffAt(baseUrl: string): Promise<boolean> {
+  return isLmStudioPort(baseUrl) && lmStudioRunning();
 }
 
 // ── New models show up by themselves ─────────────────────────────────────────

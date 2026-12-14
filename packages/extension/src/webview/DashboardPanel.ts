@@ -33,7 +33,7 @@ import {
   TaskManager, migrateGlobalTasksToSubfolder, JournalManager, AVA_HOME,
   resolveLocale,
   probeLocalServer, saveLocalServerInfo, readLocalServerInfo, setLocalModelContext, localModelDefinitions,
-  saveLocalServers, normaliseBaseUrl, findLocalServers, testLocalModel,
+  saveLocalServers, normaliseBaseUrl, findLocalServers, testLocalModel, lmStudioServerOff, lmStudioOffAt,
   loadPersonality, savePersonality, resetPersonality,
   loadDatasetConfig, saveDatasetConfig, configPathFor,
   exportEncryptedBackup, importEncryptedBackup, gatherBundle,
@@ -3300,7 +3300,9 @@ export class DashboardPanel {
   /** The usual ports on this machine, asked host-side (the webview cannot reach localhost). */
   private async findLocalServers(): Promise<void> {
     const found = await findLocalServers().catch(() => []);
-    this.post({ type: 'local_servers_found', found });
+    // LM Studio open with its server off looks like "no models": say so.
+    const lmStudioOff = await lmStudioServerOff(found).catch(() => false);
+    this.post({ type: 'local_servers_found', found, lmStudioOff });
   }
 
   /** Detect the models a server is serving and what each can do (core
@@ -3318,7 +3320,8 @@ export class DashboardPanel {
       const chat = probed.models.filter((m) => m.chat !== false);
       this.post({ type: 'local_models_detected', baseUrl: url, models: chat.map((m) => m.id), info: chat });
     } catch (err) {
-      this.post({ type: 'local_models_detected', baseUrl: url, models: [], errorCode: 'unreachable', error: err instanceof Error ? err.message : undefined });
+      const off = await lmStudioOffAt(url).catch(() => false);
+      this.post({ type: 'local_models_detected', baseUrl: url, models: [], errorCode: off ? 'lmstudio_off' : 'unreachable', error: err instanceof Error ? err.message : undefined });
     }
   }
 

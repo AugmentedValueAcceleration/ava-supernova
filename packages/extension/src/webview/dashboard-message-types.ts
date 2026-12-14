@@ -1581,8 +1581,8 @@ export type ExtToDashboardMessage =
   // (don't echo the raw key back to the webview — the dashboard renders
   // bullets to indicate "configured" without exposing the value).
   | { type: 'local_servers'; servers: LocalServerView[] }
-  | { type: 'local_servers_found'; found: FoundLocalServer[] }
-  | { type: 'local_models_detected'; baseUrl: string; models: string[]; info?: LocalModelInfo[]; error?: string; errorCode?: 'no_url' | 'unreachable' }
+  | { type: 'local_servers_found'; found: FoundLocalServer[]; lmStudioOff?: boolean }
+  | { type: 'local_models_detected'; baseUrl: string; models: string[]; info?: LocalModelInfo[]; error?: string; errorCode?: 'no_url' | 'unreachable' | 'lmstudio_off' }
   | { type: 'local_model_tested'; baseUrl: string; modelId: string; result: LocalModelTestResult }
   | { type: 'memories_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'memories_more_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }

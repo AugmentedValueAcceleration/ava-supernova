@@ -2816,6 +2816,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'ค้นหาอีกครั้ง',
   'dash.settings.local_found_all_added': 'เพิ่มเซิร์ฟเวอร์ทั้งหมดบนคอมพิวเตอร์นี้แล้ว',
   'dash.settings.local_found_none': 'ไม่พบเซิร์ฟเวอร์โมเดลบนพอร์ตที่ใช้ทั่วไป เปิด Ollama หรือ LM Studio แล้วค้นหาอีกครั้ง',
+  'dash.settings.local_lmstudio_off': 'LM Studio เปิดอยู่ แต่เซิร์ฟเวอร์ของมันปิดอยู่ เปิดเซิร์ฟเวอร์ในแท็บ Developer ของ LM Studio แล้วลองอีกครั้ง',
   'dash.settings.local_models_count': '{n} โมเดล',
   'dash.settings.local_adding': 'กำลังเพิ่ม…',
   'dash.settings.local_add': 'เพิ่ม',

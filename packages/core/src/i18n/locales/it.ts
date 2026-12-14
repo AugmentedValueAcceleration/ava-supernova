@@ -2816,6 +2816,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Cerca di nuovo',
   'dash.settings.local_found_all_added': 'Tutti i server di questo computer sono già aggiunti.',
   'dash.settings.local_found_none': 'Nessun server di modelli trovato sulle porte abituali. Avvia Ollama o LM Studio, poi cerca di nuovo.',
+  'dash.settings.local_lmstudio_off': 'LM Studio è aperto, ma il suo server è spento. Attivalo nella scheda Developer di LM Studio, poi riprova.',
   'dash.settings.local_models_count': '{n} modelli',
   'dash.settings.local_adding': 'Aggiunta…',
   'dash.settings.local_add': 'Aggiungi',

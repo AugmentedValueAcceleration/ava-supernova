@@ -2816,6 +2816,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Yeniden ara',
   'dash.settings.local_found_all_added': 'Bu bilgisayardaki tüm sunucular eklendi.',
   'dash.settings.local_found_none': 'Olağan bağlantı noktalarında model sunucusu bulunamadı. Ollama veya LM Studio\'yu başlatıp yeniden arayın.',
+  'dash.settings.local_lmstudio_off': 'LM Studio açık, ancak sunucusu kapalı. LM Studio’nun Developer sekmesinden açın, sonra tekrar deneyin.',
   'dash.settings.local_models_count': '{n} model',
   'dash.settings.local_adding': 'Ekleniyor…',
   'dash.settings.local_add': 'Ekle',

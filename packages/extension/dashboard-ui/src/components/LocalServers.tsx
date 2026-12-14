@@ -35,6 +35,7 @@ export function LocalServers() {
   const [servers, setServers] = useState<ServerView[] | null>(null);
   const [found, setFound] = useState<Found[] | null>(null);
   const [looking, setLooking] = useState(true);
+  const [lmStudioOff, setLmStudioOff] = useState(false);
   const [address, setAddress] = useState('');
   // Servers being added: detected first, then saved with every model ticked.
   const [adding, setAddingState] = useState<Record<string, string>>({});
@@ -46,7 +47,7 @@ export function LocalServers() {
     const onMessage = (event: MessageEvent) => {
       const msg = event.data;
       if (msg?.type === 'local_servers') setServers(Array.isArray(msg.servers) ? msg.servers : []);
-      else if (msg?.type === 'local_servers_found') { setFound(Array.isArray(msg.found) ? msg.found : []); setLooking(false); }
+      else if (msg?.type === 'local_servers_found') { setFound(Array.isArray(msg.found) ? msg.found : []); setLmStudioOff(msg.lmStudioOff === true); setLooking(false); }
       else if (msg?.type === 'local_models_detected') {
         const key = Object.keys(addingRef.current).find(k => sameUrl(k, msg.baseUrl ?? ''));
         if (!key) return;
@@ -98,7 +99,10 @@ export function LocalServers() {
             {looking ? tt('dash.settings.local_looking', 'Looking…') : tt('dash.settings.local_look_again', 'Look again')}
           </button>
         </div>
-        {!looking && notSaved.length === 0 && (
+        {!looking && lmStudioOff && (
+          <p className="mb-1 text-[10px] text-amber-400">{tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. Switch it on in LM Studio’s Developer tab, then try again.')}</p>
+        )}
+        {!looking && notSaved.length === 0 && !(lmStudioOff && (found?.length ?? 0) === 0) && (
           <p className="text-[10px] text-[var(--text-muted)]">
             {(found?.length ?? 0) > 0
               ? tt('dash.settings.local_found_all_added', 'Every server running here is added.')
@@ -150,6 +154,7 @@ export function LocalServers() {
 
 function detectError(msg: { errorCode?: string; error?: string }): string {
   if (msg.errorCode === 'no_url') return tt('dash.settings.local_enter_url', 'Enter the server’s address first.');
+  if (msg.errorCode === 'lmstudio_off') return tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. Switch it on in LM Studio’s Developer tab, then try again.');
   const base = tt('dash.settings.local_unreachable', 'Could not reach that server.');
   return msg.error ? `${base} (${msg.error})` : base;
 }

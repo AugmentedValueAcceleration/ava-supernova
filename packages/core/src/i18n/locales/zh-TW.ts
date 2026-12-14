@@ -2817,6 +2817,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': '重新尋找',
   'dash.settings.local_found_all_added': '這台電腦上的伺服器都已加入。',
   'dash.settings.local_found_none': '在常用連接埠上找不到模型伺服器。請先啟動 Ollama 或 LM Studio，再重新尋找。',
+  'dash.settings.local_lmstudio_off': 'LM Studio 已開啟，但它的伺服器已關閉。請在 LM Studio 的 Developer 分頁中開啟它，然後再試一次。',
   'dash.settings.local_models_count': '{n} 個模型',
   'dash.settings.local_adding': '正在加入…',
   'dash.settings.local_add': '加入',

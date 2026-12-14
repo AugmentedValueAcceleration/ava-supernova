@@ -2816,6 +2816,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Opnieuw zoeken',
   'dash.settings.local_found_all_added': 'Alle servers op deze computer zijn toegevoegd.',
   'dash.settings.local_found_none': 'Geen modelserver gevonden op de gebruikelijke poorten. Start Ollama of LM Studio en zoek dan opnieuw.',
+  'dash.settings.local_lmstudio_off': 'LM Studio is open, maar de server staat uit. Zet hem aan op het tabblad Developer in LM Studio en probeer het opnieuw.',
   'dash.settings.local_models_count': '{n} modellen',
   'dash.settings.local_adding': 'Toevoegen…',
   'dash.settings.local_add': 'Toevoegen',
