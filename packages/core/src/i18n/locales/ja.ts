@@ -2818,7 +2818,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'もう一度探す',
   'dash.settings.local_found_all_added': 'このコンピューターのサーバーはすべて追加済みです。',
   'dash.settings.local_found_none': '通常のポートでモデルサーバーが見つかりません。Ollama または LM Studio を起動してから、もう一度探してください。',
-  'dash.settings.local_lmstudio_off': 'LM Studio は開いていますが、サーバーがオフです。LM Studio の Developer タブでオンにしてから、もう一度お試しください。',
+  'dash.settings.local_lmstudio_off': 'LM Studio は開いていますが、サーバーがオフです。LM Studio の左側で Model Server を開き、上部のトグルをオンにしてから、もう一度お試しください。',
   'dash.settings.local_models_count': '{n} 個のモデル',
   'dash.settings.local_adding': '追加中…',
   'dash.settings.local_add': '追加',

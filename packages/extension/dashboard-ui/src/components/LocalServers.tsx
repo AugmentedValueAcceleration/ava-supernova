@@ -100,7 +100,7 @@ export function LocalServers() {
           </button>
         </div>
         {!looking && lmStudioOff && (
-          <p className="mb-1 text-[10px] text-amber-400">{tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. Switch it on in LM Studio’s Developer tab, then try again.')}</p>
+          <p className="mb-1 text-[10px] text-amber-400">{tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. In LM Studio, open Model Server on the left and switch on the toggle at the top, then try again.')}</p>
         )}
         {!looking && notSaved.length === 0 && !(lmStudioOff && (found?.length ?? 0) === 0) && (
           <p className="text-[10px] text-[var(--text-muted)]">
@@ -154,7 +154,7 @@ export function LocalServers() {
 
 function detectError(msg: { errorCode?: string; error?: string }): string {
   if (msg.errorCode === 'no_url') return tt('dash.settings.local_enter_url', 'Enter the server’s address first.');
-  if (msg.errorCode === 'lmstudio_off') return tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. Switch it on in LM Studio’s Developer tab, then try again.');
+  if (msg.errorCode === 'lmstudio_off') return tt('dash.settings.local_lmstudio_off', 'LM Studio is open, but its server is off. In LM Studio, open Model Server on the left and switch on the toggle at the top, then try again.');
   const base = tt('dash.settings.local_unreachable', 'Could not reach that server.');
   return msg.error ? `${base} (${msg.error})` : base;
 }

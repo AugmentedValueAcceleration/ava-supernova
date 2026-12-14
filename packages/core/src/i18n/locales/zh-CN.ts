@@ -2796,7 +2796,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': '重新查找',
   'dash.settings.local_found_all_added': '这台电脑上的服务器都已添加。',
   'dash.settings.local_found_none': '在常用端口上没有找到模型服务器。请先启动 Ollama 或 LM Studio，再重新查找。',
-  'dash.settings.local_lmstudio_off': 'LM Studio 已打开，但它的服务器已关闭。请在 LM Studio 的 Developer 标签页中开启它，然后重试。',
+  'dash.settings.local_lmstudio_off': 'LM Studio 已打开，但它的服务器已关闭。请在 LM Studio 左侧打开 Model Server，并打开顶部的开关，然后重试。',
   'dash.settings.local_models_count': '{n} 个模型',
   'dash.settings.local_adding': '正在添加…',
   'dash.settings.local_add': '添加',

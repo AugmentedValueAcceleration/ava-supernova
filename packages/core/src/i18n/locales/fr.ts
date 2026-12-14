@@ -2812,7 +2812,7 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Chercher à nouveau',
   'dash.settings.local_found_all_added': 'Tous les serveurs de cet ordinateur sont ajoutés.',
   'dash.settings.local_found_none': 'Aucun serveur de modèles trouvé sur les ports habituels. Lancez Ollama ou LM Studio, puis cherchez à nouveau.',
-  'dash.settings.local_lmstudio_off': 'LM Studio est ouvert, mais son serveur est éteint. Activez-le dans l’onglet Developer de LM Studio, puis réessayez.',
+  'dash.settings.local_lmstudio_off': 'LM Studio est ouvert, mais son serveur est éteint. Dans LM Studio, ouvrez Model Server à gauche et activez l’interrupteur en haut, puis réessayez.',
   'dash.settings.local_models_count': '{n} modèles',
   'dash.settings.local_adding': 'Ajout…',
   'dash.settings.local_add': 'Ajouter',

@@ -2814,7 +2814,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Cari lagi',
   'dash.settings.local_found_all_added': 'Semua server di komputer ini sudah ditambahkan.',
   'dash.settings.local_found_none': 'Tidak ada server model di port yang biasa. Jalankan Ollama atau LM Studio, lalu cari lagi.',
-  'dash.settings.local_lmstudio_off': 'LM Studio terbuka, tetapi servernya mati. Nyalakan di tab Developer pada LM Studio, lalu coba lagi.',
+  'dash.settings.local_lmstudio_off': 'LM Studio terbuka, tetapi servernya mati. Di LM Studio, buka Model Server di sebelah kiri dan nyalakan tombol di bagian atas, lalu coba lagi.',
   'dash.settings.local_models_count': '{n} model',
   'dash.settings.local_adding': 'Menambahkan…',
   'dash.settings.local_add': 'Tambah',

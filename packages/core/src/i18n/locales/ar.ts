@@ -2816,7 +2816,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'ابحث مجددًا',
   'dash.settings.local_found_all_added': 'أُضيفت كل الخوادم العاملة على هذا الحاسوب.',
   'dash.settings.local_found_none': 'لم يُعثر على خادم نماذج في المنافذ المعتادة. شغّل Ollama أو LM Studio ثم ابحث مجددًا.',
-  'dash.settings.local_lmstudio_off': 'LM Studio مفتوح، لكن خادمه متوقف. شغّله من تبويب Developer في LM Studio، ثم حاول مجددًا.',
+  'dash.settings.local_lmstudio_off': 'LM Studio مفتوح، لكن خادمه متوقف. في LM Studio، افتح Model Server من اليسار وشغّل المفتاح في الأعلى، ثم حاول مجددًا.',
   'dash.settings.local_models_count': '{n} من النماذج',
   'dash.settings.local_adding': 'جارٍ الإضافة…',
   'dash.settings.local_add': 'إضافة',

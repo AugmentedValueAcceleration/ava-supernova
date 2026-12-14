@@ -4069,7 +4069,7 @@ export const enStrings = {
   'dash.settings.local_look_again': 'Look again',
   'dash.settings.local_found_all_added': 'Every server running here is added.',
   'dash.settings.local_found_none': 'No model server found on the usual ports. Start Ollama or LM Studio, then look again.',
-  'dash.settings.local_lmstudio_off': 'LM Studio is open, but its server is off. Switch it on in LM Studio’s Developer tab, then try again.',
+  'dash.settings.local_lmstudio_off': 'LM Studio is open, but its server is off. In LM Studio, open Model Server on the left and switch on the toggle at the top, then try again.',
   'dash.settings.local_models_count': '{n} models',
   'dash.settings.local_adding': 'Adding…',
   'dash.settings.local_add': 'Add',

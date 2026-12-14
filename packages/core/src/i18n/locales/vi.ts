@@ -2816,7 +2816,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.settings.local_look_again': 'Tìm lại',
   'dash.settings.local_found_all_added': 'Mọi máy chủ trên máy này đều đã được thêm.',
   'dash.settings.local_found_none': 'Không tìm thấy máy chủ mô hình ở các cổng thường dùng. Hãy mở Ollama hoặc LM Studio rồi tìm lại.',
-  'dash.settings.local_lmstudio_off': 'LM Studio đang mở, nhưng máy chủ của nó đang tắt. Hãy bật nó trong thẻ Developer của LM Studio, rồi thử lại.',
+  'dash.settings.local_lmstudio_off': 'LM Studio đang mở, nhưng máy chủ của nó đang tắt. Trong LM Studio, mở Model Server ở bên trái và bật công tắc ở phía trên, rồi thử lại.',
   'dash.settings.local_models_count': '{n} mô hình',
   'dash.settings.local_adding': 'Đang thêm…',
   'dash.settings.local_add': 'Thêm',
