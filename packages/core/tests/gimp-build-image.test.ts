@@ -19,12 +19,12 @@ import {
   agreeImageBrief, saveImageBriefEdits, readImageBrief, listImageWork, IMAGE_BRIEF_FIELDS,
   DesignShowOptionsTool, DesignMarkFinalTool, pickImageOption, addImageReference, readImageFinals, removeImageFinal, scriptOutput,
 } from '../src/tools/gimp/build-image.js';
-import { findGimp, setGimpPath } from '../src/tools/gimp/find-gimp.js';
+import { findGimp, setGimpPath, gimpInstallDirs } from '../src/tools/gimp/find-gimp.js';
 import { deleteDesignWork } from '../src/tools/blender/paths.js';
 import { createBrandKit, linkBrandKit, readBrandKit } from '../src/brand/brand-kits.js';
 import { DesignSaveToKitTool } from '../src/tools/design-studio-tools.js';
 import { designRunRefusal, recordDesignRun, RUNS_WHEN_TOLD_TO_KEEP_GOING, toldToKeepGoing } from '../src/tools/design-checkin.js';
-import { DesignRestoreImageTool } from '../src/tools/gimp/build-image.js';
+import { DesignRestoreImageTool, chooseImageMain } from '../src/tools/gimp/build-image.js';
 
 const BRIEF = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
 const proposeBrief = (name: string) => new DesignProposeImageBriefTool().execute({ name, ...BRIEF, reasoning: 'because' });
@@ -150,6 +150,30 @@ describe('choosing GIMP in Settings', () => {
     expect(await setGimpPath(join(tmpdir(), 'no-such-gimp.exe'))).toMatchObject({ ok: false, error: 'There is no file at that path.' });
     expect((await setGimpPath(process.execPath)).error).toContain('did not answer as GIMP 3');
   }, 60_000);
+});
+
+describe('where GIMP is looked for', () => {
+  it('Windows: per-user, all-users, (x86) and Scoop, newest GIMP folder first', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ava-gimp-dirs-'));
+    try {
+      const pf86 = join(root, 'pf86');
+      for (const d of ['GIMP 3', 'GIMP 3.2', 'Other']) await mkdir(join(pf86, d), { recursive: true });
+      const dirs = gimpInstallDirs('win32', { ProgramFiles: join(root, 'none'), 'ProgramFiles(x86)': pf86, SCOOP: join(root, 'scoop') }, root);
+      expect(dirs).toContain(join(pf86, 'GIMP 3.2', 'bin'));
+      expect(dirs.indexOf(join(pf86, 'GIMP 3.2', 'bin'))).toBeLessThan(dirs.indexOf(join(pf86, 'GIMP 3', 'bin')));
+      expect(dirs).not.toContain(join(pf86, 'Other', 'bin'));
+      expect(dirs).toContain(join(root, 'scoop', 'apps', 'gimp', 'current', 'bin'));
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+  it('macOS: any GIMP app, in /Applications or their own Applications folder', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'ava-gimp-mac-'));
+    try {
+      for (const d of ['GIMP-3.2.app', 'GIMP.app', 'Other.app']) await mkdir(join(home, 'Applications', d), { recursive: true });
+      const dirs = gimpInstallDirs('darwin', {}, home);
+      expect(dirs).toEqual(expect.arrayContaining([join(home, 'Applications', 'GIMP-3.2.app', 'Contents', 'MacOS'), join(home, 'Applications', 'GIMP.app', 'Contents', 'MacOS')]));
+      expect(dirs.some((d) => d.includes('Other.app'))).toBe(false);
+    } finally { await rm(home, { recursive: true, force: true }); }
+  });
 });
 
 const gimp = await findGimp();
@@ -772,6 +796,37 @@ ava_export(img, "a.png"); ava_export(img, "b.png")
     const history = (await listImageWork()).find((w) => w.slug === 'steps')!.history;
     expect(history.map((h) => [h.number, h.label])).toEqual([[1, 'The base'], [2, 'Step 2'], [3, 'Back to step 1'], [4, 'Step 4']]);
   }, 120_000);
+
+  it('going back also brings back the main design, the options shown and which designs there were', async () => {
+    await proposeBrief('Versions');
+    await agreeImageBrief('versions');
+    const one = await tool.execute({ name: 'Versions', script: [
+      'for n, c in (("a", "#ff0000"), ("b", "#00ff00")):',
+      '    i = ava_image(n, 32, 32); ava_layer(i, "L", fill=c); ava_export(i, f"opt-{n}.png")',
+    ].join('\n') }, { cwd: '.' });
+    expect(one.output).toContain('Saved as step 1.');
+    expect(await chooseImageMain('versions', 'a')).toBe(true);
+    const asked = await new DesignShowOptionsTool().execute({ name: 'Versions', question: 'Which?', options: [{ label: 'A', file: 'exports/opt-a.png' }, { label: 'B', file: 'exports/opt-b.png' }] });
+    expect(asked.success, asked.output).toBe(true);
+    const two = await tool.execute({ name: 'Versions', script: 'ava_layer(ava_image("c", 32, 32), "L", fill="#0000ff")' }, { cwd: '.' });
+    expect(two.output).toContain('Saved as step 2.');
+    expect(await chooseImageMain('versions', 'b')).toBe(true);
+    expect(await pickImageOption('versions', 1)).toBeTruthy();
+    const work = async () => (await listImageWork()).find((w) => w.slug === 'versions')!;
+    expect(await work()).toMatchObject({ main: 'b', options: null });   // a picked question leaves the stage
+
+    expect((await new DesignRestoreImageTool().execute({ name: 'Versions', step: 2 })).success).toBe(true);
+    expect(await work()).toMatchObject({ main: 'a', versions: ['a', 'b', 'c'], options: { status: 'waiting', question: 'Which?' } });
+
+    expect((await new DesignRestoreImageTool().execute({ name: 'Versions', step: 1 })).success).toBe(true);
+    const back = await work();
+    expect(back).toMatchObject({ main: null, versions: ['a', 'b'], options: null });
+    const folder = join(dir, 'gimp', 'versions');
+    expect(existsSync(join(folder, 'c.xcf')) || existsSync(join(folder, 'c.png'))).toBe(false);
+    // And forward again: later steps are still there.
+    expect((await new DesignRestoreImageTool().execute({ name: 'Versions', step: 2 })).success).toBe(true);
+    expect(await work()).toMatchObject({ main: 'a', versions: ['a', 'b', 'c'] });
+  }, 180_000);
 
   it('only marked files are final, and they can take one back off', async () => {
     await proposeBrief('Finals');

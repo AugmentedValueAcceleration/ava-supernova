@@ -9,6 +9,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, dirname, basename } from 'node:path';
+import { homedir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { CONFIG_PATH } from '../../core/constants.js';
 
@@ -25,33 +26,55 @@ export const GIMP_DOWNLOAD_URL = 'https://www.gimp.org/downloads/';
 
 const WIN = process.platform === 'win32';
 
-/** Prefer the versioned console (gimp-console-3.2.exe), newest first. */
+const newestFirst = (a: string, b: string) => b.localeCompare(a, undefined, { numeric: true });
+
+/**
+ * What to run in a folder: the versioned console (gimp-console-3.2.exe), newest
+ * first. Where a build has no console beside it (a macOS app may not), GIMP
+ * itself, which runs with no window when given -i, as every run is. Either way
+ * nothing is used until it answers --version as GIMP 3.
+ */
 function consoleIn(binDir: string): string | null {
   if (!existsSync(binDir)) return null;
   let names: string[];
   try { names = readdirSync(binDir); } catch { return null; }
-  const found = names.filter((n) => /^gimp-console(-\d+(\.\d+)*)?(\.exe)?$/i.test(n))
-    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-  return found.length ? join(binDir, found[0]) : null;
+  const pick = (re: RegExp) => names.filter((n) => re.test(n)).sort(newestFirst)[0];
+  const found = pick(/^gimp-console(-\d+(\.\d+)*)?(\.exe)?$/i) ?? pick(/^gimp(-\d+(\.\d+)*)?(\.exe)?$/i);
+  return found ? join(binDir, found) : null;
+}
+
+/** Folders under root whose names match, newest version first. */
+function subdirs(root: string, re: RegExp): string[] {
+  try { return readdirSync(root).filter((d) => re.test(d)).sort(newestFirst).map((d) => join(root, d)); } catch { return []; }
+}
+
+/**
+ * The usual places GIMP is installed (Phase 6, 14 Dec 2026): Windows per-user
+ * and all-users installs, Program Files (x86), and Scoop (per-user and global);
+ * macOS apps in /Applications or ~/Applications under any name (GIMP.app,
+ * GIMP-3.2.app ...); Linux system and local installs.
+ */
+export function gimpInstallDirs(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string[] {
+  const dirs: string[] = [];
+  if (platform === 'win32') {
+    const roots = [env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles, 'C:\\Program Files', env['ProgramFiles(x86)'], 'C:\\Program Files (x86)']
+      .filter((r): r is string => !!r);
+    for (const root of new Set(roots)) for (const f of subdirs(root, /^GIMP/i)) dirs.push(join(f, 'bin'));
+    for (const scoop of new Set([env.SCOOP || join(home, 'scoop'), env.SCOOP_GLOBAL || 'C:\\ProgramData\\scoop'])) {
+      dirs.push(join(scoop, 'apps', 'gimp', 'current', 'bin'));
+    }
+  } else if (platform === 'darwin') {
+    for (const root of ['/Applications', join(home, 'Applications')]) {
+      for (const app of subdirs(root, /^GIMP.*\.app$/i)) dirs.push(join(app, 'Contents', 'MacOS'));
+    }
+  } else {
+    dirs.push('/usr/bin', '/usr/local/bin', join(home, '.local', 'bin'));
+  }
+  return dirs;
 }
 
 function detected(): string[] {
-  const dirs: string[] = [];
-  if (WIN) {
-    const roots = [process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs'), process.env.ProgramFiles, 'C:\\Program Files']
-      .filter((r): r is string => !!r);
-    for (const root of new Set(roots)) {
-      let folders: string[] = [];
-      try { folders = readdirSync(root).filter((d) => /^GIMP/i.test(d)); } catch { /* unreadable */ }
-      folders.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-      for (const f of folders) dirs.push(join(root, f, 'bin'));
-    }
-  } else if (process.platform === 'darwin') {
-    dirs.push('/Applications/GIMP.app/Contents/MacOS');
-  } else {
-    dirs.push('/usr/bin', '/usr/local/bin');
-  }
-  return dirs.map(consoleIn).filter((p): p is string => !!p);
+  return gimpInstallDirs().map(consoleIn).filter((p): p is string => !!p);
 }
 
 function onPath(): string | null {

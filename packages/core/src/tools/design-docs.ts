@@ -343,7 +343,9 @@ export class DesignReadDocsTool implements Tool {
     description:
       'Open a page of the OFFICIAL documentation and read it: for how a feature is meant to be used, a technique, or what a setting really does. Only these sites work: ' +
       'docs.blender.org (manual: /manual/en/latest/ ; Python API: /api/current/ , e.g. /api/current/bpy.ops.object.html), ' +
-      'docs.gimp.org (manual: /3.2/en/), developer.gimp.org (plug-in writing: /resource/about-plugins/ ; API: /api/3.0/libgimp/), ' +
+      'docs.gimp.org (the GIMP 3.2 manual: /3.2/en/), developer.gimp.org (Python tutorial: /resource/writing-a-plug-in/tutorial-python/ ; ' +
+      'GIMP 2 call to GIMP 3 call table: /resource/gimp3-plug-in-porting-guide/pdb-calls/ ; how GEGL filters work: /resource/writing-a-filter/ ; ' +
+      'plug-in basics: /resource/about-plugins/ ; API reference, newest published is 3.0 and 3.2 keeps it: /api/3.0/libgimp/), ' +
       'gegl.org (every filter: /operations/ , e.g. /operations/gegl-dropshadow.html). ' +
       'Find the page with web_search restricted by naming the site, or go straight to a URL you know. For exact arguments use design_api_lookup, which asks the installed version.',
     parameters: {

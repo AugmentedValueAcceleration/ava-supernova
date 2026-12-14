@@ -192,7 +192,10 @@ async function libraryOrigin(source: string): Promise<Record<string, unknown>> {
 // means redoing it by hand. After every run the images and preview are copied to
 // history/<number>/. Going back copies them home and counts as a step itself, so
 // nothing later is lost and they can go forward again. Exports and finals are
-// separate files and stay as they are.
+// separate files and stay as they are. Since 14 Dec 2026 a step also keeps each
+// design's picture, which design was the main one, and the options on the stage
+// (state.json), so going back shows the work as it really was then; older steps
+// without it leave those as they are now.
 
 const HISTORY_KEEP = 20;
 const historyFile = (slug: string) => join(imagesDir(), slug, 'history.json');
@@ -216,9 +219,15 @@ export async function recordImageStep(slug: string, label: string): Promise<Imag
   const number = (steps.at(-1)?.number ?? 0) + 1;
   const folder = stepFolder(slug, number);
   await mkdir(folder, { recursive: true });
-  for (const file of images) await copyFile(join(dir, file), join(folder, file));
+  for (const file of images) {
+    await copyFile(join(dir, file), join(folder, file));
+    const png = file.slice(0, -4) + '.png';
+    if (existsSync(join(dir, png))) await copyFile(join(dir, png), join(folder, png));
+  }
   const hasPreview = existsSync(join(dir, 'preview.png'));
   if (hasPreview) await copyFile(join(dir, 'preview.png'), join(folder, 'preview.png'));
+  const state: StepState = { main: await readImageMain(slug), options: await readImageOptions(slug) };
+  await writeFile(join(folder, 'state.json'), JSON.stringify(state, null, 2), 'utf-8');
   const step: ImageStep = {
     number, label: label.trim().slice(0, 80) || `Step ${number}`, at: new Date().toISOString(),
     preview: hasPreview ? `history/${number}/preview.png` : null,
@@ -232,6 +241,15 @@ export async function recordImageStep(slug: string, label: string): Promise<Imag
   return step;
 }
 
+interface StepState { main: string | null; options: ImageOptions | null }
+
+async function readStepState(folder: string): Promise<StepState | null> {
+  try {
+    const s = JSON.parse(await readFile(join(folder, 'state.json'), 'utf-8')) as StepState;
+    return s && typeof s === 'object' ? { main: typeof s.main === 'string' ? s.main : null, options: s.options ?? null } : null;
+  } catch { return null; }
+}
+
 /** Put the work back as it was at a step. Null if there is no such step. */
 export async function restoreImageStep(slug: string, number: number, who: Actor = PERSON): Promise<ImageStep | null> {
   const step = (await readImageHistory(slug)).find((s) => s.number === number);
@@ -241,11 +259,28 @@ export async function restoreImageStep(slug: string, number: number, who: Actor 
   const saved = await imagesIn(folder);
   if (saved.length === 0) return null;
   await beforeChange(dir, 'gimp');
+  const state = await readStepState(folder);
   for (const file of await imagesIn(dir)) {
-    if (!saved.includes(file)) await rm(join(dir, file), { force: true });
+    if (saved.includes(file)) continue;
+    await rm(join(dir, file), { force: true });
+    // A design that did not exist then goes from the stage too (its picture),
+    // when the step knows what was there.
+    if (state) await rm(join(dir, file.slice(0, -4) + '.png'), { force: true });
   }
-  for (const file of saved) await copyFile(join(folder, file), join(dir, file));
+  for (const file of saved) {
+    await copyFile(join(folder, file), join(dir, file));
+    const png = file.slice(0, -4) + '.png';
+    if (existsSync(join(folder, png))) await copyFile(join(folder, png), join(dir, png));
+  }
   if (existsSync(join(folder, 'preview.png'))) await copyFile(join(folder, 'preview.png'), join(dir, 'preview.png'));
+  if (state) {
+    if (state.main) await writeFile(mainFile(slug), JSON.stringify(state.main), 'utf-8');
+    else await rm(mainFile(slug), { force: true });
+    // Options come back only if every picture in them still exists.
+    const options = state.options?.options.every((o) => existsSync(join(dir, o.file))) ? state.options : null;
+    if (options) await writeFile(join(dir, 'options.json'), JSON.stringify(options, null, 2), 'utf-8');
+    else await rm(join(dir, 'options.json'), { force: true });
+  }
   await recordImageStep(slug, `Back to step ${number}`);
   await appendMaking(dir, { ...who, event: 'restored', tool: 'gimp', step: number, label: step.label, sources: await sourcesNow(dir, 'gimp') });
   return step;
