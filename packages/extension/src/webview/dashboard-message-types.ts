@@ -82,7 +82,6 @@ export interface DashboardSettings {
   categoryPermissions?: Record<string, string>;
   activeModel: string;
   autoMemory: boolean;
-  contributeSharedLearning: boolean;
   streamResponses: boolean;
   /**
    * Loop-prevention master switch. When true (default), Ava runs a

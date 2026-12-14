@@ -397,9 +397,11 @@ Desktop automation — launching apps, clicking and typing across the whole mach
 - No account — there is nothing to sign in to, and nothing about you on our servers
 - We never train on your data
 
-### Shared Learning (opt-in)
+### Ratings
 
-An optional **Contribute Shared Learning** setting, off by default. Your ratings of Ava's replies are always kept on your computer, and she learns from them either way. With Shared Learning on, each rating is also sent to us to improve Ava for everyone: the thumbs up or down, the reason you picked and any note you typed, the model and mode used (a model on your computer by its name only, never its file location; a fleet of your own by a random ID), when you rated it, IDs for the message and the chat, and an ID for your installation so one person's rating counts once. **Never your code or your conversation.** Turn it off any time in Settings.
+Your thumbs up and down on Ava's replies stay on your computer, and she learns from them there. They are never sent to us.
+
+A rating you choose to give a course, recipe, exercise or plan from the shared library is sent to us, so everyone can see the average: the stars, the reason you picked, any note you typed (only we read it), which item it was and your language, with a random ID made on your computer so one person's rating counts once. **Never your code or your conversation.** See [PRIVACY.md](PRIVACY.md).
 
 ---
 

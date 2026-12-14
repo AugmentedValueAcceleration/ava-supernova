@@ -379,8 +379,6 @@ export const hiStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'संदर्भ',
-  'shared_learning.title': '💡 साझा सीख',
-  'shared_learning.body': 'Ava हर हाल में इस कंप्यूटर पर आपकी रेटिंग से सीखती है। सेटिंग्स में साझा सीख चालू करें ताकि रेटिंग हमें भी भेजी जाए और सबके लिए Ava बेहतर हो: रेटिंग, चुना गया कारण और नोट, मॉडल और मोड, और संदेश, चैट व इंस्टॉलेशन की ID। आपका कोड या बातचीत कभी नहीं। डिफ़ॉल्ट रूप से बंद।',
   'copy.copied': 'कॉपी किया गया!',
   'copy.copied_aria': 'क्लिपबोर्ड पर कॉपी किया गया',
   'copy.copy': 'कॉपी करें',

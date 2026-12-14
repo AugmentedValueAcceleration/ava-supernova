@@ -379,8 +379,6 @@ export const plStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Kontekst',
-  'shared_learning.title': '💡 Współdzielona nauka',
-  'shared_learning.body': 'Ava i tak uczy się na tym komputerze z Twoich ocen. Włącz Wspólną naukę w Ustawieniach, aby wysyłać je także do nas i pomóc ulepszyć ją dla wszystkich: ocena, powód i notatka, jeśli je dodasz, model i tryb oraz identyfikatory wiadomości, czatu i instalacji. Nigdy Twój kod ani rozmowa. Domyślnie wyłączone.',
   'copy.copied': 'Skopiowano!',
   'copy.copied_aria': 'Skopiowano do schowka',
   'copy.copy': 'Kopiuj',

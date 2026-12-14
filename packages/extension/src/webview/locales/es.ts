@@ -377,8 +377,6 @@ export const esStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Contexto',
-  'shared_learning.title': '💡 Aprendizaje compartido',
-  'shared_learning.body': 'Ava aprende de tus valoraciones en este ordenador en cualquier caso. Activa Aprendizaje compartido en Ajustes para enviárnoslas también y ayudar a mejorarla para todos: la valoración, el motivo y la nota que añadas, el modelo y el modo, e identificadores del mensaje, el chat y la instalación. Nunca tu código ni tu conversación. Desactivado por defecto.',
   'copy.copied': '¡Copiado!',
   'copy.copied_aria': 'Copiado al portapapeles',
   'copy.copy': 'Copiar',

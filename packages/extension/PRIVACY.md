@@ -1,74 +1,64 @@
 # Privacy Policy — Ava Supernova
 
-**Last updated:** 30 June 2026
+**Last updated:** 14 December 2026
 
-Ava Supernova is an open-source AI coding agent. This policy explains what data the extension collects, how it is used, and where it is sent.
+Ava Supernova is an open-source AI coding agent. This policy explains what the extension keeps on your computer, what it sends, and where. The full policy for every Ava app is at [avasupernova.com/privacy](https://avasupernova.com/privacy).
 
-## What Data is Collected
+There are no accounts. Ava runs on your own API keys, and almost everything stays on your computer.
 
-### Code Context
-When you interact with Ava, the extension sends **portions of your code** (open files, selected text, terminal output) to AI model providers for processing. This is the core functionality — Ava needs to see your code to help you.
+## What Stays on Your Computer
 
-### Conversation History
-Messages you send to Ava and her responses are stored **locally on your machine** in VS Code's workspace storage. They are not uploaded to any server.
+| Data | Where | Sent to us |
+|------|-------|------------|
+| Conversations | Local (`~/.ava/`) | Never |
+| Memory | Local (`~/.ava/memory/`) | Never |
+| Tasks, journal, settings | Local (`~/.ava/`) | Never |
+| API keys | Your operating system's keychain, shared with the Ava IDE | Never |
+| Thumbs up/down on Ava's replies | Local (`~/.ava/feedback.json`) | Never |
+| Captured training data (if you turn it on) | Local (`~/.ava/datasets/`) | Never |
 
-### Memory
-Ava's memory system stores your preferences, project context, and workflow patterns **locally** in `~/.ava/memory/`. Memories are never uploaded, including when you connect a platform account. You can delete all memories at any time from Settings.
-
-### Usage Metrics
-If you connect a platform account (optional), basic usage metrics are recorded: token counts, model usage, and message counts. This is used for billing and rate limiting. No code content is stored in usage logs.
-
-### No Screen Capture
-The VS Code extension does **not** capture screenshots, record your screen, or access any visual content outside of the VS Code editor. Screen capture functionality is excluded from the extension entirely.
-
-### Shared Learning (Opt-In)
-
-The extension includes a **Contribute Shared Learning** setting (disabled by default). When you choose to enable it, the following anonymised feedback data is shared when you rate messages:
-
-- Your rating (thumbs up/down) and selected reason (e.g., "Wrong", "Incomplete")
-- The model and mode used
-- Timestamp and message ID
-
-**No code, no conversation content, and no personal data is shared.** This data is used solely to improve Ava's response quality for all users. You can disable this setting at any time in VS Code Settings. When disabled, all feedback is stored locally only.
+Your thumbs up and down teach Ava on your computer. They are never sent anywhere.
 
 ## Where Data is Sent
 
-### AI Model Providers
-Your code context and messages are sent to whichever AI model provider you choose:
+### Your AI Provider
+When you work with Ava, the extension sends your messages and the parts of your code she needs (open files, selected text, terminal output) **directly from your computer** to the AI provider whose key you added. Nothing passes through our servers. That provider's own privacy policy applies.
 
-- **Platform models** (default): Routed through `https://avasupernova.com/api` to Qwen (Alibaba Cloud), MiniMax, or other providers based on your selected model. Data passes through our API for routing only — we do not store conversation content.
-- **BYOK (Bring Your Own Key)**: Sent directly from your machine to the provider's API (e.g., Anthropic, DeepSeek, Mistral). No data passes through our servers.
+### Library Ratings
+When you rate a course, recipe, exercise, workout or plan from the shared library, that rating is sent to us so everyone can see how well each one works. Only when you choose to rate something. We receive:
 
-### No Third-Party Analytics
-We do not use Google Analytics, Mixpanel, Segment, or any third-party analytics service. We do not sell or share your data with anyone. The only data that leaves your machine (beyond AI provider requests) is opt-in feedback and platform usage metrics as described above.
+- Your rating (1 to 5) and the reason you picked, if any
+- Any note you typed with it. Only we read it, to improve that item; it is never shown to anyone else
+- Which item you rated, which part of it if it has parts, and your language
+- A random identifier made on your computer (kept in `~/.ava/device-id`), so one person's rating counts once. It is not made from anything about you or your computer
 
-## Data Storage
+Only the average rating and the number of ratings are shown to other people.
 
-| Data | Location | Uploaded |
-|------|----------|------|
-| Conversations | Local (VS Code storage) | Never uploaded |
-| Memory | Local (`~/.ava/memory/`) | Never uploaded |
-| Settings | Local (VS Code settings) | Never uploaded |
-| API keys | Local (VS Code secure storage) | Never uploaded |
-| Usage metrics | Platform (if connected) | Automatic |
-| Feedback ratings | Local (`~/.ava/feedback.json`) | Opt-in via Shared Learning |
+### Public Content from Our Website
+Some features fetch public content from `avasupernova.com`, such as the course library, news and release notes. These requests carry the same random identifier. They never include your code, conversations or keys.
 
-## Your Rights
+### No Screen Capture
+The extension does **not** capture screenshots or record your screen.
 
-- **Delete memory**: Settings > Clear Memory (deletes all local memory)
-- **Delete account**: Settings > Danger Zone > Delete Account (removes all platform data)
-- **Disconnect**: Remove your platform key to use Ava in BYOK-only mode with zero platform communication
-- **Inspect**: All code is open source at https://github.com/AugmentedValueAcceleration/ava-supernova
+### No Analytics
+We do not use Google Analytics, Mixpanel, Segment or any other analytics or tracking. We do not sell or share your data with anyone.
+
+## Your Control
+
+- **Delete local data**: everything Ava keeps is in `~/.ava/` on your computer, and Settings can clear memory and other data.
+- **Not rating** library items means nothing about you is sent to us at all.
+- **Inspect**: all code is open source at https://github.com/AugmentedValueAcceleration/ava-supernova
+- We never train on your data.
 
 ## Contact
 
-For privacy questions or data deletion requests:
-- Email: privacy@ava-supernova.com
+For privacy questions or requests:
+- Email: privacy@avasupernova.com
 - GitHub: https://github.com/AugmentedValueAcceleration/ava-supernova/issues
 
 ## Changes
 
-We will update this policy as features evolve. Material changes will be noted in release notes.
+We update this policy as features change. Changes are noted in the release notes.
 
 ---
 

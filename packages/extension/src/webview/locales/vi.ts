@@ -379,8 +379,6 @@ export const viStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Ngữ cảnh',
-  'shared_learning.title': '💡 Học chia sẻ',
-  'shared_learning.body': 'Dù thế nào, Ava vẫn học từ các đánh giá của bạn trên máy tính này. Bật Học tập chia sẻ trong Cài đặt để gửi chúng cho chúng tôi và giúp cải thiện Ava cho mọi người: đánh giá, lý do và ghi chú nếu có, mô hình và chế độ, cùng ID của tin nhắn, cuộc trò chuyện và bản cài đặt. Không bao giờ gửi mã hay cuộc trò chuyện của bạn. Mặc định tắt.',
   'copy.copied': 'Đã sao chép!',
   'copy.copied_aria': 'Đã sao chép vào khay nhớ tạm',
   'copy.copy': 'Sao chép',

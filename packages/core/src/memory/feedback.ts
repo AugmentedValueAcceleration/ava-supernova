@@ -3,9 +3,8 @@
  * the IDE (14 Dec 2026: the IDE sent every rating to the server whatever the
  * Shared Learning switch said, and kept nothing locally).
  *
- * recordFeedback always runs: the rating is kept in ~/.ava/feedback.json and
- * Ava learns from it. Sending it to us is separate, and only when the person
- * has turned Shared Learning on; sharedFeedback is what goes then.
+ * recordFeedback keeps the rating in ~/.ava/feedback.json and Ava learns from
+ * it. Nothing is sent anywhere: Shared Learning was removed on 14 Dec 2026.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,35 +34,6 @@ const TYPES: Record<string, 'preference' | 'pattern'> = {
   'too-verbose': 'preference',
   'didnt-understand': 'pattern',
 };
-
-/**
- * The model as it may leave this computer. Some local servers (llama.cpp among
- * them) name a model by the file it was loaded from, e.g.
- * C:\Users\<name>\models\qwen3-8b.gguf, which carries a user name and folder
- * layout. A name that looks like a file path is cut to its last part; cloud
- * ids and names such as "lmstudio-community/Qwen3-8B-GGUF" are left alone.
- */
-export function shareableModelName(model: string | null | undefined): string | null {
-  if (!model) return null;
-  const looksLikePath = /\\/.test(model) || /^[A-Za-z]:/.test(model) || /^[/~]/.test(model);
-  if (!looksLikePath) return model;
-  return model.split(/[\\/]/).filter(Boolean).pop() || null;
-}
-
-/** Exactly what is sent when Shared Learning is on. */
-export function sharedFeedback(entry: FeedbackEntry, deviceId: string): Record<string, unknown> {
-  return {
-    messageId: entry.messageId,
-    rating: entry.rating,
-    reason: entry.reason ?? null,
-    note: entry.note ?? null,
-    model: shareableModelName(entry.model),
-    mode: entry.mode,
-    timestamp: entry.timestamp,
-    conversationId: entry.conversationId ?? null,
-    deviceId,
-  };
-}
 
 /** Keep the rating on this computer and learn from it. Never sends anything. */
 export async function recordFeedback(avaHome: string, entry: FeedbackEntry): Promise<void> {

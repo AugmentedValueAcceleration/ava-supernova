@@ -379,8 +379,6 @@ export const deStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Kontext',
-  'shared_learning.title': '💡 Gemeinsames Lernen',
-  'shared_learning.body': 'Ava lernt so oder so auf diesem Computer aus deinen Bewertungen. Schalte Gemeinsames Lernen in den Einstellungen ein, um sie auch an uns zu senden und Ava für alle zu verbessern: die Bewertung, Grund und Notiz, falls angegeben, Modell und Modus sowie IDs für Nachricht, Chat und Installation. Nie dein Code oder dein Gespräch. Standardmäßig aus.',
   'copy.copied': 'Kopiert!',
   'copy.copied_aria': 'In die Zwischenablage kopiert',
   'copy.copy': 'Kopieren',

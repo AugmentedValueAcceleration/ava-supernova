@@ -379,8 +379,6 @@ export const thStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'บริบท',
-  'shared_learning.title': '💡 การเรียนรู้ร่วมกัน',
-  'shared_learning.body': 'ไม่ว่าอย่างไร Ava ก็เรียนรู้จากคะแนนของคุณบนคอมพิวเตอร์เครื่องนี้ เปิดการเรียนรู้ร่วมกันในการตั้งค่าเพื่อส่งคะแนนมาให้เราด้วยและช่วยพัฒนา Ava ให้ทุกคน: คะแนน เหตุผลและบันทึก (ถ้ามี) โมเดลและโหมด และ ID ของข้อความ แชต และการติดตั้ง ไม่มีการส่งโค้ดหรือบทสนทนาของคุณ ปิดอยู่โดยค่าเริ่มต้น',
   'copy.copied': 'คัดลอกแล้ว!',
   'copy.copied_aria': 'คัดลอกไปยังคลิปบอร์ด',
   'copy.copy': 'คัดลอก',

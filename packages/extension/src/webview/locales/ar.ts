@@ -379,8 +379,6 @@ export const arStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'السياق',
-  'shared_learning.title': '💡 التعلم المشترك',
-  'shared_learning.body': 'تتعلّم Ava من تقييماتك على هذا الكمبيوتر في كل الأحوال. فعّل التعلّم المشترك في الإعدادات لإرسالها إلينا أيضًا والمساعدة في تحسينها للجميع: التقييم، والسبب والملاحظة إن وُجدا، والنموذج والوضع، ومعرّفات الرسالة والمحادثة والتثبيت. لا تُرسل شيفرتك أو محادثتك أبدًا. معطّل افتراضيًا.',
   'copy.copied': 'تم النسخ!',
   'copy.copied_aria': 'تم نسخها إلى الحافظة',
   'copy.copy': 'نسخ',

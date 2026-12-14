@@ -71,7 +71,6 @@ const PREFS: Record<string, string> = {
   permissionMode: 'preferences.permissionMode',
   autoMemory: 'preferences.autoMemory',
   streamResponses: 'preferences.streamResponses',
-  contributeSharedLearning: 'contributeSharedLearning',
 };
 
 export class SharedSettingsSync {

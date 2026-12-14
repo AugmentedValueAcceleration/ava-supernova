@@ -256,7 +256,6 @@ export function App() {
     permissionMode: 'strict',
     activeModel: '',
     autoMemory: true,
-    contributeSharedLearning: false,
     streamResponses: true,
     loopPreventionEnabled: true,
   });

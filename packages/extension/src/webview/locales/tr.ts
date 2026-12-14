@@ -379,8 +379,6 @@ export const trStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Bağlam',
-  'shared_learning.title': '💡 Paylaşımlı Öğrenme',
-  'shared_learning.body': 'Ava her durumda bu bilgisayarda değerlendirmelerinizden öğrenir. Ayarlar’da Paylaşımlı Öğrenme’yi açarsanız değerlendirmeler bize de gönderilir ve Ava’yı herkes için geliştirmeye yardımcı olur: değerlendirme, varsa neden ve not, model ve mod, ayrıca mesaj, sohbet ve kurulum kimlikleri. Kodunuz veya konuşmanız asla gönderilmez. Varsayılan olarak kapalı.',
   'copy.copied': 'Kopyalandı!',
   'copy.copied_aria': 'Panoya kopyalandı',
   'copy.copy': 'Kopyala',

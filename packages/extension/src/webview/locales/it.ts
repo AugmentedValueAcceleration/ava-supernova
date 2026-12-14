@@ -379,8 +379,6 @@ export const itStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Contesto',
-  'shared_learning.title': '💡 Apprendimento Condiviso',
-  'shared_learning.body': 'Ava impara dalle tue valutazioni su questo computer in ogni caso. Attiva Apprendimento condiviso nelle Impostazioni per inviarle anche a noi e aiutarla a migliorare per tutti: la valutazione, il motivo e la nota, se presenti, il modello e la modalità, e gli ID di messaggio, chat e installazione. Mai il tuo codice o la tua conversazione. Disattivato per impostazione predefinita.',
   'copy.copied': 'Copiato!',
   'copy.copied_aria': 'Copiato negli appunti',
   'copy.copy': 'Copia',

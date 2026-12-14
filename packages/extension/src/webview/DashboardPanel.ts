@@ -4827,7 +4827,6 @@ export class DashboardPanel {
       permissionMode: (cfg.get<string>('preferences.permissionMode') ?? 'strict') as DashboardSettings['permissionMode'],
       activeModel: cfg.get<string>('activeModel') ?? '',
       autoMemory: cfg.get<boolean>('preferences.autoMemory') ?? true,
-      contributeSharedLearning: cfg.get<boolean>('contributeSharedLearning') ?? false,
       streamResponses: cfg.get<boolean>('preferences.streamResponses') ?? true,
       loopPreventionEnabled: cfg.get<boolean>('loopPrevention.enabled') ?? true,
       // Per-category permissions live in globalState (local), not config — read
@@ -4842,7 +4841,6 @@ export class DashboardPanel {
     cfg.update('preferences.permissionMode', settings.permissionMode, vscode.ConfigurationTarget.Global);
     cfg.update('activeModel', settings.activeModel, vscode.ConfigurationTarget.Global);
     cfg.update('preferences.autoMemory', settings.autoMemory, vscode.ConfigurationTarget.Global);
-    cfg.update('contributeSharedLearning', settings.contributeSharedLearning, vscode.ConfigurationTarget.Global);
     cfg.update('preferences.streamResponses', settings.streamResponses, vscode.ConfigurationTarget.Global);
     cfg.update('loopPrevention.enabled', settings.loopPreventionEnabled, vscode.ConfigurationTarget.Global);
   }

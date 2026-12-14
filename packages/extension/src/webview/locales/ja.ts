@@ -379,8 +379,6 @@ export const jaStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'コンテキスト',
-  'shared_learning.title': '💡 共有学習',
-  'shared_learning.body': 'Ava はどちらの場合でも、このコンピューター上であなたの評価から学びます。設定で共有学習をオンにすると、評価が私たちにも送られ、みんなのための改善に役立ちます。送られるのは、評価、選んだ理由と書いたメモ、モデルとモード、メッセージ・チャット・インストールの ID です。コードや会話の内容は送られません。初期設定はオフです。',
   'copy.copied': 'コピーしました！',
   'copy.copied_aria': 'クリップボードにコピーしました',
   'copy.copy': 'コピー',

@@ -285,23 +285,6 @@ export function Settings({
           onChange={v => saveImmediate('autoMemory', v)}
         />
 
-        <Divider />
-
-        {/* Shared Learning */}
-        <div>
-          <ToggleRow
-            icon={<span className="text-base">&#x1f4a1;</span>}
-            title={t('dash.settings.shared_learning')}
-            description={t('dash.settings.shared_learning_desc')}
-            value={local.contributeSharedLearning}
-            onChange={v => saveImmediate('contributeSharedLearning', v)}
-          />
-          <p className={`mt-2 pl-8 text-xs ${local.contributeSharedLearning ? 'text-emerald-400' : 'text-[var(--text-muted)]'}`}>
-            {local.contributeSharedLearning
-              ? t('dash.settings.contributing')
-              : t('dash.settings.learnings_local')}
-          </p>
-        </div>
       </div>
 
       {/* ── 3. Dataset capture (Ava action capture) ─────────────────────── */}

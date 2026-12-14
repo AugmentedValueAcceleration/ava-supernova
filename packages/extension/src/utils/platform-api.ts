@@ -1,23 +1,31 @@
 import * as https from 'node:https';
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { AVA_HOME } from '@ava/core';
 
 const PLATFORM_API = 'https://avasupernova.com/api';
 
 export { PLATFORM_API };
 
-// Stable device ID — generated once per install, persisted in module scope
+// A random id for this computer, made once and kept in ~/.ava/device-id. It
+// lets the website count one person's rating of a recipe or course once. It
+// is deliberately random (14 Dec 2026): it used to be a hash of the computer's
+// name, the user name and the hardware, which is a fingerprint. Same idea as
+// the IDE's id.
 let _deviceId: string | null = null;
 export function getDeviceId(): string {
-  if (!_deviceId) {
-    // Generate a stable ID from machine characteristics + entropy salt
-    try {
-      const os = require('os');
-      const raw = `${os.hostname()}-${os.userInfo().username}-${os.platform()}-${os.arch()}-${os.cpus()[0]?.model || ''}-${os.totalmem()}`;
-      _deviceId = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16);
-    } catch {
-      _deviceId = crypto.randomUUID().slice(0, 16);
-    }
-  }
+  if (_deviceId) return _deviceId;
+  const file = path.join(AVA_HOME, 'device-id');
+  try {
+    const saved = fs.readFileSync(file, 'utf-8').trim();
+    if (/^[0-9a-f-]{36}$/i.test(saved)) return (_deviceId = saved);
+  } catch { /* not made yet */ }
+  _deviceId = crypto.randomUUID();
+  try {
+    fs.mkdirSync(AVA_HOME, { recursive: true });
+    fs.writeFileSync(file, _deviceId, 'utf-8');
+  } catch { /* kept for this session only */ }
   return _deviceId;
 }
 

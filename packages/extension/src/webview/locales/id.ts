@@ -379,8 +379,6 @@ export const idStrings: Record<StringKey, string> = {
   'brand.supernova': 'Supernova',
   'brand.supernova_caps': 'SUPERNOVA',
   'context.label': 'Konteks',
-  'shared_learning.title': '💡 Pembelajaran Bersama',
-  'shared_learning.body': 'Ava tetap belajar dari penilaian Anda di komputer ini. Aktifkan Pembelajaran Bersama di Pengaturan untuk juga mengirimkannya kepada kami dan membantu meningkatkan Ava untuk semua orang: penilaian, alasan dan catatan jika ada, model dan mode, serta ID pesan, obrolan, dan instalasi. Tidak pernah kode atau percakapan Anda. Nonaktif secara default.',
   'copy.copied': 'Disalin!',
   'copy.copied_aria': 'Disalin ke papan klip',
   'copy.copy': 'Salin',

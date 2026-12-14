@@ -67,7 +67,6 @@ import {
   EventDetector,
   addLearning,
   recordFeedback,
-  sharedFeedback,
   GenerationManager,
   haltIntent,
   createEmbeddingServiceFromConfig,
@@ -141,7 +140,6 @@ import { localServerConnections, watchLocalServers, watchAvaFile } from '../loca
 import { DocumentViewerPanel } from './DocumentViewerPanel';
 import { DocumentPreviewPanel } from './DocumentPreviewPanel.js';
 import { getNonce } from '../utils/nonce.js';
-import { apiFetch } from '../utils/platform-api.js';
 import { markShared } from './onboarding-state.js';
 import {
   logTo,
@@ -2712,26 +2710,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       conversationId: this.conversation?.id ?? null,
     };
 
-    // Kept on this computer and learned from, always (shared with the IDE).
+    // Kept on this computer and learned from. Nothing is sent anywhere:
+    // Shared Learning was removed on 14 Dec 2026.
     await recordFeedback(AVA_HOME, entry);
     this.log(`Feedback saved: ${message.rating}${message.reason ? ` (${message.reason})` : ''}`);
-
-    // Sent to us only if they turned Shared Learning on. A local model's name
-    // is cut to its last part, so no file path (and user name) leaves.
-    try {
-      const config = vscode.workspace.getConfiguration('ava-supernova');
-      if (config.get<boolean>('contributeSharedLearning', false)) {
-        await apiFetch('/feedback', {
-          method: 'POST',
-          // Stable per install, not derived from hardware, and already what
-          // VS Code uses to tell installs apart. Enough to stop one person's
-          // rating counting twice; not enough to identify them.
-          body: sharedFeedback(entry, vscode.env.machineId),
-        });
-      }
-    } catch (err) {
-      this.log(`Failed to POST feedback to platform: ${err}`);
-    }
   }
 
   // ── Message Handling ─────────────────────────────────────────────────────────
