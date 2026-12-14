@@ -3553,7 +3553,7 @@ export class DashboardPanel {
       version: install?.version ?? null,
       source: install?.source ?? null,
       configured,
-      ...(error || note ? { error: error || note } : {}),
+      ...(error || note ? { error: (error || note)! } : {}),
     });
   }
 
