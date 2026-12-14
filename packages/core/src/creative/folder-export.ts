@@ -96,6 +96,8 @@ function claim(used: Set<string>, name: string, ext = ''): string {
 
 type Op =
   | { kind: 'copy'; from: string; to: string }
+  /** A sprite sheet's map: copied beside its sheet, naming the sheet's new file name. */
+  | { kind: 'map'; from: string; to: string; image: string }
   | { kind: 'model'; label: string; folder: string; slug: string; to: string; name: string };
 
 interface Item {
@@ -200,7 +202,11 @@ async function plan(folderId: string): Promise<{ root: LibraryFolder; ops: Op[];
       for (const f of finals) {
         const ext = extname(f).toLowerCase();
         const stem = finals.length === 1 ? name : safeName(basename(f, extname(f)));
-        ops.push({ kind: 'copy', from: join(item.absoluteFolder, f), to: join(dir, claim(inner, stem, ext)) });
+        const to = join(dir, claim(inner, stem, ext));
+        ops.push({ kind: 'copy', from: join(item.absoluteFolder, f), to });
+        // A sprite sheet's map goes with it (GIMP room, 14 Dec 2026).
+        const map = join(item.absoluteFolder, f.slice(0, -ext.length) + '.json');
+        if (existsSync(map)) ops.push({ kind: 'map', from: map, to: to.slice(0, -ext.length) + '.json', image: basename(to) });
       }
       return;
     }
@@ -422,6 +428,12 @@ export async function exportFolder(folderId: string, destParent: string, opts: {
       if (op.kind === 'copy') {
         await mkdir(dirname(join(root, op.to)), { recursive: true });
         await copyFile(op.from, join(root, op.to));
+        files++;
+      } else if (op.kind === 'map') {
+        const map = JSON.parse(await readFile(op.from, 'utf-8')) as { meta?: Record<string, unknown> };
+        map.meta = { ...map.meta, image: op.image };
+        await mkdir(dirname(join(root, op.to)), { recursive: true });
+        await writeFile(join(root, op.to), JSON.stringify(map, null, 2), 'utf-8');
         files++;
       } else {
         files += (await exportModel(op, root, blender, warnings)).length;

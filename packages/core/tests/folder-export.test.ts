@@ -133,6 +133,24 @@ describe('a folder of flat work', () => {
     // Never overwrites: a second download sits beside the first.
     expect((await exportFolder(pack.id, out)).path).toBe(join(out, 'Fantasy-UI-Pack-2'));
   });
+
+  it('a sprite sheet takes its map along, naming the sheet by its new name', async () => {
+    const gimp = join(creative(), 'gimp', 'walk-cycle');
+    await mkdir(join(gimp, 'final'), { recursive: true });
+    await writeFile(join(gimp, 'final', 'walk.png'), PNG);
+    await writeFile(join(gimp, 'final', 'walk.json'), JSON.stringify({ frames: { 'walk-1': { frame: { x: 1, y: 1, w: 16, h: 16 } } }, meta: { image: 'walk.png', size: { w: 35, h: 35 } } }));
+    await writeFile(join(gimp, 'finals.json'), JSON.stringify(['final/walk.png']));
+    const lib = JSON.parse(await readFile(join(creative(), 'metadata.json'), 'utf-8'));
+    await writeFile(join(creative(), 'metadata.json'), JSON.stringify([...lib, { id: 'gimp_walk-cycle', kind: 'gimp', title: 'Walk Cycle', absoluteFolder: gimp }]));
+    const pack = ok(await createFolder('Sprites'));
+    ok(await addToFolder(pack.id, [{ ref: 'creative:gimp_walk-cycle' }]));
+    const res = await exportFolder(pack.id, join(scratch, 'sprites-out'));
+    expect(res.ok, res.error).toBe(true);
+    expect(await tree(res.path!)).toEqual(['How-this-was-made.txt', 'Walk-Cycle.json', 'Walk-Cycle.png']);
+    const map = JSON.parse(await readFile(join(res.path!, 'Walk-Cycle.json'), 'utf-8'));
+    expect(map.meta).toEqual({ image: 'Walk-Cycle.png', size: { w: 35, h: 35 } });
+    expect(map.frames['walk-1'].frame.x).toBe(1);
+  });
 });
 
 describe.skipIf(!blender)('a folder with models', () => {

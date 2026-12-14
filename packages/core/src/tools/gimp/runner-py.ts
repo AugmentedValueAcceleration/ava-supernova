@@ -574,12 +574,15 @@ def _vector_notes(img, rel, why=None):
         kind = 'all pictures' if len(pictures) == len(shown) else 'pictures inside it'
         result['warnings'].append(f'{rel} has {kind}, not shapes: {", ".join(pictures)}. Those parts look right at this size but go soft when enlarged. Draw them with ava_shape to keep them sharp.')
 
-def _write_out(image, rel, size):
+def _write_out(image, rel, size, quality=None, lossless=False, sizes=None):
     filename = os.path.basename(rel)
     _visible(image)
     copy = image.duplicate()
     low = filename.lower()
     if low.endswith(_VECTOR_EXT):
+        if quality is not None or lossless or sizes is not None:
+            copy.delete()
+            raise ValueError('quality=, lossless= and sizes= are for picture files (.webp, .avif, .ico); an SVG or PDF keeps its shapes as they are.')
         if low.endswith('.pdf') and size:
             copy.delete()
             raise ValueError("A PDF keeps the image's own size, because resizing turns text and shapes into pictures. Leave out size=, or export a PNG at that size.")
@@ -604,31 +607,310 @@ def _write_out(image, rel, size):
                 with open(full, 'w', encoding='utf-8') as fh:
                     fh.write(svg)
         return
-    copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
+    if quality is not None or lossless:
+        if not low.endswith(_QUALITY_EXT):
+            copy.delete()
+            raise ValueError('quality= and lossless= are for .webp and .avif. PNG, GIF and ICO are always lossless.')
+    if sizes is not None and not low.endswith('.ico'):
+        copy.delete()
+        raise ValueError('sizes= is for .ico, which holds several sizes in one file. For one exact size, use size=(w, h).')
+    if low.endswith('.psd'):
+        # Layered, for people who work in Photoshop. Seen on 3.2.6 (14 Dec 2026):
+        # groups stay groups, effects are baked in, and text becomes pixels.
+        lost = [l.get_name() for l in _all_layers(copy.get_layers()) if l.is_text_layer()]
+        if lost:
+            result['warnings'].append(f'{rel}: text in a PSD is pixels, so {", ".join(lost[:6])} can\'t be retyped there; effects are baked in too. The .xcf keeps them editable.')
+        if size:
+            _scale(copy, image, int(size[0]), int(size[1]))
+        _save(copy, rel)
+        copy.delete()
+        return
+    _flat(copy)
+    if low.endswith('.ico'):
+        copy.delete()
+        _write_ico(image, rel, size, sizes)
+        return
     if size:
-        copy.scale(int(size[0]), int(size[1]))
-    _save(copy, rel)
+        _scale(copy, image, int(size[0]), int(size[1]))
+    _palette_look(copy, image, keep_indexed=low.endswith(('.png', '.gif')))
+    if low.endswith('.gif'):
+        lay = copy.get_layers()[0]
+        if lay.has_alpha() and lay.histogram(Gimp.HistogramChannel.ALPHA, 1 / 255, 254 / 255)[6] > 0.001:
+            result['warnings'].append(f'{rel}: GIF transparency is on or off, so soft edges get a hard rim. Use PNG or WebP where soft edges matter.')
+    if quality is not None or lossless:
+        q = float(quality if quality is not None else 100)
+        if not 0 <= q <= 100:
+            copy.delete()
+            raise ValueError(f'quality is 0-100, not {q:g}.')
+        if low.endswith('.webp'):
+            _export_with(copy, rel, 'file-webp-export', lossless=bool(lossless), quality=q, **({'alpha-quality': 100.0} if lossless else {}))
+        else:
+            _export_with(copy, rel, 'file-heif-av1-export', lossless=bool(lossless), quality=int(round(q)))
+    else:
+        _save(copy, rel)
     copy.delete()
 
-def ava_export(image, filename, size=None):
+_QUALITY_EXT = ('.webp', '.avif')
+
+def _flat(img):
+    """Merge what shows into one layer and drop the hidden ones, so the copy
+    is exactly that one layer (merging leaves hidden layers behind)."""
+    merged = img.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
+    for l in img.get_layers():
+        if l.get_id() != merged.get_id():
+            img.remove_layer(l)
+    return merged
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+
+def _export_with(img, rel, proc, **props):
+    """Save with an exporter's own settings (quality, lossless). GIMP's file
+    procedures are refused to scripts; this is the one checked way in."""
+    f = _file(_staged(rel))
+    _may_save(f)
+    p = _g_lookup(Gimp.get_pdb(), proc)
+    if p is None:
+        raise RuntimeError(f'This GIMP has no exporter for {os.path.splitext(rel)[1]}.')
+    cfg = p.create_config()
+    cfg.set_property('run-mode', Gimp.RunMode.NONINTERACTIVE)
+    cfg.set_property('image', img)
+    cfg.set_property('file', f)
+    for k, v in props.items():
+        cfg.set_property(k.replace('_', '-'), v)
+    r = p.run(cfg)
+    if r.index(0) != Gimp.PDBStatusType.SUCCESS or not os.path.exists(_gpath(f)):
+        raise RuntimeError(f'GIMP could not write {_rel(f)}.')
+
+def _scale(img, src, w, h):
+    """Scale for export: hard pixels for pixel art, smooth otherwise."""
+    pixel = _pixel_info(src) is not None
+    if pixel:
+        W, H = src.get_width(), src.get_height()
+        if w % W or h % H or w // W != h // H:
+            result['warnings'].append(f'{w}×{h} is not a whole-number multiple of the {W}×{H} pixel art, so some pixels come out wider than others. Use {W * 2}×{H * 2}, {W * 4}×{H * 4} and so on.')
+    Gimp.context_set_interpolation(Gimp.InterpolationType.NONE if pixel else Gimp.InterpolationType.CUBIC)
+    img.scale(w, h)
+    Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
+
+def _write_ico(image, rel, size, sizes):
+    """One .ico holding every size (seen on 3.2.6: one layer per size, up to
+    256). Each size is drawn from the full image and centred if not square."""
+    if size:
+        raise ValueError('An .ico holds several sizes: give sizes=(16, 32, 48, 256), not size=.')
+    W, H = image.get_width(), image.get_height()
+    want = sorted({int(s) for s in (sizes or [s for s in ICO_SIZES if s <= max(W, H)] or [16])})
+    if any(s < 1 or s > 256 for s in want):
+        raise ValueError('ICO sizes are 1 to 256 pixels.')
+    big = max(want)
+    ico = Gimp.Image.new(big, big, Gimp.ImageBaseType.RGB)
+    for s in reversed(want):
+        c = image.duplicate()
+        _flat(c)
+        k = s / max(W, H)
+        w, h = max(1, round(W * k)), max(1, round(H * k))
+        if (w, h) != (W, H):
+            _scale(c, image, w, h)
+        c.resize(s, s, (s - w) // 2, (s - h) // 2)
+        lay = c.get_layers()[0]
+        lay.resize_to_image_size()
+        _palette_look(c, image, keep_indexed=False)
+        lay = c.get_layers()[0]
+        new = Gimp.Layer.new_from_drawable(lay, ico)
+        ico.insert_layer(new, None, 0)
+        new.set_offsets(0, 0)
+        new.set_name(f'{s}x{s}')
+        c.delete()
+    if any(s > max(W, H) for s in want) and _pixel_info(image) is None:
+        result['warnings'].append(f'{rel}: the image is {W}×{H}, so the {[s for s in want if s > max(W, H)]} sizes are enlarged and may look soft.')
+    _save(ico, rel)
+    ico.delete()
+
+# ── Pixel art ────────────────────────────────────────────────────────────────
+# Kept on the image itself (a note saved in the .xcf), so every later run and
+# every export stays hard-edged without her having to remember it.
+_PIXEL_NOTE = 'ava-pixel-art'
+
+def _pixel_info(image):
+    try:
+        p = image.get_parasite(_PIXEL_NOTE)
+        return json.loads(bytes(p.get_data()).decode('utf-8')) if p is not None else None
+    except Exception:
+        return None
+
+def _palette_colours(palette):
+    if palette is None or isinstance(palette, int):
+        return None
+    if palette == 'kit':
+        if not KIT:
+            raise ValueError('There is no brand kit for this project, so palette="kit" has nothing to use. Ask them whether to link one, or give the colours.')
+        return [str(c) for c in KIT._need()['palette'].values()]
+    cols = [str(c) for c in palette]
+    if not cols or not all(re.fullmatch(r'#[0-9a-fA-F]{6}', c) for c in cols):
+        raise ValueError('palette is a number of colours (2-256), "kit", or a list of "#RRGGBB" colours.')
+    return cols
+
+def ava_pixel_art(image, on=True, palette=None, dither=False):
+    """Make this image PIXEL ART, from now on and in every later run: shapes,
+    strokes and text get hard edges (no smoothing), exports scale by whole
+    pixels (nearest neighbour), and the look is held to a palette if you give
+    one: a number of colours (e.g. 16), "kit" for the brand kit's colours, or a
+    list of "#RRGGBB". dither=True mixes colours in a pattern where a palette
+    is short of a shade. The .xcf keeps full colour, so the palette can change.
+    on=False turns it off."""
+    if not on:
+        image.detach_parasite(_PIXEL_NOTE)
+        return image
+    if isinstance(palette, int) and not 2 <= palette <= 256:
+        raise ValueError('A palette is 2 to 256 colours.')
+    _palette_colours(palette)   # checked now, not at export
+    note = json.dumps({'palette': palette, 'dither': bool(dither)}).encode('utf-8')
+    image.attach_parasite(Gimp.Parasite.new(_PIXEL_NOTE, Gimp.PARASITE_PERSISTENT, list(note)))
+    return image
+
+def _smooth(image):
+    """Antialiasing follows the image: off for pixel art."""
+    Gimp.context_set_antialias(_pixel_info(image) is None)
+
+def _palette_look(copy, image, keep_indexed):
+    """Hold a flattened copy to the image's pixel-art palette, if it has one."""
+    info = _pixel_info(image)
+    if not info or info.get('palette') is None:
+        return
+    dither = Gimp.ConvertDitherType.FS if info.get('dither') else Gimp.ConvertDitherType.NONE
+    cols = _palette_colours(info['palette'])
+    if cols is None:
+        copy.convert_indexed(dither, Gimp.ConvertPaletteType.GENERATE, int(info['palette']), False, True, '')
+    else:
+        pal = Gimp.Palette.new(f'ava-{os.getpid()}-{time.time_ns()}')
+        try:
+            for c in cols:
+                pal.add_entry(c, Gegl.Color.new(c))
+            copy.convert_indexed(dither, Gimp.ConvertPaletteType.CUSTOM, 0, False, True, pal.get_name())
+        finally:
+            pal.delete()
+    if not keep_indexed:
+        copy.convert_rgb()
+
+# ── Sprite sheets ────────────────────────────────────────────────────────────
+def _frame_image(f):
+    if isinstance(f, Gimp.Image):
+        return f
+    if isinstance(f, str) and os.path.splitext(f)[1]:
+        return Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, _file(_path(f)))
+    name = _safe_name(f)
+    if name not in _open and name not in ava_images():
+        raise ValueError(f'No image called "{f}". Images here: {ava_images()}. A frame is an image name, an image, or a file like exports/walk-1.png.')
+    return ava_image(name)
+
+def ava_sheet(frames, filename, cols=None, padding=0, cell=None, final=False):
+    """Pack frames into one sprite sheet plus a JSON map of where each sits
+    (the TexturePacker "hash" layout that Phaser, PixiJS, Godot and Unity
+    importers read). frames = a list of image names, images or files in the
+    work, in order; or ONE image, whose visible top-level layers become the
+    frames, bottom layer first (as GIMP plays animations). cols = frames per row (default: near square);
+    padding = empty pixels round each cell; cell = (w, h), default the largest
+    frame; each frame is centred in its cell. filename ends .png or .webp
+    (lossless). final=True makes it a finished file, as ava_final does."""
+    filename = _out_name(filename)
+    low = filename.lower()
+    if not low.endswith(('.png', '.webp')):
+        raise ValueError('A sprite sheet is .png or .webp: both keep every pixel exact.')
+    padding = int(padding)
+    flats, names, owners = [], [], []
+    if isinstance(frames, Gimp.Image):
+        src = frames
+        tops = [l for l in reversed(src.get_layers()) if l.get_visible()]   # GIMP's own order: bottom layer is frame 1
+        if len(tops) < 2:
+            raise ValueError('That image has fewer than two visible layers to use as frames. Give a list of images instead.')
+        for i, lay in enumerate(tops):
+            c = src.duplicate()
+            for j, l in enumerate(c.get_layers()):
+                l.set_visible(l.get_visible() and j == src.get_item_position(lay))
+            flats.append((c, c.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)))
+            names.append(lay.get_name())
+            owners.append(src)
+    else:
+        if not frames:
+            raise ValueError('Give the frames: a list of image names, images or files.')
+        for f in frames:
+            img = _frame_image(f)
+            c = img.duplicate()
+            _visible(c)
+            flats.append((c, c.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)))
+            names.append(f if isinstance(f, str) else next((n for n, o in _open.items() if o == img), f'frame-{len(names) + 1}'))
+            owners.append(img)
+    names = [os.path.splitext(os.path.basename(str(n)))[0] for n in names]
+    seen = {}
+    for i, n in enumerate(names):
+        if n in seen:
+            seen[n] += 1
+            names[i] = f'{n}-{seen[n]}'
+        else:
+            seen[n] = 1
+    cw, ch = (int(cell[0]), int(cell[1])) if cell else (max(c.get_width() for c, _ in flats), max(c.get_height() for c, _ in flats))
+    too_big = [names[i] for i, (c, _) in enumerate(flats) if c.get_width() > cw or c.get_height() > ch]
+    if too_big:
+        for c, _ in flats:
+            c.delete()
+        raise ValueError(f'{too_big} are larger than the {cw}×{ch} cell. Leave out cell= to fit the largest, or make those frames smaller.')
+    n = len(flats)
+    cols = int(cols) if cols else max(1, int(n ** 0.5 + 0.999))
+    rows = (n + cols - 1) // cols
+    W, H = padding + cols * (cw + padding), padding + rows * (ch + padding)
+    sheet = Gimp.Image.new(W, H, Gimp.ImageBaseType.RGB)
+    base = Gimp.Layer.new(sheet, 'Sheet', W, H, Gimp.ImageType.RGBA_IMAGE, 100, Gimp.LayerMode.NORMAL)
+    sheet.insert_layer(base, None, 0)
+    out = {'frames': {}, 'meta': {'app': 'Ava Supernova (GIMP)', 'image': filename, 'format': 'RGBA8888',
+                                  'size': {'w': W, 'h': H}, 'scale': '1', 'cell': {'w': cw, 'h': ch},
+                                  'columns': cols, 'padding': padding, 'order': names}}
+    for i, (c, merged) in enumerate(flats):
+        x = padding + (i % cols) * (cw + padding)
+        y = padding + (i // cols) * (ch + padding)
+        # The merged frame, not get_layers()[0]: hidden layers stay in the copy.
+        lay = Gimp.Layer.new_from_drawable(merged, sheet)
+        sheet.insert_layer(lay, None, 0)
+        lay.set_visible(True)
+        _, mx, my = merged.get_offsets()
+        lay.set_offsets(x + (cw - c.get_width()) // 2 + mx, y + (ch - c.get_height()) // 2 + my)
+        out['frames'][names[i]] = {'frame': {'x': x, 'y': y, 'w': cw, 'h': ch}, 'rotated': False, 'trimmed': False,
+                                   'spriteSourceSize': {'x': 0, 'y': 0, 'w': cw, 'h': ch}, 'sourceSize': {'w': cw, 'h': ch}}
+        c.delete()
+    sheet.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
+    _palette_look(sheet, owners[0], keep_indexed=low.endswith('.png'))
+    rel = ('final/' if final else 'exports/') + filename
+    if low.endswith('.webp'):
+        _export_with(sheet, rel, 'file-webp-export', lossless=True, quality=100.0, **{'alpha-quality': 100.0})
+    else:
+        _save(sheet, rel)
+    sheet.delete()
+    jrel = os.path.splitext(rel)[0] + '.json'
+    with open(_staged(jrel), 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, indent=2)
+    if final:
+        _new_finals.append(rel)
+    print(f'AVA_{"FINAL" if final else "EXPORT"}: {rel} + {os.path.basename(jrel)} ({n} frames, {cols}x{rows} of {cw}x{ch})')
+    return rel
+
+def ava_export(image, filename, size=None, quality=None, lossless=False, sizes=None):
     """Export a copy into ASSET_DIR/exports — size=(w, h) for an exact size;
     PNG keeps transparency. .svg and .pdf keep shapes sharp at any size (see
-    ava_shape). The layered source is untouched."""
+    ava_shape). .webp and .avif take quality=0-100 or lossless=True; .ico holds
+    several sizes, sizes=(16, 32, 48, 256); .gif is one frame; .psd keeps the
+    layers for Photoshop. The layered source is untouched."""
     filename = _out_name(filename)
-    _write_out(image, 'exports/' + filename, size)
+    _write_out(image, 'exports/' + filename, size, quality, lossless, sizes)
     print(f'AVA_EXPORT: exports/{filename}')
     return 'exports/' + filename
 
 
 _new_finals = []
 
-def ava_final(image, filename, size=None):
+def ava_final(image, filename, size=None, quality=None, lossless=False, sizes=None):
     """Make a finished file: the real thing, not a test. It goes in final/, shows
     on the stage and in the Library, and is what brand kits offer. Use it when
     the piece is done and they are happy. A run that fails adds nothing.
-    .svg/.pdf as for ava_export."""
+    File types and settings as for ava_export."""
     filename = _out_name(filename)
-    _write_out(image, 'final/' + filename, size)
+    _write_out(image, 'final/' + filename, size, quality, lossless, sizes)
     _new_finals.append('final/' + filename)
     print(f'AVA_FINAL: final/{filename}')
     return 'final/' + filename
@@ -680,6 +962,7 @@ def _shapes(shape):
     return shape if isinstance(shape, tuple) else (shape,)
 
 def _select_shapes(image, shape):
+    _smooth(image)
     for i, s in enumerate(_shapes(shape)):
         _select(image, s, 'replace' if i == 0 else 'add')
     # GIMP treats "nothing selected" as "everything": a shape off the canvas
@@ -872,6 +1155,8 @@ def ava_shape(image, shape, fill='#ffffff', stroke=None, width=4.0, name='Shape'
     for none; width is the stroke width in pixels."""
     if not fill and not stroke:
         raise ValueError('A shape with no fill and no stroke shows nothing. Give fill="#hex" or stroke="#hex".')
+    if _pixel_info(image) is not None:
+        raise ValueError('This image is pixel art, and a vector shape is always smooth-edged. Draw it with ava_fill on a layer instead, which keeps hard pixels.')
     d = ' '.join(_shape_d(s) for s in _shapes(shape))
     w, h = image.get_width(), image.get_height()
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><path d="{d}"/></svg>'
@@ -1096,6 +1381,9 @@ def ava_show(what, crop=None, on='#24242c', label=None):
     'references/title.png'. Hidden layers stay hidden. Up to 4 come back to you."""
     img = _load(what)
     _visible(img)
+    if not isinstance(what, str) and _pixel_info(what):
+        img.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
+        _palette_look(img, what, keep_indexed=False)
     if crop:
         x, y, w, h = [int(n) for n in crop]
         img.crop(w, h, x, y)
@@ -1155,7 +1443,8 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
         sheet.insert_layer(lay, None, 0)
         lay.scale(w, h, False)
         lay.set_offsets(x, y)
-    Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
+    pixel = not isinstance(what, str) and _pixel_info(what) is not None
+    Gimp.context_set_interpolation(Gimp.InterpolationType.NONE if pixel else Gimp.InterpolationType.CUBIC)
     left_out = set()
     for i, back in enumerate(backs):
         x0 = i * cw
@@ -1195,6 +1484,7 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
             row = max(row, h)
     if left_out:
         result['warnings'].append(f'The proof sheet had no room for widths {sorted(left_out)}px. Use fewer backgrounds or show that size with ava_show.')
+    Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
     sheet.flatten()
     _save(sheet, 'exports/proof.png')
     print('AVA_EXPORT: exports/proof.png')
@@ -1209,6 +1499,10 @@ _REPORT_CAP = 120
 def _report(name, img):
     W, H = img.get_width(), img.get_height()
     lines, warns = [f'{name} ({W}×{H}), top layer first; what is in a group is indented under it:'], []
+    info = _pixel_info(img)
+    if info is not None:
+        pal = info.get('palette')
+        lines.append('  pixel art: hard edges, whole-pixel scaling' + ('' if pal is None else f', palette {pal if isinstance(pal, (int, str)) else str(len(pal)) + " colours"}{" dithered" if info.get("dither") else ""}'))
     layers = img.get_layers()
     total = sum(1 for _ in _all_layers(layers))
     state = {'hiding': None, 'listed': 0}
@@ -1285,6 +1579,8 @@ def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0
     lay = Gimp.TextLayer.new(image, text, f, float(size), Gimp.Unit.pixel())
     image.insert_layer(lay, None, 0)
     lay.set_color(Gegl.Color.new(colour))
+    if _pixel_info(image) is not None:
+        lay.set_antialias(False)
     if spacing:
         lay.set_letter_spacing(float(spacing))
     if line_spacing:
@@ -1324,7 +1620,8 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
       'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts,
       'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style, 'ava_mode': ava_mode, 'ava_group': ava_group,
-      'ava_stroke': ava_stroke, 'ava_mask': ava_mask, 'ava_mask_remove': ava_mask_remove}
+      'ava_stroke': ava_stroke, 'ava_mask': ava_mask, 'ava_mask_remove': ava_mask_remove,
+      'ava_pixel_art': ava_pixel_art, 'ava_sheet': ava_sheet}
 try:
     with open(script_path, encoding='utf-8') as f:
         code = compile(f.read(), 'script.py', 'exec')
@@ -1351,6 +1648,7 @@ try:
         _save(img, name + '.xcf')
         copy = img.duplicate()
         copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
+        _palette_look(copy, img, keep_indexed=True)
         _save(copy, name + '.png')
         copy.delete()
         result['images'].append({'name': name, 'width': img.get_width(), 'height': img.get_height(),

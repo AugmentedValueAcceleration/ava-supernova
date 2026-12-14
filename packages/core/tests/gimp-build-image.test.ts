@@ -511,6 +511,98 @@ print("names", [l.get_name() for l in img.get_layers()])
     expect(bad.output).toContain('Did you mean 50?');
   }, 120_000);
 
+  it('pixel art stays hard-edged on its palette, run after run, and scales by whole pixels', async () => {
+    await proposeBrief('Game Kit');
+    await agreeImageBrief('game-kit');
+    const PALETTE = ['#000000', '#FF8800', '#FFFFFF'];
+    const res = await tool.execute({ name: 'Game Kit', script: `
+p = ava_image("hero", 16, 16)
+ava_pixel_art(p, palette=${JSON.stringify(PALETTE)})
+body = ava_layer(p, "Body")
+ava_fill(body, dict(ellipse=(2, 2, 12, 12)), "#f08020")
+ava_stroke(body, dict(rect=(1, 1, 14, 14)), "#101010", 1, join="sharp")
+print("hard", body.histogram(Gimp.HistogramChannel.ALPHA, 1 / 255, 254 / 255)[6] == 0)
+ava_final(p, "hero-64.png", size=(64, 64))
+ava_export(p, "odd.png", size=(40, 40))
+try:
+    ava_shape(p, dict(rect=(0, 0, 4, 4)))
+except ValueError as e:
+    print("refused:", str(e)[:40])
+` }, { cwd: '.' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('hard True');
+    expect(res.output).toContain('refused: This image is pixel art, and a vector');
+    expect(res.output).toContain('40×40 is not a whole-number multiple of the 16×16 pixel art');
+    expect(res.output).toContain('pixel art: hard edges, whole-pixel scaling, palette 3 colours');
+    const folder = join(dir, 'gimp', 'game-kit');
+    const png = PNG.sync.read(await readFile(join(folder, 'final', 'hero-64.png')));
+    expect([png.width, png.height]).toEqual([64, 64]);
+    const colours = new Set<string>();
+    for (let i = 0; i < png.data.length; i += 4) {
+      const a = png.data[i + 3];
+      expect([0, 255]).toContain(a);
+      if (a) colours.add('#' + [0, 1, 2].map((k) => png.data[i + k].toString(16).padStart(2, '0')).join('').toUpperCase());
+    }
+    expect([...colours].every((c) => PALETTE.includes(c)), [...colours].join()).toBe(true);
+    expect(colours.has('#FF8800')).toBe(true);   // #f08020 snapped to the palette
+    // Still pixel art next run, with nothing said about it.
+    const again = await tool.execute({ name: 'Game Kit', script: 'p = ava_image("hero")\nl = ava_layer(p, "More")\nava_fill(l, dict(ellipse=(3, 3, 9, 9)), "#ffffff")\nprint("hard", l.histogram(Gimp.HistogramChannel.ALPHA, 1 / 255, 254 / 255)[6] == 0)' }, { cwd: '.' });
+    expect(again.output).toContain('hard True');
+    expect(again.output).toContain('pixel art: hard edges');
+  }, 180_000);
+
+  it('sprite sheets with a map engines read, and ICO, GIF, PSD, WebP and AVIF files', async () => {
+    const res = await tool.execute({ name: 'Game Kit', script: `
+s = ava_image("walk", 16, 16)
+for i, c in enumerate(["#ff0000", "#00ff00", "#0000ff"]):
+    ava_fill(ava_layer(s, f"walk-{i + 1}"), dict(rect=(4, 4, 8, 8)), c)
+ava_sheet(s, "walk.png", cols=2, padding=1, final=True)
+ava_sheet(["hero", "walk"], "both.webp")
+p = ava_image("hero")
+ava_final(p, "hero.ico", sizes=(16, 32))
+ava_export(p, "hero.gif")
+ava_final(p, "hero.psd")
+ava_export(p, "hero-q.webp", quality=50)
+ava_export(p, "hero.avif", lossless=True)
+for bad in ('ava_export(p, "x.png", quality=80)', 'ava_export(p, "x.png", sizes=(16,))', 'ava_sheet(s, "x.jpg")', 'ava_sheet(["nobody"], "x.png")'):
+    try:
+        exec(bad); print("NO ERROR", bad)
+    except ValueError as e:
+        print("refused:", str(e)[:50])
+` }, { cwd: '.' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('final/walk.png + walk.json (3 frames, 2x2 of 16x16)');
+    expect(res.output).toContain('refused: quality= and lossless= are for .webp and .avif');
+    expect(res.output).toContain('refused: sizes= is for .ico');
+    expect(res.output).toContain('refused: A sprite sheet is .png or .webp');
+    expect(res.output).toContain('refused: No image called "nobody"');
+    expect(res.output).not.toContain('NO ERROR');
+    const folder = join(dir, 'gimp', 'game-kit');
+    const sheet = PNG.sync.read(await readFile(join(folder, 'final', 'walk.png')));
+    expect([sheet.width, sheet.height]).toEqual([35, 35]);
+    const map = JSON.parse(await readFile(join(folder, 'final', 'walk.json'), 'utf-8'));
+    expect(Object.keys(map.frames)).toEqual(['walk-1', 'walk-2', 'walk-3']);   // bottom layer is frame 1
+    expect(map.frames['walk-2'].frame).toEqual({ x: 18, y: 1, w: 16, h: 16 });
+    expect(map.meta).toMatchObject({ image: 'walk.png', size: { w: 35, h: 35 } });
+    const at = (x: number, y: number) => [0, 1, 2].map((k) => sheet.data[(y * 35 + x) * 4 + k]);
+    expect(at(9, 9)).toEqual([255, 0, 0]);
+    expect(at(26, 9)).toEqual([0, 255, 0]);
+    expect(at(9, 26)).toEqual([0, 0, 255]);
+    expect(existsSync(join(folder, 'exports', 'both.json'))).toBe(true);
+    const bytes = async (f: string) => readFile(join(folder, f));
+    const ico = await bytes('final/hero.ico');
+    expect(ico.readUInt16LE(4)).toBe(2);
+    expect((await bytes('final/hero.psd')).subarray(0, 4).toString()).toBe('8BPS');
+    expect((await bytes('exports/hero.gif')).subarray(0, 4).toString()).toBe('GIF8');
+    expect((await bytes('exports/hero-q.webp')).subarray(8, 12).toString()).toBe('WEBP');
+    expect((await bytes('exports/hero.avif')).subarray(4, 12).toString()).toBe('ftypavif');
+    expect(await readImageFinals('game-kit')).toEqual(expect.arrayContaining(['final/hero-64.png', 'final/walk.png', 'final/hero.ico', 'final/hero.psd']));
+    // Any of them can be marked final; a PSD can't be shown as an option to pick by eye.
+    expect((await new DesignMarkFinalTool().execute({ name: 'Game Kit', files: ['exports/hero.gif', 'exports/hero.avif'] })).success).toBe(true);
+    const opts = await new DesignShowOptionsTool().execute({ name: 'Game Kit', question: 'Which?', options: [{ label: 'A', file: 'exports/hero.gif' }, { label: 'B', file: 'final/hero.psd' }] });
+    expect(opts.output).toContain('"final/hero.psd" is not an image');
+  }, 240_000);
+
   it('groups, blend modes, masks, strokes, any-direction gradients and wrapped outlined text', async () => {
     await proposeBrief('Toolkit');
     await agreeImageBrief('toolkit');

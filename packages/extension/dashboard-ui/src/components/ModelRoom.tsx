@@ -364,8 +364,8 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
                 )}
                 {active.finals?.map((f) => (
                   <div key={f.file} title={f.file} className="relative shrink-0 group">
-                    {/\.pdf$/i.test(f.file) ? (
-                      <span className="flex h-10 w-10 items-center justify-center rounded border border-[var(--border-card)] text-[10px] font-semibold text-[var(--text-muted)]">PDF</span>
+                    {/\.(pdf|psd)$/i.test(f.file) ? (
+                      <span className="flex h-10 w-10 items-center justify-center rounded border border-[var(--border-card)] text-[10px] font-semibold text-[var(--text-muted)]">{f.file.split('.').pop()!.toUpperCase()}</span>
                     ) : (
                       <img src={f.url} alt={f.file} className="ava-checker h-10 w-10 rounded border border-[var(--border-card)] object-contain" />
                     )}
