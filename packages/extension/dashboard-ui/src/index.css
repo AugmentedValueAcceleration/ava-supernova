@@ -17,6 +17,9 @@
      those borders fell back to the text colour: bright outlines. Same value
      as the IDE's --border. */
   --border: rgba(168, 85, 247, 0.12);
+  /* Hover background for buttons and rows (22 places used it, never set,
+     so those hovers did nothing). A faint tint of the accent purple. */
+  --bg-hover: rgba(168, 85, 247, 0.08);
   --border-card: rgba(168, 85, 247, 0.12);
   --border-input: rgba(168, 85, 247, 0.12);
 
