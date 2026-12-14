@@ -50,7 +50,7 @@ import {
   findBlender, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
   listModels, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS,
-  findGimp, setGimpPath, gimpStatus, GIMP_DOWNLOAD_URL,
+  findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
   readFolders, createFolder, renameFolder, moveFolder, deleteFolder, addToFolder, removeFromFolder, setMemberPick, missingFiles, uploadToLibrary, UPLOAD_KINDS,
@@ -2461,7 +2461,7 @@ export class DashboardPanel {
         if (!folder) { vscode.window.showWarningMessage('Could not find that work.'); break; }
         const gimp = await findGimp();
         if (!gimp) {
-          const pick = await vscode.window.showWarningMessage('GIMP 3 is not installed, or Ava can\u2019t find it. It\u2019s free.', 'Get GIMP');
+          const pick = await vscode.window.showWarningMessage(gimpMissingMessage(), 'Get GIMP');
           if (pick) await vscode.env.openExternal(vscode.Uri.parse(GIMP_DOWNLOAD_URL));
           break;
         }
@@ -3546,14 +3546,14 @@ export class DashboardPanel {
   }
 
   private async postGimpStatus(error?: string): Promise<void> {
-    const { install, configured } = await gimpStatus();
+    const { install, configured, note } = await gimpStatus();
     this.post({
       type: 'gimp_status',
       path: install?.path ?? null,
       version: install?.version ?? null,
       source: install?.source ?? null,
       configured,
-      ...(error ? { error } : {}),
+      ...(error || note ? { error: error || note } : {}),
     });
   }
 

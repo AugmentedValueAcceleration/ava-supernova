@@ -29,7 +29,7 @@ import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-
 import { briefStore, type BriefRecord } from '../brief-store.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
-import { findGimp, GIMP_DOWNLOAD_URL } from './find-gimp.js';
+import { findGimp, gimpMissingMessage } from './find-gimp.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
 
 const DEFAULT_TIMEOUT_S = 180;
@@ -684,7 +684,7 @@ export class DesignBuildImageTool implements Tool {
 
     const gimp = await findGimp();
     if (!gimp) {
-      return { success: false, output: `GIMP 3 isn't installed on this computer, or I can't find it. It's free from ${GIMP_DOWNLOAD_URL} — if it's somewhere unusual, its path can be set in Settings.` };
+      return { success: false, output: gimpMissingMessage() };
     }
 
     const assetDir = join(imagesDir(), slug);

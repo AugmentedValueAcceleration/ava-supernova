@@ -73,13 +73,46 @@ export function gimpInstallDirs(platform: NodeJS.Platform = process.platform, en
   return dirs;
 }
 
+/**
+ * Flatpak and Snap GIMP (Phase 6, 14 Dec 2026). Both run GIMP sealed off: its
+ * own temp folder, where Ava hands it each job, and (Snap) no hidden folders in
+ * home, where her work lives in ~/.ava. Ava doesn't use them; if one is all
+ * there is, she says why and what to install instead. Not run: these are
+ * folder checks, so they can be tested off Linux.
+ */
+export type SandboxedGimp = 'flatpak' | 'snap';
+
+/** A path inside a Snap or Flatpak (Ubuntu puts /snap/bin on PATH). */
+export function isSandboxedPath(p: string): boolean {
+  const s = p.replace(/\\/g, '/');
+  return s.startsWith('/snap/') || s.includes('/flatpak/');
+}
+
+export function findSandboxedGimp(platform: NodeJS.Platform = process.platform, home: string = homedir(), exists: (p: string) => boolean = existsSync): SandboxedGimp | null {
+  if (platform !== 'linux') return null;
+  const flatpak = ['/var/lib/flatpak/app/org.gimp.GIMP', join(home, '.local', 'share', 'flatpak', 'app', 'org.gimp.GIMP')];
+  if (flatpak.some(exists)) return 'flatpak';
+  if (['/snap/gimp', '/snap/bin/gimp'].some(exists)) return 'snap';
+  return null;
+}
+
+/** What to say when no usable GIMP is found. */
+export function gimpMissingMessage(sandboxed: SandboxedGimp | null = findSandboxedGimp()): string {
+  if (sandboxed) {
+    const kind = sandboxed === 'flatpak' ? 'a Flatpak' : 'a Snap';
+    return `GIMP is installed here as ${kind}. That version runs sealed off from the rest of the computer, so it can't reach the files Ava hands it, and she can't work with it. Install GIMP 3 from your Linux's own software source or from ${GIMP_DOWNLOAD_URL}, and she'll pick it up.`;
+  }
+  return `GIMP 3 isn't installed on this computer, or Ava can't find it. It's free from ${GIMP_DOWNLOAD_URL} — if it's somewhere unusual, its path can be set in Settings.`;
+}
+
 function detected(): string[] {
   return gimpInstallDirs().map(consoleIn).filter((p): p is string => !!p);
 }
 
 function onPath(): string | null {
   for (const d of (process.env.PATH || '').split(WIN ? ';' : ':')) {
-    const hit = d ? consoleIn(d) : null;
+    if (!d || isSandboxedPath(d)) continue;
+    const hit = consoleIn(d);
     if (hit) return hit;
   }
   return null;
@@ -128,7 +161,7 @@ export async function findGimp(opts: { refresh?: boolean } = {}): Promise<GimpIn
 
   let install: GimpInstall | null = null;
   for (const t of tries) {
-    if (!existsSync(t.path)) continue;
+    if (!existsSync(t.path) || isSandboxedPath(t.path)) continue;
     // Someone may pick gimp.exe in Settings; use the console beside it.
     const exe = consoleIn(dirname(t.path)) ?? t.path;
     const version = await readGimpVersion(exe);
@@ -143,6 +176,7 @@ export async function setGimpPath(path: string | null): Promise<{ ok: boolean; i
   const chosen = path?.trim() || null;
   if (chosen) {
     if (!existsSync(chosen)) return { ok: false, error: 'There is no file at that path.' };
+    if (isSandboxedPath(chosen)) return { ok: false, error: gimpMissingMessage(chosen.replace(/\\/g, '/').startsWith('/snap/') ? 'snap' : 'flatpak') };
     const exe = consoleIn(dirname(chosen)) ?? chosen;
     if (!(await readGimpVersion(exe))) return { ok: false, error: 'That did not answer as GIMP 3. Pick gimp.exe inside the GIMP 3 bin folder.' };
   }
@@ -158,6 +192,8 @@ export async function setGimpPath(path: string | null): Promise<{ ok: boolean; i
   return { ok: true, install: await findGimp({ refresh: true }) };
 }
 
-export async function gimpStatus(): Promise<{ install: GimpInstall | null; configured: string | null }> {
-  return { install: await findGimp({ refresh: true }), configured: (await configuredPath()) ?? null };
+export async function gimpStatus(): Promise<{ install: GimpInstall | null; configured: string | null; note: string | null }> {
+  const install = await findGimp({ refresh: true });
+  const sandboxed = install ? null : findSandboxedGimp();
+  return { install, configured: (await configuredPath()) ?? null, note: sandboxed ? gimpMissingMessage(sandboxed) : null };
 }

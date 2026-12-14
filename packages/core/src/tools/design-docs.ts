@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel, ToolOutputTrust } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { findBlender, BLENDER_DOWNLOAD_URL } from './blender/find-blender.js';
-import { findGimp, GIMP_DOWNLOAD_URL } from './gimp/find-gimp.js';
+import { findGimp, gimpMissingMessage } from './gimp/find-gimp.js';
 
 const MAX_LOOKUP = 8_000;
 const MAX_PAGE = 14_000;
@@ -289,7 +289,7 @@ export class DesignApiLookupTool implements Tool {
         out = await runLookup(b.path, ['-b', '--factory-startup', '--disable-autoexec', '--python', scriptPath, '--', JSON.stringify(query)], process.env, context.signal);
       } else {
         const g = await findGimp();
-        if (!g) return { success: false, output: `GIMP 3 isn't installed here, or I can't find it. It's free from ${GIMP_DOWNLOAD_URL}.` };
+        if (!g) return { success: false, output: gimpMissingMessage() };
         version = `GIMP ${g.version}`;
         await writeFile(scriptPath, GIMP_LOOKUP_PY, 'utf-8');
         out = await runLookup(g.path, ['-n', '-i', '--batch-interpreter', 'python-fu-eval', '-b', `exec(open(${JSON.stringify(scriptPath)}, encoding='utf-8').read())`, '--quit'], { ...process.env, AVA_GIMP_QUERY: JSON.stringify(query) }, context.signal);

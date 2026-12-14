@@ -19,7 +19,7 @@ import {
   agreeImageBrief, saveImageBriefEdits, readImageBrief, listImageWork, IMAGE_BRIEF_FIELDS,
   DesignShowOptionsTool, DesignMarkFinalTool, pickImageOption, addImageReference, readImageFinals, removeImageFinal, scriptOutput,
 } from '../src/tools/gimp/build-image.js';
-import { findGimp, setGimpPath, gimpInstallDirs } from '../src/tools/gimp/find-gimp.js';
+import { findGimp, setGimpPath, gimpInstallDirs, findSandboxedGimp, gimpMissingMessage, isSandboxedPath } from '../src/tools/gimp/find-gimp.js';
 import { deleteDesignWork } from '../src/tools/blender/paths.js';
 import { createBrandKit, linkBrandKit, readBrandKit } from '../src/brand/brand-kits.js';
 import { DesignSaveToKitTool } from '../src/tools/design-studio-tools.js';
@@ -153,6 +153,26 @@ describe('choosing GIMP in Settings', () => {
 });
 
 describe('where GIMP is looked for', () => {
+  it('Linux: a Flatpak or Snap GIMP is never used, and she says why and what to install', () => {
+    const home = '/home/sam';
+    const has = (...paths: string[]) => (p: string) => paths.includes(p.replace(/\\/g, '/'));
+    expect(findSandboxedGimp('linux', home, has('/var/lib/flatpak/app/org.gimp.GIMP'))).toBe('flatpak');
+    expect(findSandboxedGimp('linux', home, has('/home/sam/.local/share/flatpak/app/org.gimp.GIMP'))).toBe('flatpak');
+    expect(findSandboxedGimp('linux', home, has('/snap/bin/gimp'))).toBe('snap');
+    expect(findSandboxedGimp('linux', home, has())).toBeNull();
+    expect(findSandboxedGimp('win32', home, () => true)).toBeNull();
+    // Ubuntu puts /snap/bin on PATH; that gimp is skipped, a regular one is not.
+    expect(isSandboxedPath('/snap/bin/gimp')).toBe(true);
+    expect(isSandboxedPath('/var/lib/flatpak/exports/bin/org.gimp.GIMP')).toBe(true);
+    expect(isSandboxedPath('/usr/bin/gimp-console-3.0')).toBe(false);
+    const snap = gimpMissingMessage('snap');
+    expect(snap).toMatch(/as a Snap/);
+    expect(snap).toMatch(/can't reach the files/);
+    expect(snap).toMatch(/gimp\.org\/downloads/);
+    expect(gimpMissingMessage('flatpak')).toMatch(/as a Flatpak/);
+    expect(gimpMissingMessage(null)).toMatch(/isn't installed/);
+  });
+
   it('Windows: per-user, all-users, (x86) and Scoop, newest GIMP folder first', async () => {
     const root = await mkdtemp(join(tmpdir(), 'ava-gimp-dirs-'));
     try {
