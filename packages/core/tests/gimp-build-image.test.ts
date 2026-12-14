@@ -511,6 +511,88 @@ print("names", [l.get_name() for l in img.get_layers()])
     expect(bad.output).toContain('Did you mean 50?');
   }, 120_000);
 
+  it('groups, blend modes, masks, strokes, any-direction gradients and wrapped outlined text', async () => {
+    await proposeBrief('Toolkit');
+    await agreeImageBrief('toolkit');
+    const res = await tool.execute({ name: 'Toolkit', script: `
+img = ava_image("kit", 300, 200)
+ava_layer(img, "Bg", fill="#ffffff")
+a = ava_layer(img, "A"); ava_fill(a, dict(rect=(20, 20, 60, 60)), "#ff0000")
+b = ava_layer(img, "B"); ava_fill(b, dict(rect=(40, 40, 60, 60)), "#0000ff")
+g = ava_group(img, "Badge", ["A", "B"])
+ava_filter(g, "gegl:dropshadow", x=6.0, y=6.0, radius=1.0, opacity=1.0)
+print("top", [l.get_name() for l in img.get_layers()], "in", [l.get_name() for l in g.get_children()])
+ava_move(ava_find(img, "B"), to="top")
+print("blue on top", ava_pixel(img, 50, 50))
+ava_move(ava_find(img, "A"), above="B")
+print("red on top", ava_pixel(img, 50, 50), "shadow", ava_pixel(img, 103, 70) != "#FFFFFF")
+only = ava_merged(img, ["A"], name="OnlyA")
+print("merged A", only.histogram(Gimp.HistogramChannel.ALPHA, 0.0, 1.0)[1] > 0)
+ava_remove(only)
+m = ava_layer(img, "Mul", fill="#808080", mode="multiply")
+ava_mask(m, show=dict(rect=(200, 0, 100, 100)))
+print("mask", ava_pixel(img, 250, 50), ava_pixel(img, 250, 150), m.get_mode().value_nick)
+s = ava_layer(img, "Frame")
+ava_stroke(s, dict(rect=(150, 120, 100, 60)), "#00ff00", 6)
+print("stroke", ava_pixel(img, 150, 150), ava_pixel(img, 200, 150))
+for bad in ('ava_fill(g, dict(rect=(0, 0, 5, 5)), "#000")', 'ava_mode(a, "pass through")', 'ava_mode(a, "sparkle")', 'ava_fill(s, dict(rect=(400, 400, 5, 5)), "#000")'):
+    try:
+        exec(bad); print("NO ERROR", bad)
+    except ValueError as e:
+        print("refused:", str(e)[:70])
+f = ava_image("fade", 100, 100)
+ava_layer(f, "White", fill="#ffffff")
+dark = ava_layer(f, "Dark", fill="#000000")
+ava_mask(dark, fade=(0, 0, 100, 0))
+fl, fm, fr = ava_pixel(f, 3, 50), ava_pixel(f, 50, 50), ava_pixel(f, 97, 50)
+print("fade", fl < "#60" and fl < fm < fr, fr)
+r = ava_image("grad", 100, 100)
+gl = ava_layer(r, "G")
+ava_gradient(gl, dict(rect=(0, 0, 100, 100)), "#ffffff", "#000000", line=(50, 50, 100, 50), radial=True)
+print("radial", ava_pixel(r, 50, 50), ava_pixel(r, 2, 2))
+ava_gradient(gl, dict(rect=(0, 0, 100, 100)), "#ff0000", "#0000ff", line=(0, 0, 100, 100))
+d1, d2 = ava_pixel(r, 2, 2), ava_pixel(r, 97, 97)
+print("diagonal", d1[1:3] > "F0" and d1[5:7] < "10", d2[5:7] > "F0" and d2[1:3] < "10", ava_pixel(r, 97, 2) == ava_pixel(r, 2, 97))
+t = ava_text(img, "one two three four five six", size=20, colour="#ffffff", x=150, y=0, width=90, align="centre", line_spacing=4, outline="#000000", outline_width=3, name="Words")
+print("text", t.get_width(), t.get_height() > 60, t.get_justification().value_nick, t.get_outline().value_nick, t.get_outline_direction().value_nick)
+ava_export(img, "kit.svg")
+` }, { cwd: '.' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain("top ['Badge', 'Bg'] in ['B', 'A']");
+    expect(res.output).toContain('blue on top #0000FF');
+    expect(res.output).toContain('red on top #FF0000 shadow True');
+    expect(res.output).toContain('merged A True');
+    expect(res.output).toContain('mask #808080 #FFFFFF multiply');
+    expect(res.output).toContain('stroke #00FF00 #FFFFFF');
+    expect(res.output).toContain('refused: "Badge" is a group, which has no pixels');
+    expect(res.output).toContain('refused: "pass through" is only for groups');
+    expect(res.output).toContain('refused: No blend mode called "sparkle"');
+    expect(res.output).toContain('refused: That shape covers nothing on the canvas');
+    expect(res.output).not.toContain('NO ERROR');
+    expect(res.output).toContain('fade True #FFFFFF');
+    expect(res.output).toMatch(/radial #F[0-9A-F]{5} #000000/);
+    expect(res.output).toContain('diagonal True True True');
+    expect(res.output).toContain('text 90 True center stroke-fill outer');
+    // The report is a tree, and says what has a mask.
+    expect(res.output).toMatch(/\n\s+"Badge" group of 2, .*effects: Shadow/);
+    expect(res.output).toMatch(/\n\s{4,}"A" /);
+    expect(res.output).toMatch(/"Mul" .*multiply.* · mask/);
+    // SVG leaves out masks and group effects, so those parts go in as pictures of how they look.
+    expect(res.output).toContain('"Badge" (its group has an effect or a mask)');
+    expect(res.output).toContain('"Mul" (it has a mask)');
+    // All of it is still there, editable, next run.
+    const again = await tool.execute({ name: 'Toolkit', script: `
+img = ava_image("kit")
+print("again", ava_find(img, "A").get_parent().get_name(), ava_find(img, "Mul").get_mask() is not None, ava_find(img, "Words").is_text_layer())
+ava_mask_remove(ava_find(img, "Mul"))
+ava_move(ava_find(img, "A"), into=img)
+print("out", [l.get_name() for l in img.get_layers()][:2])
+` }, { cwd: '.' });
+    expect(again.success, again.output).toBe(true);
+    expect(again.output).toContain('again Badge True True');
+    expect(again.output).toContain("out ['A', 'Words']");
+  }, 180_000);
+
   it('she sees what she asks to see: exports, close-ups, and the proof sheet', async () => {
     await proposeBrief('Looks');
     await agreeImageBrief('looks');

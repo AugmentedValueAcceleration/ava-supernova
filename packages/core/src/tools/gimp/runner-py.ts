@@ -298,16 +298,90 @@ def ava_image(name=None, width=1024, height=1024):
     _open[name] = img
     return img
 
-def ava_layer(image, name='Layer', fill=None):
+def ava_layer(image, name='Layer', fill=None, mode=None, opacity=None):
     """A new transparent layer the size of the image, on top. fill = a colour
-    like '#f0a24b' floods it."""
+    like '#f0a24b' floods it. mode = how it blends with what is under it, e.g.
+    'multiply', 'screen', 'overlay', 'soft light' (see ava_mode); opacity 0-100."""
     w, h = image.get_width(), image.get_height()
     lay = Gimp.Layer.new(image, name, w, h, Gimp.ImageType.RGBA_IMAGE, 100, Gimp.LayerMode.NORMAL)
     image.insert_layer(lay, None, 0)
     if fill:
         Gimp.context_set_foreground(Gegl.Color.new(fill))
         lay.fill(Gimp.FillType.FOREGROUND)
+    ava_mode(lay, mode, opacity)
     return lay
+
+# ── Blend modes ──────────────────────────────────────────────────────────────
+# The words people use, mapped to GIMP 3.2's modes (all checked on 3.2.6, 14 Dec
+# 2026). The *_LEGACY ones are left out: they are GIMP 2's maths.
+_MODE_WORDS = {'normal': 'NORMAL', 'multiply': 'MULTIPLY', 'screen': 'SCREEN', 'overlay': 'OVERLAY',
+               'soft light': 'SOFTLIGHT', 'hard light': 'HARDLIGHT', 'add': 'ADDITION', 'addition': 'ADDITION',
+               'subtract': 'SUBTRACT', 'darken': 'DARKEN_ONLY', 'lighten': 'LIGHTEN_ONLY', 'difference': 'DIFFERENCE',
+               'exclusion': 'EXCLUSION', 'dodge': 'DODGE', 'burn': 'BURN', 'linear light': 'LINEAR_LIGHT',
+               'vivid light': 'VIVID_LIGHT', 'pin light': 'PIN_LIGHT', 'hard mix': 'HARD_MIX', 'linear burn': 'LINEAR_BURN',
+               'divide': 'DIVIDE', 'grain extract': 'GRAIN_EXTRACT', 'grain merge': 'GRAIN_MERGE',
+               'colour': 'HSL_COLOR', 'color': 'HSL_COLOR', 'hue': 'LCH_HUE', 'saturation': 'HSV_SATURATION',
+               'luminosity': 'LUMINANCE', 'luminance': 'LUMINANCE', 'pass through': 'PASS_THROUGH'}
+_MODES = {k.replace(' ', ''): getattr(Gimp.LayerMode, v) for k, v in _MODE_WORDS.items() if hasattr(Gimp.LayerMode, v)}
+
+def _mode(mode, layer):
+    m = _MODES.get(re.sub(r'[\s_-]', '', str(mode).lower()))
+    if m is None:
+        raise ValueError(f'No blend mode called "{mode}". Modes: {", ".join(sorted(set(_MODE_WORDS) - {"color", "addition", "luminance"}))}.')
+    if m == Gimp.LayerMode.PASS_THROUGH and not layer.is_group():
+        raise ValueError('"pass through" is only for groups: it lets each layer inside blend on its own.')
+    return m
+
+def _opacity(op):
+    op = float(op)
+    if 0 < op <= 1:
+        raise ValueError(f'opacity is 0-100, so {op:g} would be invisible. Did you mean {op * 100:g}?')
+    if not 0 <= op <= 100:
+        raise ValueError(f'opacity is 0-100, not {op:g}.')
+    return op
+
+def ava_mode(layer, mode=None, opacity=None):
+    """Change how a layer (or group) blends with what is under it, and/or its
+    opacity (0-100). Modes: normal, multiply (darkens: shadows, ink), screen
+    (lightens: glows), overlay and soft light (contrast, texture), add, darken,
+    lighten, difference, dodge, burn, colour, hue, saturation, luminosity, and
+    more; "pass through" for groups. Only what you give changes."""
+    if mode is not None:
+        layer.set_mode(_mode(mode, layer))
+    if opacity is not None:
+        layer.set_opacity(_opacity(opacity))
+    return layer
+
+# ── Groups ───────────────────────────────────────────────────────────────────
+# A group is a folder in GIMP's Layers panel. An effect on a group covers all of
+# it, so one shadow sits under a whole badge (checked on 3.2.6, 14 Dec 2026: it
+# survives save and reopen, and the group's size follows what is in it).
+def _within(item, group):
+    """True if item is group itself or anywhere inside it."""
+    while item is not None:
+        if item.get_id() == group.get_id():
+            return True
+        item = item.get_parent()
+    return False
+
+def ava_group(image, name='Group', layers=None, mode=None, opacity=None):
+    """Put layers in a group, keeping their order; the group takes the place of
+    the top one. layers = names or layers; none makes an empty group on top.
+    Add more with ava_move(layer, into=group). Effects (ava_filter), masks
+    (ava_mask), modes and opacity on the group cover everything in it."""
+    items = [_named(image, l) for l in (layers or [])]
+    order = {l.get_id(): i for i, l in enumerate(_all_layers(image.get_layers()))}
+    items = sorted({l.get_id(): l for l in items}.values(), key=lambda l: order[l.get_id()])
+    g = Gimp.GroupLayer.new(image, name)
+    if items:
+        image.insert_layer(g, items[0].get_parent(), image.get_item_position(items[0]))
+    else:
+        image.insert_layer(g, None, 0)
+    for i, l in enumerate(items):
+        image.reorder_item(l, g, i)
+    g.set_name(name)
+    ava_mode(g, mode, opacity)
+    return g
 
 def ava_place(image, path, name=None):
     """Bring an image file into 'image' as a new layer — a Blender render, a
@@ -349,7 +423,7 @@ def ava_filter(layer, op, name=None, apply=False, **props):
     the pixels instead, only when a next step needs those pixels. Underscores in
     setting names become dashes."""
     if apply:
-        _keep_shape(layer, 'apply=True')
+        _pixels(layer, 'apply=True')
     short = op.split(':')[-1]
     base = name or _EFFECT_NAMES.get(short) or short.replace('-', ' ').capitalize()
     taken = {f.get_name() for f in layer.get_filters()}
@@ -403,7 +477,8 @@ def ava_effect_remove(layer, name):
     return layer
 
 def ava_find(image, name):
-    """The layer called 'name' in an image, e.g. to change its effects."""
+    """The layer or group called 'name' in an image, inside groups too, e.g. to
+    change its effects."""
     return _named(image, name)
 
 # SVG and PDF keep the layers apart instead of flattening, so vector shapes stay
@@ -422,6 +497,40 @@ def _all_layers(layers):
 
 def _is_shape(l):
     return l.is_vector_layer() and not l.is_rasterized()
+
+def _shown(layers):
+    """The layers really seen: visible, inside visible groups."""
+    for l in layers:
+        if l.get_visible():
+            yield l
+            if l.is_group():
+                yield from _shown(l.get_children())
+
+def _bake_for_vector(img):
+    """SVG and PDF leave out masks and a group's own effects, so the shape comes
+    out whole (seen on 3.2.6, 14 Dec 2026). Turn those parts into pictures of how
+    they really look, so the file matches the image. Returns why, by name."""
+    why = {}
+    def walk(layers):
+        for l in list(layers):
+            if not l.get_visible():
+                continue
+            if l.is_group():
+                if l.get_filters() or l.get_mask() is not None:
+                    merged = l.merge()
+                    if merged.get_mask() is not None:
+                        merged.remove_mask(Gimp.MaskApplyMode.APPLY)
+                    why[merged.get_name()] = 'its group has an effect or a mask'
+                else:
+                    walk(l.get_children())
+            elif l.get_mask() is not None:
+                if l.get_apply_mask():
+                    l.remove_mask(Gimp.MaskApplyMode.APPLY)
+                    why[l.get_name()] = 'it has a mask'
+                else:
+                    l.remove_mask(Gimp.MaskApplyMode.DISCARD)
+    walk(img.get_layers())
+    return why
 
 def _text_to_outlines(img):
     """Swap each visible text layer for a vector shape of its letters, so the
@@ -443,15 +552,20 @@ def _text_to_outlines(img):
         v.set_mode(t.get_mode())
         img.remove_layer(t)
 
-def _vector_notes(img, rel):
+def _vector_notes(img, rel, why=None):
     """What the file really holds, so nobody is told 'SVG' about a picture."""
-    shown = [l for l in _all_layers(img.get_layers()) if l.get_visible() and not l.is_group()]
+    why = why or {}
+    seen = list(_shown(img.get_layers()))
+    shown = [l for l in seen if not l.is_group()]
     pictures, modes = [], []
-    for l in shown:
-        if l.get_mode().value_nick != 'normal':
+    for l in seen:
+        if l.get_mode().value_nick not in ('normal', 'pass-through'):
             modes.append(f'"{l.get_name()}" ({l.get_mode().value_nick})')
+    for l in shown:
         if l.get_filters():
             pictures.append(f'"{l.get_name()}" (it has an effect)')
+        elif l.get_name() in why:
+            pictures.append(f'"{l.get_name()}" ({why[l.get_name()]})')
         elif not (_is_shape(l) or l.is_text_layer()):
             pictures.append(f'"{l.get_name()}"')
     if modes and rel.endswith('.svg'):
@@ -469,11 +583,12 @@ def _write_out(image, rel, size):
         if low.endswith('.pdf') and size:
             copy.delete()
             raise ValueError("A PDF keeps the image's own size, because resizing turns text and shapes into pictures. Leave out size=, or export a PNG at that size.")
+        why = _bake_for_vector(copy)
         # SVG text is always outlines: GIMP 3.2.6 writes a <text> with the layer's top
         # as its baseline, so it lands too high, and it needs the font installed.
         if low.endswith('.svg'):
             _text_to_outlines(copy)
-        _vector_notes(copy, rel)
+        _vector_notes(copy, rel, why)
         _save(copy, rel)
         copy.delete()
         if low.endswith('.svg'):   # size it in pixels, not GIMP's inches: the drawing itself is never resized
@@ -531,7 +646,9 @@ _OPS = {'replace': Gimp.ChannelOps.REPLACE, 'add': Gimp.ChannelOps.ADD,
 
 def _select(image, shape, op='replace'):
     mode = _OPS[op]
-    if isinstance(shape, dict):
+    if isinstance(shape, (str, Gimp.Item)):   # a layer: its own outline
+        image.select_item(mode, _named(image, shape))
+    elif isinstance(shape, dict):
         if 'rect' in shape:
             x, y, w, h = shape['rect']
             r = shape.get('radius', 0)
@@ -562,41 +679,147 @@ def _select(image, shape, op='replace'):
 def _shapes(shape):
     return shape if isinstance(shape, tuple) else (shape,)
 
+def _select_shapes(image, shape):
+    for i, s in enumerate(_shapes(shape)):
+        _select(image, s, 'replace' if i == 0 else 'add')
+    # GIMP treats "nothing selected" as "everything": a shape off the canvas
+    # would fill or clear the whole layer.
+    if not Gimp.Selection.bounds(image)[1]:
+        raise ValueError('That shape covers nothing on the canvas: it is outside the image, or the layer it names is empty.')
+
+def _pixels(layer, what):
+    """Pixel tools: refuse groups (no pixels of their own) and vector shapes."""
+    if layer.is_group():
+        raise ValueError(f'"{layer.get_name()}" is a group, which has no pixels of its own, so {what} has nothing to work on. Use a layer inside it, or ava_layer for a new one.')
+    _keep_shape(layer, what)
+
 def ava_fill(layer, shape, colour):
     """Fill a shape on a layer. shape: [x1,y1,x2,y2,...], dict(rect=(x,y,w,h),
     radius=12), dict(ellipse=(x,y,w,h)), or dict(svg="M 10 10 C ... Z") for
-    smooth curves. Several shapes as a tuple are filled together."""
-    _keep_shape(layer, 'ava_fill')
+    smooth curves. Several shapes as a tuple are filled together. A layer (or its
+    name) is a shape too: its own outline."""
+    _pixels(layer, 'ava_fill')
     image = layer.get_image()
-    for i, s in enumerate(_shapes(shape)):
-        _select(image, s, 'replace' if i == 0 else 'add')
+    _select_shapes(image, shape)
     Gimp.context_set_foreground(Gegl.Color.new(colour))
     layer.edit_fill(Gimp.FillType.FOREGROUND)
     Gimp.Selection.none(image)
     return layer
 
 def ava_cut(layer, shape):
-    """Remove a shape from a layer: real transparency, for negative space."""
-    _keep_shape(layer, 'ava_cut')
+    """Remove a shape from a layer for good: real transparency, for negative
+    space. To hide part of a layer and keep it, use ava_mask."""
+    _pixels(layer, 'ava_cut')
     image = layer.get_image()
-    for i, s in enumerate(_shapes(shape)):
-        _select(image, s, 'replace' if i == 0 else 'add')
+    _select_shapes(image, shape)
     layer.edit_clear()
     Gimp.Selection.none(image)
     return layer
 
-def ava_gradient(layer, shape, start, end, y0, y1):
-    """Fill a shape with a vertical gradient between two colours, top to bottom
-    from y0 to y1. Good for edge light and metal on a flat mark."""
-    _keep_shape(layer, 'ava_gradient')
+def _line(line, y0, y1):
+    if line is None:
+        if y0 is None or y1 is None:
+            raise ValueError('Say where it runs: y0= and y1= for top to bottom, or line=(x0, y0, x1, y1) for any direction.')
+        return 0.0, float(y0), 0.0, float(y1)
+    if len(line) != 4:
+        raise ValueError('line is (x0, y0, x1, y1): where it starts and where it ends, in image pixels.')
+    return tuple(float(n) for n in line)
+
+def _gradient_on(drawable, kind, line):
+    # GIMP measures a gradient from the drawable's own corner (seen on 3.2.6, 14
+    # Dec 2026), so image coordinates are moved by the layer's offset.
+    _, ox, oy = drawable.get_offsets()
+    x0, y0, x1, y1 = line
+    drawable.edit_gradient_fill(kind, 0.0, False, 1, 0.0, False, x0 - ox, y0 - oy, x1 - ox, y1 - oy)
+
+def ava_gradient(layer, shape, start, end, y0=None, y1=None, line=None, radial=False):
+    """Fill a shape with a gradient between two colours. y0, y1: top to bottom,
+    start colour at row y0, end colour by row y1. line=(x0, y0, x1, y1): any
+    direction, start colour at the first point, end colour at the second.
+    radial=True with line: start colour at the centre (x0, y0), end colour from
+    the distance of (x1, y1) outward. Good for edge light, metal, a glowing core."""
+    _pixels(layer, 'ava_gradient')
+    if radial and line is None:
+        raise ValueError('A radial gradient needs line=(cx, cy, x, y): its centre, and a point where the end colour is reached.')
+    line = _line(line, y0, y1)
     image = layer.get_image()
-    for i, s in enumerate(_shapes(shape)):
-        _select(image, s, 'replace' if i == 0 else 'add')
+    _select_shapes(image, shape)
     Gimp.context_set_foreground(Gegl.Color.new(start))
     Gimp.context_set_background(Gegl.Color.new(end))
     Gimp.context_set_gradient_fg_bg_rgb()
-    layer.edit_gradient_fill(Gimp.GradientType.LINEAR, 0.0, False, 1, 0.0, False, 0.0, float(y0), 0.0, float(y1))
+    _gradient_on(layer, Gimp.GradientType.RADIAL if radial else Gimp.GradientType.LINEAR, line)
     Gimp.Selection.none(image)
+    return layer
+
+# ── Strokes and masks ────────────────────────────────────────────────────────
+_JOINS = {'round': Gimp.JoinStyle.ROUND, 'sharp': Gimp.JoinStyle.MITER, 'miter': Gimp.JoinStyle.MITER, 'bevel': Gimp.JoinStyle.BEVEL}
+
+def ava_stroke(layer, shape, colour='#000000', width=4.0, join='round'):
+    """Paint a line along the edge of a shape on a normal layer: an outline, a
+    frame, a ring. shape = any ava_fill shape, or a layer (or its name) to trace
+    its outline, e.g. ava_stroke(ava_layer(img, 'Outline'), 'Logo', '#000', 6).
+    The line is centred on the edge; width in pixels; join = 'round', 'sharp' or
+    'bevel' corners. For a line that stays sharp at any size, use
+    ava_shape(stroke=...); for text, ava_text(outline=...)."""
+    _pixels(layer, 'ava_stroke')
+    if join not in _JOINS:
+        raise ValueError(f"join is 'round', 'sharp' or 'bevel', not {join!r}.")
+    image = layer.get_image()
+    _select_shapes(image, shape)
+    Gimp.context_set_line_width(float(width))
+    Gimp.context_set_stroke_method(Gimp.StrokeMethod.LINE)
+    Gimp.context_set_line_join_style(_JOINS[join])
+    Gimp.context_set_foreground(Gegl.Color.new(colour))
+    layer.edit_stroke_selection()
+    Gimp.Selection.none(image)
+    return layer
+
+def ava_mask(layer, show=None, hide=None, fade=None, radial=False, soft=0.0):
+    """Hide part of a layer WITHOUT erasing it: a mask the person can repaint or
+    switch off in GIMP. Works on text, vector shapes and groups too, and they
+    stay editable. show=shape: only that part shows. hide=shape: all but that
+    part shows. fade=(x0, y0, x1, y1): fully shown at the first point, gone by
+    the second, any direction; radial=True fades from the centre (x0, y0) out to
+    the distance of (x1, y1). They combine, e.g. show= a circle with a fade.
+    Shapes as ava_fill, or a layer (or its name) to clip to its outline.
+    soft = pixels the shape's edge softens over. Calling it again starts the
+    mask afresh; ava_mask_remove takes it away."""
+    if show is None and hide is None and fade is None:
+        raise ValueError('Say what to hide: show=shape, hide=shape and/or fade=(x0, y0, x1, y1).')
+    image = layer.get_image()
+    if layer.get_mask() is not None:
+        layer.remove_mask(Gimp.MaskApplyMode.DISCARD)
+    mask = layer.create_mask(Gimp.AddMaskType.BLACK if show is not None else Gimp.AddMaskType.WHITE)
+    layer.add_mask(mask)
+    def paint(shape, colour):
+        _select_shapes(image, shape)
+        if soft:
+            Gimp.Selection.feather(image, float(soft))
+        Gimp.context_set_foreground(Gegl.Color.new(colour))
+        mask.edit_fill(Gimp.FillType.FOREGROUND)
+        Gimp.Selection.none(image)
+    if show is not None:
+        paint(show, '#ffffff')
+    if hide is not None:
+        paint(hide, '#000000')
+    if fade is not None:
+        line = _line(fade, None, None)
+        # Multiply, so a fade on top of show= or hide= keeps their shape.
+        Gimp.context_set_paint_mode(Gimp.LayerMode.MULTIPLY)
+        Gimp.context_set_foreground(Gegl.Color.new('#ffffff'))
+        Gimp.context_set_background(Gegl.Color.new('#000000'))
+        Gimp.context_set_gradient_fg_bg_rgb()
+        try:
+            _gradient_on(mask, Gimp.GradientType.RADIAL if radial else Gimp.GradientType.LINEAR, line)
+        finally:
+            Gimp.context_set_paint_mode(Gimp.LayerMode.NORMAL)
+    return layer
+
+def ava_mask_remove(layer):
+    """Take a layer's mask away, so all of it shows again."""
+    if layer.get_mask() is None:
+        raise ValueError(f'"{layer.get_name()}" has no mask.')
+    layer.remove_mask(Gimp.MaskApplyMode.DISCARD)
     return layer
 
 # ── Vector shapes ────────────────────────────────────────────────────────────
@@ -688,10 +911,11 @@ def ava_fonts(match=''):
 def _named(image, ref):
     if not isinstance(ref, str):
         return ref
-    for l in image.get_layers():
+    alls = list(_all_layers(image.get_layers()))
+    for l in alls:
         if l.get_name() == ref:
             return l
-    raise ValueError(f'No layer called "{ref}". Layers here: {[l.get_name() for l in image.get_layers()]}')
+    raise ValueError(f'No layer called "{ref}". Layers here: {[l.get_name() for l in alls][:60]}')
 
 def ava_copy_layer(layer, name=None, into=None):
     """Copy a layer, on top of its own image or of another one (into=image)."""
@@ -708,24 +932,46 @@ def ava_remove(layer):
     """Delete a layer."""
     layer.get_image().remove_layer(layer)
 
-def ava_move(layer, to=None, above=None, below=None):
-    """Change a layer's place: to='top', to='bottom', above=other or below=other."""
+def _kids(image, parent):
+    return parent.get_children() if parent is not None else image.get_layers()
+
+def _same(a, b):
+    return (a.get_id() if a is not None else None) == (b.get_id() if b is not None else None)
+
+def ava_move(layer, to=None, above=None, below=None, into=None):
+    """Change a layer's place: to='top' / to='bottom' of its own group (or of the
+    image), above=other or below=other (joining other's group if it is in one),
+    into=group to go on top inside a group, or into=image to come out of every
+    group onto the top of the image."""
     image = layer.get_image()
-    last = len(image.get_layers()) - 1
-    now = image.get_item_position(layer)
-    if to == 'top':
-        pos = 0
-    elif to == 'bottom':
-        pos = last
-    elif above is not None:
-        ref = image.get_item_position(_named(image, above))
-        pos = ref if ref < now else ref - 1
-    elif below is not None:
-        ref = image.get_item_position(_named(image, below))
-        pos = ref + 1 if ref < now else ref
+    parent = layer.get_parent()
+    if into is not None:
+        dest = None if isinstance(into, Gimp.Image) else _named(image, into)
+        if dest is not None:
+            if not dest.is_group():
+                raise ValueError(f'"{dest.get_name()}" is not a group. ava_group makes one.')
+            if _within(dest, layer):
+                raise ValueError('A group cannot go inside itself.')
+        image.reorder_item(layer, dest, 0)
+        return layer
+    if to in ('top', 'bottom'):
+        image.reorder_item(layer, parent, 0 if to == 'top' else len(_kids(image, parent)) - 1)
+        return layer
+    if above is None and below is None:
+        raise ValueError("Say where: to='top', to='bottom', above=layer, below=layer or into=group")
+    ref = _named(image, above if above is not None else below)
+    if _within(ref, layer):
+        raise ValueError(f'"{ref.get_name()}" is inside "{layer.get_name()}", so it cannot go above or below it.')
+    dest = ref.get_parent()
+    rpos = image.get_item_position(ref)
+    if _same(dest, parent):
+        now = image.get_item_position(layer)
+        pos = (rpos if rpos < now else rpos - 1) if above is not None else (rpos + 1 if rpos < now else rpos)
+        last = len(_kids(image, dest)) - 1
     else:
-        raise ValueError("Say where: to='top', to='bottom', above=layer or below=layer")
-    image.reorder_item(layer, None, max(0, min(last, pos)))
+        pos = rpos if above is not None else rpos + 1
+        last = len(_kids(image, dest))
+    image.reorder_item(layer, dest, max(0, min(last, pos)))
     return layer
 
 def _visible(image):
@@ -739,11 +985,21 @@ def ava_merged(image, layers=None, name='Merged'):
     copy = image.duplicate()
     if layers is not None:
         keep = {l if isinstance(l, str) else l.get_name() for l in layers}
-        missing = keep - {l.get_name() for l in copy.get_layers()}
+        alls = [l.get_name() for l in _all_layers(copy.get_layers())]
+        missing = keep - set(alls)
         if missing:
-            raise ValueError(f'No layer called {sorted(missing)}. Layers here: {[l.get_name() for l in copy.get_layers()]}')
+            raise ValueError(f'No layer called {sorted(missing)}. Layers here: {alls[:60]}')
+        # A named group brings everything in it; a named layer inside a group
+        # brings that group along (switched on) but none of its other layers.
+        def show(l, kept):
+            on = kept or l.get_name() in keep
+            if l.is_group():
+                inner = [show(c, on) for c in l.get_children()]
+                on = on or any(inner)
+            l.set_visible(on)
+            return on
         for l in copy.get_layers():
-            l.set_visible(l.get_name() in keep)
+            show(l, False)
     _visible(copy)
     merged = copy.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
     lay = Gimp.Layer.new_from_drawable(merged, image)
@@ -948,59 +1204,107 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
+_REPORT_CAP = 120
+
 def _report(name, img):
     W, H = img.get_width(), img.get_height()
-    lines, warns = [f'{name} ({W}×{H}), top layer first:'], []
+    lines, warns = [f'{name} ({W}×{H}), top layer first; what is in a group is indented under it:'], []
     layers = img.get_layers()
-    hiding = None
-    for l in layers[:40]:
-        n = l.get_name()
-        _, x, y = l.get_offsets()
-        w, h = l.get_width(), l.get_height()
-        op, on = l.get_opacity(), l.get_visible()
-        mode = l.get_mode().value_nick
-        try:
-            ink = (l.histogram(Gimp.HistogramChannel.ALPHA, 0.0, 1.0)[1] / 255) if l.has_alpha() else 1.0
-        except Exception:
+    total = sum(1 for _ in _all_layers(layers))
+    state = {'hiding': None, 'listed': 0}
+    def walk(items, depth, seen):
+        for l in items:
+            if state['listed'] >= _REPORT_CAP:
+                return
+            state['listed'] += 1
+            n = l.get_name()
+            _, x, y = l.get_offsets()
+            w, h = l.get_width(), l.get_height()
+            op, on = l.get_opacity(), l.get_visible()
+            mode = l.get_mode().value_nick
+            group = l.is_group()
             ink = None
-        kind = 'text, ' if l.is_text_layer() else 'vector shape, ' if _is_shape(l) else ''
-        try:
-            fx = [f'{f.get_name()} ({f.get_operation_name().split(":")[-1]}{"" if f.get_visible() else ", off"})' for f in l.get_filters()]
-        except Exception:
-            fx = []
-        lines.append(f'  "{n}" {kind}{w}×{h} at {x},{y} · {mode} · opacity {op:g} · {"on" if on else "HIDDEN"}' +
-                     (f' · covers {ink * w * h / (W * H) * 100:.1f}% of the canvas' if ink is not None else '') +
-                     (f' · effects: {", ".join(fx)}' if fx else ''))
-        if not on:
-            continue
-        if hiding:
-            if ink:
-                warns.append(f'"{n}" cannot be seen: "{hiding}" is solid and sits on top of it.')
-            continue
-        if 0 < op <= 1:
-            warns.append(f'"{n}" opacity is {op:g}, and the scale is 0-100, so it is almost invisible. Did you mean {op * 100:g}?')
-        if ink == 0:
-            warns.append(f'"{n}" is empty: nothing is on it.')
-        if x >= W or y >= H or x + w <= 0 or y + h <= 0:
-            warns.append(f'"{n}" is completely off the canvas.')
-        if ink is not None and ink > 0.995 and op >= 99.9 and mode == 'normal' and x <= 0 and y <= 0 and x + w >= W and y + h >= H:
-            hiding = n
+            if not group:
+                try:
+                    ink = (l.histogram(Gimp.HistogramChannel.ALPHA, 0.0, 1.0)[1] / 255) if l.has_alpha() else 1.0
+                except Exception:
+                    pass
+            kind = f'group of {len(l.get_children())}, ' if group else 'text, ' if l.is_text_layer() else 'vector shape, ' if _is_shape(l) else ''
+            try:
+                fx = [f'{f.get_name()} ({f.get_operation_name().split(":")[-1]}{"" if f.get_visible() else ", off"})' for f in l.get_filters()]
+            except Exception:
+                fx = []
+            mask = l.get_mask()
+            lines.append('  ' * (depth + 1) + f'"{n}" {kind}{w}×{h} at {x},{y} · {mode} · opacity {op:g} · {"on" if on else "HIDDEN"}' +
+                         (f' · covers {ink * w * h / (W * H) * 100:.1f}% of the canvas' if ink is not None else '') +
+                         (f' · effects: {", ".join(fx)}' if fx else '') +
+                         ((' · mask' if l.get_apply_mask() else ' · mask (off)') if mask is not None else ''))
+            shows = seen and on
+            if shows:
+                if state['hiding']:
+                    if depth == 0 and (ink or group):
+                        warns.append(f'"{n}" cannot be seen: "{state["hiding"]}" is solid and sits on top of it.')
+                else:
+                    if 0 < op <= 1:
+                        warns.append(f'"{n}" opacity is {op:g}, and the scale is 0-100, so it is almost invisible. Did you mean {op * 100:g}?')
+                    if ink == 0:
+                        warns.append(f'"{n}" is empty: nothing is on it.')
+                    if group and not l.get_children():
+                        warns.append(f'"{n}" is an empty group: nothing is in it.')
+                    if w and h and (x >= W or y >= H or x + w <= 0 or y + h <= 0):
+                        warns.append(f'"{n}" is completely off the canvas.')
+                    if depth == 0 and mask is None and ink is not None and ink > 0.995 and op >= 99.9 and mode == 'normal' and x <= 0 and y <= 0 and x + w >= W and y + h >= H:
+                        state['hiding'] = n
+            if group:
+                walk(l.get_children(), depth + 1, shows)
+    walk(layers, 0, True)
+    if total > state['listed']:
+        lines.append(f'  … and {total - state["listed"]} more layers not listed.')
     if not any(l.get_visible() for l in layers):
         warns.append('Every layer is hidden, so this image exports as nothing.')
     return lines, warns
 
-def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0, y=0, name=None, spacing=0.0):
+_ALIGN = {'left': 'LEFT', 'centre': 'CENTER', 'center': 'CENTER', 'right': 'RIGHT', 'justify': 'FILL'}
+
+def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0, y=0, name=None, spacing=0.0,
+             line_spacing=0.0, align='left', width=None, outline=None, outline_width=4.0):
     """A real, editable text layer: the person can retype it in GIMP. size is
-    in pixels; spacing adds letter spacing. Check names with ava_fonts('rajdhani')."""
+    in pixels; spacing adds letter spacing; line_spacing adds space between
+    lines (pixels, can be negative). align = 'left', 'centre', 'right' or
+    'justify'. width = a box that wide: long text wraps inside it and its
+    height fits the text. outline = a colour for a live outline around the
+    letters, outline_width pixels, drawn outward so the letters keep their
+    weight. Check names with ava_fonts('rajdhani')."""
     f = Gimp.Font.get_by_name(font)
     if f is None:
         near = ava_fonts(font.split()[0])[:12]
         raise ValueError(f'No font called "{font}". Close matches: {near}. If this is the font they agreed, ask them whether you may install it, then use design_install_font.')
+    key = str(align).lower()
+    if key not in _ALIGN:
+        raise ValueError(f"align is 'left', 'centre', 'right' or 'justify', not {align!r}.")
     lay = Gimp.TextLayer.new(image, text, f, float(size), Gimp.Unit.pixel())
     image.insert_layer(lay, None, 0)
     lay.set_color(Gegl.Color.new(colour))
     if spacing:
         lay.set_letter_spacing(float(spacing))
+    if line_spacing:
+        lay.set_line_spacing(float(line_spacing))
+    if key != 'left':
+        lay.set_justification(getattr(Gimp.TextJustification, _ALIGN[key]))
+    if outline:
+        lay.set_outline(Gimp.TextOutline.STROKE_FILL)
+        lay.set_outline_color(Gegl.Color.new(outline))
+        lay.set_outline_width(float(outline_width), Gimp.Unit.pixel())
+        lay.set_outline_direction(Gimp.TextOutlineDirection.OUTER)
+    if width:
+        # A fixed box wraps the text; its height is then fitted to what it
+        # holds, measured while the layer still sits at 0,0.
+        lay.resize(float(width), float(max(1000, image.get_height() * 4)))
+        image.select_item(Gimp.ChannelOps.REPLACE, lay)
+        b = Gimp.Selection.bounds(image)
+        Gimp.Selection.none(image)
+        pad = 6 + (float(outline_width) if outline else 0)
+        lay.resize(float(width), float(b[5] + pad) if b[1] else float(size) * 1.5)
     lay.set_offsets(int(x), int(y))
     lay.set_name(name or text[:40])
     return lay
@@ -1019,7 +1323,8 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
       'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts,
-      'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style}
+      'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style, 'ava_mode': ava_mode, 'ava_group': ava_group,
+      'ava_stroke': ava_stroke, 'ava_mask': ava_mask, 'ava_mask_remove': ava_mask_remove}
 try:
     with open(script_path, encoding='utf-8') as f:
         code = compile(f.read(), 'script.py', 'exec')
