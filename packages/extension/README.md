@@ -368,7 +368,7 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 | **Connections (MCP)** | `connection_search`, `connection_list`, `connection_add`, `connection_import` — plus the tools of every server you connect |
 | **System** | `get_datetime`, `detect_language`, `switch_mode`, `support_request`, `propose_tool` |
 
-Desktop automation — launching apps, clicking and typing across the whole machine — comes with the **Ava IDE**, Q4 2026.
+Desktop automation — launching apps, clicking and typing across the whole machine — comes with the **Ava IDE**, Q1 2027.
 
 ---
 

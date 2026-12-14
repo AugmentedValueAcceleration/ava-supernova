@@ -44,7 +44,7 @@ The same agent engine (`@ava/core`) powers every surface — same tools, same pe
 | Surface | What it is | Best for |
 |---|---|---|
 | **VS Code Extension** | Ava inside the editor you already use — chat, agent, command-centre dashboard. | Adding Ava to your existing VS Code workflow. |
-| **IDE** — *coming Q4 2026* | A standalone desktop app (Tauri + Rust) with Ava native and a local engine. Brings **desktop automation**. | A dedicated AI-native workspace; controlling the whole machine. |
+| **IDE** — *available Q1 2027* | A standalone desktop app (Tauri + Rust) with Ava native and a local engine. Brings **desktop automation**. | A dedicated AI-native workspace; controlling the whole machine. |
 | **CLI** | A terminal REPL with the full agent loop, run from this repository. | Living in the terminal, scripting, servers, SSH. |
 
 Your keys and everything Ava knows about you — profile, personality, settings, model profiles — are shared between the extension and the IDE. Enter a key once and both have it.
@@ -141,7 +141,7 @@ Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/item
 
 ### IDE
 
-The standalone desktop IDE is **coming Q4 2026**, alongside desktop automation.
+The standalone desktop IDE is **available Q1 2027**, alongside desktop automation.
 
 ### CLI
 
@@ -177,7 +177,7 @@ On first launch, Ava runs a short setup: pick a provider and paste your key (or 
 | **Connections (MCP)** | `connection_search`, `connection_list`, `connection_add`, `connection_import` — plus the tools of every server you connect |
 | **Brainstorm** | `brainstorm_session`, `brainstorm_plan`, `open_brainstorm_room` |
 | **System** | `get_datetime`, `detect_language`, `switch_mode`, `support_request`, `propose_tool` |
-| **Desktop & browser automation** *(IDE, Q4 2026)* | `desktop_launch_app`, `desktop_focus_window`, `desktop_list_elements`, `desktop_click_by_name`, `desktop_type`, `desktop_key_press`, `desktop_plan_approve`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_close` |
+| **Desktop & browser automation** *(IDE, Q1 2027)* | `desktop_launch_app`, `desktop_focus_window`, `desktop_list_elements`, `desktop_click_by_name`, `desktop_type`, `desktop_key_press`, `desktop_plan_approve`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_close` |
 
 ## Creative Studio
 
