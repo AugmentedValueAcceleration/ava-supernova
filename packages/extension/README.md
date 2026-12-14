@@ -352,20 +352,21 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 
 | Category | Tools |
 |---|---|
-| **Files & code** | `read`, `write`, `edit`, `glob`, `grep`, `list_directory`, `find_symbol`, `project_index`, `analyze_architecture`, `create_project`, `self_inspect`, `docs_lookup` |
+| **Files & code** | `file_read`, `file_write`, `file_edit`, `glob`, `grep`, `list_directory`, `find_symbol`, `project_index`, `analyze_architecture`, `create_project`, `self_inspect`, `docs_lookup` |
 | **Shell & testing** | `bash`, `test_run`, `test_generate`, `benchmark`, `debug_logs` |
 | **Git** | `git_status`, `git_diff`, `git_commit`, `git_create_pr`, `rollback` |
 | **Web & research** | `web_search`, `http_request`, `browser`, `weather`, `news`, `release_notes`, `paper_fetch_full_text` |
 | **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `library_rename`, `open_design_studio` |
-| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_api_lookup`, `design_read_docs` |
+| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_live_setup`, `design_live_setup_check`, `design_api_lookup`, `design_read_docs` |
 | **Brand kits, fonts & folders** | `design_propose_kit`, `design_save_to_kit`, `design_fonts`, `design_install_font`, `design_folder` |
 | **Office & Authoring** | `document_author`, `document_manage`, `email_draft`, `report_generate`, `doc_generate` |
-| **Memory** | `memory_save`, `memory_recall`, `memory_update` |
-| **Tasks & Planning** | `todo_write`, `task_manage`, `task_suggest`, `brainstorm_session` |
+| **Memory** | `memory_save`, `memory_recall`, `memory_update`, `memory_delete`, `conversation_recall`, `profile_lookup` |
+| **Tasks & Planning** | `todo_write`, `task_manage`, `task_suggest`, `present_plan`, `apply_plan`, `brainstorm_session`, `brainstorm_plan`, `open_brainstorm_room` |
 | **Journal & Learning** | `journal_write`, `learning_create`, `learning_teach`, `learning_progress`, `open_learning_room` |
 | **Health** | `health_plan_create`, `health_plan_update`, `health_plan_update_day`, `health_plan_list`, `health_plan_delete`, `health_profile_ask`, `health_catalogue_search`, `open_health_room` |
-| **Security & data** | `audit_dependencies`, `database_query` |
-| **System** | `get_datetime`, `detect_language`, `support_request`, `propose_tool` |
+| **Security & data** | `audit_dependencies`, `database_query`, `secret_request`, `env_write` |
+| **Connections (MCP)** | `connection_search`, `connection_list`, `connection_add`, `connection_import` — plus the tools of every server you connect |
+| **System** | `get_datetime`, `detect_language`, `switch_mode`, `support_request`, `propose_tool` |
 
 Desktop automation — launching apps, clicking and typing across the whole machine — comes with the **Ava IDE**, Q4 2026.
 
