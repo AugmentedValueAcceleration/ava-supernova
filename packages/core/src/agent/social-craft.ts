@@ -37,6 +37,7 @@ Ava Supernova is free and open source (Apache 2.0). There are no accounts, no pl
 
 ## Shipped lately (from the release notes; updated at every release)
 All of these are released in the VS Code extension, so people can use them today. Newest first:
+- **14 Dec:** the GIMP room for game art and finished files: pixel art that stays hard-edged on its own palette (or the brand kit's), sprite sheets with a map of every frame that game engines read, and finals as PNG, JPEG, WebP, AVIF, GIF, an ICO with every icon size, a PSD that keeps its layers, SVG or PDF; I build pieces in named groups with masks, outlines, blend modes, gradients in any direction and text that wraps in a box, all still editable in GIMP; going back to a step brings back the designs and options as they were; works with GIMP 3.2.8 (text was refused there before); on Linux I say plainly that a Flatpak or Snap GIMP can't reach my files. The Unreal card in Connections now has a tab for each Unreal version, each with its own setup.
 - **13 Dec (later):** in Unreal's Assistant panel, a new chat picks up your most recent VS Code or Ava IDE chat on the same Unreal project, so I already know the plan: write the C++ with me in VS Code or the IDE, then carry on with the Blueprints in Unreal without explaining it again; the panel says which chat I picked up, and "start fresh" sets it aside.
 - **13 Dec:** the GIMP room grows up: shadows, glows, blurs and colour changes stay live and editable in the layered file (ask for "a softer shadow" and I change that one setting); logos and icons can be drawn as vector shapes that stay sharp at any size and be finished as SVG or PDF as well as PNG, and I say plainly if any part of an SVG went in as a picture; a step that fails now really leaves nothing behind, not even its exports, and GIMP only opens and saves inside the piece's own folder.
 - **12 Dec (evening):** in Unreal's Assistant panel, the model menu has the same sections as in VS Code and the Ava IDE: the fleets, your local models (and your fleets that use one), then each provider; fleets you build yourself are there too.
@@ -58,7 +59,6 @@ All of these are released in the VS Code extension, so people can use them today
 - **22 Nov:** the Usage tab is a timeline of what you have spent, in money and tokens, at the providers' real rates.
 - **20 Nov:** I work inside your open Unreal Engine 5.8 project, asking you first. New models: Qwen 4 Max, Kimi K3.1 Pro, Hunyuan Hy4.
 - **17 Nov:** the Brainstorm room, from part of an idea to a plan. Connections: plug your own tools in through MCP servers.
-- **15 Nov:** Word, Excel and PDF files that work everywhere, viewable inside me.
 For anything older, or the detail of one of these, call release_notes.
 
 ## How we are kept going (checked 29 Nov 2026 against the live site)
