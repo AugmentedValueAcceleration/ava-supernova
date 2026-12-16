@@ -96,6 +96,11 @@ export type ExtToWebviewMessage =
       /** Which room the thread came from, so the dashboard renders it there
        *  rather than always in the main chat. Absent = main. */
       surface?: ConversationSurface;
+      /** Which course or brainstorm the thread belongs to. */
+      courseId?: string;
+      /** The room reopening its own chat, not a chat the user picked: it goes
+       *  back where it was, and nothing opens or navigates. */
+      auto?: boolean;
       /**
        * Restored transcript. `toolCalls` carries the tool half of the turn —
        * without it a reopened conversation lost every tool chip, because the
@@ -297,6 +302,8 @@ export type WebviewToExtMessage =
   /** The model list was opened: look for newly downloaded local models. */
   | { type: 'refresh_local_models' }
   | { type: 'clear_chat'; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
+  /** A room with nothing on screen asks for the chat it had. */
+  | { type: 'restore_room'; surface: 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
   | { type: 'cancel' }
   | { type: 'interrupt' }
   | { type: 'open_dashboard' }

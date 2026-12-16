@@ -83,6 +83,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider} từ chối truy cập. API key của bạn có thể thiếu quyền cần thiết.',
   'error.msg.model_not_found': 'Không tìm thấy mô hình trên {provider}. ID mô hình có thể đã thay đổi \u2014 chạy /model để xem các mô hình khả dụng.',
   'error.msg.rate_limit': 'Bị giới hạn bởi {provider}. Quá nhiều yêu cầu \u2014 hãy đợi một lát rồi thử lại.',
+  'error.msg.request_stuck': 'Tôi không thể kết nối với {provider}. Yêu cầu bị kẹt trên máy tính này và không có phản hồi nào. Hãy kiểm tra kết nối internet. Nếu kết nối vẫn ổn, hãy đóng ứng dụng, mở lại rồi gửi lại tin nhắn.',
   'error.msg.server_error': '{provider} đang gặp sự cố ({code}). Hãy thử lại sau giây lát.',
   'error.msg.empty_response': 'Mô hình trả về phản hồi trống. Điều này có thể xảy ra khi API quá tải hoặc yêu cầu bị lọc. Hãy thử lại.',
   'error.msg.iteration_limit': 'Ava đã đạt giới hạn an toàn {limit} lần lặp. Điều này thường có nghĩa là tác vụ quá lớn hoặc mô hình bị mắc vòng lặp.',

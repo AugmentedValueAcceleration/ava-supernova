@@ -623,7 +623,8 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       }));
       return {
         ...state,
-        messages: restoredMessages,
+        // A room getting its own chat back keeps anything said while it loaded.
+        messages: action.auto ? [...restoredMessages, ...state.messages] : restoredMessages,
         currentConversationId: action.conversationId,
         conversationTitle: action.title || null,
         historyOpen: false,
@@ -782,9 +783,9 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
  * wipes JS memory — both would otherwise clear the room. Two layers keep it:
  *   1. A module-level state cache → instant restore across in-session navigation.
  *   2. sessionStorage of the messages → survives a webview reload (refresh).
- * sessionStorage clears when the webview truly closes, which lines up with the
- * host starting a fresh healthConversation, so there's no stale desync. The main
- * chat needs neither — it's always-mounted at the App level. Cleared by the
+ * Both are gone once the editor closes, so a room that mounts with nothing asks
+ * the host for the chat it had (`restore_room`), which is saved on disk. The main
+ * chat needs none of this — it's always-mounted at the App level. Cleared by the
  * room's Clear-chat button.
  */
 // Room lanes (everything except the always-mounted main chat) rehydrate so
@@ -802,6 +803,13 @@ function writeRoomMessages(roomKey: string, messages: UIMessage[]): void {
 }
 function clearRoomMessages(roomKey: string): void {
   try { sessionStorage.removeItem(roomMsgsKey(roomKey)); } catch { /* ignore */ }
+}
+/** A room's chat was deleted in History: do not show it when the room opens.
+ *  Takes the host's thread key, where the course-less learning thread is named. */
+export function forgetRoomChat(hostKey: string): void {
+  const roomKey = hostKey === 'learning:__lobby__' ? 'learning' : hostKey;
+  delete roomStateCache[roomKey];
+  clearRoomMessages(roomKey);
 }
 
 const initialState: ChatState = {
@@ -1092,12 +1100,15 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
         flushAllDeltas();
       }
 
+      // Another course's or brainstorm's chat, arriving after a switch.
+      if (msg.type === 'conversation_loaded' && msg.auto && msg.courseId !== courseId) return;
+
       if (msg.type === 'conversation_loaded') {
         justLoadedRef.current = true;
         // The Studio's chat sits closed, so a design chat they asked for would
         // load out of sight. Next tick: a restore waiting for this room arrives
         // as it mounts, before the Studio is listening.
-        if (lane === 'design') window.setTimeout(() => window.dispatchEvent(new CustomEvent('ava-design-new')), 0);
+        if (lane === 'design' && !msg.auto) window.setTimeout(() => window.dispatchEvent(new CustomEvent('ava-design-new')), 0);
       }
 
       if (msg.type === 'focus_input') {
@@ -1115,6 +1126,12 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
       }
     };
   }, [onRegisterDispatch, startFlushLoop, flushAllDeltas]);
+
+  // A room that opens with nothing on screen asks for the chat it had. Once per
+  // mount: each course and brainstorm mounts its own Chat.
+  useEffect(() => {
+    if (lane !== 'main' && state.messages.length === 0) post({ type: 'restore_room', surface: lane, courseId });
+  }, []);
 
   // Safety watchdog: if isStreaming stays true for 30s without any events, force-clear it.
   // This catches edge cases where 'done' is lost between extension host and webview.

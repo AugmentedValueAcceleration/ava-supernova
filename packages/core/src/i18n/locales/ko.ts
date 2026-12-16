@@ -83,6 +83,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider}에서 접근을 거부했습니다. API key에 필요한 권한이 없을 수 있습니다.',
   'error.msg.model_not_found': '{provider}에서 모델을 찾을 수 없습니다. 모델 ID가 변경되었을 수 있습니다 \u2014 /model을 실행하여 사용 가능한 모델을 확인하세요.',
   'error.msg.rate_limit': '{provider}에서 요청을 제한했습니다. 요청이 너무 많습니다 \u2014 잠시 후 다시 시도해 주세요.',
+  'error.msg.request_stuck': '{provider}에 연결하지 못했습니다. 요청이 이 컴퓨터에서 멈춰 응답이 돌아오지 않았습니다. 인터넷 연결을 확인하세요. 연결에 문제가 없다면 앱을 닫았다가 다시 열고 메시지를 다시 보내세요.',
   'error.msg.server_error': '{provider}에 문제가 발생했습니다 ({code}). 잠시 후 다시 시도해 주세요.',
   'error.msg.empty_response': '모델이 빈 응답을 반환했습니다. API가 과부하되었거나 요청이 필터링되었을 수 있습니다. 다시 시도해 주세요.',
   'error.msg.iteration_limit': 'Ava가 {limit}회 반복 안전 제한에 도달했습니다. 보통 작업이 너무 크거나 모델이 반복에 빠졌음을 의미합니다.',

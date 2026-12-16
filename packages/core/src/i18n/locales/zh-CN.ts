@@ -83,6 +83,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider} 拒绝了访问。你的 API key 可能缺少所需权限。',
   'error.msg.model_not_found': '在 {provider} 上未找到该模型。模型 ID 可能已变更 \u2014 运行 /model 查看可用模型。',
   'error.msg.rate_limit': '被 {provider} 限流。请求过于频繁 \u2014 请稍等片刻再试。',
+  'error.msg.request_stuck': '我无法连接到 {provider}。请求卡在了这台电脑上，没有收到任何回复。请检查你的网络连接。如果网络正常，请关闭应用，重新打开，然后再次发送消息。',
   'error.msg.server_error': '{provider} 遇到问题 ({code})。请稍后重试。',
   'error.msg.empty_response': '模型返回了空响应。这可能发生在 API 过载或请求被过滤时。请重试。',
   'error.msg.iteration_limit': 'Ava 达到了 {limit} 次迭代安全限制。通常表示任务过大或模型陷入了循环。',

@@ -4,14 +4,43 @@
 
 import * as vscode from 'vscode';
 import { Conversation, deriveConversationSurface, recordMessageTimes, conversationFromRecord } from '@ava/core';
-import type { HistoryManager, ConversationSurface } from '@ava/core';
+import type { HistoryManager, ConversationSurface, Message } from '@ava/core';
 import type { ExtToWebviewMessage } from './message-types.js';
 import { buildUIMessages } from './helpers.js';
+
+/** The rooms that keep a chat of their own, apart from the main one. */
+export type RoomSurface = 'health' | 'learning' | 'design' | 'brainstorm';
+
+/** The learning thread used before a course exists. */
+export const LEARNING_LOBBY = '__lobby__';
+
+/** One room thread: a course or a brainstorm each have their own. */
+export function roomThreadKey(surface: RoomSurface, courseId?: string): string {
+  if (surface === 'learning') return `learning:${courseId ?? LEARNING_LOBBY}`;
+  return surface === 'brainstorm' ? `brainstorm:${courseId ?? '__none__'}` : surface;
+}
+
+/** Which brainstorm a Brainstorm-room transcript belongs to (its first turn says). */
+export function brainstormIdOf(messages: Message[]): string | undefined {
+  const first = messages.find((m) => m.role === 'user');
+  return /This conversation IS brainstorm \[(\w+)\]/.exec(typeof first?.content === 'string' ? first.content : '')?.[1];
+}
+
+/** The room thread a saved chat reopens into. Undefined for the main chat. */
+function roomKeyOf(surface: ConversationSurface, messages: Message[]): string | undefined {
+  if (surface === 'brainstorm') {
+    const id = brainstormIdOf(messages);
+    return id && roomThreadKey('brainstorm', id);
+  }
+  return surface === 'health' || surface === 'design' || surface === 'learning' ? roomThreadKey(surface) : undefined;
+}
 
 export interface HistoryCoordinatorDeps {
   context: vscode.ExtensionContext;
   historyManager: HistoryManager;
   postMessage: (message: ExtToWebviewMessage) => void;
+  /** To the dashboard alone, where the rooms are — the sidebar has only the main chat. */
+  postToRooms: (message: ExtToWebviewMessage) => void;
   /** Live getter so we see the current conversation even if it was swapped mid-session. */
   getConversation: () => Conversation | undefined;
   /** Replace the active conversation when loading from history. */
@@ -33,6 +62,8 @@ export interface HistoryCoordinatorDeps {
 
 export class HistoryCoordinator {
   private readonly LAST_CONVERSATION_KEY = 'lastConversationId';
+  /** Room thread → its chat, or null when the user cleared it. */
+  private readonly ROOM_CONVERSATIONS_KEY = 'lastRoomConversations';
 
   constructor(private readonly deps: HistoryCoordinatorDeps) {}
 
@@ -55,6 +86,68 @@ export class HistoryCoordinator {
     return this.deps.context.globalState.update(this.LAST_CONVERSATION_KEY, id);
   }
 
+  private roomPointers(): Record<string, string | null | undefined> {
+    return this.deps.context.globalState.get<Record<string, string | null>>(this.ROOM_CONVERSATIONS_KEY) ?? {};
+  }
+
+  /** Remember which chat a room reopens. Null = the user cleared it. */
+  setRoomConversationId(key: string, id: string | null): Thenable<void> {
+    const pointers = this.roomPointers();
+    if (pointers[key] === id) return Promise.resolve();
+    return this.deps.context.globalState.update(this.ROOM_CONVERSATIONS_KEY, { ...pointers, [key]: id });
+  }
+
+  /**
+   * The chat a room should reopen with, read from disk.
+   *
+   * Only the main chat was ever reopened: a room's thread lived in memory, so
+   * closing the editor emptied every room while its chats sat safe in History
+   * (16 Dec 2026 — a whole night's Creative Studio work looked deleted).
+   *
+   * A room with no record yet (every install before this) takes its newest
+   * saved chat. Courses and brainstorms are not guessed at: a transcript does
+   * not say which course it was.
+   */
+  async loadRoom(surface: RoomSurface, courseId?: string): Promise<Conversation | undefined> {
+    const key = roomThreadKey(surface, courseId);
+    let id: string | null | undefined = this.roomPointers()[key];
+    if (id === undefined && (surface === 'design' || surface === 'health')) {
+      id = (await this.deps.historyManager.listConversations(false)).find((c) => c.surface === surface)?.id;
+    }
+    if (!id) return undefined;
+    const record = await this.deps.historyManager.resumeConversation(id);
+    if (!record) {
+      await this.setRoomConversationId(key, null);
+      return undefined;
+    }
+    await this.setRoomConversationId(key, id);
+    return conversationFromRecord(record, await this.deps.buildSystemPrompt());
+  }
+
+  /** Put a room's chat back on screen, in the room that asked for it. */
+  showRoom(surface: RoomSurface, courseId: string | undefined, conversation: Conversation): void {
+    const messages = conversation.getMessages();
+    if (messages.length <= 1) return;
+    const times = conversation.getMessageTimes();
+    const timeOf = new Map(messages.map((m, i) => [m, times[i]] as const));
+    this.deps.postToRooms({
+      type: 'conversation_loaded',
+      conversationId: conversation.id,
+      title: '',
+      messages: buildUIMessages(messages, (m) => timeOf.get(m)),
+      surface,
+      courseId,
+      auto: true,
+    });
+  }
+
+  /** A chat was deleted: no room may reopen it. Returns the rooms that had it. */
+  async forgetInRooms(conversationId: string): Promise<string[]> {
+    const keys = Object.entries(this.roomPointers()).filter(([, id]) => id === conversationId).map(([key]) => key);
+    for (const key of keys) await this.setRoomConversationId(key, null);
+    return keys;
+  }
+
   async restoreLast(): Promise<void> {
     // If we already have a conversation with content, re-send it to the webview.
     const current = this.deps.getConversation();
@@ -74,10 +167,20 @@ export class HistoryCoordinator {
     }
 
     // Otherwise try to restore the last active conversation from disk.
-    const lastId = this.getLastConversationId();
+    let lastId = this.getLastConversationId();
     if (!lastId) return;
 
-    const record = await this.deps.historyManager.resumeConversation(lastId);
+    let record = await this.deps.historyManager.resumeConversation(lastId);
+    // Opening a room's chat from History used to make it the main chat's "last"
+    // one. Hand it to its room, and reopen the newest main chat here.
+    const roomKey = record && roomKeyOf(deriveConversationSurface(record.messages), record.messages);
+    if (roomKey) {
+      if (this.roomPointers()[roomKey] === undefined) await this.setRoomConversationId(roomKey, lastId);
+      lastId = (await this.deps.historyManager.listConversations(false)).find((c) => c.surface === 'main')?.id;
+      await this.setLastConversationId(lastId);
+      if (!lastId) return;
+      record = await this.deps.historyManager.resumeConversation(lastId);
+    }
     if (!record) {
       // Conversation was deleted — clear the stale reference.
       this.setLastConversationId(undefined);
@@ -172,8 +275,11 @@ export class HistoryCoordinator {
 
     // Awaited — see setLastConversationId. Picking a chat from history and
     // then closing the window is exactly the case where an unflushed pointer
-    // write sends you back to a new chat next launch.
-    await this.setLastConversationId(record.id);
+    // write sends you back to a new chat next launch. A room's chat is that
+    // room's to reopen, never the main chat's.
+    const roomKey = roomKeyOf(surface, messages);
+    if (roomKey) await this.setRoomConversationId(roomKey, record.id);
+    else await this.setLastConversationId(record.id);
 
     // The SURFACE is logged too. Without it, a conversation restoring into the
     // wrong place was untraceable from the output channel — the log said it

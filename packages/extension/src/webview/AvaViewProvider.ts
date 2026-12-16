@@ -150,7 +150,7 @@ import {
 } from './helpers.js';
 import { StatusBar, type StatusBarState } from './status-bar.js';
 import { buildCurrentSystemPrompt as buildCurrentSystemPromptFn } from './system-prompt-builder.js';
-import { HistoryCoordinator } from './history-coordinator.js';
+import { HistoryCoordinator, LEARNING_LOBBY, brainstormIdOf, roomThreadKey, type RoomSurface } from './history-coordinator.js';
 
 // ── Profile-fill value helpers (health_profile_ask) ──────────────────────────
 // Shared between buildProfileFieldPayload (read current) and applyProfileField
@@ -446,8 +446,16 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
    *  Dashboard's History page so deletes survive a reload. Routes through
    *  the same history-coordinator the chat-panel uses, so active-
    *  conversation reset and chat_cleared signalling still fire. */
-  public async deleteLocalConversation(conversationId: string): Promise<void> {
+  public async deleteLocalConversation(conversationId: string): Promise<string[]> {
     await this.history.delete(conversationId);
+    // A room still holding it would show it again, and save it back to disk on
+    // its next message. Returns those rooms so the dashboard empties them too.
+    const rooms = await this.history.forgetInRooms(conversationId);
+    for (const key of rooms) {
+      const [surface, id] = key.split(':') as [RoomSurface, string | undefined];
+      this.setRoomConversation(surface, id, undefined);
+    }
+    return rooms;
   }
   private heartbeatInterval?: ReturnType<typeof setInterval>;
   private missedPongs = 0;
@@ -572,6 +580,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       context: this.context,
       historyManager: this.historyManager,
       postMessage: (m) => this.postMessage(m),
+      postToRooms: (m) => this.externalPostMessage?.(m),
       getConversation: () => this.conversation,
       setConversation: (c, surface) => {
         // A restored room thread replaces THAT room's conversation. Assigning
@@ -579,11 +588,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // chat and left the room showing something else entirely.
         if (surface === 'health') { this.healthConversation = c; return; }
         if (surface === 'design') { this.designConversation = c; return; }
-        if (surface === 'learning') { this.learningConversations.set('__lobby__', c); return; }
+        if (surface === 'learning') { this.learningConversations.set(LEARNING_LOBBY, c); return; }
         // A Brainstorm room thread names its brainstorm in its first turn; back it goes to that one.
         if (surface === 'brainstorm') {
-          const first = c.getMessages().find((m) => m.role === 'user');
-          const id = /This conversation IS brainstorm \[(\w+)\]/.exec(typeof first?.content === 'string' ? first.content : '')?.[1];
+          const id = brainstormIdOf(c.getMessages());
           if (id) this.brainstormConversations.set(id, c);
           return;
         }
@@ -945,7 +953,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         mapped = { type: 'refresh_local_models' };
         break;
       case 'clear_chat':
-        mapped = { type: 'clear_chat', surface: msg.surface as ('main' | 'health' | 'learning' | 'design' | 'brainstorm' | undefined) };
+        mapped = { type: 'clear_chat', surface: msg.surface as ('main' | 'health' | 'learning' | 'design' | 'brainstorm' | undefined), courseId: msg.courseId as string | undefined };
+        break;
+      case 'restore_room':
+        mapped = { type: 'restore_room', surface: msg.surface as RoomSurface, courseId: msg.courseId as string | undefined };
         break;
       case 'cancel':
         mapped = { type: 'cancel' };
@@ -2467,6 +2478,69 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     return this.history.setLastConversationId(id);
   }
 
+  /** Save the running turn's chat, and remember it as the one its surface
+   *  reopens. The main chat and each room keep their own: a room turn must
+   *  never become what the main chat reopens into. Both writes awaited — a
+   *  window closed right after a turn otherwise kept the transcript and lost
+   *  the pointer to it. */
+  private async saveTurn(surface: 'main' | RoomSurface, courseId?: string): Promise<void> {
+    if (!this.conversation || this.conversation.getMessages().length <= 1) return;
+    await this.historyManager.saveConversation(this.conversation);
+    if (surface === 'main') await this.setLastConversationId(this.conversation.id);
+    else await this.history.setRoomConversationId(roomThreadKey(surface, courseId), this.conversation.id);
+  }
+
+  // ── Room threads ──────────────────────────────────────────────────────────
+
+  private getRoomConversation(surface: RoomSurface, courseId?: string): Conversation | undefined {
+    if (surface === 'health') return this.healthConversation;
+    if (surface === 'design') return this.designConversation;
+    if (surface === 'learning') return this.learningConversations.get(courseId ?? LEARNING_LOBBY);
+    return this.brainstormConversations.get(courseId ?? '__none__');
+  }
+
+  private setRoomConversation(surface: RoomSurface, courseId: string | undefined, conversation: Conversation | undefined): void {
+    if (surface === 'health') { this.healthConversation = conversation; return; }
+    if (surface === 'design') { this.designConversation = conversation; return; }
+    const threads = surface === 'learning' ? this.learningConversations : this.brainstormConversations;
+    const key = courseId ?? (surface === 'learning' ? LEARNING_LOBBY : '__none__');
+    if (conversation) threads.set(key, conversation); else threads.delete(key);
+  }
+
+  /** Room threads being read from disk, so a room opening and a first message
+   *  sent at the same moment end up in one chat. */
+  private openingRooms = new Map<string, Promise<Conversation | undefined>>();
+
+  /** The room's thread: the live one, else the saved one. Undefined when it has none. */
+  private openRoomConversation(surface: RoomSurface, courseId?: string): Promise<Conversation | undefined> {
+    const live = this.getRoomConversation(surface, courseId);
+    if (live) return Promise.resolve(live);
+    const key = roomThreadKey(surface, courseId);
+    const opening = this.openingRooms.get(key);
+    if (opening) return opening;
+    const work = (async () => {
+      try {
+        await this.projectContextReady;
+        const saved = await this.history.loadRoom(surface, courseId);
+        // One picked from History meanwhile wins.
+        const current = this.getRoomConversation(surface, courseId);
+        if (current) return current;
+        if (saved) {
+          this.setRoomConversation(surface, courseId, saved);
+          this.log(`Room chat reopened: ${key} (${saved.getMessages().length} messages)`);
+        }
+        return saved;
+      } catch (err) {
+        this.log(`Room chat ${key} could not be reopened: ${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
+      } finally {
+        this.openingRooms.delete(key);
+      }
+    })();
+    this.openingRooms.set(key, work);
+    return work;
+  }
+
   private async restoreLastConversation(): Promise<void> {
     return this.history.restoreLast();
   }
@@ -2776,18 +2850,20 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // Lane-aware: a room (Health / Learning) clears ONLY its own thread
         // (drop its conversation so the next room turn rebuilds it fresh); the
         // main chat is untouched. Default (no surface) clears the main chat.
-        if (message.surface === 'health') {
-          this.healthConversation = undefined;
-        } else if (message.surface === 'learning') {
-          this.learningConversations.delete(message.courseId ?? '__lobby__');
-        } else if (message.surface === 'brainstorm') {
-          if (message.courseId) this.brainstormConversations.delete(message.courseId);
-        } else if (message.surface === 'design') {
-          this.designConversation = undefined;
+        // Recorded as cleared, so the room does not reopen it next time.
+        if (message.surface && message.surface !== 'main') {
+          this.setRoomConversation(message.surface, message.courseId, undefined);
+          await this.history?.setRoomConversationId(roomThreadKey(message.surface, message.courseId), null);
         } else {
           this.clearChat();
         }
         break;
+
+      case 'restore_room': {
+        const conversation = await this.openRoomConversation(message.surface, message.courseId);
+        if (conversation) this.history.showRoom(message.surface, message.courseId, conversation);
+        break;
+      }
 
       case 'cancel':
         this.cancelRun();
@@ -3220,40 +3296,18 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     const surface = options?.surface ?? 'main';
     this.activeLane = surface;
     const mainConversation = this.conversation;
-    if (surface === 'health') {
-      if (!this.healthConversation) {
-        this.healthConversation = new Conversation();
-        this.healthConversation.setSystemPrompt(await this.buildCurrentSystemPrompt());
-      }
-      this.conversation = this.healthConversation;
-    } else if (surface === 'learning') {
-      const key = options?.courseId ?? '__lobby__';
-      let conv = this.learningConversations.get(key);
+    if (surface !== 'main') {
+      // Every room shares the same agent + global memory as the main chat (so
+      // Ava is never blind to room work), just its own thread. The saved one is
+      // carried on when there is one: without that, the first message after a
+      // restart started a new chat under the old one's bubbles.
+      let conv = await this.openRoomConversation(surface, options?.courseId);
       if (!conv) {
         conv = new Conversation();
         conv.setSystemPrompt(await this.buildCurrentSystemPrompt());
-        this.learningConversations.set(key, conv);
+        this.setRoomConversation(surface, options?.courseId, conv);
       }
       this.conversation = conv;
-    } else if (surface === 'brainstorm') {
-      // The Brainstorm room: each brainstorm is its own thread (plan 2026-11-17-brainstorm).
-      const key = options?.courseId ?? '__none__';
-      let conv = this.brainstormConversations.get(key);
-      if (!conv) {
-        conv = new Conversation();
-        conv.setSystemPrompt(await this.buildCurrentSystemPrompt());
-        this.brainstormConversations.set(key, conv);
-      }
-      this.conversation = conv;
-    } else if (surface === 'design') {
-      // The Design Architect thread. Shares the same agent + global memory as
-      // the main chat (so Ava is never blind to design work), just its own
-      // conversation so design turns stay out of the main thread.
-      if (!this.designConversation) {
-        this.designConversation = new Conversation();
-        this.designConversation.setSystemPrompt(await this.buildCurrentSystemPrompt());
-      }
-      this.conversation = this.designConversation;
     }
 
     // Clear per-turn flags before the turn starts. The Conductor-gate
@@ -3888,18 +3942,11 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       }
       this.pendingTurnError = null;
 
-      await this.historyManager.saveConversation(this.conversation);
-      // Only the main thread is the "last conversation" restored on reload —
-      // a health-room turn must never make the health thread the one the main
-      // chat reopens into.
-      if (this.activeLane === 'main') {
-        // Awaited deliberately. The transcript save above is awaited, so
-        // leaving this fire-and-forget meant a window closed right after a
-        // turn could persist the conversation but lose the pointer to it —
-        // the chat stayed in history and simply never reopened.
-        await this.setLastConversationId(this.conversation.id);
-      }
+      await this.saveTurn(surface, options?.courseId);
     } catch (error) {
+      // A stopped or failed turn is still part of the chat. It used to be saved
+      // only by the NEXT turn, so closing the editor after a Stop lost it.
+      await this.saveTurn(surface, options?.courseId).catch((err) => this.log(`Could not save the stopped turn: ${err instanceof Error ? err.message : String(err)}`));
       // Abort errors from cancellation — not a real error, just clean up
       const isAbort = error instanceof DOMException && error.name === 'AbortError';
       if (isAbort) {

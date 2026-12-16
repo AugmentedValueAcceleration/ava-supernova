@@ -83,6 +83,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Zugriff verweigert von {provider}. Dein API key hat m\u00f6glicherweise nicht die erforderlichen Berechtigungen.',
   'error.msg.model_not_found': 'Modell nicht gefunden bei {provider}. Die Modell-ID hat sich m\u00f6glicherweise ge\u00e4ndert \u2014 f\u00fchre /model aus, um verf\u00fcgbare Modelle zu sehen.',
   'error.msg.rate_limit': 'Ratenlimit erreicht bei {provider}. Zu viele Anfragen \u2014 warte einen Moment und versuche es erneut.',
+  'error.msg.request_stuck': 'Ich konnte {provider} nicht erreichen. Die Anfrage ist auf diesem Computer hängen geblieben, und es kam keine Antwort zurück. Prüfe deine Internetverbindung. Wenn sie funktioniert, schließe die App, öffne sie wieder und sende deine Nachricht noch einmal.',
   'error.msg.server_error': '{provider} hat derzeit Probleme ({code}). Versuche es in wenigen Augenblicken erneut.',
   'error.msg.empty_response': 'Das Modell hat eine leere Antwort zur\u00fcckgegeben. Dies kann passieren, wenn die API \u00fcberlastet ist oder die Anfrage gefiltert wurde. Versuche es erneut.',
   'error.msg.iteration_limit': 'Ava hat das Sicherheitslimit von {limit} Iterationen erreicht. Dies bedeutet in der Regel, dass die Aufgabe zu gro\u00df ist oder das Modell in einer Schleife feststeckt.',

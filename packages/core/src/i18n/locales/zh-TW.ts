@@ -83,6 +83,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider} 拒絕了存取。你的 API key 可能缺少必要權限。',
   'error.msg.model_not_found': '在 {provider} 上找不到此模型。模型 ID 可能已變更 \u2014 執行 /model 查看可用模型。',
   'error.msg.rate_limit': '被 {provider} 限流。請求過於頻繁 \u2014 請稍候再試。',
+  'error.msg.request_stuck': '我無法連線到 {provider}。請求卡在這台電腦上，沒有收到任何回覆。請檢查您的網路連線。如果網路正常，請關閉應用程式，重新開啟，然後再次傳送訊息。',
   'error.msg.server_error': '{provider} 發生問題 ({code})。請稍後重試。',
   'error.msg.empty_response': '模型傳回了空回應。這可能發生在 API 過載或請求被過濾時。請重試。',
   'error.msg.iteration_limit': 'Ava 已達到 {limit} 次迭代安全限制。這通常表示任務過大或模型陷入了迴圈。',

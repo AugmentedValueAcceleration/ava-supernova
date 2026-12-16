@@ -83,6 +83,7 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Acesso negado por {provider}. Sua API key pode n\u00e3o ter as permiss\u00f5es necess\u00e1rias.',
   'error.msg.model_not_found': 'Modelo n\u00e3o encontrado em {provider}. O ID do modelo pode ter mudado \u2014 execute /model para ver os modelos dispon\u00edveis.',
   'error.msg.rate_limit': 'Limite de requisi\u00e7\u00f5es atingido em {provider}. Muitas requisi\u00e7\u00f5es \u2014 aguarde um momento e tente novamente.',
+  'error.msg.request_stuck': 'Não consegui me conectar a {provider}. A solicitação ficou presa neste computador e nenhuma resposta chegou. Verifique sua conexão com a internet. Se ela estiver funcionando, feche o aplicativo, abra-o novamente e reenvie sua mensagem.',
   'error.msg.server_error': '{provider} est\u00e1 com problemas ({code}). Tente novamente em alguns instantes.',
   'error.msg.empty_response': 'O modelo retornou uma resposta vazia. Isso pode acontecer quando a API est\u00e1 sobrecarregada ou a requisi\u00e7\u00e3o foi filtrada. Tente novamente.',
   'error.msg.iteration_limit': 'Ava atingiu o limite de seguran\u00e7a de {limit} itera\u00e7\u00f5es. Isso geralmente significa que a tarefa \u00e9 muito grande ou o modelo entrou em loop.',

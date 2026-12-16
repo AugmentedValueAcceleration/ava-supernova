@@ -83,6 +83,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'تم رفض الوصول من قبل {provider}. قد لا يملك API key الصلاحيات المطلوبة.',
   'error.msg.model_not_found': 'النموذج غير موجود على {provider}. ربما تغيّر معرّف النموذج \u2014 نفّذ /model لعرض النماذج المتاحة.',
   'error.msg.rate_limit': 'تم تقييد المعدل من قبل {provider}. طلبات كثيرة جداً \u2014 انتظر لحظة وحاول مجدداً.',
+  'error.msg.request_stuck': 'لم أتمكن من الوصول إلى {provider}. علِق الطلب على هذا الكمبيوتر ولم يصل أي رد. تحقق من اتصالك بالإنترنت. إذا كان يعمل، فأغلق التطبيق ثم افتحه من جديد وأعد إرسال رسالتك.',
   'error.msg.server_error': '{provider} يواجه مشاكل ({code}). حاول مجدداً بعد لحظات.',
   'error.msg.empty_response': 'أرجع النموذج استجابة فارغة. قد يحدث هذا عند تحميل API بشكل زائد أو ترشيح الطلب. حاول مجدداً.',
   'error.msg.iteration_limit': 'وصلت Ava إلى حد الأمان البالغ {limit} تكرار. عادةً يعني هذا أن المهمة كبيرة جداً أو أن النموذج دخل في حلقة.',

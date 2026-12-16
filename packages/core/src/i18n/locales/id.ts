@@ -83,6 +83,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Akses ditolak oleh {provider}. API key Anda mungkin tidak memiliki izin yang diperlukan.',
   'error.msg.model_not_found': 'Model tidak ditemukan di {provider}. ID model mungkin telah berubah \u2014 jalankan /model untuk melihat model yang tersedia.',
   'error.msg.rate_limit': 'Batas laju tercapai di {provider}. Terlalu banyak permintaan \u2014 tunggu sebentar dan coba lagi.',
+  'error.msg.request_stuck': 'Saya tidak bisa menghubungi {provider}. Permintaan tersangkut di komputer ini dan tidak ada jawaban yang kembali. Periksa koneksi internet Anda. Jika koneksinya baik, tutup aplikasi, buka lagi, lalu kirim ulang pesan Anda.',
   'error.msg.server_error': '{provider} mengalami masalah ({code}). Coba lagi dalam beberapa saat.',
   'error.msg.empty_response': 'Model mengembalikan respons kosong. Ini bisa terjadi saat API kelebihan beban atau permintaan difilter. Coba lagi.',
   'error.msg.iteration_limit': 'Ava mencapai batas keamanan {limit} iterasi. Biasanya ini berarti tugas terlalu besar atau model terjebak dalam perulangan.',

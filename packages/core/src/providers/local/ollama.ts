@@ -23,6 +23,7 @@ import { ProviderError } from '../../core/errors.js';
 import type { CompletionResponse, Message, ModelDefinition, StreamChunk, ToolCall } from '../../core/types.js';
 import type { ChatCompletionRequest } from '../types.js';
 import { applyModelProfile } from '../../config/model-profiles.js';
+import { untilAborted } from '../abortable.js';
 import { GenericProvider, type GenericProviderConfig } from '../generic/index.js';
 import { serverRoot } from './index.js';
 
@@ -152,7 +153,7 @@ export class OllamaProvider extends GenericProvider {
   override async createCompletion(request: ChatCompletionRequest, signal?: AbortSignal): Promise<CompletionResponse> {
     const body = this.body(request, false);
     const res = await this.fetchWithRetry(this.chatUrl(), { method: 'POST', headers: this.headers(request), body: JSON.stringify(body), signal });
-    const raw = (await res.json()) as OllamaChatReply;
+    const raw = (await untilAborted(res.json(), signal)) as OllamaChatReply;
     if (raw.error) throw new ProviderError(`Ollama: ${raw.error}`, this.name);
     const calls: ToolCall[] = (raw.message?.tool_calls ?? []).map((c, i) => ({
       id: c.id || `call_${Date.now().toString(36)}_${i}`,
@@ -221,10 +222,10 @@ export class OllamaProvider extends GenericProvider {
         // minutes on a CPU; after that, a gap this long means it has stalled.
         const budget = sawFirst ? 180_000 : 600_000;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const { done, value } = await Promise.race([
+        const { done, value } = await untilAborted(Promise.race([
           reader.read().finally(() => clearTimeout(timer)),
           new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new ProviderError(`Ollama sent nothing for ${budget / 1000}s`, this.name)), budget); }),
-        ]);
+        ]), signal);
         sawFirst = true;
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -235,7 +236,7 @@ export class OllamaProvider extends GenericProvider {
       if (buffer.trim()) yield* handle(buffer);
     } finally {
       this.recordSpend(request.model, usage);
-      try { reader.cancel(); } catch { /* closed */ }
+      reader.cancel().catch(() => { /* closed */ });
       reader.releaseLock();
     }
   }

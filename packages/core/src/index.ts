@@ -585,7 +585,7 @@ export {
   DEFAULT_MAX_TOKENS,
 } from './core/constants.js';
 export { acquireLock, withLock } from './core/file-lock.js';
-export { AvaError, ProviderError, StreamError, ToolExecutionError, ConfigError } from './core/errors.js';
+export { AvaError, ProviderError, RequestStuckError, StreamError, ToolExecutionError, ConfigError } from './core/errors.js';
 export { logger, setLogLevel, setLogSink } from './core/logger.js';
 export { describeCompressionReport } from './agent/compression-report.js';
 export type { CompressionReport } from './agent/compression-report.js';

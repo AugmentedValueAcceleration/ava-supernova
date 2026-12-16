@@ -83,6 +83,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Accesso negato da {provider}. La tua API key potrebbe non avere le autorizzazioni necessarie.',
   'error.msg.model_not_found': 'Modello non trovato su {provider}. L\u2019ID del modello potrebbe essere cambiato \u2014 esegui /model per vedere i modelli disponibili.',
   'error.msg.rate_limit': 'Limite di frequenza raggiunto su {provider}. Troppe richieste \u2014 attendi un momento e riprova.',
+  'error.msg.request_stuck': 'Non sono riuscita a raggiungere {provider}. La richiesta si è bloccata su questo computer e non è arrivata alcuna risposta. Controlla la connessione a internet. Se funziona, chiudi l\'app, riaprila e invia di nuovo il messaggio.',
   'error.msg.server_error': '{provider} sta riscontrando problemi ({code}). Riprova tra qualche istante.',
   'error.msg.empty_response': 'Il modello ha restituito una risposta vuota. Questo pu\u00f2 accadere quando l\u2019API \u00e8 sovraccarica o la richiesta \u00e8 stata filtrata. Riprova.',
   'error.msg.iteration_limit': 'Ava ha raggiunto il limite di sicurezza di {limit} iterazioni. Questo di solito significa che il compito \u00e8 troppo grande o il modello \u00e8 entrato in un ciclo.',

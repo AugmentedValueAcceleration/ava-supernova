@@ -1,6 +1,7 @@
 import type { Provider, ProviderConfig, ChatCompletionRequest } from './types.js';
 import type { ModelDefinition, CompletionResponse, StreamChunk } from '../core/types.js';
-import { ProviderError } from '../core/errors.js';
+import { ProviderError, RequestStuckError } from '../core/errors.js';
+import { untilAborted, pause, settlesWithin } from './abortable.js';
 import { logger } from '../core/logger.js';
 import { shapeOpenAICompatBody } from './request-shaping/index.js';
 import { recordUsage } from '../usage/ledger.js';
@@ -136,6 +137,10 @@ export abstract class BaseProvider implements Provider {
   private static readonly BASE_DELAY_MS = 1000;
   private static readonly RATE_LIMIT_BASE_DELAY_MS = 5000;  // 5s base for rate limits (Zhipu free models need ~6s)
   private static readonly FETCH_TIMEOUT_MS = 60_000; // 60s connection timeout
+  /** How long a timed-out request gets to obey being stopped. A working one
+   *  does so at once; one that has not by now is stuck in this process, and
+   *  every retry would get stuck behind it. */
+  private static readonly STUCK_GRACE_MS = 1_000;
   /**
    * Silence allowed between chunks before the stream is declared dead.
    *
@@ -255,23 +260,36 @@ export abstract class BaseProvider implements Provider {
       callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
       let response: Response;
+      let pending: Promise<Response> | undefined;
       try {
         // Remove caller signal from init — our combined controller handles it
         const { signal: _ignored, ...restInit } = init;
         const dispatcher = BaseProvider.getPatientDispatcher();
-        response = await fetch(url, {
+        pending = Promise.resolve(fetch(url, {
           ...restInit,
           signal: controller.signal,
           // Node reads this off the init object; anywhere else it is ignored.
           ...(dispatcher ? { dispatcher } : {}),
-        } as RequestInit);
+        } as RequestInit));
+        // Our own wait ends on the signal, whether or not fetch obeys it.
+        response = await untilAborted(pending, controller.signal);
       } catch (err: unknown) {
         clearTimeout(timeoutId);
         callerSignal?.removeEventListener('abort', onCallerAbort);
+        // An answer that turns up after we stopped waiting is let go.
+        if (controller.signal.aborted) pending?.then((late) => late?.body?.cancel()).catch(() => {});
 
         // If the caller aborted, propagate immediately (don't retry)
         if (callerSignal?.aborted) {
           throw new DOMException('Aborted', 'AbortError');
+        }
+
+        // Told to stop and did not: it is stuck on this computer, not slow at
+        // the provider. Say so now rather than after three more silent minutes.
+        if (controller.signal.aborted && pending && !(await settlesWithin(pending, BaseProvider.STUCK_GRACE_MS))) {
+          if (callerSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
+          logger.debug(`[${this.name}] The request ignored its timeout and never settled — stuck in this process`);
+          throw new RequestStuckError(this.name, this.displayName);
         }
 
         // Timeouts and network errors are transient — retry with backoff
@@ -285,7 +303,7 @@ export abstract class BaseProvider implements Provider {
         lastError = new ProviderError(msg, this.name);
         if (attempt < BaseProvider.MAX_RETRIES) {
           const delay = BaseProvider.BASE_DELAY_MS * Math.pow(2, attempt);
-          await new Promise((r) => setTimeout(r, delay));
+          await pause(delay, callerSignal);
           continue;
         }
         throw lastError;
@@ -296,7 +314,7 @@ export abstract class BaseProvider implements Provider {
 
       if (response.ok) return response;
 
-      const errorBody = await response.text();
+      const errorBody = await untilAborted(response.text(), callerSignal);
       const isRateLimit = response.status === 429 || (response.status === 502 && errorBody.includes('429'));
       const maxRetries = isRateLimit ? BaseProvider.RATE_LIMIT_MAX_RETRIES : BaseProvider.MAX_RETRIES;
 
@@ -329,7 +347,7 @@ export abstract class BaseProvider implements Provider {
       }
 
       logger.debug(`[${this.name}] Retrying in ${Math.round(delay / 1000)}s...`);
-      await new Promise((r) => setTimeout(r, delay));
+      await pause(delay, callerSignal);
     }
 
     throw lastError!;
@@ -395,7 +413,7 @@ export abstract class BaseProvider implements Provider {
       signal,
     });
 
-    const raw = await response.json();
+    const raw = await untilAborted(response.json(), signal);
     const result = this.normalizeResponse(raw);
     this.recordSpend(body.model, result?.usage);
     return result;
@@ -523,7 +541,9 @@ export abstract class BaseProvider implements Provider {
         (result) => { clearTimeout(timeoutId); if (!result.done) sawFirstChunk = true; return result; },
         (err) => { clearTimeout(timeoutId); throw err; },
       );
-      return Promise.race([readPromise, timeoutPromise]);
+      // Stop ends the wait now, not at the next chunk: a large prompt or a
+      // buffered tool call can be silent for minutes.
+      return untilAborted(Promise.race([readPromise, timeoutPromise]), signal);
     };
 
     const processLine = (line: string): StreamChunk | 'done' | null => {
@@ -585,7 +605,7 @@ export abstract class BaseProvider implements Provider {
       // In finally, so a reply the user stopped part-way is still counted
       // when the provider had already reported what it used.
       this.recordSpend(body.model, lastUsage);
-      try { reader.cancel(); } catch { /* already closed */ }
+      reader.cancel().catch(() => { /* already closed */ });
       reader.releaseLock();
     }
   }

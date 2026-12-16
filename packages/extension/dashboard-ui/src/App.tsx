@@ -21,7 +21,7 @@ import { History } from './pages/History';
 import { Library } from './pages/Library';
 import { ResultsImport } from './components/ResultsImport';
 import { NextTimeDialog } from './components/NextTime';
-import { Chat } from './pages/Chat';
+import { Chat, forgetRoomChat } from './pages/Chat';
 import { Planner } from './pages/Planner';
 // LearningLibrary is no longer rendered directly — it's composed inside
 // the unified Library page as the Courses tab.
@@ -883,6 +883,9 @@ export function App() {
       // Queue it when the room has not mounted yet rather than dropping it on
       // the floor — that silent drop is what left the Ava tab open and empty.
       if (to.current) to.current(msg);
+      // A room reopening its own chat asks again next time it opens; only a chat
+      // the user picked has to wait for the room.
+      else if (msg.auto) return;
       else pendingRoomRestoreRef.current.set(msg.surface, msg);
       // Put them on the tab the thread is in — but ONLY when they are actually
       // here for it.
@@ -898,7 +901,7 @@ export function App() {
       // the time the load arrives we are already on health and this is right.
       // The startup restore arrives while you are somewhere else entirely, and
       // now leaves the tab alone.
-      if (msg.surface === 'health' && pageRef.current === 'health') setHealthInitialTab('ava');
+      if (msg.surface === 'health' && !msg.auto && pageRef.current === 'health') setHealthInitialTab('ava');
       return;
     }
     // Keep the Design Studio top-bar model state in sync.
@@ -1024,6 +1027,7 @@ export function App() {
         break;
       case 'conversation_deleted':
         setConversations((prev) => prev.filter((c) => c.id !== msg.id));
+        for (const room of msg.rooms ?? []) forgetRoomChat(room);
         break;
       // Task messages
       case 'tasks_loaded':

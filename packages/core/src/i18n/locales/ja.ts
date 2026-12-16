@@ -83,6 +83,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider} にアクセスを拒否されました。API key に必要な権限がない可能性があります。',
   'error.msg.model_not_found': '{provider} でモデルが見つかりません。モデル ID が変更された可能性があります \u2014 /model で利用可能なモデルを確認してください。',
   'error.msg.rate_limit': '{provider} からレート制限を受けました。リクエストが多すぎます \u2014 しばらく待ってから再試行してください。',
+  'error.msg.request_stuck': '{provider} に接続できませんでした。リクエストがこのコンピューター上で止まったまま、応答がありませんでした。インターネット接続を確認してください。接続に問題がなければ、アプリを閉じて開き直し、メッセージをもう一度送信してください。',
   'error.msg.server_error': '{provider} で問題が発生しています ({code})。しばらくしてから再試行してください。',
   'error.msg.empty_response': 'モデルが空のレスポンスを返しました。API が過負荷になっているか、リクエストがフィルタリングされた可能性があります。再試行してください。',
   'error.msg.iteration_limit': 'Ava は {limit} 回のイテレーション安全制限に達しました。通常、タスクが非常に大きいか、モデルがループに陥っていることを意味します。',

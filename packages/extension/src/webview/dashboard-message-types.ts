@@ -1587,7 +1587,8 @@ export type ExtToDashboardMessage =
   | { type: 'memories_more_loaded'; memories: MemoryEntry[]; total?: number; hasMore?: boolean }
   | { type: 'connection_tested'; service: string; success: boolean; message: string }
   | { type: 'conversations_loaded'; conversations: ConversationEntry[] }
-  | { type: 'conversation_deleted'; id: string }
+  /** `rooms`: the room threads (host keys) that were showing it. */
+  | { type: 'conversation_deleted'; id: string; rooms?: string[] }
   // BYOK messages
   | { type: 'local_memories_loaded'; memories: MemoryEntry[] }
   | { type: 'local_memory_deleted'; id: string }
@@ -1813,6 +1814,10 @@ export type ExtToDashboardMessage =
       /** Which room the thread came from, so the dashboard renders it there
        *  rather than always in the main chat. Absent = main. */
       surface?: ConversationSurface;
+      /** Which course or brainstorm the thread belongs to. */
+      courseId?: string;
+      /** The room reopening its own chat, not a chat the user picked. */
+      auto?: boolean;
       messages: Array<{
         role: 'user' | 'assistant';
         content: string;
@@ -2189,6 +2194,7 @@ export type DashboardToExtMessage =
   | { type: 'export_audit_log'; format: 'markdown' | 'json' }
   | { type: 'switch_model'; modelId: string }
   | { type: 'clear_chat'; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
+  | { type: 'restore_room'; surface: 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
   | { type: 'cancel' }
   | { type: 'interrupt' }
   | { type: 'request_history' }

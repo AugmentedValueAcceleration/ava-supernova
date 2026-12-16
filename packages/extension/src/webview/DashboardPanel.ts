@@ -121,7 +121,7 @@ import { qwenImage, qwenTts, wanSubmit, wanWait } from '@ava/core/creative/dashs
 
 /** Chat message types that should be forwarded to AvaViewProvider */
 const CHAT_MESSAGE_TYPES = new Set([
-  'send_message', 'palette_intent', 'tool_confirmation_response', 'switch_model', 'clear_chat',
+  'send_message', 'palette_intent', 'tool_confirmation_response', 'switch_model', 'clear_chat', 'restore_room',
   'cancel', 'interrupt', 'request_history', 'load_chat_conversation',
   'delete_chat_conversation', 'search_history', 'rename_conversation',
   'pin_conversation', 'export_conversation', 'new_chat', 'compress_context',
@@ -3372,8 +3372,8 @@ export class DashboardPanel {
       return;
     }
     try {
-      await this.viewProvider.deleteLocalConversation(id);
-      this.post({ type: 'conversation_deleted', id });
+      const rooms = await this.viewProvider.deleteLocalConversation(id);
+      this.post({ type: 'conversation_deleted', id, rooms });
     } catch {
       this.post({ type: 'error', message: 'Failed to delete conversation.' });
     }

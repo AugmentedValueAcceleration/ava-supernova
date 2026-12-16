@@ -88,6 +88,7 @@ export const enStrings = {
   'error.msg.edge_blocked': 'A firewall in front of {provider} refused this request before it arrived — usually because something in our conversation, like a shell command, looks like an attack to it. Your key is fine. Starting a new chat clears it.',
   'error.msg.model_not_found': 'This model isn\'t available on {provider}. It may have been renamed or removed.',
   'error.msg.rate_limit': '{provider} is limiting requests because too many were sent too quickly.',
+  'error.msg.request_stuck': 'I couldn\'t get through to {provider}. The request got stuck on this computer and no answer came back. Check your internet connection. If that\'s working, close the app, open it again, and resend your message.',
   'error.msg.server_error': '{provider} is having technical difficulties (error {code}).',
   'error.msg.empty_response': 'The model returned an empty response. This can happen with unsupported features (like images on some models), overloaded services, or request formatting issues. Try again or switch models.',
   'error.msg.iteration_limit': 'This task needed more than {limit} steps. It may be too complex for a single message.',

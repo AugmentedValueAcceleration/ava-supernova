@@ -3,7 +3,7 @@
 
 import { toolRequestInWords } from '@ava/core';
 import * as vscode from 'vscode';
-import { AVA_HOME, ProviderError } from '@ava/core';
+import { AVA_HOME, ProviderError, RequestStuckError } from '@ava/core';
 import type { Message, PermissionMode } from '@ava/core';
 import { formatLearnerContext, type LearningStore } from '@ava/core/learning';
 import { readLearnerProfile } from './learner-file-store.js';
@@ -30,6 +30,8 @@ export function readPermissionMode(): PermissionMode {
 export function deriveErrorInfo(error: unknown): { message: string; code: string; suggestion: string } {
   if (error instanceof ProviderError) {
     const msg = error.humanMessage;
+    // Already says what to do, in the user's language.
+    if (error instanceof RequestStuckError) return { message: msg, code: 'network', suggestion: '' };
     switch (error.statusCode) {
       case 400: {
         const raw400 = `${error.message} ${typeof error.responseBody === 'string' ? error.responseBody : ''}`.toLowerCase();

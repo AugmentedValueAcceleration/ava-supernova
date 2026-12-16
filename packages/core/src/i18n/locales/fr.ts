@@ -83,6 +83,7 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Acc\u00e8s refus\u00e9 par {provider}. Votre API key n\u2019a peut-\u00eatre pas les autorisations requises.',
   'error.msg.model_not_found': 'Mod\u00e8le introuvable sur {provider}. L\u2019identifiant du mod\u00e8le a peut-\u00eatre chang\u00e9 \u2014 lancez /model pour voir les mod\u00e8les disponibles.',
   'error.msg.rate_limit': 'Limite de d\u00e9bit atteinte sur {provider}. Trop de requ\u00eates \u2014 patientez un instant et r\u00e9essayez.',
+  'error.msg.request_stuck': 'Je n’ai pas pu joindre {provider}. La demande est restée bloquée sur cet ordinateur et aucune réponse n’est arrivée. Vérifiez votre connexion internet. Si elle fonctionne, fermez l’application, rouvrez-la et renvoyez votre message.',
   'error.msg.server_error': '{provider} rencontre des probl\u00e8mes ({code}). R\u00e9essayez dans quelques instants.',
   'error.msg.empty_response': 'Le mod\u00e8le a renvoy\u00e9 une r\u00e9ponse vide. Cela peut arriver lorsque l\u2019API est surcharg\u00e9e ou que la requ\u00eate a \u00e9t\u00e9 filtr\u00e9e. R\u00e9essayez.',
   'error.msg.iteration_limit': 'Ava a atteint la limite de s\u00e9curit\u00e9 de {limit} it\u00e9rations. Cela signifie g\u00e9n\u00e9ralement que la t\u00e2che est tr\u00e8s volumineuse ou que le mod\u00e8le est entr\u00e9 dans une boucle.',

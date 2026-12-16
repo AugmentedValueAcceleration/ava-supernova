@@ -83,6 +83,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Toegang geweigerd door {provider}. Je API key heeft mogelijk niet de juiste rechten.',
   'error.msg.model_not_found': 'Model niet gevonden bij {provider}. Het model-ID is mogelijk gewijzigd \u2014 gebruik /model om beschikbare modellen te bekijken.',
   'error.msg.rate_limit': 'Limiet bereikt bij {provider}. Te veel verzoeken \u2014 wacht even en probeer opnieuw.',
+  'error.msg.request_stuck': 'Ik kon {provider} niet bereiken. De aanvraag bleef op deze computer hangen en er kwam geen antwoord terug. Controleer uw internetverbinding. Als die werkt, sluit dan de app, open hem opnieuw en stuur uw bericht nog een keer.',
   'error.msg.server_error': '{provider} ondervindt problemen ({code}). Probeer het over enkele ogenblikken opnieuw.',
   'error.msg.empty_response': 'Het model gaf een leeg antwoord. Dit kan gebeuren als de API overbelast is of het verzoek gefilterd werd. Probeer opnieuw.',
   'error.msg.iteration_limit': 'Ava heeft de veiligheidslimiet van {limit} iteraties bereikt. Dit betekent meestal dat de taak erg groot is of het model in een lus zit.',

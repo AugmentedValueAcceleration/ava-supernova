@@ -83,6 +83,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Odmowa dostępu przez {provider}. Twój API key może nie mieć wymaganych uprawnień.',
   'error.msg.model_not_found': 'Nie znaleziono modelu u dostawcy {provider}. ID modelu mogło się zmienić \u2014 użyj /model, aby zobaczyć dostępne modele.',
   'error.msg.rate_limit': 'Limit zapytań przekroczony u {provider}. Zbyt wiele żądań \u2014 poczekaj chwilę i spróbuj ponownie.',
+  'error.msg.request_stuck': 'Nie udało mi się połączyć z {provider}. Żądanie utknęło na tym komputerze i nie nadeszła żadna odpowiedź. Sprawdź połączenie z internetem. Jeśli działa, zamknij aplikację, otwórz ją ponownie i wyślij wiadomość jeszcze raz.',
   'error.msg.server_error': '{provider} ma problemy ({code}). Spróbuj ponownie za chwilę.',
   'error.msg.empty_response': 'Model zwrócił pustą odpowiedź. Może się tak zdarzyć przy przeciążeniu API lub filtracji żądania. Spróbuj ponownie.',
   'error.msg.iteration_limit': 'Ava osiągnęła limit bezpieczeństwa {limit} iteracji. Zwykle oznacza to, że zadanie jest bardzo duże lub model utknął w pętli.',

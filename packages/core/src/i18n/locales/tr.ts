@@ -83,6 +83,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': '{provider} tarafından erişim reddedildi. API key\'inizde gerekli izinler olmayabilir.',
   'error.msg.model_not_found': 'Model {provider} üzerinde bulunamadı. Model ID değişmiş olabilir \u2014 mevcut modelleri görmek için /model komutunu çalıştırın.',
   'error.msg.rate_limit': '{provider} tarafından hız sınırlandı. Çok fazla istek \u2014 biraz bekleyip tekrar deneyin.',
+  'error.msg.request_stuck': '{provider} sağlayıcısına ulaşamadım. İstek bu bilgisayarda takılı kaldı ve yanıt gelmedi. İnternet bağlantınızı kontrol edin. Bağlantı çalışıyorsa uygulamayı kapatıp yeniden açın ve mesajınızı tekrar gönderin.',
   'error.msg.server_error': '{provider} sorun yaşıyor ({code}). Birkaç dakika sonra tekrar deneyin.',
   'error.msg.empty_response': 'Model boş bir yanıt döndürdü. Bu, API aşırı yüklendiğinde veya istek filtrelendiğinde olabilir. Tekrar deneyin.',
   'error.msg.iteration_limit': 'Ava {limit} yineleme güvenlik sınırına ulaştı. Bu genellikle görevin çok büyük olduğu veya modelin döngüye girdiği anlamına gelir.',

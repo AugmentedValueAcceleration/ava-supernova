@@ -83,6 +83,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'error.msg.forbidden': 'Acceso denegado por {provider}. Tu API key podr\u00eda no tener los permisos necesarios.',
   'error.msg.model_not_found': 'Modelo no encontrado en {provider}. El ID del modelo puede haber cambiado \u2014 ejecuta /model para ver los modelos disponibles.',
   'error.msg.rate_limit': 'L\u00edmite de tasa alcanzado en {provider}. Demasiadas solicitudes \u2014 espera un momento e int\u00e9ntalo de nuevo.',
+  'error.msg.request_stuck': 'No he podido conectar con {provider}. La solicitud se quedó atascada en este ordenador y no llegó ninguna respuesta. Comprueba tu conexión a internet. Si funciona, cierra la aplicación, ábrela de nuevo y vuelve a enviar tu mensaje.',
   'error.msg.server_error': '{provider} est\u00e1 experimentando problemas ({code}). Intenta de nuevo en unos momentos.',
   'error.msg.empty_response': 'El modelo devolvi\u00f3 una respuesta vac\u00eda. Esto puede ocurrir cuando la API est\u00e1 sobrecargada o la solicitud fue filtrada. Int\u00e9ntalo de nuevo.',
   'error.msg.iteration_limit': 'Ava alcanz\u00f3 el l\u00edmite de seguridad de {limit} iteraciones. Esto suele significar que la tarea es muy grande o el modelo entr\u00f3 en un bucle.',

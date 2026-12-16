@@ -185,6 +185,23 @@ export class ProviderError extends AvaError {
   }
 }
 
+/**
+ * The request got stuck inside this program: it was told to stop and did not.
+ * Not the provider's doing, and trying again — here or with another provider —
+ * would get stuck behind it, so it is never retried. The message is the one the
+ * user reads on every surface.
+ */
+export class RequestStuckError extends ProviderError {
+  constructor(provider: string, displayName: string) {
+    super(t('error.msg.request_stuck', { provider: displayName }), provider);
+    this.name = 'RequestStuckError';
+  }
+
+  override get retryable(): boolean {
+    return false;
+  }
+}
+
 export class ToolExecutionError extends AvaError {
   constructor(
     message: string,
