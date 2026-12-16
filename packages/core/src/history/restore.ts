@@ -17,7 +17,7 @@ import { recordMessageTimes, type ConversationRecord } from './storage.js';
  * Older transcripts saved them as role:'user', so the content marker is what
  * is matched, not the role.
  */
-const INTERNAL_PRIMER_RE = /^\s*\[(Memory Brief|Memory pointer|Project Brain)\]/;
+const INTERNAL_PRIMER_RE = /^\s*\[(Memory Brief|Platform Docs|Memory pointer|Project Brain)\]/;
 
 function contentToText(content: Message['content']): string {
   if (typeof content === 'string') return content;

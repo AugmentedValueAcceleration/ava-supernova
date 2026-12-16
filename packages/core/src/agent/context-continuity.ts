@@ -39,6 +39,7 @@ const META_PREFIXES = [
   '[CONTEXT LIMIT]',
   '[Internal Planning',
   '[Memory Brief]',
+  '[Platform Docs]',
   '[System notice]',
   '[ACTIVE TASKS',
   '[Design context refresh',

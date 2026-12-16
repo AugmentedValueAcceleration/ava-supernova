@@ -2,7 +2,7 @@ import * as readline from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import chalk from 'chalk';
 import {
-  t, getSecurityModePrefix, getBrainstormModePrefix, getWorkModePrefix,
+  t, getSecurityModePrefix, getBrainstormModePrefix, getWorkModePrefix, addPlatformDocs,
   modeForTaggedText, Conductor, haltIntent,
 } from '@ava/core';
 import type { Agent, AgentEvent, ConductorEvent, Conversation, ToolRegistry, HistoryManager, AutoCoordinator, MemorySession } from '@ava/core';
@@ -470,6 +470,8 @@ export class Repl {
         }
       } catch { /* memory is optional */ }
     }
+    // Her own docs, when the message names one of her rooms or features (as in the apps).
+    try { addPlatformDocs(this.conversation, input); } catch { /* she still has docs_lookup */ }
     this.conversation.addUserMessage(prefixed);
 
     const onEvent = (event: AgentEvent): void => {

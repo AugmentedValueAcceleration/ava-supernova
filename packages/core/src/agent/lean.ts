@@ -14,6 +14,7 @@
  */
 
 import { FULL_RULES } from './system-prompt.js';
+import { platformMap, platformMapShort } from '../docs/platform-map.js';
 
 /** Below this window, Ava runs lean. */
 export { LEAN_CONTEXT_THRESHOLD } from './lean-threshold.js';
@@ -79,6 +80,7 @@ export function toLeanSystemPrompt(prompt: string): string {
   if (!prompt.includes(FULL_RULES)) return prompt;
   return prompt
     .replace(FULL_RULES, LEAN_RULES)
+    .replace(platformMap(), platformMapShort())
     .replace(/You have \d+ tools available[^.\n]*\./, 'You have a small set of core tools, sized for this model.')
     .replace(/If non-English, call detect_language then respond in that language\./, 'Reply in the language the user writes in.')
     // The personality block promises every tool; a lean model has 14.
@@ -119,6 +121,7 @@ export function toNoToolsSystemPrompt(prompt: string): string {
   if (!rules) return `${prompt}\n\n${CHAT_RULES}`;
   return prompt
     .replace(rules, CHAT_RULES)
+    .replace(platformMap(), platformMapShort())
     .replace(/You have (\d+ tools available[^.\n]*|a small set of core tools, sized for this model)\./, 'You have no tools in this chat: plain conversation only.')
     .replace(/If non-English, call detect_language then respond in that language\./, 'Reply in the language the user writes in.')
     .replace(/\n- All 80\+ tools, all 6 modes, every room and feature work exactly the same regardless of style settings/, '')

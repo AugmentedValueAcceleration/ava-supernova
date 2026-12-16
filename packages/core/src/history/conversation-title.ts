@@ -35,6 +35,7 @@ import { getTextContent } from '../core/types.js';
 export const INTERNAL_MARKERS = [
   // Memory / context primers
   '[Memory Brief]',
+  '[Platform Docs]',
   '[Memory pointer]',
   '[Project Brain]',
   '[Cross-session pattern',

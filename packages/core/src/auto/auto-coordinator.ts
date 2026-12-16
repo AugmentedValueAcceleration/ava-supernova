@@ -23,6 +23,8 @@ import { AURORA_BUILDER_ID, AURORA_VISION_ID } from './aurora-router.js';
 import { LONGXIANG_COORDINATOR_ID, LONGXIANG_BUILDER_ID, LONGXIANG_VISION_ID } from './longxiang-router.js';
 import type { RoutingMode } from './model-router.js';
 import { buildSystemPrompt } from '../agent/system-prompt.js';
+import { addPlatformDocs, PLATFORM_DOCS_MARKER } from '../agent/platform-knowledge.js';
+import { theirWords } from '../memory-v4/consolidate.js';
 import { TaskExecutor } from './task-executor.js';
 import { extractChangesSummary } from './changes-summary.js';
 import { logger } from '../core/logger.js';
@@ -1068,6 +1070,11 @@ Should these tasks be executed as a plan? Output yes or no.`;
 
     // Add the user's actual message
     taskConversation.addUserMessage(userMsg.content);
+    // It starts from a fresh conversation, so the docs the app put beside this
+    // message in the main one have to come along.
+    if (originalMessages.some((m) => typeof m.content === 'string' && m.content.startsWith(PLATFORM_DOCS_MARKER))) {
+      addPlatformDocs(taskConversation, theirWords(taskText));
+    }
 
     // Set activeModelId to spawned agent's model for tool routing
     const originalActiveModel = this.sharedState.activeModelId;

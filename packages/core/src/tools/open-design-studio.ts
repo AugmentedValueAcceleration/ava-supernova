@@ -13,7 +13,7 @@ import type { FunctionSchema } from '../providers/types.js';
 export class OpenDesignStudioTool implements Tool {
   readonly name = 'open_design_studio';
   readonly description =
-    'Hand the user to the focused Creative Studio to make a creative asset — an icon, image, short video, or voiceover. Use in the main chat when they ask for any of these; it shows a button that takes them there. Do not try to generate it in the main chat.';
+    'Hand the user to the focused Creative Studio to make a creative asset — an icon, logo, image, short video, voiceover, GIMP artwork (sprites, game UI, textures) or a Blender 3D model. Use in the main chat when they ask for any of these; it shows a button that takes them there. Do not try to generate it in the main chat.';
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
 
@@ -22,7 +22,8 @@ export class OpenDesignStudioTool implements Tool {
     description:
       'Offer the user a one-tap jump to the Creative Studio (the focused space for creative work — icons with the ' +
       'shape library and brand kit, plus images, short videos and voiceovers on the Open Canvas, with the Design ' +
-      'Architect). Call this in the main chat when they ask you to make an icon, image, video or voiceover — the ' +
+      'Architect — and the GIMP room for game art and the Blender room for 3D models). Call this in the main chat ' +
+      'when they ask you to make an icon, logo, image, video, voiceover, sprite, texture or 3D model — the ' +
       'Studio is where these are built. Pair it with a short, warm one-liner; do NOT attempt to generate the asset ' +
       'yourself in the main chat.',
     parameters: {

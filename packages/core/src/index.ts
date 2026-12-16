@@ -44,6 +44,7 @@ export type { UserIntent, IntentClassifierOptions } from './agent/intent-classif
 
 export type { SystemPromptOptions } from './agent/system-prompt.js';
 export { FULL_RULES } from './agent/system-prompt.js';
+export { addPlatformDocs, platformDocsBlock, placesMentioned, PLATFORM_DOCS_MARKER } from './agent/platform-knowledge.js';
 export { LEAN_CONTEXT_THRESHOLD, LEAN_TOOLS, LEAN_RULES, isLeanWindow, toLeanSystemPrompt, CHAT_RULES, toNoToolsSystemPrompt } from './agent/lean.js';
 export * from './exercises/index.js';
 // The Classroom's gate, beside the Gym's: the platform store imports both from the root.

@@ -421,6 +421,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'curator',
     // Interaction + utilities
     'ask_user', 'get_datetime', 'detect_language',
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'release_notes',
     'switch_mode',
   ]),
   chat: new Set([
@@ -450,6 +452,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'open_health_room', 'open_learning_room', 'open_design_studio', 'open_brainstorm_room',
     // His MCP servers: research, list, add (always a card), bring in from his other apps
     'connection_search', 'connection_list', 'connection_add', 'connection_import',
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'docs_lookup', 'release_notes',
     'switch_mode',
   ]),
   brainstorm: new Set([
@@ -486,6 +490,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // Taste specialist for naming/voice/microcopy decisions
     'curator',
     'ask_user', 'get_datetime',
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'docs_lookup', 'release_notes',
     'switch_mode',
   ]),
   teach: new Set([
@@ -517,6 +523,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'browse_library', 'library_rename',
     // Interaction + utilities
     'ask_user', 'get_datetime', 'detect_language',
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'docs_lookup', 'release_notes',
     'switch_mode',
   ]),
   security: new Set([
@@ -545,6 +553,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // The Library: what they have already made, to reuse in the work, and
     // renaming a piece in it (29 Nov 2026, his call: every mode).
     'browse_library', 'library_rename',
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'docs_lookup', 'release_notes',
     'switch_mode',
   ]),
   // Health Room — Ava focused entirely on the user's health & fitness. Same
@@ -757,6 +767,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'get_datetime', 'detect_language', 'ask_user', 'support_request',
     'docs_lookup', 'curator',
     // Mode switch
+    // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.
+    'release_notes',
     'switch_mode',
   ]),
   // Desktop Automation mode. Two layers of hands:

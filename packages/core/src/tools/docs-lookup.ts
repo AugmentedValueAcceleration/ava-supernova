@@ -3,7 +3,7 @@ import type { FunctionSchema } from '../providers/types.js';
 import { getPages } from '../docs/corpus.js';
 import { SECTION_LABELS, SECTION_ORDER, type DocPage, type DocBlock, type Section, type Capability } from '../docs/types.js';
 import { commonSurfaces } from '../docs/data/capabilities.js';
-import { searchDocs, type DocHit } from '../docs/product-knowledge.js';
+import { searchDocs, groupHits, passagesToText, type DocHit } from '../docs/product-knowledge.js';
 
 // Friendly names for the surface-availability note, so Ava can say where a
 // capability-gated feature actually works.
@@ -88,8 +88,8 @@ export class DocsLookupTool implements Tool {
       };
     }
 
-    // Search: grounded, block-level TF-IDF retrieval with citations. Returns the
-    // most relevant blocks (not whole pages), grouped by source page and
+    // Search: grounded, passage-level retrieval with citations. Returns the
+    // most relevant passages (not whole pages), grouped by source page and
     // attributed, so Ava can answer grounded and say where it came from.
     const hits = searchDocs(query, 10);
     if (hits.length === 0) {
@@ -128,17 +128,10 @@ export class DocsLookupTool implements Tool {
   /** Render retrieved blocks grouped by their source page, each cited so Ava can
    *  attribute the answer. Focused evidence, not whole pages. */
   private renderHits(hits: DocHit[], surface?: string): string {
-    const byPage = new Map<string, { title: string; section: Section; requires?: Capability[]; status?: DocHit['status']; blocks: string[] }>();
-    for (const h of hits) {
-      let g = byPage.get(h.pageId);
-      if (!g) { g = { title: h.pageTitle, section: h.section, requires: h.requires, status: h.status, blocks: [] }; byPage.set(h.pageId, g); }
-      if (!g.blocks.includes(h.text)) g.blocks.push(h.text);
-    }
     const out: string[] = [];
-    for (const g of byPage.values()) {
+    for (const g of groupHits(hits).slice(0, 5)) { // cap distinct source pages for a focused answer
       const cite = `_Source: ${SECTION_LABELS[g.section]} → ${g.title}_`;
-      out.push(`## ${g.title}\n\n${g.blocks.join('\n\n')}\n\n${cite}${this.statusNote(g.status)}${this.availabilityNoteFor(g.requires, surface)}`);
-      if (out.length >= 5) break; // cap distinct source pages for a focused answer
+      out.push(`## ${g.title}\n\n${passagesToText(g.hits)}\n\n${cite}${this.statusNote(g.status)}${this.availabilityNoteFor(g.requires, surface)}`);
     }
     return out.join('\n\n---\n\n');
   }

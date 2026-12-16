@@ -1,3 +1,4 @@
+import { AURORA_ENABLED, LONGXIANG_ENABLED } from '../src/auto/routing-modes.js';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,14 +102,15 @@ describe('docs credit multipliers', () => {
     expect(['Qwen 3.5 Omni Flash', 'Qwen 3.5 Omni Plus'].filter((r) => src().includes(r))).toEqual([]);
   });
 
-  it('does not describe the fleets that went dark on 2026-10-06', () => {
-    // Aurora and Longxiang are not offered. The docs sold them until this date:
+  it('does not describe a fleet that is switched off', () => {
+    // Aurora and Longxiang went dark on 2026-10-06 (Aurora came back on 2 Nov).
+    // The docs went on selling them until then:
     // a three-column comparison table, a "pick one of three styles" chooser,
     // and provider entries for both. The gate is in auto/routing-modes.ts; this
     // check is here because documentation drifts separately from code and has
     // its own translations, nineteen of them, to drag along behind it.
     const text = src();
-    expect(text).not.toMatch(/Aurora/);
-    expect(text).not.toMatch(/Longxiang/);
+    if (!AURORA_ENABLED) expect(text).not.toMatch(/Aurora/);
+    if (!LONGXIANG_ENABLED) expect(text).not.toMatch(/Longxiang/);
   });
 });

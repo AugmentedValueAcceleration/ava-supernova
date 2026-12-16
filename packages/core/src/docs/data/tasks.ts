@@ -63,7 +63,7 @@ export const TASKS: TaskGroup[] = [
   {
     id: 'troubleshoot',
     title: 'When something goes wrong',
-    blurb: 'Fixes for the common snags — sign-in, models, credits, and getting unstuck.',
+    blurb: 'Fixes for the common snags — keys, models, and getting unstuck.',
     icon: 'lifebuoy',
     order: 70,
   },

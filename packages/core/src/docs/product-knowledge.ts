@@ -1,14 +1,18 @@
 // Product-knowledge retrieval — grounded, cited search over the docs corpus.
-// Ava's self-knowledge layer: block-level TF-IDF over the SAME DocPages every
+// Ava's self-knowledge layer: passage-level BM25 over the SAME DocPages every
 // surface renders, so answers can't drift from what users see.
 //
 // LIVES IN docs/ ON PURPOSE: docs/ is mirrored into the web + mobile apps by
-// scripts/docs-sync.mjs. So this retriever ships to every standalone surface
-// (web social composer, companion) — not just the core agent. Therefore it is
-// SELF-CONTAINED: a small inline TF-IDF, no import from ../memory (which the
-// mirror doesn't carry). The corpus is ~40 pages / a few-hundred blocks — well
-// under the size where embeddings would earn their infrastructure — so plain
-// TF-IDF (zero-dependency, local, free) is the right, on-brand tool.
+// scripts/docs-sync.mjs. So this retriever ships to every standalone surface,
+// not just the core agent. Therefore it is SELF-CONTAINED: no import from
+// ../memory (which the mirror doesn't carry). The corpus is ~40 pages, well
+// under the size where embeddings would earn their infrastructure.
+//
+// Reworked 16 Dec 2026: headings used to be records of their own, so a search
+// for "creative studio" came back as "The rooms" and "Brand kits" with nothing
+// under them. A heading now travels with the text beneath it. Long blocks are
+// split into passages, because the sentence that answers a question about the
+// Blender room sat at the end of a paragraph mostly about GIMP and lost.
 //
 // Freshness by construction: the index is built from getPages() at first use,
 // so it always reflects the compiled-in docs — no separate store to rot.
@@ -32,9 +36,13 @@ export interface DocHit {
   requires?: Capability[];
   /** Shipping status of the source feature (omitted = shipped). */
   status?: 'shipped' | 'preview' | 'planned';
-  /** The matched block's plain text. */
+  /** The heading this passage sits under, when it has one. */
+  heading?: string;
+  /** Where the passage sits on its page, so several can be put back in reading order. */
+  position: number;
+  /** The matched passage's plain text. Never a bare heading. */
   text: string;
-  /** TF-IDF cosine score (higher = more relevant). */
+  /** Relevance (higher = more relevant). Only comparable within one search. */
   score: number;
 }
 
@@ -45,40 +53,79 @@ const STOPWORDS = new Set([
   'to', 'of', 'in', 'on', 'for', 'with', 'as', 'by', 'at', 'from', 'it', 'its',
   'this', 'that', 'these', 'those', 'you', 'your', 'i', 'we', 'they', 'he', 'she',
   'do', 'does', 'did', 'can', 'how', 'what', 'why', 'when', 'where', 'which', 'so',
+  'im', 'my', 'me', 'our', 'us', 'her', 'his', 'their', 'just', 'some', 'about',
+  'there', 'here', 'have', 'has', 'had', 'not', 'if', 'then', 'get', 'got', 'want',
+  'will', 'would', 'could', 'should', 'please', 'ok', 'yes', 'no',
 ]);
 
-/** Lowercase, split on non-word chars but keep tool-name/path chars, drop stopwords. */
-function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9\-_./]+/)
-    .filter((t) => t.length > 1 && !STOPWORDS.has(t));
-}
-
-/** Plain, searchable text for a block. Code + live-facts blocks are skipped. */
-function blockToSearchText(b: DocBlock): string | null {
-  switch (b.type) {
-    case 'paragraph': return b.text;
-    case 'heading':   return b.text;
-    case 'list':      return b.items.join('. ');
-    case 'callout':   return b.text;
-    case 'link':      return b.text;
-    case 'table':     return [...b.headers, ...b.rows.flat()].join(' ');
-    default:          return null; // code, facts
-  }
+/** "models" and "model" are one word; "class", "canvas" and "status" are left alone. */
+function singular(t: string): string {
+  if (t.length < 4 || /(ss|us|is|as)$/.test(t)) return t;
+  if (/[^aeiou]ies$/.test(t) && t.length > 4) return `${t.slice(0, -3)}y`;
+  return t.endsWith('s') ? t.slice(0, -1) : t;
 }
 
 /**
- * Block-granular TF-IDF index over a set of DocPages. Each translatable block
- * is one retrievable unit, keyed `pageId#index` (mirrors the i18n scheme), so
- * every hit carries a stable, citable id.
+ * Lowercase words, without stopwords. A joined name ("fbx/glb", "docs_lookup",
+ * "~/.ava") counts as itself and as its pieces. The full stop that ends a
+ * sentence is not part of its last word: it used to be, so "studio." and
+ * "studio" never matched.
  */
+function tokenize(text: string): string[] {
+  const out: string[] = [];
+  const push = (t: string): void => { if (t.length > 1 && !STOPWORDS.has(t)) out.push(singular(t)); };
+  for (const raw of text.toLowerCase().replace(/[’']/g, '').split(/[^\p{L}\p{N}\-_./]+/u)) {
+    const t = raw.replace(/^[-_./]+|[-_./]+$/g, '');
+    if (!t) continue;
+    push(t);
+    if (/[-_./]/.test(t)) for (const part of t.split(/[-_./]+/)) push(part);
+  }
+  return out;
+}
+
+/** About this many characters to a passage. */
+const PASSAGE = 520;
+
+/** Pack whole sentences, list items or rows into passages. Nothing is cut mid-sentence. */
+function pack(units: string[], joiner: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const u of units) {
+    if (cur && cur.length + u.length > PASSAGE) { out.push(cur); cur = ''; }
+    cur = cur ? `${cur}${joiner}${u}` : u;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function sentences(text: string): string[] {
+  return text.length <= PASSAGE ? [text] : text.split(/(?<=[.!?]["”)]?)\s+(?=[\p{Lu}"“(])/u);
+}
+
+/** A block as searchable passages. Headings are carried, code + live facts are skipped. */
+function blockToPassages(b: DocBlock): string[] {
+  switch (b.type) {
+    case 'paragraph': return pack(sentences(b.text), ' ');
+    case 'list':      return pack(b.items.map((i) => `- ${i}`), '\n');
+    case 'callout':   return pack(sentences(b.text), ' ');
+    case 'link':      return [`${b.text}: ${b.href}`];
+    // The header row goes with every passage: a row without it is just values.
+    case 'table':     return pack(b.rows.map((r) => r.join(' | ')), '\n').map((t) => `${b.headers.join(' | ')}\n${t}`);
+    default:          return []; // heading, code, facts
+  }
+}
+
+// BM25's usual constants, and how many times a title or heading word counts.
+const K1 = 1.2;
+const B = 0.6;
+const TITLE_WEIGHT = 2;
+const HEADING_WEIGHT = 2;
+
+/** A passage index over a set of DocPages. */
 export class ProductKnowledgeIndex {
-  private readonly records = new Map<string, BlockRecord>();
-  private readonly termVectors = new Map<string, Map<string, number>>();
+  private readonly entries: Array<{ rec: BlockRecord; tf: Map<string, number>; length: number }> = [];
   private readonly docFreq = new Map<string, number>();
-  private readonly idf = new Map<string, number>();
-  private docCount = 0;
+  private readonly avgLength: number;
 
   constructor(pages: DocPage[]) {
     for (const p of pages) {
@@ -87,65 +134,49 @@ export class ProductKnowledgeIndex {
         anchor: anchorFor(p.id), surfaces: p.surfaces, requires: p.requires,
         status: p.status,
       };
-      p.body.forEach((b, i) => {
-        const t = blockToSearchText(b);
-        if (t) this.add(`${p.id}#${i}`, { ...meta, text: t });
-      });
-      p.deeper?.forEach((b, i) => {
-        const t = blockToSearchText(b);
-        if (t) this.add(`${p.id}#deeper#${i}`, { ...meta, text: t });
-      });
-    }
-    // IDF, computed once after all docs are added.
-    for (const [term, df] of this.docFreq) {
-      this.idf.set(term, Math.log(1 + this.docCount / (1 + df)));
-    }
-  }
-
-  private add(key: string, rec: BlockRecord): void {
-    this.records.set(key, rec);
-    // Prepend the page title so each block reads as a self-contained chunk and
-    // page-name queries surface its blocks.
-    const terms = tokenize(`${rec.pageTitle}. ${rec.text}`);
-    const tf = new Map<string, number>();
-    for (const term of terms) tf.set(term, (tf.get(term) ?? 0) + 1);
-    // Log-normalized TF.
-    for (const [term, n] of tf) tf.set(term, 1 + Math.log(n));
-    this.termVectors.set(key, tf);
-    for (const term of new Set(terms)) this.docFreq.set(term, (this.docFreq.get(term) ?? 0) + 1);
-    this.docCount++;
-  }
-
-  private tfidf(tf: Map<string, number>): Map<string, number> {
-    const v = new Map<string, number>();
-    for (const [term, w] of tf) v.set(term, w * (this.idf.get(term) ?? 0));
-    return v;
-  }
-
-  private cosine(a: Map<string, number>, b: Map<string, number>): number {
-    let dot = 0, na = 0, nb = 0;
-    for (const [, w] of a) na += w * w;
-    for (const [, w] of b) nb += w * w;
-    if (na === 0 || nb === 0) return 0;
-    const [small, large] = a.size < b.size ? [a, b] : [b, a];
-    for (const [term, w] of small) { const o = large.get(term); if (o) dot += w * o; }
-    return dot / (Math.sqrt(na) * Math.sqrt(nb));
-  }
-
-  /** Ranked blocks for a query, best first. */
-  search(query: string, limit = 6): DocHit[] {
-    const qTerms = tokenize(query);
-    if (qTerms.length === 0) return [];
-    const qtf = new Map<string, number>();
-    for (const t of qTerms) qtf.set(t, (qtf.get(t) ?? 0) + 1);
-    const qVec = this.tfidf(qtf);
-    const scored: DocHit[] = [];
-    for (const [key, tf] of this.termVectors) {
-      const score = this.cosine(qVec, this.tfidf(tf));
-      if (score > 0) {
-        const r = this.records.get(key)!;
-        scored.push({ ...r, score });
+      let position = 0;
+      for (const blocks of [p.body, p.deeper ?? []]) {
+        let heading: string | undefined;
+        for (const b of blocks) {
+          if (b.type === 'heading') { heading = b.text; continue; }
+          for (const text of blockToPassages(b)) this.add({ ...meta, heading, position: position++, text });
+        }
       }
+    }
+    this.avgLength = this.entries.reduce((n, e) => n + e.length, 0) / Math.max(1, this.entries.length);
+  }
+
+  private add(rec: BlockRecord): void {
+    const tf = new Map<string, number>();
+    const count = (text: string, weight: number): number => {
+      const terms = tokenize(text);
+      for (const t of terms) tf.set(t, (tf.get(t) ?? 0) + weight);
+      return terms.length;
+    };
+    const length = count(rec.text, 1);
+    count(rec.pageTitle, TITLE_WEIGHT);
+    if (rec.heading) count(rec.heading, HEADING_WEIGHT);
+    for (const t of tf.keys()) this.docFreq.set(t, (this.docFreq.get(t) ?? 0) + 1);
+    this.entries.push({ rec, tf, length });
+  }
+
+  /** Ranked passages for a query, best first. `pageIds` keeps the search to those pages. */
+  search(query: string, limit = 6, pageIds?: readonly string[]): DocHit[] {
+    const terms = [...new Set(tokenize(query))];
+    if (terms.length === 0) return [];
+    const total = this.entries.length;
+    const scored: DocHit[] = [];
+    for (const { rec, tf, length } of this.entries) {
+      if (pageIds && !pageIds.includes(rec.pageId)) continue;
+      let score = 0;
+      for (const t of terms) {
+        const n = tf.get(t);
+        if (!n) continue;
+        const df = this.docFreq.get(t)!;
+        const idf = Math.log(1 + (total - df + 0.5) / (df + 0.5));
+        score += idf * (n * (K1 + 1)) / (n + K1 * (1 - B + (B * length) / this.avgLength));
+      }
+      if (score > 0) scored.push({ ...rec, score });
     }
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, limit);
@@ -162,6 +193,38 @@ export function productKnowledgeIndex(): ProductKnowledgeIndex {
 }
 
 /** Grounded, cited search over Ava's own documentation. */
-export function searchDocs(query: string, limit = 6): DocHit[] {
-  return productKnowledgeIndex().search(query, limit);
+export function searchDocs(query: string, limit = 6, pageIds?: readonly string[]): DocHit[] {
+  return productKnowledgeIndex().search(query, limit, pageIds);
+}
+
+export interface PageHits {
+  pageId: string;
+  title: string;
+  section: Section;
+  requires?: Capability[];
+  status?: DocHit['status'];
+  hits: DocHit[];
+}
+
+/** Hits gathered by page, best page first. */
+export function groupHits(hits: DocHit[]): PageHits[] {
+  const byPage = new Map<string, PageHits>();
+  for (const h of hits) {
+    let g = byPage.get(h.pageId);
+    if (!g) { g = { pageId: h.pageId, title: h.pageTitle, section: h.section, requires: h.requires, status: h.status, hits: [] }; byPage.set(h.pageId, g); }
+    g.hits.push(h);
+  }
+  return [...byPage.values()];
+}
+
+/** One page's passages in reading order, each heading shown once above its text. */
+export function passagesToText(hits: DocHit[]): string {
+  const lines: string[] = [];
+  let heading: string | undefined;
+  for (const h of [...hits].sort((a, b) => a.position - b.position)) {
+    if (h.heading && h.heading !== heading) lines.push(`### ${h.heading}`);
+    heading = h.heading;
+    lines.push(h.text);
+  }
+  return lines.join('\n\n');
 }

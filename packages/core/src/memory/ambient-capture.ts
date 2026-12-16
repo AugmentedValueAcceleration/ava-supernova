@@ -189,7 +189,7 @@ export const CONTEXT_TAGS: readonly string[] = [
   '[Work Mode]', '[Plan Mode]', '[Chat Mode]', '[Teach Mode]', '[Write Mode]',
   '[Brainstorm Mode]', '[Brainstorm Room]', '[Security Audit Mode]', '[Desktop Automation Mode]',
   '[Newsroom]', '[Social Studio]', '[Pantry]', '[Gym]', '[Classroom]', '[Health Room]',
-  '[Design Studio]', '[Memory Brief]', '[Project Brain]',
+  '[Design Studio]', '[Memory Brief]', '[Platform Docs]', '[Project Brain]',
 ];
 
 /** True when the text OPENS with one of our own context tags. */

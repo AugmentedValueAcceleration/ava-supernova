@@ -130,7 +130,7 @@ import { localeStringsFor } from './locale-strings.js';
 import { enStrings as webviewEnStrings } from './locales/en.js';
 import type { ExtToWebviewMessage, WebviewToExtMessage, AvaMode, PaletteTool } from './message-types.js';
 import { buildPaletteDirective } from './palette-directives.js';
-import { healthRoomPlanDirective } from '@ava/core';
+import { healthRoomPlanDirective, addPlatformDocs } from '@ava/core';
 import { ExtensionHealthPlanStore } from './health-plan-store-impl.js';
 import { migrateHealthFromGlobalState, readProfile, writeProfile, emptyHealthProfile, listPlanIds, readPlan, readAllSessions } from './health-file-store.js';
 import { readGeneralProfile, writeGeneralProfile, emptyGeneralProfile } from './general-file-store.js';
@@ -3370,6 +3370,13 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           this.conversation!.setMessages(msgs);
         }
       } catch { /* non-fatal — memory is optional */ }
+    }
+    // One of her own rooms or features named in the main chat: the matching
+    // docs go beside the message, like the memories. Mirrored in the IDE.
+    if ((options?.surface ?? 'main') === 'main') {
+      try {
+        if (addPlatformDocs(this.conversation, text)) this.log('Platform docs added for this message');
+      } catch { /* non-fatal — she still has docs_lookup */ }
     }
     let streamStarted = false;
     let deltaCount = 0;

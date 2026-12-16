@@ -10,12 +10,15 @@ export const CONCEPT_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 10,
     section: 'models',
+    places: [
+      { name: 'Fleets', what: 'which models answer: Maestro, Supernova, Aurora, or a fleet they build themselves', names: ['maestro', 'aurora fleet', 'supernova fleet', 'your own fleet', 'custom fleet', 'community fleets'], also: ['fleet', 'fleets', 'routing'] },
+    ],
     body: [
       { type: 'paragraph', text: "Here is the short version: you never have to pick which AI model to use. Ava does it for you, choosing the best tool for each part of a job — the way a good manager hands the right task to the right person." },
-      { type: 'paragraph', text: 'You pick one of two styles — Maestro or Supernova — and Ava sends each piece of work to the model that handles it best. Maestro is the default, it needs only a Qwen key, and it is a good choice for almost everyone.' },
+      { type: 'paragraph', text: 'You pick a style — Maestro, Supernova or Aurora — and Ava sends each piece of work to the model that handles it best. Maestro is the default, it needs only a Qwen key, and it is a good choice for almost everyone. You can also build a fleet of your own.' },
       { type: 'heading', level: 3, text: 'Why bother routing?' },
       { type: 'paragraph', text: 'Putting the right model on each step costs less than running everything on one big expensive model — and gives better results, because each model does what it is best at. You get steady cost and high quality without ever needing to know which model is which.' },
-      { type: 'callout', variant: 'note', text: 'Maestro needs a Qwen key; Supernova needs a DeepSeek key as well. You can also pick a single model directly instead of a routing style — it runs on that provider\'s key. The full breakdown is under "Show me the details".' },
+      { type: 'callout', variant: 'note', text: 'Maestro needs a Qwen key; Supernova needs a DeepSeek key as well; Aurora runs on a Mistral key. You can also pick a single model directly instead of a routing style — it runs on that provider\'s key. The full breakdown is under "Show me the details".' },
     ],
     deeper: [
       { type: 'callout', variant: 'note', text: 'The "B" numbers below are billions of parameters — roughly how big a model\'s brain is; bigger usually means smarter but slower and pricier. This is the under-the-hood detail; you never need it to use Ava.' },
@@ -90,6 +93,9 @@ export const CONCEPT_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 10,
     section: 'concepts',
+    places: [
+      { name: 'Modes', what: 'Code, Plan, Chat, Teach, Security and Write, picked under the chat box', names: ['plan mode', 'chat mode', 'teach mode', 'security mode', 'write mode', 'code mode'], also: ['modes'] },
+    ],
     body: [
       { type: 'paragraph', text: "A mode is the mindset Ava is in — like a colleague swapping hats. Same person, same memory of you, but a builder thinks differently from a teacher. You pick the mode and it changes how she behaves and which helpers she brings. Switch any time with the mode selector, or type a two-character shortcut." },
       { type: 'facts', kind: 'modes' },
@@ -115,6 +121,10 @@ export const CONCEPT_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 20,
     section: 'concepts',
+    places: [
+      { name: 'Memory', what: 'what you remember about them, in plain files on their computer, with a page to check and edit it', names: [], also: ['memory page', 'core page', 'memory', 'memories'] },
+      { name: 'Profile', what: 'the short index of their life you keep in view, and what each room may use', names: ['profile index'], also: ['profile page', 'profile'] },
+    ],
     body: [
       { type: 'paragraph', text: "In plain terms: Ava remembers you. Tell her something once — what you like, a decision you made — and she keeps it, so you don't have to repeat yourself in the next chat or next week. She also remembers what you were in the middle of, and what happened on a given day." },
       { type: 'paragraph', text: 'Her memory lives only on your computer, as plain text files in ~/.ava/memory that you can open and read. The extension, the desktop app and the terminal all use the same memory, so she knows you wherever you work. Nothing is uploaded, and it is never used to train models.' },
@@ -152,6 +162,9 @@ export const CONCEPT_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 30,
     section: 'concepts',
+    places: [
+      { name: 'Planner', what: 'their tasks, journal and plans', names: [], also: ['planner page', 'planner', 'tasks', 'journal'] },
+    ],
     body: [
       { type: 'paragraph', text: "Ava keeps three kinds of notes for you, and it's easy to mix them up. The quick way to remember: memory is what she knows about you, tasks are what you still need to do, and the journal is a diary of how things went. Here is when to use which." },
       { type: 'list', ordered: false, items: [
@@ -169,6 +182,9 @@ export const CONCEPT_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 40,
     section: 'concepts',
+    places: [
+      { name: 'Permissions', what: 'what you may do without asking: their choice', names: ['permission mode', 'permission modes', 'balanced mode', 'autonomous mode'], also: ['permissions'] },
+    ],
     body: [
       { type: 'paragraph', text: "Permissions are your safety dial. They decide when Ava asks your okay before doing something on your computer, versus just getting on with it. You can set her to ask about everything, ask about the risky stuff only, or trust her to run — and you can change it any time. If you're not sure, leave it on the default and you'll be fine." },
       { type: 'paragraph', text: 'Ava has over 80 tools ("tools" are the actions she can take — reading a file, searching the web, and so on). Every tool belongs to a category (file operations, shell, git, web, media, database, system, documents, memory, learning). Every tool call passes through the permission gate (a checkpoint that decides whether to ask you first) before it runs. You control what gets auto-approved, what asks once, and what always asks.' },

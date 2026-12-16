@@ -51,6 +51,26 @@ export type Section =
   | 'features'
   | 'troubleshooting';
 
+/**
+ * A room or feature this page describes, as Ava needs to know it. Not rendered:
+ * it builds the map of herself she always carries, and tells the app when a
+ * message is about one, so the page is put in front of her (agent/platform-knowledge.ts).
+ */
+export interface DocPlace {
+  /** What it is called on screen. */
+  name: string;
+  /** What it is for, in one line. */
+  what: string;
+  /** Lowercase names that can only mean this. Any message using one brings the page. */
+  names: string[];
+  /**
+   * Everyday words that also name it ("library", "memory"). These count only
+   * when they are said to be hers ("your library"), because in someone's
+   * project they usually mean something of theirs.
+   */
+  also?: string[];
+}
+
 export interface DocPage {
   /** Stable id used for anchors, sidebar routing, and i18n keys. Dot-namespaced: 'start.install', 'reference.tools'. */
   id: string;
@@ -79,6 +99,8 @@ export interface DocPage {
    *  roadmap, not built yet. Minimal + local so answers never claim an unshipped
    *  feature is available. */
   status?: 'shipped' | 'preview' | 'planned';
+  /** The rooms and features this page describes, for Ava's map of herself. */
+  places?: DocPlace[];
   /** Body blocks parsed from the markdown file. */
   body: DocBlock[];
   /**

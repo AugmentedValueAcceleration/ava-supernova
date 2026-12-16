@@ -10,11 +10,29 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['ext', 'ide'],
     order: 10,
     section: 'features',
+    places: [
+      { name: 'Command Centre', what: 'the overview page: the day\'s tasks and journal, the newsroom, reflection and health tabs, and storage', names: ['command centre', 'command center'], also: ['overview'] },
+      { name: 'History', what: 'past chats from every room, usage, and the audit log of what you ran', names: [], also: ['chat history', 'audit log', 'history'] },
+      { name: 'Settings', what: 'keys, models and fleets, permissions, desktop automation and your style', names: ['ava settings'], also: ['settings'] },
+      { name: 'Help', what: 'docs, support, release notes and the roadmap', names: [], also: ['support ticket', 'roadmap', 'docs', 'documentation'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: everything Ava does lives in one window, so you never go hunting through tabs to find it.' },
       { type: 'paragraph', text: 'One panel for chat, dashboard, memory, tasks, and journal. No context switching between windows. The sidebar picks what you are looking at; the main area swaps to match.' },
       { type: 'paragraph', text: 'Conversation state persists when you navigate away — open memory, check a task, then come back. The chat is still there, still streaming if Ava is still running.' },
       { type: 'callout', variant: 'note', text: 'Unified panel is an extension and IDE concept. The web surface uses browser tabs.' },
+      { type: 'heading', level: 3, text: 'What is in the sidebar' },
+      { type: 'list', ordered: false, items: [
+        'Command Centre — your day at a glance, with Daily, Newsroom, Reflect and Health tabs.',
+        'Chat — the main conversation with Ava, in any of her six modes.',
+        'Planner — your tasks, journal and plans.',
+        'Library — your papers, assets and documents.',
+        'Health & Nutrition, Learning, Brainstorm and Creative Studio — the rooms, each with its own chat beside the work.',
+        'Profile and Memory — what Ava knows about you, and what each room may use.',
+        'Connections — the MCP servers that give her more tools.',
+        'History — past conversations, usage, and an audit log of what she ran.',
+        'Settings and Help — keys, models, permissions and her style; then docs, support, release notes and the roadmap.',
+      ]},
     ],
   },
   {
@@ -24,6 +42,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 20,
     section: 'features',
+    places: [
+      { name: 'Knowledge packs', what: 'folders of their own reference documents you can draw on', names: ['knowledge pack', 'knowledge packs'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: hand Ava a folder of your own documents, and she can read from them to answer your questions. A "knowledge pack" is just that bundle of files — your reference material she is allowed to draw on.' },
       { type: 'paragraph', text: 'Drop a directory of reference material (specs, RFCs, meeting notes, API docs) into a knowledge pack. Ava can pull the relevant pieces into context when a conversation touches the topic.' },
@@ -37,6 +58,12 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 30,
     section: 'features',
+    places: [
+      { name: 'Creative Studio', what: 'where things get made: video, voiceover, images, icons, logos, GIMP artwork and Blender 3D models', names: ['creative studio', 'open canvas'], also: ['design studio', 'studio'] },
+      { name: 'GIMP room', what: '2D in the Creative Studio: icon sets, game UI, sprites, textures and web graphics, made in GIMP on their computer', names: ['gimp room', 'gimp side'], also: ['2d room', '2d side', 'gimp'] },
+      { name: 'Blender room', what: '3D in the Creative Studio: game-ready models, built headless (no window) or in their own open Blender (MCP)', names: ['blender room', 'blender side', 'blender mcp'], also: ['3d room', '3d side', 'headless blender', 'blender'] },
+      { name: 'Brand kits', what: 'in the Creative Studio: a project\'s look and voice, which every mode follows', names: ['brand kit', 'brand kits'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: tell Ava what you want made — a video, a voiceover, an image, an icon, a logo, a set of game icons or a 3D model — and she makes it with you, then puts it in your Library.' },
       { type: 'paragraph', text: 'Creative Studio is a guided design workspace. The rooms run down the left in four groups; the work in progress sits in the middle; and you talk to Ava at the bottom. There is no "generate" button to hunt for: she runs the tools, and you steer with words.' },
@@ -55,6 +82,7 @@ export const FEATURE_PAGES: DocPage[] = [
       { type: 'heading', level: 3, text: 'What powers it' },
       { type: 'paragraph', text: 'Images and icons use Qwen-Image, video uses Wan, and voiceovers use Qwen3-TTS, all on your own Qwen key. Logos, background removal and vectorising run on your own machine, as do GIMP and Blender. Anything you make lands in your Library, filed under the room you made it in.' },
       { type: 'paragraph', text: 'Creative Studio is not a paid add-on — it is part of Ava, free for everyone. What you pay for is your own provider usage: the chat with Ava, and images, voiceovers and video on your Qwen key, at Alibaba’s rates.' },
+      { type: 'heading', level: 3, text: 'Blender: Headless or MCP' },
       { type: 'paragraph', text: 'The Blender room has a switch at the top: Headless or MCP. MCP has Ava work in your own open Blender, through Blender’s official MCP add-on, so you watch every step and can take the mouse at any time. It needs Blender 5.1 or newer. The first time, click Set up: Ava installs what it needs (uv, Blender’s MCP server and its add-on), each only after you say yes, from the official sources. A line under the room’s name shows whether Blender is connected and ready. If the add-on in that Blender is out of date, the line says so, with a button to have Ava update it. The switch is shared by the extension and the IDE, and work is saved in the same model folder either way.' },
       { type: 'paragraph', text: 'With two versions of Blender side by side, a model saved in the newer one is never opened by the older one on its own, because saving it there can lose what the newer version added. Ava uses the newer Blender for that model when it is on your computer, and tells you. When it isn’t, she stops and asks before anything is opened.' },
     ],
@@ -66,6 +94,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 35,
     section: 'features',
+    places: [
+      { name: 'Health & Nutrition', what: 'workout and meal plans, shopping lists, prep and a training log', names: ['health & nutrition', 'health and nutrition', 'health room'], also: ['health', 'meal plan', 'workout plan', 'shopping list'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: tell Ava your goal and what you have to work with, and she builds you a real workout and meal plan — then helps you shop for it, cook it, and keep track of how it actually went.' },
       { type: 'paragraph', text: 'Health & Nutrition is a focused room in the dashboard. Ava asks a few things about you — your goal, your equipment, any limits, how long you have to cook — then draws on a real library of exercises and recipes to build a plan that fits. Plans can be fitness, meal, or both together.' },
@@ -116,6 +147,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 37,
     section: 'features',
+    places: [
+      { name: 'Learning', what: 'courses you build and teach: lessons, quizzes and progress', names: ['learning room', 'learning library'], also: ['learning', 'courses'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: ask Ava to teach you something and she builds you a proper course — lessons, worked examples, and quizzes — then walks you through it at your own pace.' },
       { type: 'paragraph', text: 'Learning is a focused room in the dashboard. Ava plans a curriculum for what you want to learn, teaches it lesson by lesson, checks your understanding with quizzes, and tracks what you have covered so you can pick up where you left off.' },
@@ -131,12 +165,39 @@ export const FEATURE_PAGES: DocPage[] = [
     ],
   },
   {
+    id: 'features.brainstorm',
+    title: 'Brainstorm',
+    audience: ['both'],
+    surfaces: ['web', 'ext', 'ide'],
+    order: 36,
+    section: 'features',
+    places: [
+      { name: 'Brainstorm', what: 'a room for part of an idea: a project, a feature, how it should feel, or where it goes next', names: ['brainstorm room', 'brainstorming room', 'brainstorm mode'], also: ['brainstorm', 'brainstorms'] },
+    ],
+    body: [
+      { type: 'paragraph', text: 'In plain terms: bring Ava part of an idea and she works it through with you, and the plan you end up with is kept.' },
+      { type: 'paragraph', text: 'Brainstorm is a room in the sidebar. Bring a project, a feature, how something should feel for the people using it, or where a project goes next. If you are not sure which it is yet, that is fine: a few questions place it. If you ask in the main chat, Ava offers a button that takes you there.' },
+      { type: 'heading', level: 3, text: 'What it keeps' },
+      { type: 'list', ordered: false, items: [
+        'Ideas — every one you talk through, as a candidate, chosen, parked or rejected. The ones you turn down are kept with the reason, so they are not suggested again.',
+        'Plan — once you choose an idea: the small version first, then the ambitious one. It keeps growing as you build.',
+        'Experience — how the people using it should feel, in words you agreed. Save it to a brand kit and every mode designs and writes from it.',
+      ]},
+      { type: 'heading', level: 3, text: 'Using a plan' },
+      { type: 'paragraph', text: 'Assign a brainstorm to a project and Ava sees its plan whenever you work there: in Code and Plan mode she builds from it and keeps it up to date. The plan itself stays in Brainstorm.' },
+      { type: 'callout', variant: 'note', text: 'Your brainstorms are kept on your computer, in your ~/.ava folder, shared by the extension and the desktop app.' },
+    ],
+  },
+  {
     id: 'features.office-suite',
     title: 'Office Suite',
     audience: ['both'],
     surfaces: ['web', 'ext', 'ide'],
     order: 40,
     section: 'features',
+    places: [
+      { name: 'Office Suite', what: 'Word, PDF, OpenDocument and spreadsheet files, from Code, Chat or Write mode', names: [], also: ['office suite', 'documents', 'spreadsheets', 'templates'] },
+    ],
     body: [
       { type: 'paragraph', text: 'Need a report, a letter, an invoice or a budget? Ask in Code, Chat or Write mode and Ava hands you a real file: a Word document, a PDF, an OpenDocument file, or a spreadsheet.' },
       { type: 'list', ordered: false, items: [
@@ -156,6 +217,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 50,
     section: 'features',
+    places: [
+      { name: 'Library', what: 'their papers, their assets (everything made in the Creative Studio) and their documents, in folders', names: ['ava library', 'library room'], also: ['library'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: one shelf for the things you keep — the papers you are reading, the assets you have made, and the documents you have written — so nothing gets lost.' },
       { type: 'paragraph', text: 'The Library is a browsable dashboard with three tabs:' },
@@ -226,6 +290,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 80,
     section: 'features',
+    places: [
+      { name: 'Workflows', what: 'routines they repeat, saved by name so you can run them again', names: ['ava workflow', 'ava workflows'], also: ['workflow', 'workflows'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: teach Ava a routine you do over and over, give it a name, and she can run the whole thing again on demand. A "workflow" is just that saved routine — a set of steps Ava repeats for you.' },
       { type: 'paragraph', text: 'Save a sequence of steps you find yourself repeating — review PR → run tests → write release notes → draft the email. A workflow is a reusable plan Ava can replay with different inputs.' },
@@ -252,6 +319,9 @@ export const FEATURE_PAGES: DocPage[] = [
     surfaces: ['web', 'ext', 'ide'],
     order: 100,
     section: 'features',
+    places: [
+      { name: 'Personality', what: 'how you sound: tone, energy, length and humour', names: ['personality designer'], also: ['personality'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: dial in how Ava talks to you — chatty or brief, formal or casual, more jokes or fewer — so she sounds the way you like.' },
       { type: 'paragraph', text: 'Shape how Ava talks to you. Tone, energy, verbosity (how much she says), formality, humour. Sliders and presets — terse engineer, warm mentor, dry colleague, or your own blend.' },
@@ -270,6 +340,9 @@ export const FEATURE_PAGES: DocPage[] = [
     order: 105,
     section: 'features',
     task: 'build',
+    places: [
+      { name: 'Connections', what: 'the MCP servers that give you more tools, including Unreal Engine 5.8 and 5.9', names: ['connections page', 'unreal mcp', 'ava in unreal'], also: ['assistant panel', 'suggested servers', 'connections', 'mcp servers', 'unreal'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: Connections gives Ava more tools by linking her to other apps and services — your GitHub, your Notion pages, up-to-date library docs, or your open Unreal project. Nothing connects until you say yes.' },
       { type: 'paragraph', text: 'MCP (Model Context Protocol) is an open standard for this: each MCP server offers a set of tools. Open Connections in the sidebar, in the VS Code extension or the desktop IDE. Your servers are saved in ~/.ava/mcp.json, which both apps share, so a server you add in one is there in the other.' },
@@ -340,6 +413,9 @@ export const FEATURE_PAGES: DocPage[] = [
     requires: ['desktop_automation'],
     order: 120,
     section: 'features',
+    places: [
+      { name: 'Desktop Automation', what: 'you work their mouse and keyboard, step by step, with their approval', names: ['desktop automation'], also: ['desktop mode'] },
+    ],
     body: [
       { type: 'paragraph', text: 'In plain terms: Ava can take over your mouse and keyboard to do tasks for you — open an app, click buttons, fill in a form — while you watch and approve anything important.' },
       { type: 'paragraph', text: 'A new mode for Ava, prefix @@. She observes the desktop, decides what to do, and drives UI automation (controlling the apps on your screen for you) to get it done. Runs on your actual machine with your actual credentials — not a cloud browser. Available on every tier once shipped.' },
