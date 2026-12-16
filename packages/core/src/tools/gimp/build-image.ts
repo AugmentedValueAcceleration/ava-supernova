@@ -24,11 +24,11 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import type { GenerationManager } from '../generation-manager.js';
 import { designRunRefusal, recordDesignRun } from '../design-checkin.js';
-import { imagesDir, metadataFile, modelSlug } from '../blender/paths.js';
+import { imagesDir, modelSlug } from '../blender/paths.js';
 import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
-import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi } from '../making-record.js';
+import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
@@ -163,30 +163,6 @@ export async function addImageReference(slug: string, source: string): Promise<{
   await appendMaking(work, { event: 'brought_in', by: 'person', tool: 'gimp', file: `references/${base}`, original: basename(source), ...(await libraryOrigin(source)) });
   return { ok: true, file: `references/${base}` };
 }
-
-/**
- * Where a file they brought in came from, when the Library knows. Open Canvas
- * records how each picture was made from 9 Nov 2026: 'generated' with the AI
- * model, or 'composed' (built by code from shapes and fonts, like a logo).
- * Anything saved earlier says it is unknown, rather than assuming either way.
- */
-async function libraryOrigin(source: string): Promise<Record<string, unknown>> {
-  try {
-    const items = JSON.parse(await readFile(metadataFile(), 'utf-8')) as Array<Record<string, unknown>>;
-    const norm = (p: string) => resolve(p).toLowerCase();
-    const hit = items.find((i) => typeof i.absolutePath === 'string' && norm(i.absolutePath) === norm(source));
-    if (!hit) return { fromLibrary: false };
-    if (hit.kind === 'gimp' || hit.kind === 'model') return { fromLibrary: true, libraryKind: hit.kind };
-    const made = hit.origin === 'generated' || hit.origin === 'composed' || hit.origin === 'uploaded' ? hit.origin : 'unknown';
-    return {
-      fromLibrary: true, libraryKind: hit.kind, libraryTitle: hit.title ?? null, made,
-      aiModel: made === 'generated' ? (hit.aiModel as string | undefined) ?? null : null,
-      aiProvider: made === 'generated' ? (hit.aiProvider as string | undefined) ?? null : null,
-      prompt: hit.prompt ?? null,
-    };
-  } catch { return {}; }
-}
-
 
 // ── History ──────────────────────────────────────────────────────────────────
 // Each step saves over the same .xcf, so without this "I preferred it before"

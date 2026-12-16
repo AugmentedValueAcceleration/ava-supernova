@@ -4377,6 +4377,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'En sona dön',
   'dash.studio.version_keep': 'Sonra için sakla',
   'dash.studio.version_main': 'Bunu ana yap',
+  'dash.studio.blender_unsaved': "Bu model Blender’da açık ve kaydedilmemiş değişiklikler var. Önce orada kaydedin, sonra yeniden deneyin.",
   'dash.studio.step': 'Adım {n}',
   'dash.studio.step_restore': 'Buna geri dön',
   'dash.studio.showing_final': 'Tamamlandı',

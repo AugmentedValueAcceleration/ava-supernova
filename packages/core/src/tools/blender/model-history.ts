@@ -20,6 +20,8 @@ import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile, copyFile } f
 import { join } from 'node:path';
 import { modelsDir } from './paths.js';
 import { ENGINE_DIRS } from './game-py.js';
+import { keepIfNotAStep } from './before-run.js';
+import { beforeReplacing, reopenInBlender } from './live-file.js';
 import { appendMaking, beforeChange, sourcesNow, type MakingAi } from '../making-record.js';
 
 export interface ModelStep {
@@ -28,6 +30,8 @@ export interface ModelStep {
   at: string;
   /** Relative to the model's folder, or null when the step had no picture. */
   preview: string | null;
+  /** Set on a "Back to" step: the step this one is the same as. */
+  backTo?: number;
   /** The step whose history folder holds this step's textures; null = it had none. */
   texturesIn: number | null;
 }
@@ -61,10 +65,12 @@ async function signatureOfStep(slug: string, step: ModelStep): Promise<string | 
 }
 
 /** Save the model as it stands now as the next step. */
-export async function recordModelStep(slug: string, label: string, opts: { freshPreview?: boolean } = {}): Promise<ModelStep | null> {
+export async function recordModelStep(slug: string, label: string, opts: { freshPreview?: boolean; backTo?: number } = {}): Promise<ModelStep | null> {
   const dir = join(modelsDir(), slug);
   const blend = join(dir, `${slug}.blend`);
   if (!existsSync(blend)) return null;
+  // A half-made set of options belongs to the model as it was.
+  await rm(join(dir, 'options', '.draft'), { recursive: true, force: true }).catch(() => {});
   const steps = await readModelHistory(slug);
   const number = (steps.at(-1)?.number ?? 0) + 1;
   const folder = stepFolder(slug, number);
@@ -94,7 +100,7 @@ export async function recordModelStep(slug: string, label: string, opts: { fresh
   const step: ModelStep = {
     number, label: label.trim().slice(0, 80) || `Step ${number}`, at: new Date().toISOString(),
     preview: existsSync(join(folder, 'preview.png')) ? `history/${number}/preview.png` : null,
-    texturesIn,
+    texturesIn, ...(opts.backTo !== undefined ? { backTo: opts.backTo } : {}),
   };
   steps.push(step);
   while (steps.length > HISTORY_KEEP) {
@@ -115,36 +121,48 @@ export async function recordModelStep(slug: string, label: string, opts: { fresh
 }
 
 /**
+ * The files made from a model that a replaced one leaves behind. The .fbx
+ * carries every texture again, so steps don't keep it, and one from another
+ * step would be the wrong model under the right name. Nor the engine files: the
+ * next step, "Copy to project" and downloads make them fresh.
+ */
+export async function dropMadeFiles(dir: string, slug: string): Promise<void> {
+  await rm(join(dir, `${slug}.fbx`), { force: true });
+  await rm(join(dir, `${slug}.fbm`), { recursive: true, force: true });
+  for (const e of ENGINE_DIRS) await rm(join(dir, e), { recursive: true, force: true });
+}
+
+/**
  * Put the model back as it was at a step: .blend, .glb, preview and textures.
  * Going back is itself saved as a step, so later steps stay and can be
- * returned to. Null if there is no such step.
+ * returned to. Null if there is no such step. Throws UnsavedInBlenderError when
+ * it is open in their Blender with changes that aren't saved.
  */
 export async function restoreModelStep(
   slug: string, number: number,
   who: { by: 'ava'; ai: MakingAi | null; ask: string | null } | { by: 'person' } = { by: 'person' },
 ): Promise<ModelStep | null> {
-  const step = (await readModelHistory(slug)).find((s) => s.number === number);
+  const steps = await readModelHistory(slug);
+  const step = steps.find((s) => s.number === number);
   if (!step) return null;
   const dir = join(modelsDir(), slug);
   const folder = stepFolder(slug, number);
   if (!existsSync(join(folder, `${slug}.blend`))) return null;
+  const open = await beforeReplacing(slug);
   await beforeChange(dir, 'blender');
+  await keepIfNotAStep(dir, slug, steps.at(-1)?.number ?? null);
   await copyFile(join(folder, `${slug}.blend`), join(dir, `${slug}.blend`));
   for (const f of [`${slug}.glb`, 'preview.png']) {
     if (existsSync(join(folder, f))) await copyFile(join(folder, f), join(dir, f));
     else await rm(join(dir, f), { force: true });
   }
-  // Steps don't keep the .fbx (it carries every texture again), and one from a
-  // later step would be the wrong model under the right name.
-  await rm(join(dir, `${slug}.fbx`), { force: true });
-  await rm(join(dir, `${slug}.fbm`), { recursive: true, force: true });
-  // Nor the engine files: the next step, "Copy to project" and downloads make them fresh.
-  for (const e of ENGINE_DIRS) await rm(join(dir, e), { recursive: true, force: true });
+  await dropMadeFiles(dir, slug);
   await rm(join(dir, 'textures'), { recursive: true, force: true });
   if (step.texturesIn !== null && existsSync(join(stepFolder(slug, step.texturesIn), 'textures'))) {
     await cp(join(stepFolder(slug, step.texturesIn), 'textures'), join(dir, 'textures'), { recursive: true, preserveTimestamps: true });
   }
-  await recordModelStep(slug, `Back to step ${number}`);
+  await recordModelStep(slug, `Back to step ${number}`, { backTo: step.backTo ?? number });
   await appendMaking(dir, { ...who, event: 'restored', tool: 'blender', step: number, label: step.label, sources: await sourcesNow(dir, 'blender') });
+  if (open) await reopenInBlender(slug);
   return step;
 }

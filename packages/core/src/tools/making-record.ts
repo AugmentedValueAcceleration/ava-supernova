@@ -25,8 +25,9 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { AVA_HOME } from '../core/constants.js';
+import { metadataFile } from './blender/paths.js';
 import type { ToolExecutionContext } from './types.js';
 
 export type MakingTool = 'blender' | 'gimp';
@@ -172,6 +173,29 @@ export async function beforeChange(dir: string, tool: MakingTool): Promise<void>
 
 /** Fingerprints now, for the line that records the change just made. */
 export const sourcesNow = (dir: string, tool: MakingTool) => sourceFingerprints(dir, tool).catch(() => ({}));
+
+/**
+ * Where a file they brought in came from, when the Library knows. Open Canvas
+ * records how each picture was made from 9 Nov 2026: 'generated' with the AI
+ * model, or 'composed' (built by code from shapes and fonts, like a logo).
+ * Anything saved earlier says it is unknown, rather than assuming either way.
+ */
+export async function libraryOrigin(source: string): Promise<Record<string, unknown>> {
+  try {
+    const items = JSON.parse(await readFile(metadataFile(), 'utf-8')) as Array<Record<string, unknown>>;
+    const norm = (p: string) => resolve(p).toLowerCase();
+    const hit = items.find((i) => typeof i.absolutePath === 'string' && norm(i.absolutePath) === norm(source));
+    if (!hit) return { fromLibrary: false };
+    if (hit.kind === 'gimp' || hit.kind === 'model') return { fromLibrary: true, libraryKind: hit.kind };
+    const made = hit.origin === 'generated' || hit.origin === 'composed' || hit.origin === 'uploaded' ? hit.origin : 'unknown';
+    return {
+      fromLibrary: true, libraryKind: hit.kind, libraryTitle: hit.title ?? null, made,
+      aiModel: made === 'generated' ? (hit.aiModel as string | undefined) ?? null : null,
+      aiProvider: made === 'generated' ? (hit.aiProvider as string | undefined) ?? null : null,
+      prompt: hit.prompt ?? null,
+    };
+  } catch { return {}; }
+}
 
 // ── Font licences ────────────────────────────────────────────────────────────
 // Google Fonts are not all one licence: about 1,900 families are OFL, 44 are

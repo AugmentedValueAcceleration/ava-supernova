@@ -4357,6 +4357,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': '返回最新版',
   'dash.studio.version_keep': '稍后保留',
   'dash.studio.version_main': '设为主版本',
+  'dash.studio.blender_unsaved': "此模型正在 Blender 中打开，且有未保存的更改。请先在 Blender 中保存，然后重试。",
   'dash.studio.step': '第 {n} 步',
   'dash.studio.step_restore': '返回此处',
   'dash.studio.showing_final': '已完成',

@@ -4377,6 +4377,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'العودة لأحدث',
   'dash.studio.version_keep': 'احتفظ بها لاحقًا',
   'dash.studio.version_main': 'اجعل هذا الرئيسي',
+  'dash.studio.blender_unsaved': "هذا النموذج مفتوح في Blender وبه تغييرات غير محفوظة. احفظه هناك أولاً، ثم حاول مرة أخرى.",
   'dash.studio.step': 'خطوة {n}',
   'dash.studio.step_restore': 'العودة إلى هذا',
   'dash.studio.showing_final': 'مكتمل',

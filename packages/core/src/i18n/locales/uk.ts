@@ -4357,6 +4357,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Назад до останнього',
   'dash.studio.version_keep': 'Зберегти на потім',
   'dash.studio.version_main': 'Зробити це основним',
+  'dash.studio.blender_unsaved': "Ця модель відкрита в Blender і має незбережені зміни. Спочатку збережіть її там, а потім спробуйте ще раз.",
   'dash.studio.step': 'Крок {n}',
   'dash.studio.step_restore': 'Повернутися до цього',
   'dash.studio.showing_final': 'Завершено',

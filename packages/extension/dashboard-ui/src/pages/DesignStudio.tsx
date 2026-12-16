@@ -891,7 +891,10 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       if (!b) return `${roster} ${head} · no brief yet`;
       const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}`;
       const art = activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '';
-      const waiting = activeModel.options ? ` · OPTIONS ON THE STAGE waiting for their pick: ${activeModel.options.question}` : '';
+      const opt = activeModel.options;
+      const waiting = !opt ? '' : opt.picked === undefined
+        ? ` · OPTIONS ON THE STAGE waiting for their pick: ${opt.question} (${opt.items.map((o) => `"${o.label}"`).join(', ')})`
+        : ` · THEY CHOSE "${opt.items[opt.picked]?.label}", which is the model now; the other versions are still there: ${opt.items.filter((_, i) => i !== opt.picked).map((o) => `"${o.label}"`).join(', ')}`;
       const finals = activeModel.finals?.length ? ` · marked final: ${activeModel.finals.map((f) => f.file).join(', ')}` : '';
       const designs = (activeModel.versions?.length ?? 0) > 1 ? ` · designs on their tiles: ${activeModel.versions!.map((d, i) => `${String.fromCharCode(65 + i)} = ${d.name}`).join(', ')}${activeModel.main ? ` · THEIR MAIN DESIGN: ${activeModel.main}` : ''}` : '';
       return `${roster} ${head} · ${status}${art}${finals}${designs}${waiting}${folderContextLine(libraryFolders, activeModel.creative_id, libraryPlans)} · ${b.fields.map((f) => `${f.label}: ${f.value}`).join(' · ')}`;

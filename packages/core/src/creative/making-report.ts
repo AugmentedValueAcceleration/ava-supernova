@@ -82,7 +82,9 @@ async function fromRecord(dir: string, roomName: string): Promise<PieceFacts> {
     L.push('Part of this piece was made before the making record began. Those earlier steps, the AI model that made them, and any changes outside Ava are not recorded.');
   }
 
-  const steps = ev.filter((e) => e.event === 'step');
+  // A set of 3D options is her scripts run too; the one they chose is in the work.
+  const steps = ev.filter((e) => e.event === 'step' || (e.event === 'options_shown' && !!e.app));
+  const inIt = ev.filter((e) => e.event === 'step' || e.event === 'option_picked');
   const apps = [...new Set(steps.map((e) => String(e.app ?? '')).filter(Boolean))];
   const models = [...new Set(steps.map((e) => aiName(e.ai ?? null)))];
   for (const m of models) facts.ai.add(m);
@@ -142,9 +144,9 @@ async function fromRecord(dir: string, roomName: string): Promise<PieceFacts> {
     if (b.made !== 'generated' && b.made !== 'composed' && b.made !== 'uploaded') facts.unknown = true;
     L.push(`Brought in: ${b.original ?? b.file} — ${how}.`);
   }
-  const placed = [...new Set(steps.flatMap((e) => [...(e.placed as string[] ?? []), ...(e.imagesUsed as string[] ?? [])]))];
+  const placed = [...new Set(inIt.flatMap((e) => [...(e.placed as string[] ?? []), ...(e.imagesUsed as string[] ?? [])]))];
   if (placed.length) L.push(`Pictures placed into the work: ${placed.join(', ')}.`);
-  const logos = [...new Set(steps.flatMap((e) => e.kitLogos as string[] ?? []))];
+  const logos = [...new Set(inIt.flatMap((e) => e.kitLogos as string[] ?? []))];
   if (logos.length) L.push(`Brand kit logo used: ${logos.join(', ')}.`);
 
   // Changed outside Ava.
@@ -157,7 +159,7 @@ async function fromRecord(dir: string, roomName: string): Promise<PieceFacts> {
 
   // Fonts in the file.
   const fonts = new Map<string, MakingFont>();
-  for (const e of steps) for (const f of (e.fonts as MakingFont[] ?? [])) fonts.set(f.name, f);
+  for (const e of inIt) for (const f of (e.fonts as MakingFont[] ?? [])) fonts.set(f.name, f);
   facts.fonts = [...fonts.values()];
   if (facts.fonts.length) L.push(`Fonts in the file: ${facts.fonts.map((f) => `${f.name} (${LICENCE_WORDS[f.licence] ?? f.licence})`).join('; ')}.`);
   return facts;

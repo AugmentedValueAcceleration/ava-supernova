@@ -4357,6 +4357,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Zurück zur neuesten Version',
   'dash.studio.version_keep': 'Für später aufbewahren',
   'dash.studio.version_main': 'Dies als Hauptversion festlegen',
+  'dash.studio.blender_unsaved': "Dieses Modell ist in Blender geöffnet und hat ungespeicherte Änderungen. Speichere es zuerst dort und versuche es dann noch einmal.",
   'dash.studio.step': 'Schritt {n}',
   'dash.studio.step_restore': 'Hierher zurückkehren',
   'dash.studio.showing_final': 'Abgeschlossen',

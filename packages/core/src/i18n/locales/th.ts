@@ -4377,6 +4377,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'กลับไปยังล่าสุด',
   'dash.studio.version_keep': 'เก็บไว้สำหรับภายหลัง',
   'dash.studio.version_main': 'ทำให้เป็นหลัก',
+  'dash.studio.blender_unsaved': "โมเดลนี้เปิดอยู่ใน Blender และมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก บันทึกที่นั่นก่อน แล้วลองอีกครั้ง",
   'dash.studio.step': 'ขั้นตอนที่ {n}',
   'dash.studio.step_restore': 'กลับไปที่นี่',
   'dash.studio.showing_final': 'เสร็จสิ้น',

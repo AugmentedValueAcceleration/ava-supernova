@@ -4375,6 +4375,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Kembali ke terbaru',
   'dash.studio.version_keep': 'Simpan untuk nanti',
   'dash.studio.version_main': 'Jadikan ini yang utama',
+  'dash.studio.blender_unsaved': "Model ini terbuka di Blender dengan perubahan yang belum disimpan. Simpan di sana dulu, lalu coba lagi.",
   'dash.studio.step': 'Langkah {n}',
   'dash.studio.step_restore': 'Kembali ke sini',
   'dash.studio.showing_final': 'Selesai',

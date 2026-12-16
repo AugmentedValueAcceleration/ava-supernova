@@ -25,9 +25,8 @@
  */
 
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile, readFile, readdir, stat, rm, cp, rename } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, readdir, stat, cp, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from '../types.js';
 import type { FunctionSchema } from '../../providers/types.js';
@@ -44,17 +43,22 @@ import { modelTargets } from './game-py.js';
 
 export { modelsDir, modelSlug } from './paths.js';
 import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
-import { BLENDER_RUNNER_PY } from './runner-py.js';
+import { runModelScript, scriptOutput } from './run-model.js';
+import { UnsavedInBlenderError } from './live-file.js';
 import { BlenderLive } from './live.js';
 import { checkBlenderScript } from './script-check.js';
-import { runBlender } from './run-blender.js';
-import { lookPictures, modelCheckLines, pictureMetadata, type Look } from './looks.js';
+import { pointAtOwnFiles } from './own-files.js';
+import { lookPictures, modelCheckLines, pictureMetadata } from './looks.js';
 import { keepBefore } from './before-run.js';
 
 export { checkBlenderScript } from './script-check.js';
 
-const DEFAULT_TIMEOUT_S = 300;
-const MAX_TIMEOUT_S = 900;
+export const DEFAULT_TIMEOUT_S = 300;
+export const MAX_TIMEOUT_S = 900;
+
+/** The brand kit for the project the room is on, for KIT in her scripts. */
+export const roomKit = (context: ToolExecutionContext) =>
+  kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.());
 
 // ── Library entry (one asset, one folder) ────────────────────────────────────
 // The same metadata.json the extension and the IDE both read. `path` points at
@@ -105,22 +109,7 @@ export async function upsertLibraryEntry(m: ModelEntry): Promise<void> {
 
 // ── Running Blender ──────────────────────────────────────────────────────────
 
-interface RunnerResult {
-  ok: boolean; files: string[]; warnings: string[]; error?: string;
-  objects?: number; triangles?: number; size_m?: number[];
-  preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
-  fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
-  engines?: string[]; looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
-}
-
-/** Her own print() lines, without Blender's start-up and render chatter. */
-function scriptOutput(stdout: string): string {
-  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|Color management|@@AVA_SAVING@@|Timer '|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
-  const lines = stdout.split(/\r?\n/).filter((l) => !noise.test(l));
-  return lines.slice(-30).join('\n').slice(-3000);
-}
-
-const fmtSize = (s?: number[]) => (s && s.length === 3 ? `${s[0]} × ${s[1]} × ${s[2]} m` : 'unknown');
+export const fmtSize = (s?: number[]) => (s && s.length === 3 ? `${s[0]} × ${s[1]} × ${s[2]} m` : 'unknown');
 
 // ── design_build_model ───────────────────────────────────────────────────────
 
@@ -155,6 +144,7 @@ export class DesignBuildModelTool implements Tool {
       'ava_collision("Crate", "box") (or "convex", "pieces", "sphere", "capsule", or a list of your own simple objects for something hollow). ava_lods() sets lighter versions at (0.5, 0.25, 0.1) of the detail. ' +
       'ava_bake_from("Detailed", "Light") bakes a very detailed version onto a light one with UVs. Check with ava_show(lod=2) and ava_show(collision=True). ' +
       'The brief\'s "Where it goes" decides the files: unreal/, unity/, godot/ or print/ (.stl and .3mf) beside the model, named the way that engine reads. ' +
+      'THEIR ART: what they added with "Add your art" is in references/. ava_bring_in("photo.png") returns the picture for a texture; ava_bring_in("chair.glb") brings in a model (.glb, .fbx, .obj) and returns its objects; as_guide=True keeps it to build against and out of the finished model. See it first with design_look_at_art. ' +
       'HIDDEN objects (hidden in the view or from renders) stay in the .blend but are LEFT OUT of the export, so hide a shape that only cuts a hole; the report lists them. ' +
       'Cycles IS available for baking even though Blender\'s engine list only shows EEVEE. ' +
       'The Blender Python API changes between versions — the result tells you the installed version; check its API docs when unsure.',
@@ -285,19 +275,7 @@ export class DesignBuildModelTool implements Tool {
     const scriptFile = `scripts/${new Date().toISOString().replace(/[:.]/g, '-')}.py`;
     await writeFile(join(assetDir, scriptFile), script, 'utf-8');
 
-    const runId = randomUUID();
-    const runnerPath = join(tmpdir(), `ava-blender-runner-${runId}.py`);
-    const jobPath = join(tmpdir(), `ava-blender-job-${runId}.json`);
-    await writeFile(runnerPath, BLENDER_RUNNER_PY, 'utf-8');
-    await writeFile(jobPath, JSON.stringify({ assetDir, name: slug, continue: continuing, fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), targets: modelTargets(brief.target), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
-
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
-    const blenderArgs = [
-      '-b', ...(continuing ? [blendPath] : []),
-      '--factory-startup', '--disable-autoexec',
-      '--python', runnerPath, '--', jobPath,
-    ];
-
     // An .fbx they already have is kept up to date, never left showing an older model.
     const before = await keepBefore(assetDir, slug);
     const notSaved = async (blendIsTheirs: boolean): Promise<string> => {
@@ -308,34 +286,25 @@ export class DesignBuildModelTool implements Tool {
     };
 
     started(name, slug, assetDir);
-    let run;
-    try {
-      run = await runBlender(blender.path, blenderArgs, assetDir, timeoutS * 1000, context.signal);
-    } finally {
-      await rm(runnerPath, { force: true }).catch(() => {});
-      await rm(jobPath, { force: true }).catch(() => {});
-    }
-
-    const reachedSaving = run.stdout.includes('@@AVA_SAVING@@');
-    if (run.aborted) return { success: false, output: `Stopped before Blender finished. ${await notSaved(!reachedSaving)}` };
-    if (run.timedOut) {
+    const run = await runModelScript({
+      exe: blender.path, assetDir, slug, continuing,
+      fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), targets: modelTargets(brief.target),
+      kit: await roomKit(context), sheet: true, timeoutMs: timeoutS * 1000, signal: context.signal,
+    });
+    const { reachedSaving } = run;
+    if (run.end === 'stopped') return { success: false, output: `Stopped before Blender finished. ${await notSaved(!reachedSaving)}` };
+    if (run.end === 'timeout') {
       return {
         success: false,
         output: `Blender was stopped after ${timeoutS}s. ${await notSaved(!reachedSaving)} Make the step smaller, lower render samples, or raise timeout_seconds if it is a heavy bake.`,
       };
     }
-
-    const marker = run.stdout.lastIndexOf('@@AVA_RESULT@@');
-    if (marker < 0) {
+    if (run.end === 'no-report') {
       const tail = (run.stderr || run.stdout).split(/\r?\n/).slice(-25).join('\n');
       return { success: false, output: `Blender closed without finishing the run. ${await notSaved(!reachedSaving)} Its last output:\n${tail}` };
     }
-    let result: RunnerResult;
-    try {
-      result = JSON.parse(run.stdout.slice(marker + '@@AVA_RESULT@@'.length).split(/\r?\n/)[0]);
-    } catch {
-      return { success: false, output: `Blender finished, but its report could not be read. ${await notSaved(!reachedSaving)}` };
-    }
+    if (run.end === 'bad-report') return { success: false, output: `Blender finished, but its report could not be read. ${await notSaved(!reachedSaving)}` };
+    const { result } = run;
 
     const printed = scriptOutput(run.stdout);
     if (result.error === 'changed-by-person') {
@@ -455,10 +424,13 @@ export class DesignDuplicateModelTool implements Tool {
     await beforeChange(src, 'blender');
     // Its own history starts fresh: the original's steps name the original's files.
     // So do the engine files; the copy's first step makes its own.
-    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live|\.look|unreal|unity|godot|print)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
+    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|options|\.before|\.live|\.look|unreal|unity|godot|print)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
     for (const ext of ['blend', 'glb', 'fbx']) {
       if (existsSync(join(dst, `${from}.${ext}`))) await rename(join(dst, `${from}.${ext}`), join(dst, `${to}.${ext}`));
     }
+    // The copy reads its own textures from now on, not the original's.
+    const exe = (await findBlender().catch(() => null))?.path;
+    if (exe) await pointAtOwnFiles(exe, join(dst, `${to}.blend`), context?.signal);
     const who = avaContext(context);
     await appendMaking(dst, {
       event: 'copied_from', by: 'ava', ai: who.ai, ask: who.ask, tool: 'blender', from: fromName,
@@ -519,7 +491,12 @@ export class DesignRestoreModelTool implements Tool {
     const number = Number(args.step);
     const steps = slug ? await readModelHistory(slug) : [];
     const hadFbx = !!slug && existsSync(join(modelsDir(), slug, `${slug}.fbx`));
-    const step = slug ? await restoreModelStep(slug, number, { by: 'ava', ...avaContext(context) }).catch(() => null) : null;
+    let step = null;
+    try {
+      step = slug ? await restoreModelStep(slug, number, { by: 'ava', ...avaContext(context) }) : null;
+    } catch (err) {
+      if (err instanceof UnsavedInBlenderError) return { success: false, output: `Nothing changed: ${err.message} Save it with design_live_save if they want those changes kept.` };
+    }
     if (!step) {
       return { success: false, output: `There is no step ${args.step} on "${args.name}". Steps here: ${steps.map((s) => s.number).join(', ') || 'none yet'}.` };
     }

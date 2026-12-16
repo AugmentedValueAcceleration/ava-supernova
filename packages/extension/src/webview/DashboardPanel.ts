@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   findBlender, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS,
+  listModels, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -384,9 +384,15 @@ export class DashboardPanel {
       // The 3D room's cards follow each model's brief.json (Ava proposes it
       // from core) as well as the index.
       const briefs = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(vscode.Uri.file(path.join(AVA_HOME, 'creative', 'blender')), '*/brief.json'),
+        new vscode.RelativePattern(vscode.Uri.file(path.join(AVA_HOME, 'creative', 'blender')), '*/{brief,history}.json'),
       );
       briefs.onDidChange(reload); briefs.onDidCreate(reload); briefs.onDidDelete(reload);
+      // Versions of a model she puts on the stage.
+      const modelOptions = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(path.join(AVA_HOME, 'creative', 'blender')), '*/options/*/set.json'),
+      );
+      modelOptions.onDidChange(reload); modelOptions.onDidCreate(reload);
+      this.disposables.push(modelOptions);
       const imageBriefs = vscode.workspace.createFileSystemWatcher(
         new vscode.RelativePattern(vscode.Uri.file(path.join(AVA_HOME, 'creative', 'gimp')), '*/brief.json'),
       );
@@ -2089,9 +2095,12 @@ export class DashboardPanel {
       // ── Library folders (names, never disk folders: files never move) ──────
       case 'restore_model_step':
         // Their click on the strip: the model as it was at that step, textures and all.
-        if (await restoreModelStep(msg.slug, Number(msg.number)).catch(() => null)) {
-          await touchLibraryEntry(msg.slug).catch(() => {});
-        }
+        try {
+          if (await restoreModelStep(msg.slug, Number(msg.number))) {
+            await touchLibraryEntry(msg.slug).catch(() => {});
+            this.post({ type: 'model_replaced', slug: msg.slug, step: Number(msg.number) });
+          }
+        } catch (err) { this.modelNotReplaced(msg.slug, err); }
         await this.loadModels();
         await this.loadLocalCreative();
         break;
@@ -2436,6 +2445,33 @@ export class DashboardPanel {
         await pickImageOption(msg.slug, msg.index);
         await this.loadImageWork();
         break;
+
+      case 'pick_model_option':
+        // Their click on the stage: that version is the model from now on.
+        try {
+          const chosen = await pickModelOption(msg.slug, msg.set, Number(msg.index));
+          if (chosen) this.post({ type: 'model_replaced', slug: msg.slug, picked: chosen.label });
+        } catch (err) { this.modelNotReplaced(msg.slug, err); }
+        await Promise.all([this.loadModels(), this.loadLocalCreative()]);
+        break;
+
+      case 'add_model_art': {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: false,
+          openLabel: 'Add to this model',
+          title: 'Choose your art',
+          filters: { 'Pictures and models': MODEL_ART_TYPES },
+        });
+        if (!picked?.[0]) break;
+        const res = await addModelReference(msg.slug, picked[0].fsPath);
+        if (!res.ok) {
+          vscode.window.showErrorMessage(res.error);
+          break;
+        }
+        await this.loadModels();
+        this.post({ type: 'image_art_added', slug: msg.slug, file: res.file });
+        break;
+      }
 
       case 'add_image_art': {
         const picked = await vscode.window.showOpenDialog({
@@ -3687,6 +3723,12 @@ export class DashboardPanel {
     });
   }
 
+  /** Going back or picking didn't happen: say why, in the room. */
+  private modelNotReplaced(slug: string, err: unknown): void {
+    if (err instanceof UnsavedInBlenderError) { this.post({ type: 'model_unsaved_in_blender', slug }); return; }
+    vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
+  }
+
   /** The Blender (Headless) room's models: every model folder, with its brief
    *  (proposed or agreed) and, once built, its preview and .glb. */
   private async loadModels(): Promise<void> {
@@ -3719,6 +3761,15 @@ export class DashboardPanel {
               edited_by_person: m.brief.editedByPerson,
               reasoning: m.brief.reasoning,
               fields: BRIEF_FIELDS.map(([key, label]) => ({ key, label, value: m.brief![key] })),
+            } : null,
+            references: m.references,
+            options: m.options ? {
+              set: m.options.set, question: m.options.question, picked: m.options.picked,
+              items: m.options.options.map((o) => ({
+                label: o.label, note: o.note, triangles: o.triangles,
+                url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, o.preview), m.options!.set),
+                glb_url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, o.glb), m.options!.set),
+              })),
             } : null,
           };
         }),

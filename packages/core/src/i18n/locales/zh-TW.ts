@@ -4378,6 +4378,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': '回到最新版本',
   'dash.studio.version_keep': '留待日後使用',
   'dash.studio.version_main': '設為主要版本',
+  'dash.studio.blender_unsaved': "此模型正在 Blender 中開啟，且有未儲存的變更。請先在 Blender 中儲存，然後再試一次。",
   'dash.studio.step': '步驟 {n}',
   'dash.studio.step_restore': '返回至此',
   'dash.studio.showing_final': '已完成',

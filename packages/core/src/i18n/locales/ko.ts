@@ -4377,6 +4377,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': '최신으로 돌아가기',
   'dash.studio.version_keep': '나중에 보관',
   'dash.studio.version_main': '메인 버전으로 설정',
+  'dash.studio.blender_unsaved': "이 모델은 저장되지 않은 변경 사항이 있는 상태로 Blender에서 열려 있습니다. 먼저 Blender에서 저장한 다음 다시 시도하세요.",
   'dash.studio.step': '단계 {n}',
   'dash.studio.step_restore': '여기로 돌아가기',
   'dash.studio.showing_final': '완료됨',

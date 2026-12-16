@@ -4379,6 +4379,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': '最新に戻る',
   'dash.studio.version_keep': '後で保管',
   'dash.studio.version_main': 'メインにする',
+  'dash.studio.blender_unsaved': "このモデルは Blender で開かれていて、保存されていない変更があります。先に Blender で保存してから、もう一度お試しください。",
   'dash.studio.step': 'ステップ {n}',
   'dash.studio.step_restore': 'これに戻る',
   'dash.studio.showing_final': '完了',

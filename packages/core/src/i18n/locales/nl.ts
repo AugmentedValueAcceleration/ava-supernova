@@ -4377,6 +4377,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Terug naar nieuwste',
   'dash.studio.version_keep': 'Bewaren voor later',
   'dash.studio.version_main': 'Maak dit de hoofdversie',
+  'dash.studio.blender_unsaved': "Dit model is geopend in Blender met wijzigingen die niet zijn opgeslagen. Sla het daar eerst op en probeer het dan opnieuw.",
   'dash.studio.step': 'Stap {n}',
   'dash.studio.step_restore': 'Ga terug naar deze',
   'dash.studio.showing_final': 'Voltooid',

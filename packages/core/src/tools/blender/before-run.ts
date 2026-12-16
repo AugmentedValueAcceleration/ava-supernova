@@ -13,15 +13,16 @@
  */
 
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, rm, stat, utimes } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 const COPY = '.before';
 /** Records and the person's own files: never touched by putting a model back. */
-const LEAVE = new Set([COPY, '.live', '.look', 'versions', 'history', 'history.json', 'scripts', 'script.py', 'references', 'brief.json', 'making.jsonl']);
+const LEAVE = new Set([COPY, '.live', '.look', 'versions', 'history', 'history.json', 'scripts', 'script.py', 'references', 'options', 'brief.json', 'making.jsonl']);
 const KEEP_VERSIONS = 5;
 
-async function filesIn(dir: string, top = dir): Promise<string[]> {
+/** The model's own files: not its records, and not what they brought in. */
+export async function filesIn(dir: string, top = dir): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     if (dir === top && LEAVE.has(e.name)) continue;
@@ -33,7 +34,7 @@ async function filesIn(dir: string, top = dir): Promise<string[]> {
 }
 
 /** Copy with the original times: step history tells textures apart by them. */
-async function copyWithTimes(from: string, to: string): Promise<void> {
+export async function copyWithTimes(from: string, to: string): Promise<void> {
   await mkdir(dirname(to), { recursive: true });
   const s = await stat(from);
   await copyFile(from, to);
@@ -51,6 +52,20 @@ async function addVersion(dir: string, blend: string): Promise<string> {
   await copyFile(blend, join(versions, name));
   for (const old of (await readdir(versions)).sort().slice(0, -KEEP_VERSIONS)) await rm(join(versions, old), { force: true });
   return name;
+}
+
+/**
+ * The .blend is about to be replaced by another one (going back a step, picking
+ * an option). If it holds something no step has, changes made by hand in
+ * Blender, it goes to versions/ first. Returns the version's name, or null.
+ */
+export async function keepIfNotAStep(dir: string, slug: string, lastStep: number | null): Promise<string | null> {
+  const blend = join(dir, `${slug}.blend`);
+  const now = await readFile(blend).catch(() => null);
+  if (!now) return null;
+  const was = lastStep === null ? null : await readFile(join(dir, 'history', String(lastStep), `${slug}.blend`)).catch(() => null);
+  if (was && now.equals(was)) return null;
+  return addVersion(dir, blend);
 }
 
 export interface BeforeRun {

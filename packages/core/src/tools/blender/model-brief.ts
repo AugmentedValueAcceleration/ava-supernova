@@ -24,6 +24,8 @@ import type { FunctionSchema } from '../../providers/types.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
 import { readModelHistory, type ModelStep } from './model-history.js';
+import { readModelOptions, type ModelOptions } from './options.js';
+import { listModelReferences } from './references.js';
 
 export interface ModelBriefFields {
   what: string;        // what it is
@@ -71,6 +73,10 @@ export interface ModelSummary {
   updatedAt: string;
   /** Every saved step, oldest first, so they can look back and return to one. */
   history: ModelStep[];
+  /** Versions on the stage for them to choose between. */
+  options: ModelOptions | null;
+  /** Their own art, in references/. */
+  references: string[];
 }
 
 /** Every model folder — including ones with a brief and nothing built yet. */
@@ -85,7 +91,11 @@ export async function listModels(): Promise<ModelSummary[]> {
     const mtime = (await stat(built ? blend : dir).catch(() => null))?.mtime ?? new Date(0);
     const briefTime = brief?.agreedAt || brief?.proposedAt;
     const updatedAt = briefTime && new Date(briefTime) > mtime ? briefTime : mtime.toISOString();
-    out.push({ slug: e.name, name: brief?.name || e.name, brief, built, updatedAt, history: await readModelHistory(e.name) });
+    const history = await readModelHistory(e.name);
+    out.push({
+      slug: e.name, name: brief?.name || e.name, brief, built, updatedAt, history,
+      options: await readModelOptions(e.name, history), references: await listModelReferences(e.name),
+    });
   }
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

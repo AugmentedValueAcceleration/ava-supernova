@@ -4377,6 +4377,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'नवीनतम पर वापस जाएं',
   'dash.studio.version_keep': 'बाद के लिए रखें',
   'dash.studio.version_main': 'इसे मुख्य बनाएं',
+  'dash.studio.blender_unsaved': "यह मॉडल Blender में खुला है और उसमें बिना सहेजे बदलाव हैं। पहले उसे वहाँ सहेजें, फिर दोबारा कोशिश करें।",
   'dash.studio.step': 'चरण {n}',
   'dash.studio.step_restore': 'इस पर वापस जाएं',
   'dash.studio.showing_final': 'पूर्ण',

@@ -4680,6 +4680,7 @@ export const enStrings = {
   'dash.studio.step_latest': 'Back to latest',
   'dash.studio.version_keep': 'Keep for later',
   'dash.studio.version_main': 'Make this the main one',
+  'dash.studio.blender_unsaved': "This model is open in Blender with changes that aren’t saved. Save it there first, then try again.",
   'dash.studio.step': 'Step {n}',
   'dash.studio.step_restore': 'Go back to this',
   'dash.studio.showing_final': 'Finished',

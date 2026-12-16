@@ -8,6 +8,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_ART_PY } from './art-py.js';
 import { BLENDER_ASK_PY, BLENDER_LOOK_PY } from './look-py.js';
 import { runBlender } from './run-blender.js';
 
@@ -110,5 +111,65 @@ export async function takeLooks(job: LookJob, signal?: AbortSignal): Promise<{ l
   } finally {
     await rm(script, { force: true }).catch(() => {});
     await rm(file, { force: true }).catch(() => {});
+  }
+}
+
+// prettier-ignore
+const ART_RUNNER_PY = String.raw`import sys, os, json, traceback
+import bpy
+JOB = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
+ASSET_DIR = JOB['dir']
+bpy.ops.wm.read_factory_settings(use_empty=True)
+${BLENDER_FINISH_PY}
+${BLENDER_ART_PY}
+${BLENDER_ASK_PY}
+${BLENDER_LOOK_PY}
+out = {'ok': False, 'error': ''}
+try:
+    if JOB['model']:
+        ava_bring_in(JOB['file'])
+        got = ava_take_looks(JOB['to'], None, [], True)
+        out['ok'] = any(l['file'] == 'sheet.png' for l in got['looks'])
+        out['error'] = ' '.join(got['warnings'])
+    else:
+        img = bpy.data.images.load(os.path.join(ASSET_DIR, 'references', JOB['file']))
+        w, h = img.size
+        if not w or not h:
+            raise ValueError('it is empty, or not a picture Blender can read')
+        print(f'AVA_BRING_IN: {w} x {h} pixels')
+        k = min(1.0, 1024 / max(w, h))
+        img.scale(max(1, round(w * k)), max(1, round(h * k)))
+        os.makedirs(JOB['to'], exist_ok=True)
+        sc = bpy.context.scene
+        sc.render.image_settings.file_format = 'PNG'
+        img.save_render(os.path.join(JOB['to'], 'sheet.png'), scene=sc)
+        out['ok'] = True
+except Exception as e:
+    out['error'] = str(e)
+sys.stdout.write('\n@@AVA_ART@@' + json.dumps(out) + '\n'); sys.stdout.flush()
+`;
+
+/** A picture of something they added: a model from six sides, or a large picture made smaller. */
+export async function lookAtArt(exe: string, dir: string, file: string, model: boolean, signal?: AbortSignal): Promise<{ image: string | null; said: string }> {
+  const id = randomUUID();
+  const script = join(tmpdir(), `ava-blender-art-${id}.py`);
+  const job = join(tmpdir(), `ava-blender-art-${id}.json`);
+  const to = join(tmpdir(), `ava-blender-art-${id}`);
+  try {
+    await writeFile(script, ART_RUNNER_PY, 'utf-8');
+    await writeFile(job, JSON.stringify({ dir, file, model, to }), 'utf-8');
+    const run = await runBlender(exe, ['-b', '--factory-startup', '--disable-autoexec', '--python', script, '--', job], dir, 180_000, signal);
+    const at = run.stdout.lastIndexOf('@@AVA_ART@@');
+    if (at < 0) return { image: null, said: run.aborted ? 'it was stopped' : run.timedOut ? 'it took longer than three minutes' : '' };
+    const out = JSON.parse(run.stdout.slice(at + '@@AVA_ART@@'.length).split(/\r?\n/)[0]) as { ok: boolean; error: string };
+    const said = [...run.stdout.matchAll(/^AVA_BRING_IN: (.+)$/gm)].map((m) => m[1].trim()).join('\n');
+    if (!out.ok) return { image: null, said: out.error };
+    return { image: (await readFile(join(to, 'sheet.png'))).toString('base64'), said };
+  } catch (err) {
+    return { image: null, said: err instanceof Error ? err.message : String(err) };
+  } finally {
+    await rm(script, { force: true }).catch(() => {});
+    await rm(job, { force: true }).catch(() => {});
+    await rm(to, { recursive: true, force: true }).catch(() => {});
   }
 }

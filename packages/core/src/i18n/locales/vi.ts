@@ -4377,6 +4377,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Quay lại phiên bản mới nhất',
   'dash.studio.version_keep': 'Giữ lại để sau',
   'dash.studio.version_main': 'Làm đây thành phiên bản chính',
+  'dash.studio.blender_unsaved': "Mô hình này đang mở trong Blender và có thay đổi chưa lưu. Hãy lưu ở đó trước, rồi thử lại.",
   'dash.studio.step': 'Bước {n}',
   'dash.studio.step_restore': 'Quay lại đây',
   'dash.studio.showing_final': 'Hoàn tất',

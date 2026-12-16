@@ -32,6 +32,8 @@ import type { GenerationManager } from '../generation-manager.js';
 import { BlenderLive } from './live.js';
 import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_ART_PY } from './art-py.js';
+import { MARK_FILE_PY, runPy } from './live-file.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
 import { BLENDER_ASK_PY } from './look-py.js';
 import { BLENDER_GAME_PY, modelTargets } from './game-py.js';
@@ -49,21 +51,6 @@ import { fileLinkedWork } from '../../creative/library-folders.js';
 export const liveModelNow = () => BlenderLive.current().openModel;
 
 const py = (s: string) => JSON.stringify(s); // a JSON string is a valid Python string literal
-
-interface PyRun { ok: boolean; result?: Record<string, unknown>; message: string; stdout: string }
-
-/** Run code in their Blender through the server; read Blender's {status, result | message, stdout}. */
-async function runPy(conn: McpConnection, code: string, signal?: AbortSignal): Promise<PyRun> {
-  const r = await conn.call('execute_blender_code', { code }, { signal, timeoutMs: 300_000 });
-  let body: Record<string, unknown> = {};
-  try { body = JSON.parse(r.text); } catch { /* not JSON: report the text */ }
-  const stdout = typeof body.stdout === 'string' ? body.stdout.trim() : '';
-  if (r.isError || body.status === 'error' || (!('status' in body) && r.isError)) {
-    return { ok: false, message: String(body.message ?? r.text ?? 'Blender reported an error.').trim(), stdout };
-  }
-  const result = (body.result && typeof body.result === 'object' ? body.result : {}) as Record<string, unknown>;
-  return { ok: true, result, message: '', stdout };
-}
 
 async function readyConnection(): Promise<McpConnection | ToolResult> {
   const live = BlenderLive.current();
@@ -191,7 +178,9 @@ export class DesignLiveOpenModelTool implements Tool {
 target = ${py(blend)}
 cur = bpy.data.filepath
 same = bool(cur) and os.path.normcase(os.path.abspath(cur)) == os.path.normcase(os.path.abspath(target))
-if same:
+# The same path, but another file: an option or an earlier step took its place.
+stale = same and os.path.exists(target) and bpy.app.driver_namespace.get("ava_file_time") != os.stat(target).st_mtime_ns
+if same and (bpy.data.is_dirty or not stale):
     result = {"state": "already"}
 elif bpy.data.is_dirty:
     result = {"state": "unsaved", "file": cur or "a new file that was never saved"}
@@ -202,7 +191,9 @@ else:
         else:
             bpy.ops.wm.read_homefile(use_empty=True)
             bpy.ops.wm.save_as_mainfile(filepath=target)
+        ${MARK_FILE_PY}
         return None
+    bpy.app.driver_namespace.pop("ava_file_time", None)
     bpy.app.timers.register(_ava_open, first_interval=0.2)
     result = {"state": "opening"}
 `, context.signal);
@@ -214,9 +205,9 @@ else:
       let opened = false;
       for (let i = 0; i < 20 && !opened; i++) {
         await new Promise((r) => setTimeout(r, 500));
-        const now = await runPy(conn, `import bpy, os\nresult = {"file": bpy.data.filepath}`).catch(() => null);
+        const now = await runPy(conn, `import bpy, os\nresult = {"file": bpy.data.filepath, "done": "ava_file_time" in bpy.app.driver_namespace}`).catch(() => null);
         const f = String(now?.result?.file ?? '');
-        opened = !!f && resolve(f).toLowerCase() === resolve(blend).toLowerCase();
+        opened = now?.result?.done === true && !!f && resolve(f).toLowerCase() === resolve(blend).toLowerCase();
       }
       if (!opened) return { success: false, output: `Blender didn't open "${name}" in time. Ask them to look at Blender, then try again.` };
     }
@@ -266,7 +257,7 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
     {
       script: { type: 'string', description: 'The Blender Python for this one step.' },
@@ -301,6 +292,7 @@ ${BLENDER_HELPERS_PY}
 ${BLENDER_GAME_PY}
 ${BLENDER_CHECKS_PY}
 ${BLENDER_ASK_PY}
+${BLENDER_ART_PY}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
     raise RuntimeError("The file open in Blender isn't the model any more (they may have opened another). Open it again with design_live_open_model.")
 `;
@@ -387,8 +379,11 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
 ${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
+${BLENDER_ART_PY}
+_ava_own_files(${py(model.dir)}, ${py(modelsDir())})
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
 bpy.ops.wm.save_mainfile()
+${MARK_FILE_PY}
 result["version"] = bpy.app.version_string
 result["exe"] = bpy.app.binary_path
 result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])

@@ -4377,6 +4377,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Torna all\'ultima versione',
   'dash.studio.version_keep': 'Mantieni per dopo',
   'dash.studio.version_main': 'Imposta come principale',
+  'dash.studio.blender_unsaved': "Questo modello è aperto in Blender con modifiche non salvate. Salvalo prima lì, poi riprova.",
   'dash.studio.step': 'Passaggio {n}',
   'dash.studio.step_restore': 'Torna a questo',
   'dash.studio.showing_final': 'Completato',

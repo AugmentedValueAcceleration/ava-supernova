@@ -4349,6 +4349,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Volver al último',
   'dash.studio.version_keep': 'Guardar para después',
   'dash.studio.version_main': 'Hacerlo principal',
+  'dash.studio.blender_unsaved': "Este modelo está abierto en Blender con cambios sin guardar. Guárdalo allí primero y vuelve a intentarlo.",
   'dash.studio.step': 'Paso {n}',
   'dash.studio.step_restore': 'Volver a esto',
   'dash.studio.showing_final': 'Terminado',

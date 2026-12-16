@@ -43,6 +43,8 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_propose_model_brief', category: 'media', description: 'Propose the brief for a 3D model — what it is, where it lives, style, real dimensions, references, target, budget — to agree before anything is built.', risk: 'safe' },
   { name: 'design_build_model', category: 'media', description: 'Build or change a 3D model in Blender on your own computer — no window, free — and see a preview of the result.', risk: 'write' },
   { name: 'design_duplicate_model', category: 'media', description: 'Copy a 3D model to a new name to try an idea without touching the original.', risk: 'write' },
+  { name: 'design_model_options', category: 'media', description: 'Build two to four versions of a 3D model side by side, for you to turn around and choose between.', risk: 'write' },
+  { name: 'design_look_at_art', category: 'media', description: 'Look at the pictures and models you added to a 3D model with Add your art.', risk: 'safe' },
   { name: 'design_propose_image_brief', category: 'media', description: 'Propose the brief for an image or set — what it is, where it is used, style, exact sizes, palette — to agree before anything is made.', risk: 'safe' },
   { name: 'design_build_image', category: 'media', description: 'Make or change an image or set in GIMP on your own computer — no window, free — keeping layered files you can open yourself.', risk: 'write' },
   { name: 'design_duplicate_image', category: 'media', description: 'Copy a piece of GIMP work to a new name to try an idea without touching the original.', risk: 'write' },

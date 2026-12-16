@@ -4377,6 +4377,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.step_latest': 'Вернуться к последней',
   'dash.studio.version_keep': 'Сохранить на потом',
   'dash.studio.version_main': 'Сделать основным',
+  'dash.studio.blender_unsaved': "Эта модель открыта в Blender, и в ней есть несохранённые изменения. Сначала сохраните её там, затем попробуйте снова.",
   'dash.studio.step': 'Шаг {n}',
   'dash.studio.step_restore': 'Вернуться к этому',
   'dash.studio.showing_final': 'Завершено',

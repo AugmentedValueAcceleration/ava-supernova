@@ -10,6 +10,7 @@
  */
 import { KIT_PY } from '../../brand/kit-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_ART_PY } from './art-py.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
 import { BLENDER_ASK_PY, BLENDER_LOOK_PY } from './look-py.js';
 
@@ -527,7 +528,7 @@ def _refuse(why):
                           f'Scripts here may only build the model and write inside its own folder (ASSET_DIR).')
 
 def _hook(event, args):
-    if event in _BLOCKED:
+    if event in _BLOCKED and not (_AVA_NATIVE[0] and event.startswith('ctypes.')):
         _refuse(_BLOCKED[event])
     if event == 'open':
         path, mode, flags = (list(args) + [None, None, 0])[:3]
@@ -552,6 +553,7 @@ for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin',
     except Exception as e:
         result['warnings'].append(f'Could not preload {_mod}: {e}')
 
+${BLENDER_ART_PY}
 sys.addaudithook(_hook)
 
 ${BLENDER_HELPERS_PY}
@@ -559,11 +561,13 @@ ${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
 ${BLENDER_ASK_PY}
 ${BLENDER_LOOK_PY}
+_ava_own_files(ASSET_DIR, JOB['modelsDir'])
+
 # ── Ava's script ─────────────────────────────────────────────────────────────
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
-      'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof}
+      'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in}
 try:
     with open(script_path, encoding='utf-8') as f:
         _src = f.read()
@@ -586,6 +590,7 @@ try:
         emit()
         sys.exit(0)
     sys.stdout.write('\n@@AVA_SAVING@@\n'); sys.stdout.flush()
+    _ava_own_files(ASSET_DIR, JOB['modelsDir'])
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     result['files'].append(NAME + '.blend')
     _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'), JOB.get('targets') or [])
@@ -620,7 +625,7 @@ except BaseException as e:
 # The sheet and whatever she asked to see. After the preview: the camera and
 # lights it brings are not for the Library's picture.
 try:
-    _seen = ava_take_looks(os.path.join(ASSET_DIR, '.look'), os.path.join(ASSET_DIR, NAME + '.glb'), _AVA_LOOKS)
+    _seen = ava_take_looks(os.path.join(ASSET_DIR, '.look'), os.path.join(ASSET_DIR, NAME + '.glb'), _AVA_LOOKS, JOB.get('sheet', True))
     result['looks'] = _seen['looks']; result['warnings'] += _seen['warnings']
 except BaseException as e:
     result['warnings'].append(f'The pictures could not be taken: {e}')

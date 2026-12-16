@@ -261,10 +261,10 @@ export async function previewFolderExport(folderId: string): Promise<ExportPlanS
 // ── Doing it ─────────────────────────────────────────────────────────────────
 
 const MODEL_EXPORT_PY = String.raw`
-import bpy, sys, os, json
+import bpy, sys, os, json, shutil
 ${BLENDER_FINISH_PY}
 blend, out_dir, name, want_fbx, engines = sys.argv[sys.argv.index('--') + 1:][:5]
-report = {'unbaked': [], 'fbx': False, 'blend': False, 'error': None, 'engines': {}, 'extras': False}
+report = {'unbaked': [], 'fbx': False, 'blend': False, 'error': None, 'engines': {}, 'extras': False, 'copied': []}
 try:
     bpy.ops.wm.open_mainfile(filepath=blend)
     # No .blend1 backups: saving twice below would leave one in the download.
@@ -278,6 +278,12 @@ try:
         cand = os.path.join(tex_dir, os.path.basename(bpy.path.abspath(img.filepath)))
         if os.path.exists(cand):
             img.filepath = cand
+        elif img.users and not img.packed_file and os.path.isfile(bpy.path.abspath(img.filepath)):
+            # A picture from outside textures/ (their own art): it comes along too.
+            os.makedirs(tex_dir, exist_ok=True)
+            shutil.copyfile(bpy.path.abspath(img.filepath), cand)
+            img.filepath = cand
+            report['copied'].append(os.path.basename(cand))
     report['unbaked'] = _ava_unbaked([o for o in bpy.context.scene.objects if o.type == 'MESH' and _ava_shown(o)])
     # Save AS the downloaded file first, then make every link relative to it:
     # relative_remap alone only adjusts links that are already relative, and
@@ -346,7 +352,7 @@ export async function exportModel(op: { label: string; folder: string; slug: str
     await rm(script, { force: true }).catch(() => {});
   }
   const at = stdout.lastIndexOf('@@AVA_EXPORT@@');
-  let report: { unbaked?: string[]; fbx?: boolean; blend?: boolean; error?: string | null; engines?: Record<string, string[]>; extras?: boolean } = {};
+  let report: { unbaked?: string[]; fbx?: boolean; blend?: boolean; error?: string | null; engines?: Record<string, string[]>; extras?: boolean; copied?: string[] } = {};
   try { report = at >= 0 ? JSON.parse(stdout.slice(at + 14).split(/\r?\n/)[0]) : {}; } catch { /* reported below */ }
   if (report.blend) written.push(join(out, `${op.name}.blend`));
   else {
@@ -354,6 +360,7 @@ export async function exportModel(op: { label: string; folder: string; slug: str
     written.push(join(out, `${op.name}.blend`));
     warnings.push({ item: op.label, message: 'Blender couldn\'t re-save it, so the .blend is the original and may point at textures on this computer.' });
   }
+  written.push(...(report.copied ?? []).map((f) => join(out, 'textures', f)));
   if (report.fbx) written.push(join(out, `${op.name}.fbx`));
   else warnings.push({ item: op.label, message: `No .fbx: Blender couldn't export it${report.error ? ` (${report.error})` : ''}.` });
   for (const [e, files] of Object.entries(report.engines ?? {})) written.push(...files.map((f) => join(out, e, f)));

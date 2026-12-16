@@ -78,6 +78,10 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
   // The are-you-sure, tied to one slug so it can never carry over to another
   // piece if the stage changes while it is open.
   const [confirming, setConfirming] = useState<string | null>(null);
+  /** The model their Blender has open with unsaved work, after a click that would have replaced it. */
+  const [unsaved, setUnsaved] = useState<string | null>(null);
+  /** A version they are looking at again, after choosing one. */
+  const [option, setOption] = useState<number | null>(null);
   const startNew = () => {
     setFresh(true);
     window.dispatchEvent(new CustomEvent('ava-design-new'));
@@ -86,13 +90,19 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type === room.listed) setModels(e.data.models as DesignModelSummary[]);
-      if (e.data?.type === 'image_art_added') sayToAva(`I've added my art: ${e.data.file}. Use it to test the work against.`);
+      if (e.data?.type === 'image_art_added') sayToAva(`I've added my art: ${e.data.file}. ${tool === 'gimp' ? 'Use it to test the work against.' : 'Have a look at it.'}`);
+      // Said only once it has happened: their Blender may be holding the file.
+      if (e.data?.type === 'model_replaced') {
+        setUnsaved(null); setOption(null);
+        sayToAva(e.data.picked ? `I pick "${e.data.picked}".` : `I've gone back to step ${e.data.step}. Carry on from there.`);
+      }
+      if (e.data?.type === 'model_unsaved_in_blender') setUnsaved(e.data.slug);
     };
     window.addEventListener('message', onMessage);
     setModels(null);
     post({ type: room.list });
     return () => window.removeEventListener('message', onMessage);
-  }, [room]);
+  }, [room, tool]);
 
   // The model on the stage: the one he picked, else the most recently touched
   // — so a brief Ava has just proposed comes forward by itself.
@@ -108,7 +118,7 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
   const [choosing, setChoosing] = useState<string | null>(null);
   const [confirmingVersion, setConfirmingVersion] = useState(false);
   useEffect(() => { setConfirmingVersion(false); }, [choosing]);
-  useEffect(() => { setViewing(null); }, [active?.slug, active?.history?.length]);
+  useEffect(() => { setViewing(null); setOption(null); setUnsaved(null); }, [active?.slug, active?.history?.length]);
   const latestStep = active?.history?.at(-1)?.number;
   const latestLabel = active?.history?.at(-1)?.label;
   const lookingAt = viewing !== null && viewing !== latestStep ? active?.history?.find((s) => s.number === viewing) : undefined;
@@ -120,9 +130,14 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
     if (action === 'main') sayToAva(`I've chosen design ${versionLetter(name)}, "${name}", as the main design.`);
   };
   const goBack = (number: number) => {
-    post(tool === 'gimp' ? { type: 'restore_image_step', slug: active!.slug, number } : { type: 'restore_model_step', slug: active!.slug, number });
+    if (tool !== 'gimp') { post({ type: 'restore_model_step', slug: active!.slug, number }); return; }
+    post({ type: 'restore_image_step', slug: active!.slug, number });
     sayToAva(`I've gone back to step ${number}. Carry on from there.`);
   };
+  const pickOption = (index: number) => post({ type: 'pick_model_option', slug: active!.slug, set: active!.options!.set!, index });
+  // 3D versions: on the stage until one is chosen, then on a strip below the model.
+  const turnable = tool === 'blender' ? active?.options ?? undefined : undefined;
+  const again = turnable?.picked !== undefined && option !== null && option !== turnable.picked ? turnable.items[option] : undefined;
   useEffect(() => { if (models) onRoster?.(models.map((m) => m.name)); }, [models, onRoster]);
   // A brief waiting for them: slide the chat down so the card has the room.
   // Agreeing sends a message to Ava, and that brings the chat back up.
@@ -186,9 +201,9 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
             ))}
           </div>
         )}
-        {tool === 'gimp' && active && (
+        {active && (
           <button
-            onClick={() => post({ type: 'add_image_art', slug: active.slug })}
+            onClick={() => post({ type: tool === 'gimp' ? 'add_image_art' : 'add_model_art', slug: active.slug })}
             className="shrink-0 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"
           >
             {tt('dash.studio.add_art', 'Add your art')}
@@ -254,6 +269,12 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
         </div>
       )}
 
+      {active && unsaved === active.slug && (
+        <p role="alert" className="mb-3 shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[12px] text-[var(--text-primary)]">
+          {tt('dash.studio.blender_unsaved', 'This model is open in Blender with changes that aren’t saved. Save it there first, then try again.')}
+        </p>
+      )}
+
       {models === null ? (
         <div className="flex-1 flex items-center justify-center">
           <div className="w-[22px] h-[22px] rounded-full border-2 border-[var(--border-card)] border-t-[var(--accent)] animate-spin" role="status" aria-label="Loading" />
@@ -270,7 +291,18 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
         <div className="flex-1 min-h-0 grid gap-4 overflow-hidden" style={{ gridTemplateColumns: 'minmax(280px, 380px) 1fr' }}>
           <BriefCard key={active.slug + (active.brief?.status ?? '') + (active.brief?.fields ?? []).map((f) => f.value).join('|')} model={active} agreeType={room.agree} saveType={room.save} />
           <div className="min-h-0 flex flex-col rounded-xl border border-[var(--border-card)] overflow-hidden">
-            {tool === 'gimp' && active.options ? (
+            {turnable && turnable.picked === undefined && !lookingAt ? (
+              <ModelOptionsStage options={turnable} busy={busy} onPick={pickOption} />
+            ) : again ? (
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                <LazyModelViewer fill src={again.glb_url!} poster={again.url} alt={again.label} />
+                <div className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-2 rounded-lg bg-black/70 px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-primary)]">{again.label}</span>
+                  <button onClick={() => setOption(null)} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]">{tt('dash.studio.step_latest', 'Back to latest')}</button>
+                  <button disabled={busy} onClick={() => pickOption(option!)} className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1 text-xs font-medium text-[var(--accent)] transition hover:bg-[var(--accent)]/20 disabled:opacity-40 disabled:cursor-not-allowed">{tt('dash.studio.version_main', 'Make this the main one')}</button>
+                </div>
+              </div>
+            ) : tool === 'gimp' && active.options ? (
               <OptionsStage
                 model={active}
                 onPick={(index, label) => {
@@ -343,11 +375,23 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
                 ))}
               </div>
             )}
+            {turnable?.picked !== undefined && (
+              <div className="shrink-0 flex items-center gap-2 overflow-x-auto border-t border-[var(--border-card)] px-3 py-2">
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.versions', 'Designs')}</span>
+                {turnable.items.map((o, i) => (
+                  <button key={o.url} title={o.label} onClick={() => { setViewing(null); setOption(i === turnable.picked ? null : i); }}
+                    className={`relative shrink-0 h-12 w-16 overflow-hidden rounded border transition ${(option ?? turnable.picked) === i ? 'border-[var(--accent)]' : 'border-[var(--border-card)] hover:border-[var(--text-muted)]'}`}>
+                    <img src={o.url} alt={o.label} className="ava-checker h-full w-full object-contain" />
+                    {turnable.picked === i && <span className="absolute left-0 top-0 rounded-br bg-black/80 px-1 text-[10px] text-[var(--text-primary)]">★</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             {!!active.history?.length && (
               <div className="shrink-0 flex items-center gap-2 overflow-x-auto border-t border-[var(--border-card)] px-3 py-2">
                 <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.history', 'History')}</span>
                 {active.history.map((s) => (
-                  <button key={s.number} title={`${tt('dash.studio.step', 'Step {n}').replace('{n}', String(s.number))}: ${s.label}`} onClick={() => { setChoosing(null); setViewing(s.number); }}
+                  <button key={s.number} title={`${tt('dash.studio.step', 'Step {n}').replace('{n}', String(s.number))}: ${s.label}`} onClick={() => { setChoosing(null); setOption(null); setViewing(s.number); }}
                     className={`relative shrink-0 h-10 w-10 overflow-hidden rounded border transition ${(viewing ?? latestStep) === s.number ? 'border-[var(--accent)]' : 'border-[var(--border-card)] hover:border-[var(--text-muted)]'}`}>
                     {s.url ? <img src={s.url} alt={s.label} className="ava-checker h-full w-full object-contain" /> : <span className="text-[10px] text-[var(--text-muted)]">{s.number}</span>}
                   </button>
@@ -435,6 +479,37 @@ function OptionsStage({ model, onPick }: { model: DesignModelSummary; onPick: (i
             <span className="text-[12px] font-medium text-[var(--text-primary)]">{o.label}</span>
             {o.note && <span className="text-[11px] text-[var(--text-muted)] leading-relaxed">{o.note}</span>}
           </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Versions of a 3D model: each one turns, so the choice has its own button. */
+function ModelOptionsStage({ options, busy, onPick }: { options: NonNullable<DesignModelSummary['options']>; busy: boolean; onPick: (index: number) => void }) {
+  return (
+    <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-4 gap-3">
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 text-[13px] text-[var(--text-primary)]">{options.question}</p>
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: 'rgba(240,162,75,0.14)', color: '#f0a24b' }}>
+          {tt('dash.studio.model.proposed', 'Waiting for you')}
+        </span>
+      </div>
+      <div className="grid flex-1 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gridAutoRows: 'minmax(340px, 1fr)' }}>
+        {options.items.map((o, i) => (
+          <div key={o.url} className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--border-card)]">
+            <LazyModelViewer fill src={o.glb_url!} poster={o.url} alt={o.label} />
+            <div className="shrink-0 flex flex-col gap-1.5 border-t border-[var(--border-card)] p-2.5">
+              <div className="flex items-baseline gap-2">
+                <span className="min-w-0 flex-1 text-[12px] font-medium text-[var(--text-primary)]">{o.label}</span>
+                {typeof o.triangles === 'number' && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{o.triangles.toLocaleString()} tris</span>}
+              </div>
+              {o.note && <span className="text-[11px] text-[var(--text-muted)] leading-relaxed">{o.note}</span>}
+              <button disabled={busy} onClick={() => onPick(i)} aria-label={`${tt('dash.studio.version_main', 'Make this the main one')}: ${o.label}`} className="self-start rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1 text-xs font-medium text-[var(--accent)] transition hover:bg-[var(--accent)]/20 disabled:opacity-40 disabled:cursor-not-allowed">
+                {tt('dash.studio.version_main', 'Make this the main one')}
+              </button>
+            </div>
+          </div>
         ))}
       </div>
     </div>

@@ -1491,9 +1491,10 @@ export interface DesignModelSummary {
   size_m?: number[];
   /** GIMP work: how many images are in it. */
   image_count?: number;
-  /** GIMP work: versions waiting on the stage for them to pick. */
-  options?: null | { question: string; items: Array<{ label: string; note?: string; url: string }> };
-  /** GIMP work: their own art, for Ava to test against. */
+  /** Versions on the stage for them to choose between. A 3D model's can be
+   *  turned (glb_url), and stay to look at once one is chosen (picked). */
+  options?: null | { set?: string; question: string; picked?: number; items: Array<{ label: string; note?: string; url: string; glb_url?: string; triangles?: number }> };
+  /** Their own art, for Ava to use or test against. */
   references?: string[];
   /** GIMP work: the finished files. */
   finals?: Array<{ file: string; url: string }>;
@@ -1745,6 +1746,10 @@ export type ExtToDashboardMessage =
   | { type: 'models_listed'; models: DesignModelSummary[] }
   | { type: 'image_work_listed'; models: DesignModelSummary[] }
   | { type: 'image_art_added'; slug: string; file: string }
+  /** A model was replaced: an option they picked, or a step they went back to. */
+  | { type: 'model_replaced'; slug: string; picked?: string; step?: number }
+  /** It wasn't, because it is open in their Blender with unsaved work. */
+  | { type: 'model_unsaved_in_blender'; slug: string }
   | { type: 'brand_kit_library'; requestId: string; choices: unknown[] }
   | { type: 'brand_kit_fonts'; requestId: string; installed: string[] | null; google: string[] }
   | { type: 'brand_kit_font_installed'; requestId: string; ok: boolean; message: string }
@@ -2294,6 +2299,7 @@ export type DashboardToExtMessage =
   | { type: 'agree_image_brief'; slug: string }
   | { type: 'save_image_brief'; slug: string; fields: Record<string, string> }
   | { type: 'pick_image_option'; slug: string; index: number }
+  | { type: 'pick_model_option'; slug: string; set: string; index: number }
   | { type: 'restore_image_step'; slug: string; number: number }
   | { type: 'image_version'; action: 'main' | 'keep' | 'delete'; slug: string; name: string }
   | { type: 'remove_image_final'; slug: string; file: string }
@@ -2326,6 +2332,7 @@ export type DashboardToExtMessage =
   | { type: 'brand_kit_font_install'; requestId: string; family: string }
   | { type: 'brand_kit_set_active'; id: string }
   | { type: 'add_image_art'; slug: string }
+  | { type: 'add_model_art'; slug: string }
   | { type: 'open_work_in_gimp'; id: string }
   | { type: 'get_gimp_status' }
   | { type: 'choose_gimp_path' }
