@@ -39,6 +39,7 @@ import { allBlenders, olderSeries } from './find-blender.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
 import { BLENDER_ASK_PY } from './look-py.js';
 import { BLENDER_GAME_PY, modelTargets } from './game-py.js';
+import { CLIPS_SHORT, oldAnimationCode } from './motion-py.js';
 import { lookPictures, modelCheckLines, pictureMetadata, takeLooks, type Look } from './looks.js';
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
@@ -258,9 +259,21 @@ finally:
     if KIT_LOGOS_USED:
         _used = bpy.app.driver_namespace.setdefault("ava_kit_logos", [])
         _used.extend(x for x in KIT_LOGOS_USED if x not in _used)
+    try:
+        _ava_keep_clips()      # or their own Ctrl+S drops a clip no part is set to
+    except Exception:
+        pass
     _ava_mark(${py(`Ava: ${label}`)})
-bpy.app.driver_namespace["ava_looks"] = list(globals().get("_AVA_LOOKS", []))
+_ava_asked = list(globals().get("_AVA_LOOKS", []))
+try:
+    _ava_asked += _ava_unseen(os.path.join(ASSET_DIR, ".look"), _ava_asked)   # a clip she has not seen move
+except Exception:
+    pass
+bpy.app.driver_namespace["ava_looks"] = _ava_asked
 `;
+
+/** A step that asks for a picture, or that may have touched a clip. */
+const WANTS_PICTURES = /\bava_(show|proof|rename_bone)|keyframe|action|animat|fcurve|\bnla/i;
 
 // ── design_live_step ─────────────────────────────────────────────────────────
 
@@ -272,7 +285,9 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show(), ava_show_motion(), ava_rename_bone() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. ' +
+    `${CLIPS_SHORT} ` +
+    'Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
     {
       script: { type: 'string', description: 'The Blender Python for this one step.' },
@@ -315,12 +330,12 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     const run = await runPy(conn, `${prelude}\n${stepPy(script, label)}`, context.signal);
     const picture = await liveLook(conn, model.dir);
     const image = picture ? { data: picture, mimeType: 'image/png' } : undefined;
-    const asked = run.ok && /\bava_(show|proof)\b/.test(script) ? await this.lookCloser(conn, model.dir, context.signal) : { images: [], lines: [] };
+    const asked = run.ok && WANTS_PICTURES.test(script) ? await this.lookCloser(conn, model.dir, context.signal) : { images: [], lines: [] };
     const said = [run.stdout && `What the script printed:\n${run.stdout.slice(-4000)}`].filter(Boolean).join('\n');
     if (!run.ok) {
       return {
         success: false,
-        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (one Ctrl+Z in Blender undoes this step and nothing of theirs). Nothing was saved.\n\n${run.message.slice(-4000)}${said ? `\n\n${said}` : ''}`,
+        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (one Ctrl+Z in Blender undoes this step and nothing of theirs). Nothing was saved.\n\n${run.message.slice(-4000)}${oldAnimationCode(run.message) ? `\n\n${oldAnimationCode(run.message)}` : ''}${said ? `\n\n${said}` : ''}`,
         metadata: image ? { base64_image: image.data, mime_type: image.mimeType } : undefined,
       };
     }
@@ -353,6 +368,7 @@ result = {"asked": asked, "exe": bpy.app.binary_path}`, signal).catch(() => null
     if (!taken) return { images: [], lines: ['The pictures you asked for could not be taken. Say so rather than describing them.'] };
     const seen = await lookPictures(dir, taken.looks, false);
     return { images: seen.images, lines: [
+      ...modelCheckLines({ motion: taken.motion, checks: taken.checks }),
       ...(taken.looks.length ? [`After the 3D view, in order: ${taken.looks.map((l) => l.label).join('; ')}.`] : []),
       ...taken.warnings,
     ] };
@@ -399,6 +415,7 @@ ${BLENDER_FINISH_PY}
 ${BLENDER_ART_PY}
 _ava_own_files(${py(model.dir)}, ${py(modelsDir())})
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
+_ava_keep_clips()
 bpy.ops.wm.save_mainfile()
 ${MARK_FILE_PY}
 result["version"] = bpy.app.version_string
@@ -428,7 +445,7 @@ result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
     }
 
     const list = (k: string) => (Array.isArray(saved.result?.[k]) ? (saved.result[k] as unknown[]).map(String) : []);
-    const files = [`${model.slug}.blend`, ...list('files'), ...(fresh ? ['preview.png'] : [])]
+    const files = [`${model.slug}.blend`, ...new Set([...list('files'), ...(taken?.files ?? [])]), ...(fresh ? ['preview.png'] : [])]
       .filter((f) => existsSync(join(model.dir, f)));
     const version = String(saved.result?.version ?? live.lastStatus.blenderVersion ?? '?');
     const description = typeof args.description === 'string' ? args.description : undefined;
@@ -450,7 +467,7 @@ result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
     const seen = await lookPictures(model.dir, looks, fresh);
     const warnings = [...list('warnings'), ...(taken?.warnings ?? [])];
     const checks = modelCheckLines({
-      triangles: Number(saved.result?.triangles) || 0, checks: list('checks'),
+      triangles: Number(saved.result?.triangles) || 0, checks: [...list('checks'), ...(taken?.checks ?? [])], motion: taken?.motion,
       parts: Array.isArray(saved.result?.parts) ? saved.result.parts as Array<[string, number]> : [],
     }, brief?.budget);
     return {

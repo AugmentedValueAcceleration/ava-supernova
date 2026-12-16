@@ -12,6 +12,8 @@
  * takes the pictures, from the model as it is when the step is finished.
  */
 
+import { BLENDER_MOTION_PY } from './motion-py.js';
+
 // prettier-ignore
 export const BLENDER_ASK_PY = String.raw`
 _AVA_LOOKS = []
@@ -72,6 +74,7 @@ const LETTERS: Record<string, string> = {
 
 // prettier-ignore
 export const BLENDER_LOOK_PY = String.raw`
+${BLENDER_MOTION_PY}
 _AVL_LETTERS = ${JSON.stringify(LETTERS)}
 _AVL_SOLID = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
 
@@ -380,11 +383,14 @@ def _avl_show(studio, folder, file, look, shown):
     _avl_write(a, look['label'], x=12, y=12, k=3)
     _avl_save(a, os.path.join(folder, file))
 
-def ava_take_looks(folder, glb, asked, sheet=True):
+def ava_take_looks(folder, glb, asked, sheet=True, motion=None):
     """The six-view sheet and everything asked for, into folder. Never fails the
-    run: a picture that can't be taken is a warning."""
+    run: a picture that can't be taken is a warning. motion: clips that are new or
+    changed come too (with the sheet, unless said otherwise)."""
     import numpy as np
-    out = {'looks': [], 'warnings': []}
+    out = {'looks': [], 'warnings': [], 'motion': [], 'checks': [], 'files': []}
+    clips = _ava_clips()      # before a proof opens the export, which brings its own copies
+    moving = [a for a in asked if a['kind'] == 'motion']; asked = [a for a in asked if a['kind'] != 'motion']
     os.makedirs(folder, exist_ok=True)
     for f in os.listdir(folder):
         if f.endswith('.png'):
@@ -418,5 +424,10 @@ def ava_take_looks(folder, glb, asked, sheet=True):
             out['looks'].append({'file': file, 'label': look['label']})
         except Exception as e:
             out['warnings'].append(f'No picture of "{look["label"]}": {e}.')
+    # Last: playing a clip leaves the model in another pose.
+    try:
+        _avm_take(studio, folder, clips, moving, shown, sheet if motion is None else motion, out)
+    except Exception as e:
+        out['warnings'].append(f'The movement could not be looked at: {e}')
     return out
 `;

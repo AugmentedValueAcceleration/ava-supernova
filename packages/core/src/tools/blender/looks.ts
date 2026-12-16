@@ -18,13 +18,14 @@ export const LOOK_DIR = '.look';
 export interface Look { file: string; label: string }
 
 /** Triangles part by part beside the agreed budget, then anything the checks found. */
-export function modelCheckLines(r: { triangles?: number; parts?: Array<[string, number]>; checks?: string[] }, budget?: string): string[] {
+export function modelCheckLines(r: { triangles?: number; parts?: Array<[string, number]>; checks?: string[]; motion?: string[] }, budget?: string): string[] {
   const lines: string[] = [];
   const parts = r.parts ?? [];
   if (parts.length > 1) {
     lines.push(`Triangles by part: ${parts.slice(0, 10).map(([name, n]) => `${name} ${n}`).join(', ')}${parts.length > 10 ? `, and ${parts.length - 10} smaller ones` : ''}.`);
   }
   if (budget?.trim()) lines.push(`The brief's budget, to hold ${r.triangles ?? 0} triangles against: ${budget.trim()}`);
+  if (r.motion?.length) lines.push(`MOVEMENT, measured as it plays (right, left, up and so on are the model's own, seen from the front):\n${r.motion.map((m) => `- ${m}`).join('\n')}`);
   if (r.checks?.length) {
     lines.push(`CHECK THESE (they don't stop anything; some are right for this model, so judge each one):\n${r.checks.map((c) => `- ${c}`).join('\n')}`);
   }
@@ -55,7 +56,7 @@ JOB = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 ${BLENDER_FINISH_PY}
 ${BLENDER_ASK_PY}
 ${BLENDER_LOOK_PY}
-out = {'looks': [], 'warnings': [], 'preview': False}
+out = {'looks': [], 'warnings': [], 'motion': [], 'checks': [], 'files': [], 'preview': False}
 glb = JOB.get('glb')
 try:
     if not glb and any(a['kind'] == 'proof' for a in JOB['asked']):
@@ -69,7 +70,8 @@ try:
         except Exception as e:
             out['warnings'].append(f'Preview render failed: {e}')
     got = ava_take_looks(JOB['folder'], glb, JOB['asked'], JOB['sheet'])
-    out['looks'] = got['looks']; out['warnings'] += got['warnings']
+    for k in ('looks', 'warnings', 'motion', 'checks', 'files'):
+        out[k] += got[k]
 except Exception as e:
     out['warnings'].append(f'The pictures could not be taken: {e}')
 finally:
@@ -91,8 +93,14 @@ export interface LookJob {
   preview?: { path: string; center: number[]; sizeM: number[] };
 }
 
+export interface LooksTaken {
+  looks: Look[]; warnings: string[]; preview: boolean;
+  /** What each clip does, what looks wrong in it, and any video made. */
+  motion: string[]; checks: string[]; files: string[];
+}
+
 /** Take the pictures in a Blender of our own, with no window. Null when it couldn't. */
-export async function takeLooks(job: LookJob, signal?: AbortSignal): Promise<{ looks: Look[]; warnings: string[]; preview: boolean } | null> {
+export async function takeLooks(job: LookJob, signal?: AbortSignal): Promise<LooksTaken | null> {
   const id = randomUUID();
   const script = join(tmpdir(), `ava-blender-look-${id}.py`);
   const file = join(tmpdir(), `ava-blender-look-${id}.json`);
@@ -102,7 +110,7 @@ export async function takeLooks(job: LookJob, signal?: AbortSignal): Promise<{ l
       folder: join(job.assetDir, LOOK_DIR), glb: job.glb ?? null, asked: job.asked, sheet: job.sheet,
       preview: job.preview?.path ?? null, center: job.preview?.center, size_m: job.preview?.sizeM,
     }), 'utf-8');
-    const run = await runBlender(job.exe, ['-b', job.blend, '--factory-startup', '--disable-autoexec', '--python', script, '--', file], job.assetDir, 180_000, signal);
+    const run = await runBlender(job.exe, ['-b', job.blend, '--factory-startup', '--disable-autoexec', '--python', script, '--', file], job.assetDir, 300_000, signal);
     const at = run.stdout.lastIndexOf('@@AVA_LOOKS@@');
     if (at < 0) return null;
     return JSON.parse(run.stdout.slice(at + '@@AVA_LOOKS@@'.length).split(/\r?\n/)[0]);

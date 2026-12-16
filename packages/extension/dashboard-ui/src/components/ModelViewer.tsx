@@ -16,15 +16,29 @@ import { tt } from '../i18n';
 // the way they were made rather than flat-shaded. glTF is Y-up; Blender's
 // exporter converts from Z-up, so the model stands the right way.
 
+/** What the buttons can ask of the clip that is playing. */
+interface Player { pick: (name: string) => void; play: () => void; pause: () => void; loop: (on: boolean) => void; seek: (part: number) => void }
+
 /** `fill` = take the parent's height (the 3D room's stage) instead of a fixed 50vh. */
 export function ModelViewer({ src, poster, alt, fill = false }: { src: string; poster?: string; alt: string; fill?: boolean }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  // The clips in the file. What they picked is kept in `want`, so a new version
+  // of the model (every step Ava makes) carries on with the same one.
+  const [clips, setClips] = useState<string[]>([]);
+  const [clip, setClip] = useState('');
+  const [playing, setPlaying] = useState(true);
+  const [looping, setLooping] = useState(true);
+  const want = useRef({ clip: '', playing: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, looping: true });
+  const player = useRef<Player | null>(null);
+  const barRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
     setState('loading');
+    setClips([]);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -65,8 +79,13 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
 
     let disposed = false;
     let frame = 0;
-    const loop = () => {
+    let tick: (seconds: number) => void = () => {};
+    let last = 0;
+    const loop = (now = performance.now()) => {
       if (disposed) return;
+      // A tab left in the background comes back where it was, not minutes on.
+      tick(last ? Math.min((now - last) / 1000, 0.1) : 0);
+      last = now;
       controls.update();
       renderer.render(scene, camera);
       frame = requestAnimationFrame(loop);
@@ -94,6 +113,58 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
         controls.minDistance = radius * 0.3;
         controls.maxDistance = dist * 6;
         controls.update();
+        if (gltf.animations.length) {
+          const mixer = new THREE.AnimationMixer(model);
+          // A moving part leaves the space it was measured in, and would vanish at the edge of the view.
+          model.traverse((o) => { o.frustumCulled = false; });
+          let action: THREE.AnimationAction | null = null;
+          const setLoop = () => {
+            if (!action) return;
+            action.setLoop(want.current.looping ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+            action.clampWhenFinished = true;
+          };
+          const pick = (name: string) => {
+            mixer.stopAllAction();
+            const found = gltf.animations.find((a) => a.name === name) ?? gltf.animations[0];
+            action = mixer.clipAction(found);
+            setLoop();
+            action.reset().play();
+            action.paused = !want.current.playing;
+            mixer.update(0);
+            setClip(found.name);
+          };
+          mixer.addEventListener('finished', () => { want.current.playing = false; setPlaying(false); });
+          player.current = {
+            pick: (name) => { want.current.clip = name; pick(name); },
+            play: () => {
+              if (!action) return;
+              want.current.playing = true; setPlaying(true);
+              // Played once to its end: again means from the start.
+              if (!want.current.looping && action.time >= action.getClip().duration - 1e-3) action.reset();
+              setLoop();
+              action.enabled = true; action.paused = false; action.play();
+            },
+            pause: () => { want.current.playing = false; setPlaying(false); if (action) action.paused = true; },
+            loop: (on) => { want.current.looping = on; setLooping(on); setLoop(); },
+            seek: (part) => {
+              if (!action) return;
+              want.current.playing = false; setPlaying(false);
+              action.enabled = true; action.paused = true;
+              action.time = part * action.getClip().duration;
+              mixer.update(0);
+            },
+          };
+          tick = (seconds) => {
+            mixer.update(seconds);
+            if (!action) return;
+            const all = action.getClip().duration;
+            if (barRef.current && all > 0) barRef.current.value = String(action.time / all);
+            if (timeRef.current) timeRef.current.textContent = `${action.time.toFixed(2)} / ${all.toFixed(2)} s`;
+          };
+          pick(want.current.clip);
+          setPlaying(want.current.playing);
+          setClips(gltf.animations.map((a) => a.name));
+        }
         setState('ready');
         loop();
       },
@@ -103,6 +174,7 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
 
     return () => {
       disposed = true;
+      player.current = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
@@ -128,6 +200,53 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
       <div ref={mountRef} className={`absolute inset-0 ${state === 'ready' ? '' : 'invisible'}`} />
       {state !== 'ready' && poster && (
         <img src={poster} alt={alt} className="absolute inset-0 h-full w-full object-contain p-4" />
+      )}
+      {state === 'ready' && clips.length > 0 && (
+        <div className="absolute bottom-7 left-1/2 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-2 rounded-lg bg-black/60 px-2 py-1.5 text-[11px] text-white">
+          <button
+            type="button"
+            onClick={() => (playing ? player.current?.pause() : player.current?.play())}
+            title={playing ? tt('library.model.pause', 'Pause') : tt('library.model.play', 'Play')}
+            aria-label={playing ? tt('library.model.pause', 'Pause') : tt('library.model.play', 'Play')}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-white/15"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+              {playing ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 1l9 5-9 5z" />}
+            </svg>
+          </button>
+          {clips.length > 1 ? (
+            <select
+              value={clip}
+              onChange={(e) => player.current?.pick(e.target.value)}
+              title={tt('library.model.clip', 'Animation')}
+              aria-label={tt('library.model.clip', 'Animation')}
+              className="max-w-[140px] rounded bg-white/10 px-1 py-0.5 text-white outline-none [&>option]:text-black"
+            >
+              {clips.map((c, i) => <option key={`${c}-${i}`} value={c}>{c}</option>)}
+            </select>
+          ) : (
+            <span className="max-w-[140px] truncate" title={clip}>{clip}</span>
+          )}
+          <input
+            ref={barRef} type="range" min={0} max={1} step={0.001} defaultValue={0}
+            onInput={(e) => player.current?.seek(Number(e.currentTarget.value))}
+            aria-label={tt('library.model.clip_position', 'Position in the animation')}
+            className="w-24 min-w-0 flex-1 accent-[var(--accent)]"
+          />
+          <span ref={timeRef} className="shrink-0 tabular-nums opacity-80" />
+          <button
+            type="button"
+            onClick={() => player.current?.loop(!looping)}
+            aria-pressed={looping}
+            title={tt('library.model.loop', 'Loop')}
+            aria-label={tt('library.model.loop', 'Loop')}
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-white/15 ${looping ? 'bg-white/20' : 'opacity-50'}`}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
+            </svg>
+          </button>
+        </div>
       )}
       <div className="pointer-events-none absolute bottom-2 left-0 right-0 text-center text-[10px] text-[var(--text-muted)]">
         {state === 'ready'

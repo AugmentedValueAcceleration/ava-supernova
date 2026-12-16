@@ -19,6 +19,8 @@ export interface RunnerResult {
   preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
   fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
   engines?: string[]; looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
+  /** Every clip in the exported file, and what each new or changed one does, measured. */
+  clips?: string[]; motion?: string[];
 }
 
 export interface ModelRun {
@@ -75,7 +77,7 @@ export async function runModelScript(job: ModelRun): Promise<ModelRunEnd & { std
 
 /** Her own print() lines, without Blender's start-up and render chatter. */
 export function scriptOutput(stdout: string): string {
-  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|DracoDecoder |Color management|@@AVA_SAVING@@|Timer '|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
+  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|DracoDecoder |Color management|@@AVA_SAVING@@|Timer '|\(bpy\.data\.armatures\[|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
   const lines = stdout.split(/\r?\n/).filter((l) => !noise.test(l));
   return lines.slice(-30).join('\n').slice(-3000);
 }

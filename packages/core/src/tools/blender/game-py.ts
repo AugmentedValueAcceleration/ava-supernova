@@ -22,6 +22,8 @@
  * Needs `bpy` and `os` in scope.
  */
 
+import { BLENDER_CLIPS_PY } from './motion-py.js';
+
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
 export const ENGINE_DIRS = ['unreal', 'unity', 'godot', 'print'] as const;
 export type ModelTarget = (typeof ENGINE_DIRS)[number];
@@ -40,6 +42,7 @@ export function modelTargets(target: string | undefined): ModelTarget[] {
 // prettier-ignore
 export const BLENDER_GAME_PY = String.raw`
 import math
+${BLENDER_CLIPS_PY}
 _AVA_SOLIDS = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
 _AVA_ENGINES = ${JSON.stringify(ENGINE_DIRS)}
 _AVA_ENGINE_NAME = {'unreal': 'Unreal', 'unity': 'Unity', 'godot': 'Godot', 'print': '3D printing'}

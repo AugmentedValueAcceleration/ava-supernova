@@ -567,7 +567,13 @@ _ava_own_files(ASSET_DIR, JOB['modelsDir'])
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
-      'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in}
+      'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in,
+      'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone}
+_LOOK = os.path.join(ASSET_DIR, '.look')
+try:
+    _tuned = _ava_by_hand(_LOOK) if JOB['continue'] else {}
+except Exception:
+    _tuned = {}
 try:
     with open(script_path, encoding='utf-8') as f:
         _src = f.read()
@@ -591,6 +597,7 @@ try:
         sys.exit(0)
     sys.stdout.write('\n@@AVA_SAVING@@\n'); sys.stdout.flush()
     _ava_own_files(ASSET_DIR, JOB['modelsDir'])
+    _ava_keep_clips()
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     result['files'].append(NAME + '.blend')
     _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'), JOB.get('targets') or [])
@@ -598,6 +605,11 @@ try:
     result['warnings'] += _done.pop('warnings')
     result.update(_done)
     result['kit_logos'] = list(KIT_LOGOS_USED)
+    if _tuned:
+        _now = _ava_clip_prints()
+        _over = [n for n, p in _tuned.items() if _now.get(n) != p]
+        if _over:
+            result['warnings'].append(f'They had tuned {", ".join(_over)} by hand since your last step, and this step changed it. Tell them, and that the .blend from before this step is the newest one in versions/.')
 except SystemExit:
     raise
 except BaseException as e:
@@ -625,8 +637,10 @@ except BaseException as e:
 # The sheet and whatever she asked to see. After the preview: the camera and
 # lights it brings are not for the Library's picture.
 try:
-    _seen = ava_take_looks(os.path.join(ASSET_DIR, '.look'), os.path.join(ASSET_DIR, NAME + '.glb'), _AVA_LOOKS, JOB.get('sheet', True))
+    _seen = ava_take_looks(_LOOK, os.path.join(ASSET_DIR, NAME + '.glb'), _AVA_LOOKS, JOB.get('sheet', True), True)
     result['looks'] = _seen['looks']; result['warnings'] += _seen['warnings']
+    result['motion'] = _seen['motion']; result['checks'] = result.get('checks', []) + _seen['checks']
+    result['files'] += [f for f in _seen['files'] if f not in result['files']]
 except BaseException as e:
     result['warnings'].append(f'The pictures could not be taken: {e}')
 

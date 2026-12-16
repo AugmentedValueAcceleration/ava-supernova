@@ -54,8 +54,10 @@ def _ava_export_fbx(path, **kw):
         bpy.context.view_layer.objects.active = active
 
 def _ava_export_glb(path):
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
-                              use_visible=True, use_renderable=True)
+    # Every clip, each starting at zero: one keyed from frame 100 would stand still for four seconds first.
+    with _AvaEveryClip():
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
+                                  use_visible=True, use_renderable=True, export_anim_slide_to_zero=True)
 
 def ava_finish(asset_dir, name, fbx, targets=()):
     """Export the .glb (and .fbx), and the files for wherever the brief says it is
@@ -107,12 +109,19 @@ def ava_finish(asset_dir, name, fbx, targets=()):
     glb = os.path.join(asset_dir, name + '.glb')
     _ava_export_glb(glb)
     out['files'].append(name + '.glb')
+    try:
+        out['clips'], trouble = _ava_clip_report(glb)
+        out['warnings'] += trouble + _ava_name_clashes()
+    except Exception as e:
+        out['clips'] = []; out['warnings'].append(f'The clips in the export could not be checked: {e}')
     if fbx:
         _ava_export_fbx(os.path.join(asset_dir, name + '.fbx'), path_mode='COPY', embed_textures=True)
         out['files'].append(name + '.fbx')
 
     made, out['engines'], trouble = _ava_engines(asset_dir, name, list(targets))
     out['files'] += made; out['warnings'] += trouble
+    if made and out['clips'] and any(not f.startswith('print/') for f in made):
+        out['warnings'].append(f'The engine files stand still. The movement ({", ".join(out["clips"][:6])}) is in {name}.glb.')
 
     if left:
         out['warnings'].append('Hidden, so left out of the export (still in the .blend): ' + ', '.join(left[:12])
@@ -135,6 +144,9 @@ def ava_finish(asset_dir, name, fbx, targets=()):
     tex = os.path.join(asset_dir, 'textures')
     if os.path.isdir(tex):
         out['files'] += ['textures/' + f for f in sorted(os.listdir(tex))]
+    vids = os.path.join(asset_dir, 'clips')
+    if os.path.isdir(vids):
+        out['files'] += ['clips/' + f for f in sorted(os.listdir(vids)) if f.endswith('.mp4')]
     # For the making record: fonts and pictures in the model, whoever put them
     # there (her script or the person by hand).
     try:

@@ -313,6 +313,9 @@ export class DesignModelOptionsTool implements Tool {
         if (/^(unreal|unity|godot|print|[^\\/]+\.fbm)[\\/]/.test(f) || f === `${slug}.fbx` || f === `${slug}.glb` || f === 'preview.png') continue;
         await copyWithTimes(join(dir, f), join(home, f));
       }
+      // What she has already seen of its clips: an option shows only the ones it changes.
+      const seen = join(dir, '.look', 'motion.json');
+      if (existsSync(seen)) await copyWithTimes(seen, join(home, '.look', 'motion.json'));
       for (const f of await filesIn(join(dir, 'references'))) await copyWithTimes(join(dir, 'references', f), join(home, 'references', f));
       await writeFile(join(home, 'script.py'), o.script, 'utf-8');
 
@@ -343,7 +346,7 @@ export class DesignModelOptionsTool implements Tool {
         },
         said: [
           `${r.triangles} triangles, ${fmtSize(r.size_m)}, ${r.seconds ?? '?'}s.`,
-          ...(r.warnings?.length ? [`Warnings: ${r.warnings.join(' ')}`] : []), ...modelCheckLines({ checks: r.checks }),
+          ...(r.warnings?.length ? [`Warnings: ${r.warnings.join(' ')}`] : []), ...modelCheckLines({ checks: r.checks, motion: r.motion }),
           ...(printed ? [`It printed:\n${printed.slice(-800)}`] : []),
         ],
       });
@@ -370,7 +373,7 @@ export class DesignModelOptionsTool implements Tool {
       await rename(dirname(join(dir, m.option.dir)), join(home, String(i + 1)));
       m.option.dir = `options/${id}/${i + 1}/${slug}`;
       const at = join(dir, m.option.dir);
-      const seen = await lookPictures(at, (await readdir(join(at, '.look')).catch(() => [] as string[])).filter((f) => f.startsWith('look')).sort().slice(0, 2).map((file) => ({ file, label: 'a closer look' })), true);
+      const seen = await lookPictures(at, (await readdir(join(at, '.look')).catch(() => [] as string[])).filter((f) => /^(look|motion)\d+\.png$/.test(f)).sort().slice(0, 2).map((file) => ({ file, label: 'a closer look' })), true);
       images.push(...seen.images);
       await rm(join(at, '.look'), { recursive: true, force: true });
       lines.push(`${i + 1}. "${m.option.label}": ${m.said.join('\n')}${seen.images.length ? `\n(${seen.images.length === 1 ? 'picture' : 'pictures'} ${images.length - seen.images.length + 1}${seen.images.length > 1 ? ` to ${images.length}` : ''})` : '\n(no picture)'}`);

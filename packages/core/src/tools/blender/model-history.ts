@@ -130,6 +130,8 @@ export async function dropMadeFiles(dir: string, slug: string): Promise<void> {
   await rm(join(dir, `${slug}.fbx`), { force: true });
   await rm(join(dir, `${slug}.fbm`), { recursive: true, force: true });
   for (const e of ENGINE_DIRS) await rm(join(dir, e), { recursive: true, force: true });
+  // What Ava last saw of its clips belongs to the model that was here.
+  await rm(join(dir, '.look', 'motion.json'), { force: true });
 }
 
 /**
