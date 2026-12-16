@@ -10,12 +10,11 @@
  * put back, because in MCP it is the person's own open Blender.
  */
 
+import { BLENDER_GAME_PY } from './game-py.js';
+
 // prettier-ignore
 export const BLENDER_FINISH_PY = String.raw`
-def _ava_shown(o):
-    """Does this belong in the finished model? Hidden things (a shape that only
-    cuts a hole, a reference, an old version) stay in the .blend, not the export."""
-    return o.visible_get() and not o.hide_render
+${BLENDER_GAME_PY}
 
 # What makes a look "live": nodes that draw a pattern or work something out.
 # None of it exports; it has to be baked into images.
@@ -58,13 +57,14 @@ def _ava_export_glb(path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
                               use_visible=True, use_renderable=True)
 
-def ava_finish(asset_dir, name, fbx):
-    """Export the .glb (and .fbx), measure it, and say what did not come along."""
+def ava_finish(asset_dir, name, fbx, targets=()):
+    """Export the .glb (and .fbx), and the files for wherever the brief says it is
+    going; measure it, and say what did not come along."""
     import math
     out = {'files': [], 'warnings': []}
     shown = [o for o in bpy.context.scene.objects if _ava_shown(o)]
     solid = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
-    left = sorted(o.name for o in bpy.context.scene.objects if o.type in solid and not _ava_shown(o))
+    left = sorted(o.name for o in bpy.context.scene.objects if o.type in solid and not _ava_shown(o) and not o.get('ava_helper'))
     out['left_out'] = left
 
     checks = _AvaChecks()
@@ -110,6 +110,9 @@ def ava_finish(asset_dir, name, fbx):
     if fbx:
         _ava_export_fbx(os.path.join(asset_dir, name + '.fbx'), path_mode='COPY', embed_textures=True)
         out['files'].append(name + '.fbx')
+
+    made, out['engines'], trouble = _ava_engines(asset_dir, name, list(targets))
+    out['files'] += made; out['warnings'] += trouble
 
     if left:
         out['warnings'].append('Hidden, so left out of the export (still in the .blend): ' + ', '.join(left[:12])

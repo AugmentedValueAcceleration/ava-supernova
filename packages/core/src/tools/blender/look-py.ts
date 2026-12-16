@@ -34,10 +34,11 @@ def _ava_ask(look):
         return
     _AVA_LOOKS.append(look)
 
-def ava_show(objects=None, angle='three-quarter', wireframe=False, alone=False, zoom=1.0, label=None):
+def ava_show(objects=None, angle='three-quarter', wireframe=False, alone=False, zoom=1.0, label=None, lod=0, collision=False):
     """Bring back a picture after this step: the whole model, or a close-up of
     the part(s) named. wireframe shows the faces as they are exported; alone
-    hides everything else; zoom moves in on the middle of it. Up to 4 a run."""
+    hides everything else; zoom moves in on the middle of it; lod=1 shows the first
+    lighter version; collision draws the collision shapes over it. Up to 4 a run."""
     names = None
     if objects is not None:
         names = [o if isinstance(o, str) else o.name for o in (objects if isinstance(objects, (list, tuple, set)) else [objects])]
@@ -46,7 +47,8 @@ def ava_show(objects=None, angle='three-quarter', wireframe=False, alone=False, 
             raise ValueError(f'ava_show: there is no object called {", ".join(gone)}. The model has: ' + ', '.join(o.name for o in bpy.context.scene.objects))
     said, at = _ava_angle(angle)
     _ava_ask({'kind': 'show', 'objects': names, 'at': at, 'wireframe': bool(wireframe), 'alone': bool(alone), 'zoom': max(0.2, float(zoom)),
-              'label': label or ((', '.join(names) if names else 'Whole model') + f', {said}' + (', wireframe' if wireframe else ''))})
+              'lod': max(0, int(lod)), 'collision': bool(collision),
+              'label': label or ((', '.join(names) if names else 'Whole model') + f', {said}' + (f', LOD {lod}' if lod else '') + (', wireframe' if wireframe else '') + (', with its collision' if collision else ''))})
 
 def ava_proof(angle='three-quarter'):
     """Bring back the model beside what an engine will really receive: the
@@ -228,7 +230,7 @@ def _avl_save(a, path):
     img.filepath_raw = path; img.file_format = 'PNG'; img.save()
     bpy.data.images.remove(img)
 
-def _avl_wire(objects, size):
+def _avl_wire(objects, size, clay_too=True, colour=(0.01, 0.02, 0.05, 1)):
     """The faces as exported: clay, with every edge drawn on it. Returns the stand-ins."""
     deps = bpy.context.evaluated_depsgraph_get()
     clay = bpy.data.materials.new('AvaClay'); clay.use_nodes = True
@@ -236,14 +238,14 @@ def _avl_wire(objects, size):
     b.inputs['Base Color'].default_value = (0.62, 0.62, 0.64, 1); b.inputs['Roughness'].default_value = 0.8
     ink = bpy.data.materials.new('AvaInk'); ink.use_nodes = True
     nt = ink.node_tree; nt.nodes.clear()
-    em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Color'].default_value = (0.01, 0.02, 0.05, 1)
+    em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Color'].default_value = colour
     nt.links.new(em.outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
     made = []
     for o in objects:
         if o.type not in _AVL_SOLID:
             continue
         ev = o.evaluated_get(deps)
-        for mat, wire in ((clay, False), (ink, True)):
+        for mat, wire in (((clay, False),) if clay_too else ()) + ((ink, True),):
             me = bpy.data.meshes.new_from_object(ev)
             if me is None:
                 continue
@@ -316,23 +318,61 @@ def _avl_show(studio, folder, file, look, shown):
     for o in parts:     # a hidden cutter can still be looked at
         o.hide_viewport = False; o.hide_set(False); o.hide_render = False
     now = parts if parts and look['alone'] else shown + [o for o in parts if o not in shown]
-    off = []; made = []
+    off = []; made = []; bench = None
     try:
         pts = _avl_points(parts or shown)
+        size = max(max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3))
+        as_is = now
+        if look.get('lod') or look.get('collision'):
+            bench = _AvaBench(); bench.__enter__()
+        if look.get('lod'):
+            most = max([_ava_lod_count(o) for o in now] or [0])
+            if not most:
+                raise RuntimeError('it has no LODs set; ava_lods() sets them')
+            if look['lod'] > most:
+                raise RuntimeError(f'there are {most} lighter versions, so LOD {look["lod"]} does not exist')
+            now = []
+            for i, o in enumerate(as_is):
+                me, place = bench.placed(o, look['lod'])
+                if me:
+                    now.append(bench.stand(f'AvaLook{i}', me, place))
+            made += now
         if look['wireframe']:
             deps = bpy.context.evaluated_depsgraph_get()
             faces = sum(len(o.evaluated_get(deps).data.polygons) for o in now if o.type == 'MESH')
             if faces > 120000:
                 raise RuntimeError(f'{faces:,} faces are too many to draw as a wireframe; name one part and use alone=True')
-            size = max(max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3))
-            made = _avl_wire(now, size / look['zoom'])
+            drawn = _avl_wire(now, size / look['zoom'])
+            for o in made:
+                o.hide_render = True
+            made = made + drawn
+        if look.get('collision'):
+            said = []; shapes = []
+            for p, own in _ava_pieces().items():
+                if any(o in as_is for o in own):
+                    shapes += [bench.stand(f'AvaShape{len(shapes)}_{i}', me) for i, (_, me) in enumerate(_ava_collision_of(bench, p, own, said))]
+            if not shapes:
+                raise RuntimeError('it has no collision set; ava_collision() sets it')
+            bpy.context.view_layer.update()
+            drawn = _avl_wire(shapes, size / look['zoom'] * 1.6, False, (0.1, 1.0, 0.25, 1))
+            for o in shapes:
+                o.hide_render = True
+            made_over = drawn
+        else:
+            made_over = []
         for o in set(shown + parts):
             if made or o not in now:
                 off.append((o, o.hide_render)); o.hide_render = True
         a = _avl_card(studio.shot(pts, look['at'], 1024, 1024, look['zoom']))
-    finally:
-        for n in made:
+        for n in made_over:
             bpy.data.objects.remove(n)
+    finally:
+        theirs = set(bench.objects) if bench else set()
+        for n in made:
+            if n not in theirs:
+                bpy.data.objects.remove(n)
+        if bench:
+            bench.__exit__()
         for o, h in off:
             o.hide_render = h
         for o, r_, v_, h_ in was:

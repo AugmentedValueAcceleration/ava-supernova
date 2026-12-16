@@ -33,13 +33,15 @@
 
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile, rename } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { metadataFile } from '../tools/blender/paths.js';
 import { BLENDER_FINISH_PY } from '../tools/blender/finish-py.js';
+import { modelTargets, type ModelTarget } from '../tools/blender/game-py.js';
+import { readModelBrief } from '../tools/blender/model-brief.js';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
 import { readFolders, type LibraryFolder, type FolderMember } from './library-folders.js';
@@ -261,8 +263,8 @@ export async function previewFolderExport(folderId: string): Promise<ExportPlanS
 const MODEL_EXPORT_PY = String.raw`
 import bpy, sys, os, json
 ${BLENDER_FINISH_PY}
-blend, out_dir, name, want_fbx = sys.argv[sys.argv.index('--') + 1:][:4]
-report = {'unbaked': [], 'fbx': False, 'blend': False, 'error': None}
+blend, out_dir, name, want_fbx, engines = sys.argv[sys.argv.index('--') + 1:][:5]
+report = {'unbaked': [], 'fbx': False, 'blend': False, 'error': None, 'engines': {}, 'extras': False}
 try:
     bpy.ops.wm.open_mainfile(filepath=blend)
     # No .blend1 backups: saving twice below would leave one in the download.
@@ -287,13 +289,20 @@ try:
     if want_fbx == '1':
         _ava_export_fbx(os.path.join(out_dir, name + '.fbx'), path_mode='RELATIVE', embed_textures=False)
         report['fbx'] = True
+    # Pivots, collision and LODs, in a folder for each engine asked for. Only
+    # when there is something the plain files can't carry.
+    report['extras'] = not _ava_rigged() and any(_ava_extras())
+    for e in [x for x in engines.split(',') if x]:
+        if not _ava_rigged() and (e == 'print' or any(_ava_extras())) and _ava_wants(e):
+            report['engines'][e] = _ava_engine_files(os.path.join(out_dir, e), e, name)[0]
 except Exception as e:
     report['error'] = str(e)
 sys.stdout.write('\n@@AVA_EXPORT@@' + json.dumps(report) + '\n')
 sys.stdout.flush()
 `;
 
-export async function exportModel(op: { label: string; folder: string; slug: string; to: string; name: string }, dest: string, blenderPath: string | null, warnings: ExportWarning[]): Promise<string[]> {
+/** `engines`: who it is for. Left out, the brief decides. */
+export async function exportModel(op: { label: string; folder: string; slug: string; to: string; name: string; engines?: ModelTarget[] }, dest: string, blenderPath: string | null, warnings: ExportWarning[]): Promise<string[]> {
   const out = join(dest, op.to);
   await mkdir(out, { recursive: true });
   const written: string[] = [];
@@ -321,12 +330,13 @@ export async function exportModel(op: { label: string; folder: string; slug: str
     if (existsSync(builtFbx)) { await copyFile(builtFbx, join(out, `${op.name}.fbx`)); written.push(join(out, `${op.name}.fbx`)); }
     return written;
   }
+  const engines = op.engines ?? modelTargets((await readModelBrief(op.slug).catch(() => null))?.target);
   const script = join(tmpdir(), `ava-export-${randomUUID()}.py`);
   await writeFile(script, MODEL_EXPORT_PY, 'utf-8');
   let stdout = '';
   try {
     await new Promise<void>((resolve) => {
-      const child = spawn(blenderPath, ['-b', '--factory-startup', '--disable-autoexec', '--python', script, '--', blend, out, op.name, '1'], { windowsHide: true });
+      const child = spawn(blenderPath, ['-b', '--factory-startup', '--disable-autoexec', '--python', script, '--', blend, out, op.name, '1', engines.join(',') || ','], { windowsHide: true });
       const timer = setTimeout(() => child.kill(), 300_000);
       child.stdout.on('data', (d) => { if (stdout.length < 200_000) stdout += d; });
       child.on('close', () => { clearTimeout(timer); resolve(); });
@@ -336,7 +346,7 @@ export async function exportModel(op: { label: string; folder: string; slug: str
     await rm(script, { force: true }).catch(() => {});
   }
   const at = stdout.lastIndexOf('@@AVA_EXPORT@@');
-  let report: { unbaked?: string[]; fbx?: boolean; blend?: boolean; error?: string | null } = {};
+  let report: { unbaked?: string[]; fbx?: boolean; blend?: boolean; error?: string | null; engines?: Record<string, string[]>; extras?: boolean } = {};
   try { report = at >= 0 ? JSON.parse(stdout.slice(at + 14).split(/\r?\n/)[0]) : {}; } catch { /* reported below */ }
   if (report.blend) written.push(join(out, `${op.name}.blend`));
   else {
@@ -346,10 +356,28 @@ export async function exportModel(op: { label: string; folder: string; slug: str
   }
   if (report.fbx) written.push(join(out, `${op.name}.fbx`));
   else warnings.push({ item: op.label, message: `No .fbx: Blender couldn't export it${report.error ? ` (${report.error})` : ''}.` });
+  for (const [e, files] of Object.entries(report.engines ?? {})) written.push(...files.map((f) => join(out, e, f)));
+  if (op.engines && !op.engines.length && report.extras) {
+    warnings.push({ item: op.label, message: 'Its LODs, collision and separate pieces are made for one engine at a time, so they aren\'t in this copy. Copy to an Unreal, Unity or Godot project, or a folder download with no store chosen, brings them.' });
+  }
   if (report.unbaked?.length) {
     warnings.push({ item: op.label, message: `Its look is still a live shader (${report.unbaked.join(', ')}), which doesn't export: engines will show it flat. Ask Ava to bake it, then download again.` });
   }
   return written;
+}
+
+/**
+ * For one engine only: where files were made for it, they take the place of the
+ * plain ones, so the same model never arrives twice. False when there are none.
+ */
+export async function useEngineFiles(out: string, name: string, engine: ModelTarget, keepBlend = false): Promise<boolean> {
+  const made = await listFiles(join(out, engine));
+  if (!made.length) return false;
+  for (const ext of ['.glb', '.fbx', ...(keepBlend ? [] : ['.blend'])]) await rm(join(out, `${name}${ext}`), { force: true });
+  if (engine !== 'unity') await rm(join(out, 'textures'), { recursive: true, force: true }); // the .glb carries them
+  for (const f of made) await rename(join(out, engine, f), join(out, f));
+  await rm(join(out, engine), { recursive: true, force: true });
+  return true;
 }
 
 /** Everything under a folder, for zipping, relative to it. */
@@ -431,7 +459,10 @@ export async function exportFolder(folderId: string, destParent: string, opts: {
         await writeFile(join(root, op.to), JSON.stringify(map, null, 2), 'utf-8');
         files++;
       } else {
-        files += (await exportModel(op, root, blender, warnings)).length;
+        const only = opts.store === 'unity' || opts.store === 'godot' ? opts.store : null;
+        const engines = only ? [only] : opts.store === 'fab' || opts.store === 'superhive' ? [] : undefined;
+        files += (await exportModel({ ...op, engines }, root, blender, warnings)).length;
+        if (only) await useEngineFiles(join(root, op.to), op.name, only, only === 'unity');
       }
       done++;
     }

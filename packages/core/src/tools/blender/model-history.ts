@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { modelsDir } from './paths.js';
+import { ENGINE_DIRS } from './game-py.js';
 import { appendMaking, beforeChange, sourcesNow, type MakingAi } from '../making-record.js';
 
 export interface ModelStep {
@@ -137,6 +138,8 @@ export async function restoreModelStep(
   // later step would be the wrong model under the right name.
   await rm(join(dir, `${slug}.fbx`), { force: true });
   await rm(join(dir, `${slug}.fbm`), { recursive: true, force: true });
+  // Nor the engine files: the next step, "Copy to project" and downloads make them fresh.
+  for (const e of ENGINE_DIRS) await rm(join(dir, e), { recursive: true, force: true });
   await rm(join(dir, 'textures'), { recursive: true, force: true });
   if (step.texturesIn !== null && existsSync(join(stepFolder(slug, step.texturesIn), 'textures'))) {
     await cp(join(stepFolder(slug, step.texturesIn), 'textures'), join(dir, 'textures'), { recursive: true, preserveTimestamps: true });

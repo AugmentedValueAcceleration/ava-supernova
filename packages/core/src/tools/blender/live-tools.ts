@@ -34,6 +34,7 @@ import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
 import { BLENDER_ASK_PY } from './look-py.js';
+import { BLENDER_GAME_PY, modelTargets } from './game-py.js';
 import { lookPictures, modelCheckLines, pictureMetadata, takeLooks, type Look } from './looks.js';
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
@@ -265,7 +266,7 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_clean(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
     {
       script: { type: 'string', description: 'The Blender Python for this one step.' },
@@ -297,6 +298,7 @@ ASSET_DIR = ${py(model.dir)}
 JOB = json.loads(${py(JSON.stringify({ kit: kit ?? null }))})
 ${KIT_PY}
 ${BLENDER_HELPERS_PY}
+${BLENDER_GAME_PY}
 ${BLENDER_CHECKS_PY}
 ${BLENDER_ASK_PY}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
@@ -376,6 +378,7 @@ export class DesignLiveSaveTool implements Tool {
   private async save(args: Record<string, unknown>, model: LiveModel, conn: McpConnection, context: ToolExecutionContext): Promise<ToolResult> {
     const live = BlenderLive.current();
     const fbx = join(model.dir, `${model.slug}.fbx`);
+    const brief = await readModelBrief(model.slug);
     // The same export and checks as Headless, from the same Python. The .blend is
     // saved last, so their Blender doesn't show unsaved changes afterwards.
     const saved = await runPy(conn, `import bpy, os
@@ -384,7 +387,7 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
 ${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
-result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'})
+result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
 bpy.ops.wm.save_mainfile()
 result["version"] = bpy.app.version_string
 result["exe"] = bpy.app.binary_path
@@ -437,12 +440,13 @@ result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
     const checks = modelCheckLines({
       triangles: Number(saved.result?.triangles) || 0, checks: list('checks'),
       parts: Array.isArray(saved.result?.parts) ? saved.result.parts as Array<[string, number]> : [],
-    }, (await readModelBrief(model.slug))?.budget);
+    }, brief?.budget);
     return {
       success: true,
       output: `Saved "${model.name}"${step ? ` as step ${step.number}` : ''}: ${files.join(', ')}. ` +
         `${saved.result?.triangles ?? 0} triangles, size ${(saved.result?.size_m as number[] | undefined)?.join(' × ') ?? '?'} m (X × Y × Z). ${libraryProblem ? `Its Library card could not be updated: ${libraryProblem} Tell them.` : 'It\'s in the Library.'}` +
         (warnings.length ? `\nWarnings: ${warnings.join(' ')}` : '') +
+        (list('engines').length ? `\n${list('engines').join('\n')}` : '') +
         (checks.length ? `\n${checks.join('\n')}` : '') +
         (seen.said ? `\n${seen.said} LOOK at every side and say plainly what is off.` : '\nNo new picture could be taken this time: say so rather than describing it.'),
       metadata: pictureMetadata(seen.images),

@@ -46,7 +46,7 @@ export const BRIEF_FIELDS: Array<[keyof ModelBriefFields, string, string]> = [
   ['style', 'Style', 'low-poly, stylised or realistic — and why that suits where it lives'],
   ['dimensions', 'Real dimensions', 'researched, in metres, e.g. "1.2 × 0.8 × 0.8 m — a standard shipping crate"'],
   ['references', 'References', 'what the reference images you found show: construction, materials, details worth copying'],
-  ['target', 'Where it goes', 'Unreal (FBX, Z-up), Unity (FBX, Y-up), Godot (glTF), a 3D print, renders only…'],
+  ['target', 'Where it goes', 'name it plainly: Unreal, Unity, Godot, a 3D print, or renders only. The files are made ready for what is named here'],
   ['budget', 'Detail budget', 'triangles and texture size, e.g. "~2k triangles, 2K textures"'],
   ['condition', 'Condition', 'pristine → worn → ruined, and what that means for this object'],
   ['extras', 'Extras', 'inventory icon, variants, LODs — or "none"'],

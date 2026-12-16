@@ -13,6 +13,8 @@
  *   Unreal  (*.uproject)                           → Content/<Name>/  .fbx + textures/
  *           Epic's default auto-import watches Content and offers to import.
  *   Godot   (project.godot)                        → assets/<Name>/   .glb only
+ *           When the model has its own pivots, collision or LODs, the files made
+ *           for that engine go in instead: they are the ones that carry them.
  *   other   first of public/, src/assets/, assets/, static/, images/ → every file
  *
  * One model format per engine on purpose: Unity imports a .blend as well as
@@ -27,7 +29,7 @@ import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
-import { exportModel, safeName, type ExportWarning } from './folder-export.js';
+import { exportModel, safeName, useEngineFiles, type ExportWarning } from './folder-export.js';
 
 export type ProjectEngine = 'unity' | 'unreal' | 'godot' | null;
 
@@ -142,11 +144,13 @@ export async function copyWorkToProject(item: WorkToCopy, projectRoot: string): 
 
   // A model Ava built: made the same way as a folder download.
   const blenderPath = (await findBlender().catch(() => null))?.path ?? null;
-  await exportModel({ label, folder, slug: basename(folder), to: basename(out), name }, dir, blenderPath, warnings);
+  await exportModel({ label, folder, slug: basename(folder), to: basename(out), name, engines: engine ? [engine] : [] }, dir, blenderPath, warnings);
 
   const has = (ext: string) => existsSync(join(out, `${name}${ext}`));
   const drop = async (ext: string) => rm(join(out, `${name}${ext}`), { force: true });
-  if (engine === 'unity' || engine === 'unreal') {
+  if (engine && await useEngineFiles(out, name, engine)) {
+    // These carry the pivots, collision and LODs.
+  } else if (engine === 'unity' || engine === 'unreal') {
     await drop('.blend');
     if (has('.fbx')) await drop('.glb');
     else warnings.push({ item: label, message: `There is no .fbx (Blender isn't installed to make one), so the .glb was copied instead. ${engine === 'unity' ? 'Unity reads .glb only with its glTF package.' : 'Import it through the Content Browser.'}` });

@@ -148,7 +148,7 @@ def _ava_padding(covered, reach):
             full[to] |= new
     return src.ravel()
 
-def ava_bake(objects=None, size=2048, maps=None, samples=16):
+def ava_bake(objects=None, size=2048, maps=None, samples=16, ao=False, _high=None, _reach=None):
     """Bake the live materials into image textures in ASSET_DIR/textures and
     put a clean, export-ready material on the objects — the step procedural
     shaders need before FBX/glTF, because live nodes do not export.
@@ -159,6 +159,8 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     baked too when a material has them: an Emission map, and the see-through
     part in the alpha of BaseColor. Leave maps out to get every one it needs. The live materials stay in the
     file, so changing the look and calling ava_bake() again re-bakes from them.
+    ao=True adds an ambient occlusion map: the soft dark in corners and gaps,
+    which .glb carries and engines use.
     Needs non-overlapping UVs across the objects — ava_unwrap() gives that."""
     import os as _os
     obs = _meshes(objects)
@@ -168,15 +170,23 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
         if not o.data.uv_layers:
             raise ValueError(f'ava_bake: "{o.name}" has no UVs — call ava_unwrap() first')
         o.data.uv_layers.active = o.data.uv_layers[0]   # the bake lands on the first map
+        if _high is None and o.get('ava_detail_from'):
+            raise ValueError(f'ava_bake: the look of "{o.name}" was baked from {", ".join(o["ava_detail_from"])}. Bake it again with ava_bake_from([...], "{o.name}")')
         # Re-baking: put the live materials back on first.
         src = o.get('ava_live_materials')
-        if src:
+        if src and _high is None:
             for i, nm in enumerate(src):
                 if nm in bpy.data.materials and i < len(o.material_slots):
                     o.material_slots[i].material = bpy.data.materials[nm]
 
+    # Where the look is read from: the objects themselves, or a detailed version.
+    looks = _high or obs
+    for o in (_high or []):
+        for i, nm in enumerate(o.get('ava_live_materials') or []):
+            if nm in bpy.data.materials and i < len(o.material_slots):
+                o.material_slots[i].material = bpy.data.materials[nm]
     mats = []
-    for o in obs:
+    for o in looks:
         for slot in o.material_slots:
             if slot.material and slot.material not in mats:
                 mats.append(slot.material)
@@ -195,6 +205,8 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
         if any(_uses(b, 'Alpha', 1.0) for _, b in shaders):
             maps.append('alpha')
     maps = list(maps)
+    if ao and 'ao' not in maps:
+        maps.append('ao')
     if 'alpha' in maps and 'base_color' not in maps:
         raise ValueError('ava_bake: "alpha" lives in the base colour picture, so bake base_color with it')
     lost = [f'{what} ({m.name})' for m, b in shaders for inp, what in _NO_MAP if _uses(b, inp)]
@@ -208,6 +220,25 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     sc.cycles.samples = samples
     sc.render.bake.margin = 0            # padded afterwards, into empty space only
     _select_only(obs)
+    canvas = None
+    if _high:
+        # The pictures land on the light version, through a material of its own.
+        canvas = bpy.data.materials.new('AvaCanvas'); canvas.use_nodes = True
+        for o in obs:
+            o.data.materials.clear(); o.data.materials.append(canvas)
+            for p in o.data.polygons:
+                p.material_index = 0
+
+    def _bake(**kw):
+        if not _high:
+            bpy.ops.object.bake(**kw)
+            return
+        for o in obs:                    # one light part at a time: the active one is what is baked to
+            for s in sc.objects:
+                s.select_set(s in _high or s == o)
+            bpy.context.view_layer.objects.active = o
+            r = _reach or max(max(o.dimensions) * 0.03, 1e-4)
+            bpy.ops.object.bake(use_selected_to_active=True, cage_extrusion=r, max_ray_distance=r * 2.5, use_clear=False, **kw)
 
     asset = _os.path.basename(ASSET_DIR.rstrip('\\/'))
     tex_dir = _os.path.join(ASSET_DIR, 'textures')
@@ -219,6 +250,7 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
         'normal':     (None, 'Normal', True),
         'emission':   ('Emission Color', 'Emission', True),
         'alpha':      ('Alpha', 'Alpha', True),
+        'ao':         (None, 'AO', True),
     }
     images = {}
     glow = 1.0
@@ -227,7 +259,7 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     import numpy as np
     for key in maps:
         if key not in SPEC:
-            raise ValueError(f'ava_bake: unknown map "{key}" — use base_color, roughness, metallic, normal, emission, alpha')
+            raise ValueError(f'ava_bake: unknown map "{key}" — use base_color, roughness, metallic, normal, emission, alpha, ao')
         socket_name, label, data = SPEC[key]
         # Baked in full range with a see-through background: a glow can be brighter
         # than a picture can hold, and the background shows which pixels are empty.
@@ -236,12 +268,18 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
         if data:
             img.colorspace_settings.name = 'Non-Color'
         temp = []   # (material, nodes added, links to restore)
+        if canvas:
+            tn = canvas.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = img
+            canvas.node_tree.nodes.active = tn
+            temp.append((canvas, [tn], None, None))
         for m in mats:
             nt = m.node_tree
             bsdf, out = _principled(m)
-            tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img
-            nt.nodes.active = tn
-            added = [tn]; restore = None
+            added = []; restore = None
+            if not canvas:
+                tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img
+                nt.nodes.active = tn
+                added.append(tn)
             if socket_name:
                 # Route this channel into an emission shader and bake EMIT:
                 # exact values, metal included.
@@ -262,9 +300,13 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
                 nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
             temp.append((m, added, restore, out))
         if socket_name:
-            bpy.ops.object.bake(type='EMIT')
+            _bake(type='EMIT')
+        elif key == 'ao':
+            sc.cycles.samples = max(samples, 64)
+            _bake(type='AO')
+            sc.cycles.samples = samples
         else:
-            bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT')
+            _bake(type='NORMAL', normal_space='TANGENT')
         for m, added, restore, out in temp:
             if restore is not None:
                 m.node_tree.links.new(restore, out.inputs['Surface'])
@@ -274,6 +316,8 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
         bpy.data.images.remove(img)
         if pad is None:
             covered = px[:, 3] > 0.5
+            if _high and not covered.any():
+                raise ValueError('ava_bake_from: nothing of the detailed version was found near the light one. Put them in the same place, or raise reach')
             if not covered.any():        # never pad from nothing
                 covered[:] = True
             pad = _ava_padding(covered.reshape(size, size), max(8, size // 128))
@@ -318,7 +362,7 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     out = nt.nodes.new('ShaderNodeOutputMaterial'); out.location = (600, 0)
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
     # A map from an earlier bake that this look no longer has.
-    for key in ('emission',):
+    for key in ('emission', 'ao'):
         old = _os.path.join(tex_dir, f'{asset}_{SPEC[key][1]}.png')
         if key not in images and _os.path.exists(old):
             _os.remove(old)
@@ -329,6 +373,14 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
             nm = nt.nodes.new('ShaderNodeNormalMap'); nm.location = (0, -500)
             nt.links.new(tn.outputs['Color'], nm.inputs['Color'])
             nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+        elif key == 'ao':
+            # A .glb takes it from this group, by name. The Blender look is unchanged.
+            g = bpy.data.node_groups.get('glTF Material Output')
+            if g is None:
+                g = bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree')
+                g.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
+            gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = g; gn.location = (300, -700)
+            nt.links.new(tn.outputs['Color'], gn.inputs['Occlusion'])
         else:
             nt.links.new(tn.outputs['Color'], bsdf.inputs[SPEC[key][0]])
         if key == 'emission':
@@ -347,19 +399,57 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     elif 'ava_lost' in baked:
         del baked['ava_lost']
 
+    for m in (mats if _high else []):
+        m.use_fake_user = True
     for o in obs:
         live = [s.material.name if s.material else '' for s in o.material_slots]
-        for nm in live:
+        for nm in ([] if _high else live):
             if nm in bpy.data.materials:
                 bpy.data.materials[nm].use_fake_user = True   # kept for re-baking
-        o['ava_live_materials'] = live
+        if _high:
+            o['ava_detail_from'] = [h.name for h in _high]
+            if 'ava_live_materials' in o:
+                del o['ava_live_materials']
+        else:
+            o['ava_live_materials'] = live
         for slot in o.material_slots:
             slot.material = baked
+    if canvas:
+        bpy.data.materials.remove(canvas)
 
     sc.render.engine = prev_engine
     files = [f'textures/{_os.path.basename(i.filepath_raw)}' for i in images.values()]
     print(f'AVA_BAKE: {len(obs)} objects, {len(mats)} live material(s) -> {", ".join(files)} on {baked.name}'
           + (f' (see-through part is in the alpha of BaseColor, {"as a clean cut-out" if cutout else "blended"})' if 'alpha' in maps else ''))
+    return files
+
+def ava_bake_from(detailed, light, size=2048, maps=None, ao=True, reach=None):
+    """Bake a very detailed version onto a light one, so the light one looks like
+    it: the way game models are made. detailed and light: objects or names (or
+    lists), in the same place. The light one needs UVs without overlaps
+    (ava_unwrap([light])). reach: how far apart their surfaces may be, in metres
+    (3% of its size if left out); raise it when parts are missing, lower it when
+    neighbours show up where they should not. The detailed version is then hidden,
+    stays in the .blend, and can be baked from again."""
+    def named(x):
+        return _meshes(list(x) if isinstance(x, (list, tuple, set)) else [x])
+    high, low = named(detailed), named(light)
+    if set(high) & set(low):
+        raise ValueError('ava_bake_from: the same object is in both. Make the light one a separate object')
+    for o in high + low:
+        o.hide_set(False); o.hide_render = False; o.hide_viewport = False
+    was = [(o, o.hide_render) for o in bpy.context.scene.objects if o not in high + low]
+    for o, _ in was:                     # nothing else may throw its shadow on the AO map
+        if o.type in ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META'):
+            o.hide_render = True
+    try:
+        files = ava_bake(low, size, maps, ao=ao, _high=high, _reach=reach)
+    finally:
+        for o, h in was:
+            o.hide_render = h
+    for o in high:
+        o.hide_render = True; o.hide_set(True); o['ava_helper'] = True
+    print('AVA_BAKE_FROM: ' + ', '.join(o.name for o in high) + ' is hidden now and stays out of the model')
     return files
 `;
 
@@ -472,7 +562,8 @@ ${BLENDER_LOOK_PY}
 # ── Ava's script ─────────────────────────────────────────────────────────────
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
-      'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof}
+      'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
+      'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof}
 try:
     with open(script_path, encoding='utf-8') as f:
         _src = f.read()
@@ -497,7 +588,7 @@ try:
     sys.stdout.write('\n@@AVA_SAVING@@\n'); sys.stdout.flush()
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     result['files'].append(NAME + '.blend')
-    _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'))
+    _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'), JOB.get('targets') or [])
     result['files'] += _done.pop('files')
     result['warnings'] += _done.pop('warnings')
     result.update(_done)

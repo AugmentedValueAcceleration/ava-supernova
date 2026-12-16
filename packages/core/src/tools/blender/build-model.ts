@@ -40,6 +40,7 @@ import { readModelBrief, formatModelBrief } from './model-brief.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { recordModelStep, restoreModelStep, readModelHistory } from './model-history.js';
+import { modelTargets } from './game-py.js';
 
 export { modelsDir, modelSlug } from './paths.js';
 import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
@@ -109,12 +110,12 @@ interface RunnerResult {
   objects?: number; triangles?: number; size_m?: number[];
   preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
   fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
-  looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
+  engines?: string[]; looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
 }
 
 /** Her own print() lines, without Blender's start-up and render chatter. */
 function scriptOutput(stdout: string): string {
-  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|Color management|@@AVA_SAVING@@|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
+  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|Color management|@@AVA_SAVING@@|Timer '|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
   const lines = stdout.split(/\r?\n/).filter((l) => !noise.test(l));
   return lines.slice(-30).join('\n').slice(-3000);
 }
@@ -150,6 +151,10 @@ export class DesignBuildModelTool implements Tool {
       'ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) for a close-up of a part, its faces drawn on it, or any angle (a name, or (degrees round, degrees up)); ' +
       'ava_proof() for the model beside the exported file opened again, which shows anything the export lost. Up to 4 a run, taken as the model is when the step ends. ' +
       'CHECK THESE in the report lists holes, wrong-way faces, loose points, scale, UVs and materials on the model as exported. ava_clean() (or ava_clean(["Lid"])) joins doubled points, turns faces round, removes leftovers and applies scale. ' +
+      'GAME-READY, set once and made fresh at every save: ava_pivot("Door", "back bottom", separate=True) puts a part\'s turning point where it belongs, and separate=True gives a part that moves (lid, door, wheel) its own piece; ava_pivot() alone stands the whole model on the floor, centred. ' +
+      'ava_collision("Crate", "box") (or "convex", "pieces", "sphere", "capsule", or a list of your own simple objects for something hollow). ava_lods() sets lighter versions at (0.5, 0.25, 0.1) of the detail. ' +
+      'ava_bake_from("Detailed", "Light") bakes a very detailed version onto a light one with UVs. Check with ava_show(lod=2) and ava_show(collision=True). ' +
+      'The brief\'s "Where it goes" decides the files: unreal/, unity/, godot/ or print/ (.stl and .3mf) beside the model, named the way that engine reads. ' +
       'HIDDEN objects (hidden in the view or from renders) stay in the .blend but are LEFT OUT of the export, so hide a shape that only cuts a hole; the report lists them. ' +
       'Cycles IS available for baking even though Blender\'s engine list only shows EEVEE. ' +
       'The Blender Python API changes between versions — the result tells you the installed version; check its API docs when unsure.',
@@ -284,7 +289,7 @@ export class DesignBuildModelTool implements Tool {
     const runnerPath = join(tmpdir(), `ava-blender-runner-${runId}.py`);
     const jobPath = join(tmpdir(), `ava-blender-job-${runId}.json`);
     await writeFile(runnerPath, BLENDER_RUNNER_PY, 'utf-8');
-    await writeFile(jobPath, JSON.stringify({ assetDir, name: slug, continue: continuing, fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
+    await writeFile(jobPath, JSON.stringify({ assetDir, name: slug, continue: continuing, fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), targets: modelTargets(brief.target), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
 
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
     const blenderArgs = [
@@ -384,7 +389,7 @@ export class DesignBuildModelTool implements Tool {
       `Files in ${assetDir}: ${result.files.join(', ')}.`,
     ];
     if (result.warnings?.length) lines.push(`Warnings: ${result.warnings.join(' ')}`);
-    lines.push(...modelCheckLines(result, brief.budget));
+    lines.push(...(result.engines ?? []), ...modelCheckLines(result, brief.budget));
     if (libraryProblem) lines.push(`The model is saved, but its Library card could not be updated: ${libraryProblem} Tell them.`);
     if (before.interrupted) lines.push(`An earlier run was cut off when the app closed. The model from before it is kept as versions/${before.interrupted}.`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
@@ -449,7 +454,8 @@ export class DesignDuplicateModelTool implements Tool {
     // Its making record DOES travel: the copy was made the same way, up to here.
     await beforeChange(src, 'blender');
     // Its own history starts fresh: the original's steps name the original's files.
-    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live|\.look)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
+    // So do the engine files; the copy's first step makes its own.
+    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live|\.look|unreal|unity|godot|print)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
     for (const ext of ['blend', 'glb', 'fbx']) {
       if (existsSync(join(dst, `${from}.${ext}`))) await rename(join(dst, `${from}.${ext}`), join(dst, `${to}.${ext}`));
     }
