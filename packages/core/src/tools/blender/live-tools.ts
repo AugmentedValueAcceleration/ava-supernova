@@ -28,6 +28,7 @@ import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import { mcpToolsForAva } from '../../mcp/tools.js';
 import type { McpConnection } from '../../mcp/connection.js';
+import type { GenerationManager } from '../generation-manager.js';
 import { BlenderLive } from './live.js';
 import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
@@ -133,6 +134,28 @@ export async function liveLook(conn: McpConnection, modelDir: string): Promise<s
   if (thumb && !thumb.isError && (await copyReported(thumb.text, out))) return (await readFile(out)).toString('base64');
   const shot = await conn.call('get_screenshot_of_area_as_image', { area_ui_type: 'VIEW_3D' }, { timeoutMs: 30_000 }).catch(() => null);
   return shot?.images[0]?.data ?? null;
+}
+
+type LiveModel = NonNullable<ReturnType<typeof liveModelNow>>;
+
+/**
+ * Show live work in the sidebar's Studio bar, as Headless does. One row per
+ * model: each step starts the same row again, so quick steps don't pile up.
+ */
+async function onStudioBar(context: ToolExecutionContext, model: LiveModel, work: () => Promise<ToolResult>): Promise<ToolResult> {
+  const jobs = context.sharedState?.generationManager as GenerationManager | undefined;
+  if (!jobs) return work();
+  const id = `blender-live-${model.slug}`;
+  jobs.create({ id, type: 'blender', prompt: model.name, filename: model.slug, targetPath: model.dir });
+  jobs.update(id, { status: 'generating' });
+  try {
+    const res = await work();
+    if (res.success) jobs.complete(id); else jobs.fail(id, res.output.split('\n')[0]);
+    return res;
+  } catch (err) {
+    jobs.fail(id, err instanceof Error ? err.message : String(err));
+    throw err;
+  }
 }
 
 // ── design_live_open_model ───────────────────────────────────────────────────
@@ -258,7 +281,10 @@ export class DesignLiveStepTool implements Tool {
     if (refused) return { success: false, output: refused };
     const conn = await readyConnection();
     if (!('call' in conn)) return conn;
+    return onStudioBar(context, model, () => this.step(script, args, model, conn, context));
+  }
 
+  private async step(script: string, args: Record<string, unknown>, model: LiveModel, conn: McpConnection, context: ToolExecutionContext): Promise<ToolResult> {
     // Keep every step's script beside the model, as Headless does.
     const scriptsDir = join(model.dir, 'scripts');
     await mkdir(scriptsDir, { recursive: true });
@@ -344,6 +370,10 @@ export class DesignLiveSaveTool implements Tool {
     if (!model) return { success: false, output: 'No model is open Live.' };
     const conn = await readyConnection();
     if (!('call' in conn)) return conn;
+    return onStudioBar(context, model, () => this.save(args, model, conn, context));
+  }
+
+  private async save(args: Record<string, unknown>, model: LiveModel, conn: McpConnection, context: ToolExecutionContext): Promise<ToolResult> {
     const live = BlenderLive.current();
     const fbx = join(model.dir, `${model.slug}.fbx`);
     // The same export and checks as Headless, from the same Python. The .blend is

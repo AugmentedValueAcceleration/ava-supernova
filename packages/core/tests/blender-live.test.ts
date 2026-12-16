@@ -226,3 +226,24 @@ it('a step is one undo step of its own, marked before and after even when it fai
   expect(at.every((n) => n > 0)).toBe(true);
   expect([...at].sort((a, b) => a - b)).toEqual(at);
 });
+
+it('live steps show in the Studio bar, as one row per model that starts again each step', async () => {
+  await useFake().connect();
+  const modelDir = join(dir, 'creative', 'blender', 'worn-crate');
+  BlenderLive.current().openModel = { slug: 'worn-crate', name: 'Worn Crate', dir: modelDir, blend: join(modelDir, 'worn-crate.blend') };
+  const seen: string[] = [];
+  const generationManager = {   // a stand-in: the real one writes to ~/.ava
+    create: (j: { id: string; type: string; prompt: string }) => seen.push(`start ${j.id} ${j.type} ${j.prompt}`),
+    update: (_: string, p: { status: string }) => seen.push(p.status),
+    complete: () => seen.push('ended'),
+    fail: () => seen.push('ended'),
+  };
+  const context = { cwd: '.', sharedState: { generationManager } } as never;
+  const step = new DesignLiveStepTool();
+  await step.execute({ script: 'import subprocess' }, context);   // refused: nothing ran, nothing to show
+  expect(seen).toEqual([]);
+  await step.execute({ script: 'import bpy' }, context);
+  await step.execute({ script: 'import bpy' }, context);
+  const once = ['start blender-live-worn-crate blender Worn Crate', 'generating', 'ended'];
+  expect(seen).toEqual([...once, ...once]);
+}, 20_000);
