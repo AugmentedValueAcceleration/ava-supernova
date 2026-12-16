@@ -663,6 +663,7 @@ export { readMaking, makingFile } from './tools/making-record.js';
 export { readModelHistory, restoreModelStep } from './tools/blender/model-history.js';
 export type { ModelStep } from './tools/blender/model-history.js';
 export { touchLibraryEntry } from './tools/blender/build-model.js';
+export { readLibraryIndex, updateLibraryIndex, removeLibraryEntries, renameLibraryEntry, libraryIndexOp, type LibraryEntry } from './creative/library-index.js';
 export type { MakingEvent } from './tools/making-record.js';
 export type { RawImage } from './creative/image-local.js';
 // Web search on a key the caller supplies — the user's own Brave key, or the server's (BYOK plan, 1 Nov 2026).

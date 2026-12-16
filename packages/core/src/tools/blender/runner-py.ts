@@ -9,6 +9,7 @@
  * the model folder.
  */
 import { KIT_PY } from '../../brand/kit-py.js';
+import { BLENDER_FINISH_PY } from './finish-py.js';
 
 /**
  * The helpers Ava calls from her scripts (ava_unwrap, ava_bake). Shared by
@@ -28,7 +29,7 @@ import math as _math
 
 def _meshes(objects):
     if objects is None:
-        return [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.visible_get()]
+        return [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.visible_get() and not o.hide_render]
     return [bpy.data.objects[o] if isinstance(o, str) else o for o in objects]
 
 def _select_only(obs):
@@ -103,14 +104,37 @@ def _principled(mat):
     node = out.inputs['Surface'].links[0].from_node
     return (node if node.type == 'BSDF_PRINCIPLED' else None), out
 
-def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic', 'normal'), samples=16):
+def _uses(bsdf, name, idle=0.0):
+    """Does this material do anything with that input: something plugged in, or a value that isn't the idle one."""
+    s = bsdf.inputs.get(name)
+    return bool(s) and (bool(s.links) or abs(float(s.default_value) - idle) > 1e-4)
+
+def _glows(bsdf):
+    if not _uses(bsdf, 'Emission Strength'):
+        return False
+    c = bsdf.inputs['Emission Color']
+    return bool(c.links) or max(c.default_value[:3]) > 0
+
+# Part of a look that has no picture to go in: say so rather than lose it quietly.
+_NO_MAP = (('Transmission Weight', 'see-through glass'), ('Subsurface Weight', 'light passing under the surface (skin, wax)'),
+           ('Coat Weight', 'a clear coat'), ('Sheen Weight', 'fabric sheen'))
+
+def _pixels(img):
+    import numpy as np
+    a = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a
+
+def ava_bake(objects=None, size=2048, maps=None, samples=16):
     """Bake the live materials into image textures in ASSET_DIR/textures and
     put a clean, export-ready material on the objects — the step procedural
     shaders need before FBX/glTF, because live nodes do not export.
 
     Works per channel the proven way: colour, roughness and metal are baked
     through an emission pass (a plain diffuse bake turns metal black); the
-    normal pass keeps bumps and carved detail. The live materials stay in the
+    normal pass keeps bumps and carved detail. Glow and see-through parts are
+    baked too when a material has them: an Emission map, and the see-through
+    part in the alpha of BaseColor. Leave maps out to get every one it needs. The live materials stay in the
     file, so changing the look and calling ava_bake() again re-bakes from them.
     Needs non-overlapping UVs across the objects — ava_unwrap() gives that."""
     import os as _os
@@ -140,6 +164,20 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
         if _principled(m)[0] is None:
             raise ValueError(f'ava_bake: material "{m.name}" does not end in a Principled BSDF')
 
+    shaders = [(m, _principled(m)[0]) for m in mats]
+    if maps is None:
+        maps = ['base_color', 'roughness', 'metallic', 'normal']
+        if any(_glows(b) for _, b in shaders):
+            maps.append('emission')
+        if any(_uses(b, 'Alpha', 1.0) for _, b in shaders):
+            maps.append('alpha')
+    maps = list(maps)
+    if 'alpha' in maps and 'base_color' not in maps:
+        raise ValueError('ava_bake: "alpha" lives in the base colour picture, so bake base_color with it')
+    lost = [f'{what} ({m.name})' for m, b in shaders for inp, what in _NO_MAP if _uses(b, inp)]
+    lost += [f'displacement ({m.name})' for m, _ in shaders
+             if _principled(m)[1].inputs['Displacement'].links]
+
     sc = bpy.context.scene
     prev_engine = sc.render.engine
     sc.render.engine = 'CYCLES'          # baking is Cycles-only; it IS available
@@ -156,13 +194,20 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
         'roughness':  ('Roughness', 'Roughness', True),
         'metallic':   ('Metallic', 'Metallic', True),
         'normal':     (None, 'Normal', True),
+        'emission':   ('Emission Color', 'Emission', True),
+        'alpha':      ('Alpha', 'Alpha', True),
     }
     images = {}
+    glow = 1.0
+    cutout = False
     for key in maps:
         if key not in SPEC:
-            raise ValueError(f'ava_bake: unknown map "{key}" — use base_color, roughness, metallic, normal')
+            raise ValueError(f'ava_bake: unknown map "{key}" — use base_color, roughness, metallic, normal, emission, alpha')
         socket_name, label, data = SPEC[key]
-        img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=False)
+        # A glow can be brighter than a picture can hold, so it is baked in full
+        # range first and scaled into the picture afterwards.
+        img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=key == 'base_color' and 'alpha' in maps,
+                                  float_buffer=key == 'emission')
         if data:
             img.colorspace_settings.name = 'Non-Color'
         temp = []   # (material, nodes added, links to restore)
@@ -182,6 +227,12 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
                 else:
                     v = sock.default_value
                     em.inputs['Color'].default_value = tuple(v) if hasattr(v, '__len__') else (v, v, v, 1.0)
+                if key == 'emission':
+                    st = bsdf.inputs['Emission Strength']
+                    if st.links:
+                        nt.links.new(st.links[0].from_socket, em.inputs['Strength'])
+                    else:
+                        em.inputs['Strength'].default_value = st.default_value
                 restore = out.inputs['Surface'].links[0].from_socket
                 nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
             temp.append((m, added, restore, out))
@@ -194,6 +245,32 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
                 m.node_tree.links.new(restore, out.inputs['Surface'])
             for n in added:
                 m.node_tree.nodes.remove(n)
+        if key == 'alpha':
+            # Into the colour picture, where .glb, .fbx and the engines look for it.
+            a = _pixels(img)[0::4]
+            base = images['base_color']
+            px = _pixels(base)
+            px[3::4] = a
+            base.pixels.foreach_set(px)
+            base.update()
+            base.save()
+            # Only fully there or fully gone (leaves, a grille): a clean cut-out,
+            # which engines draw far better than a blend.
+            cutout = float((((a > 0.02) & (a < 0.98)).mean())) < 0.02
+            bpy.data.images.remove(img)
+            continue
+        if key == 'emission':
+            import numpy as np
+            px = _pixels(img)
+            rgb = px.reshape(-1, 4)[:, :3]
+            glow = max(1.0, float(rgb.max()))
+            rgb = np.clip(rgb / glow, 0.0, 1.0)
+            out8 = np.ones((size * size, 4), dtype=np.float32)
+            out8[:, :3] = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(np.maximum(rgb, 1e-8), 1 / 2.4) - 0.055)
+            bpy.data.images.remove(img)
+            img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=False)
+            img.pixels.foreach_set(out8.ravel())
+            img.update()
         img.filepath_raw = _os.path.join(tex_dir, f'{asset}_{label}.png')
         img.file_format = 'PNG'
         img.save()
@@ -206,6 +283,11 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
     bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled'); bsdf.location = (300, 0)
     out = nt.nodes.new('ShaderNodeOutputMaterial'); out.location = (600, 0)
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+    # A map from an earlier bake that this look no longer has.
+    for key in ('emission',):
+        old = _os.path.join(tex_dir, f'{asset}_{SPEC[key][1]}.png')
+        if key not in images and _os.path.exists(old):
+            _os.remove(old)
     y = 300
     for key, img in images.items():
         tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img; tn.location = (-300, y); y -= 280
@@ -215,7 +297,21 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
             nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
         else:
             nt.links.new(tn.outputs['Color'], bsdf.inputs[SPEC[key][0]])
+        if key == 'emission':
+            bsdf.inputs['Emission Strength'].default_value = glow
+        if key == 'base_color' and 'alpha' in maps:
+            if cutout:
+                cut = nt.nodes.new('ShaderNodeMath'); cut.operation = 'GREATER_THAN'
+                cut.inputs[1].default_value = 0.5; cut.location = (0, 500)
+                nt.links.new(tn.outputs['Alpha'], cut.inputs[0])
+                nt.links.new(cut.outputs[0], bsdf.inputs['Alpha'])
+            else:
+                nt.links.new(tn.outputs['Alpha'], bsdf.inputs['Alpha'])
     baked['ava_baked'] = True
+    if lost:
+        baked['ava_lost'] = lost
+    elif 'ava_lost' in baked:
+        del baked['ava_lost']
 
     for o in obs:
         live = [s.material.name if s.material else '' for s in o.material_slots]
@@ -228,7 +324,8 @@ def ava_bake(objects=None, size=2048, maps=('base_color', 'roughness', 'metallic
 
     sc.render.engine = prev_engine
     files = [f'textures/{_os.path.basename(i.filepath_raw)}' for i in images.values()]
-    print(f'AVA_BAKE: {len(obs)} objects, {len(mats)} live material(s) -> {", ".join(files)} on {baked.name}')
+    print(f'AVA_BAKE: {len(obs)} objects, {len(mats)} live material(s) -> {", ".join(files)} on {baked.name}'
+          + (f' (see-through part is in the alpha of BaseColor, {"as a clean cut-out" if cutout else "blended"})' if 'alpha' in maps else ''))
     return files
 `;
 
@@ -254,6 +351,7 @@ def emit():
 import bpy
 sys.dont_write_bytecode = True
 bpy.context.preferences.filepaths.save_version = 0   # no .blend1 clutter beside the model
+BLEND_WAS = os.stat(BLEND).st_mtime_ns if os.path.exists(BLEND) else None
 
 if not JOB['continue']:
     bpy.ops.wm.read_factory_settings(use_empty=True)  # a new canvas: nothing in it
@@ -333,13 +431,17 @@ for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin')
 sys.addaudithook(_hook)
 
 ${BLENDER_HELPERS_PY}
+${BLENDER_FINISH_PY}
 # ── Ava's script ─────────────────────────────────────────────────────────────
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake}
 try:
     with open(script_path, encoding='utf-8') as f:
-        code = compile(f.read(), 'script.py', 'exec')
+        _src = f.read()
+    import linecache as _lc   # so an error shows the line it happened on
+    _lc.cache['script.py'] = (len(_src), None, _src.splitlines(True), 'script.py')
+    code = compile(_src, 'script.py', 'exec')
     exec(code, ns)
 except BaseException as e:   # SystemExit included: the saved model must stay as it was
     result['error'] = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-12:])
@@ -347,73 +449,24 @@ except BaseException as e:   # SystemExit included: the saved model must stay as
     sys.exit(0)
 
 # ── Save, export, measure ────────────────────────────────────────────────────
+# The tool kept a copy of the model from before this run and puts it back if
+# anything here fails. From this line on the .blend may have been written by US;
+# before it, a changed .blend can only be the person saving in their own Blender.
 try:
-    if os.path.exists(BLEND):   # keep the last 5 versions so a bad run can be undone
-        vdir = os.path.join(ASSET_DIR, 'versions')
-        os.makedirs(vdir, exist_ok=True)
-        shutil.copy2(BLEND, os.path.join(vdir, time.strftime('%Y%m%d-%H%M%S') + '.blend'))
-        for old in sorted(os.listdir(vdir))[:-5]:
-            os.remove(os.path.join(vdir, old))
+    if (os.stat(BLEND).st_mtime_ns if os.path.exists(BLEND) else None) != BLEND_WAS:
+        result['error'] = 'changed-by-person'
+        emit()
+        sys.exit(0)
+    sys.stdout.write('\n@@AVA_SAVING@@\n'); sys.stdout.flush()
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     result['files'].append(NAME + '.blend')
-
-    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.visible_get()]
-    deps = bpy.context.evaluated_depsgraph_get()
-    tris = 0
-    lo = [math.inf] * 3; hi = [-math.inf] * 3
-    for o in meshes:
-        ev = o.evaluated_get(deps)
-        m = ev.to_mesh()
-        m.calc_loop_triangles()
-        tris += len(m.loop_triangles)
-        for v in m.vertices:
-            w = ev.matrix_world @ v.co
-            for i in range(3):
-                lo[i] = min(lo[i], w[i]); hi[i] = max(hi[i], w[i])
-        ev.to_mesh_clear()
-    result['objects'] = len(meshes)
-    result['triangles'] = tris
-    if meshes:
-        result['size_m'] = [round(hi[i] - lo[i], 3) for i in range(3)]
-        result['center'] = [(hi[i] + lo[i]) / 2 for i in range(3)]
-
-    glb = os.path.join(ASSET_DIR, NAME + '.glb')
-    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=False, export_apply=True)
-    result['files'].append(NAME + '.glb')
-    if JOB.get('fbx'):
-        fbx = os.path.join(ASSET_DIR, NAME + '.fbx')
-        # mesh_smooth_type='FACE': without smoothing groups Unreal warns on every
-        # part (seen importing the wooden crate into 5.9, 19 Nov).
-        bpy.ops.export_scene.fbx(filepath=fbx, use_selection=False, apply_scale_options='FBX_SCALE_ALL', path_mode='COPY', embed_textures=True, mesh_smooth_type='FACE')
-        result['files'].append(NAME + '.fbx')
-    # Live shaders do not export. Say so whenever the export will reach an
-    # engine bare — the gap she lost twenty minutes in on the first model.
-    _PROC = ('ShaderNodeTexNoise', 'ShaderNodeTexVoronoi', 'ShaderNodeTexWave', 'ShaderNodeTexMusgrave',
-             'ShaderNodeTexGradient', 'ShaderNodeTexMagic', 'ShaderNodeTexChecker', 'ShaderNodeTexBrick',
-             'ShaderNodeMath', 'ShaderNodeVectorMath', 'ShaderNodeValToRGB', 'ShaderNodeBump', 'ShaderNodeMix')
-    _live = sorted({sl.material.name for o in meshes for sl in o.material_slots
-                    if sl.material and sl.material.use_nodes and not sl.material.get('ava_baked')
-                    and any(n.bl_idname in _PROC for n in sl.material.node_tree.nodes)})
-    if _live:
-        result['warnings'].append(
-            'The exported model carries NONE of the live shader detail in ' + ', '.join(_live) +
-            ' — game engines and the Library viewer will show it flat. Bake it: ava_unwrap() if the UVs overlap, then ava_bake().')
-    _tex = os.path.join(ASSET_DIR, 'textures')
-    if os.path.isdir(_tex):
-        result['files'] += ['textures/' + f for f in sorted(os.listdir(_tex))]
-    # For the making record: fonts and pictures in the SAVED model, whoever put
-    # them there (her script or the person by hand), and kit logos she used.
-    try:
-        result['fonts'] = sorted({(f.name if f.filepath in ('', '<builtin>') else
-                                   os.path.basename(bpy.path.abspath(f.filepath)))
-                                  + ('|builtin' if f.filepath in ('', '<builtin>') else '')
-                                  for f in bpy.data.fonts if f.users})
-        result['images_used'] = sorted({os.path.basename(bpy.path.abspath(i.filepath)) for i in bpy.data.images
-                                        if i.users and i.filepath and i.source == 'FILE'
-                                        and os.path.dirname(os.path.normcase(os.path.abspath(bpy.path.abspath(i.filepath)))) != os.path.normcase(os.path.abspath(_tex))})
-    except Exception as e:
-        result['warnings'].append(f'Could not list fonts and pictures for the making record: {e}')
+    _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'))
+    result['files'] += _done.pop('files')
+    result['warnings'] += _done.pop('warnings')
+    result.update(_done)
     result['kit_logos'] = list(KIT_LOGOS_USED)
+except SystemExit:
+    raise
 except BaseException as e:
     result['error'] = 'The script ran, but saving or exporting failed:\n' + \
         ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-8:])
@@ -428,7 +481,7 @@ preview = os.path.join(ASSET_DIR, 'preview.png')
 try:
     if os.path.exists(preview) and os.path.getmtime(preview) >= STARTED:
         result['preview'] = 'hers'
-    elif meshes:
+    elif 'size_m' in result:
         scene = bpy.context.scene
         if scene.camera is None:
             from mathutils import Vector
@@ -455,7 +508,7 @@ try:
         r.filepath = preview
         bpy.ops.render.render(write_still=True)
         result['preview'] = 'auto'
-    if os.path.exists(preview):
+    if result.get('preview'):      # this run's picture, never one left from before
         result['files'].append('preview.png')
 except BaseException as e:
     result['warnings'].append('Preview render failed: ' + str(e))

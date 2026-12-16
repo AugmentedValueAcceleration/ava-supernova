@@ -1,9 +1,10 @@
-import { readFile, rename, stat, writeFile, mkdir } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, extname, join, relative, resolve } from 'node:path';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { creativeDir as defaultCreativeDir } from './blender/paths.js';
+import { updateLibraryIndex } from '../creative/library-index.js';
 import { readLibrary, logoParts, KIND_LABEL, type Item } from './browse-library.js';
 
 /**
@@ -37,22 +38,6 @@ function shapeFor(root: string, file: string): { kind: string; designType?: stri
   return { kind: 'image', ...(top !== 'images' ? { designType: top } : {}) };
 }
 
-async function readIndex(file: string): Promise<Entry[] | null> {
-  if (!existsSync(file)) return [];
-  try {
-    const parsed = JSON.parse(await readFile(file, 'utf-8'));
-    return Array.isArray(parsed) ? parsed : null;
-  } catch { return null; }
-}
-
-async function writeIndex(root: string, items: Entry[]): Promise<void> {
-  await mkdir(root, { recursive: true });
-  const file = join(root, 'metadata.json');
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmp, JSON.stringify(items, null, 2), 'utf-8');
-  await rename(tmp, file);
-}
-
 /** Find the piece they mean: by its id, its file path, or its current name. */
 function findPiece(items: Item[], piece: string): Item | Item[] | null {
   const p = piece.trim();
@@ -67,10 +52,21 @@ function findPiece(items: Item[], piece: string): Item | Item[] | null {
   return part.length ? part : null;
 }
 
-export async function renameLibraryPiece(root: string, piece: string, name: string): Promise<{ ok: true; item: Item; was: string } | { ok: false; error: string }> {
-  const index = await readIndex(join(root, 'metadata.json'));
-  if (!index) return { ok: false, error: 'The Library index could not be read cleanly, so nothing was changed. Rename it on the Library page instead.' };
+type Renamed = { ok: true; item: Item; was: string } | { ok: false; error: string };
 
+export async function renameLibraryPiece(root: string, piece: string, name: string): Promise<Renamed> {
+  let result: Renamed | null = null;
+  try {
+    await updateLibraryIndex(async (index) => {
+      result = await renameIn(index, root, piece, name);
+      return result.ok ? index : null;
+    }, join(root, 'metadata.json'));
+  } catch { result = null; }
+  return result ?? { ok: false, error: 'The Library index could not be read cleanly, so nothing was changed. Rename it on the Library page instead.' };
+}
+
+/** Change the titles in `index` itself; the caller writes it. */
+async function renameIn(index: Entry[], root: string, piece: string, name: string): Promise<Renamed> {
   const { items } = await readLibrary(root);
   const found = findPiece(items, piece);
   if (!found) return { ok: false, error: `Nothing in the Library matches "${piece}". Use browse_library to find its id.` };
@@ -107,7 +103,6 @@ export async function renameLibraryPiece(root: string, piece: string, name: stri
         prompt: '', title: name, createdAt: created, updatedAt: now,
       });
     }
-    await writeIndex(root, index);
     return { ok: true, item: { ...item, title: name }, was };
   }
 
@@ -132,7 +127,6 @@ export async function renameLibraryPiece(root: string, piece: string, name: stri
       createdAt: st.mtime.toISOString(), bytes: st.size,
     });
   }
-  await writeIndex(root, index);
   return { ok: true, item: { ...item, title: name }, was };
 }
 

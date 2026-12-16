@@ -1,0 +1,130 @@
+/**
+ * Exporting and measuring a model, inside Blender: ONE copy, used by Headless
+ * (runner-py.ts) and by MCP (live-tools.ts).
+ *
+ * They used to have a copy each and drifted apart: MCP exported a bevelled
+ * cube with 12 triangles where Headless gave 188, because only one of them
+ * applied modifiers (found 16 Dec 2026).
+ *
+ * Needs `bpy` and `os` in scope. Changes nothing in the scene: the selection is
+ * put back, because in MCP it is the person's own open Blender.
+ */
+
+// prettier-ignore
+export const BLENDER_FINISH_PY = String.raw`
+def _ava_shown(o):
+    """Does this belong in the finished model? Hidden things (a shape that only
+    cuts a hole, a reference, an old version) stay in the .blend, not the export."""
+    return o.visible_get() and not o.hide_render
+
+# What makes a look "live": nodes that draw a pattern or work something out.
+# None of it exports; it has to be baked into images.
+_AVA_LIVE = ('ShaderNodeTexNoise', 'ShaderNodeTexVoronoi', 'ShaderNodeTexWave', 'ShaderNodeTexMusgrave',
+             'ShaderNodeTexGradient', 'ShaderNodeTexMagic', 'ShaderNodeTexChecker', 'ShaderNodeTexBrick',
+             'ShaderNodeTexWhiteNoise', 'ShaderNodeTexGabor', 'ShaderNodeMath', 'ShaderNodeVectorMath',
+             'ShaderNodeValToRGB', 'ShaderNodeBump', 'ShaderNodeMix', 'ShaderNodeMixRGB', 'ShaderNodeMapRange',
+             'ShaderNodeHueSaturation', 'ShaderNodeRGBCurve', 'ShaderNodeBrightContrast', 'ShaderNodeInvert',
+             'ShaderNodeLayerWeight', 'ShaderNodeFresnel', 'ShaderNodeAmbientOcclusion', 'ShaderNodeBevel')
+
+def _ava_is_live(tree, seen=None):
+    """Looks inside node groups too: a noise texture in a group is as lost as one outside it."""
+    seen = seen if seen is not None else set()
+    if tree is None or tree.name in seen:
+        return False
+    seen.add(tree.name)
+    return any(n.bl_idname in _AVA_LIVE or (n.type == 'GROUP' and _ava_is_live(n.node_tree, seen)) for n in tree.nodes)
+
+def _ava_unbaked(objects):
+    return sorted({sl.material.name for o in objects for sl in getattr(o, 'material_slots', ())
+                   if sl.material and sl.material.node_tree and not sl.material.get('ava_baked')
+                   and _ava_is_live(sl.material.node_tree)})
+
+def _ava_export_fbx(path, **kw):
+    """Only what is shown, and no cameras or lights. mesh_smooth_type='FACE':
+    without smoothing groups Unreal warns on every part (the wooden crate, 19 Nov)."""
+    was = [o for o in bpy.context.scene.objects if o.select_get()]
+    active = bpy.context.view_layer.objects.active
+    for o in bpy.context.scene.objects:
+        o.select_set(_ava_shown(o))
+    try:
+        bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'ARMATURE', 'MESH', 'OTHER'},
+                                 apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='FACE', **kw)
+    finally:
+        for o in bpy.context.scene.objects:
+            o.select_set(o in was)
+        bpy.context.view_layer.objects.active = active
+
+def ava_finish(asset_dir, name, fbx):
+    """Export the .glb (and .fbx), measure it, and say what did not come along."""
+    import math
+    out = {'files': [], 'warnings': []}
+    shown = [o for o in bpy.context.scene.objects if _ava_shown(o)]
+    solid = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
+    left = sorted(o.name for o in bpy.context.scene.objects if o.type in solid and not _ava_shown(o))
+    out['left_out'] = left
+
+    deps = bpy.context.evaluated_depsgraph_get()
+    tris = count = 0
+    lo = [math.inf] * 3; hi = [-math.inf] * 3
+    for o in shown:
+        if o.type not in solid:
+            continue
+        ev = o.evaluated_get(deps)
+        try:
+            m = ev.to_mesh()
+        except RuntimeError:
+            continue          # a curve with no thickness has no surface to measure
+        if m is None:
+            continue
+        m.calc_loop_triangles()
+        tris += len(m.loop_triangles)
+        count += 1
+        for v in m.vertices:
+            w = ev.matrix_world @ v.co
+            for i in range(3):
+                lo[i] = min(lo[i], w[i]); hi[i] = max(hi[i], w[i])
+        ev.to_mesh_clear()
+    out['objects'] = count
+    out['triangles'] = tris
+    if lo[0] != math.inf:
+        out['size_m'] = [round(hi[i] - lo[i], 3) for i in range(3)]
+        out['center'] = [(hi[i] + lo[i]) / 2 for i in range(3)]
+
+    glb = os.path.join(asset_dir, name + '.glb')
+    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=False, export_apply=True,
+                              use_visible=True, use_renderable=True)
+    out['files'].append(name + '.glb')
+    if fbx:
+        _ava_export_fbx(os.path.join(asset_dir, name + '.fbx'), path_mode='COPY', embed_textures=True)
+        out['files'].append(name + '.fbx')
+
+    if left:
+        out['warnings'].append('Hidden, so left out of the export (still in the .blend): ' + ', '.join(left[:12])
+                               + (f' and {len(left) - 12} more' if len(left) > 12 else '') + '. Unhide anything that belongs in the model.')
+    live = _ava_unbaked(shown)
+    if live:
+        out['warnings'].append(
+            'The exported model carries NONE of the live shader detail in ' + ', '.join(live) +
+            ' — game engines and the Library viewer will show it flat. Bake it: ava_unwrap() if the UVs overlap, then ava_bake().')
+    lost = sorted({line for o in shown for sl in getattr(o, 'material_slots', ())
+                   if sl.material for line in (sl.material.get('ava_lost') or [])})
+    if lost:
+        out['warnings'].append('Baked images cannot carry: ' + '; '.join(lost) + '. That part of the look has to be set up in the engine.')
+
+    tex = os.path.join(asset_dir, 'textures')
+    if os.path.isdir(tex):
+        out['files'] += ['textures/' + f for f in sorted(os.listdir(tex))]
+    # For the making record: fonts and pictures in the model, whoever put them
+    # there (her script or the person by hand).
+    try:
+        out['fonts'] = sorted({(f.name if f.filepath in ('', '<builtin>') else os.path.basename(bpy.path.abspath(f.filepath)))
+                               + ('|builtin' if f.filepath in ('', '<builtin>') else '')
+                               for f in bpy.data.fonts if f.users})
+        _t = os.path.normcase(os.path.abspath(tex))
+        out['images_used'] = sorted({os.path.basename(bpy.path.abspath(i.filepath)) for i in bpy.data.images
+                                     if i.users and i.filepath and i.source == 'FILE'
+                                     and os.path.dirname(os.path.normcase(os.path.abspath(bpy.path.abspath(i.filepath)))) != _t})
+    except Exception as e:
+        out['warnings'].append(f'Could not list fonts and pictures for the making record: {e}')
+    return out
+`;

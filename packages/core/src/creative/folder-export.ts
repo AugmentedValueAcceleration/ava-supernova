@@ -39,6 +39,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { metadataFile } from '../tools/blender/paths.js';
+import { BLENDER_FINISH_PY } from '../tools/blender/finish-py.js';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
 import { readFolders, type LibraryFolder, type FolderMember } from './library-folders.js';
@@ -259,6 +260,7 @@ export async function previewFolderExport(folderId: string): Promise<ExportPlanS
 
 const MODEL_EXPORT_PY = String.raw`
 import bpy, sys, os, json
+${BLENDER_FINISH_PY}
 blend, out_dir, name, want_fbx = sys.argv[sys.argv.index('--') + 1:][:4]
 report = {'unbaked': [], 'fbx': False, 'blend': False, 'error': None}
 try:
@@ -274,13 +276,7 @@ try:
         cand = os.path.join(tex_dir, os.path.basename(bpy.path.abspath(img.filepath)))
         if os.path.exists(cand):
             img.filepath = cand
-    proc = ('ShaderNodeTexNoise', 'ShaderNodeTexVoronoi', 'ShaderNodeTexWave', 'ShaderNodeTexMusgrave',
-            'ShaderNodeTexGradient', 'ShaderNodeTexMagic', 'ShaderNodeTexChecker', 'ShaderNodeTexBrick',
-            'ShaderNodeMath', 'ShaderNodeVectorMath', 'ShaderNodeValToRGB', 'ShaderNodeBump', 'ShaderNodeMix')
-    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-    report['unbaked'] = sorted({sl.material.name for o in meshes for sl in o.material_slots
-                                if sl.material and sl.material.use_nodes and not sl.material.get('ava_baked')
-                                and any(n.bl_idname in proc for n in sl.material.node_tree.nodes)})
+    report['unbaked'] = _ava_unbaked([o for o in bpy.context.scene.objects if o.type == 'MESH' and _ava_shown(o)])
     # Save AS the downloaded file first, then make every link relative to it:
     # relative_remap alone only adjusts links that are already relative, and
     # Ava's bakes link textures by full path.
@@ -289,8 +285,7 @@ try:
     bpy.ops.wm.save_mainfile(compress=True)
     report['blend'] = True
     if want_fbx == '1':
-        bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, name + '.fbx'), use_selection=False,
-                                 apply_scale_options='FBX_SCALE_ALL', path_mode='RELATIVE', embed_textures=False)
+        _ava_export_fbx(os.path.join(out_dir, name + '.fbx'), path_mode='RELATIVE', embed_textures=False)
         report['fbx'] = True
 except Exception as e:
     report['error'] = str(e)

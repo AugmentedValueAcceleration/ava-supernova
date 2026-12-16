@@ -30,13 +30,14 @@ import { mcpToolsForAva } from '../../mcp/tools.js';
 import type { McpConnection } from '../../mcp/connection.js';
 import { BlenderLive } from './live.js';
 import { BLENDER_HELPERS_PY } from './runner-py.js';
+import { BLENDER_FINISH_PY } from './finish-py.js';
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { readModelBrief } from './model-brief.js';
 import { checkBlenderScript, upsertLibraryEntry } from './build-model.js';
 import { recordModelStep } from './model-history.js';
-import { appendMaking, avaContext, beforeChange, sourcesNow } from '../making-record.js';
+import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 
 /** The model open in their Blender right now (kept on BlenderLive, so Headless can see it). */
@@ -201,6 +202,32 @@ else:
   }
 }
 
+/**
+ * One step, as ONE undo step. Python run by the add-on leaves no mark in
+ * Blender's undo history, so Ctrl+Z used to jump back past Ava's work to the
+ * person's own last edit and take that too (found 16 Dec 2026). A mark before
+ * keeps their work as it was; a mark after, even when the step fails, makes
+ * one Ctrl+Z take back exactly this step.
+ */
+export const stepPy = (script: string, label: string) => `def _ava_mark(message):
+    try:
+        with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+            bpy.ops.ed.undo_push(message=message)
+    except Exception as e:
+        print("This step could not be marked for undo:", e)
+_ava_src = ${py(script)}
+import linecache as _lc
+_lc.cache["step.py"] = (len(_ava_src), None, _ava_src.splitlines(True), "step.py")
+_ava_mark("Before Ava")
+try:
+    exec(compile(_ava_src, "step.py", "exec"), globals())
+finally:
+    if KIT_LOGOS_USED:
+        _used = bpy.app.driver_namespace.setdefault("ava_kit_logos", [])
+        _used.extend(x for x in KIT_LOGOS_USED if x not in _used)
+    _ava_mark(${py(`Ava: ${label}`)})
+`;
+
 // ── design_live_step ─────────────────────────────────────────────────────────
 
 export class DesignLiveStepTool implements Tool {
@@ -243,14 +270,15 @@ ${BLENDER_HELPERS_PY}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
     raise RuntimeError("The file open in Blender isn't the model any more (they may have opened another). Open it again with design_live_open_model.")
 `;
-    const run = await runPy(conn, `${prelude}\n${script}`, context.signal);
+    const label = (typeof args.description === 'string' && args.description.trim().slice(0, 60)) || 'step';
+    const run = await runPy(conn, `${prelude}\n${stepPy(script, label)}`, context.signal);
     const picture = await liveLook(conn, model.dir);
     const image = picture ? { data: picture, mimeType: 'image/png' } : undefined;
     const said = [run.stdout && `What the script printed:\n${run.stdout.slice(-4000)}`].filter(Boolean).join('\n');
     if (!run.ok) {
       return {
         success: false,
-        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (Ctrl+Z in Blender undoes it). Nothing was saved.\n\n${run.message.slice(-4000)}${said ? `\n\n${said}` : ''}`,
+        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (one Ctrl+Z in Blender undoes this step and nothing of theirs). Nothing was saved.\n\n${run.message.slice(-4000)}${said ? `\n\n${said}` : ''}`,
         metadata: image ? { base64_image: image.data, mime_type: image.mimeType } : undefined,
       };
     }
@@ -285,67 +313,60 @@ export class DesignLiveSaveTool implements Tool {
     const conn = await readyConnection();
     if (!('call' in conn)) return conn;
     const live = BlenderLive.current();
-    const glb = join(model.dir, `${model.slug}.glb`);
     const fbx = join(model.dir, `${model.slug}.fbx`);
+    // The same export and checks as Headless, from the same Python. The .blend is
+    // saved last, so their Blender doesn't show unsaved changes afterwards.
     const saved = await runPy(conn, `import bpy, os
-from mathutils import Vector
 target = ${py(model.blend)}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(target)):
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
+${BLENDER_FINISH_PY}
+result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'})
 bpy.ops.wm.save_mainfile()
-bpy.ops.export_scene.gltf(filepath=${py(glb)}, export_format="GLB", use_selection=False)
-${args.fbx === true ? `bpy.ops.export_scene.fbx(filepath=${py(fbx)}, use_selection=False, apply_scale_options='FBX_SCALE_ALL', path_mode='COPY', embed_textures=True, mesh_smooth_type='FACE')` : 'pass'}
-tris = 0
-lo = [1e18] * 3
-hi = [-1e18] * 3
-dg = bpy.context.evaluated_depsgraph_get()
-for ob in bpy.context.scene.objects:
-    if ob.type != "MESH":
-        continue
-    me = ob.evaluated_get(dg).to_mesh()
-    tris += sum(len(p.vertices) - 2 for p in me.polygons)
-    for v in me.vertices:
-        w = ob.matrix_world @ v.co
-        for i in range(3):
-            lo[i] = min(lo[i], w[i]); hi[i] = max(hi[i], w[i])
-    ob.evaluated_get(dg).to_mesh_clear()
-size = [round(hi[i] - lo[i], 3) for i in range(3)] if tris else [0, 0, 0]
-result = {"triangles": tris, "size_m": size, "version": bpy.app.version_string}
+result["version"] = bpy.app.version_string
+result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
 `, context.signal);
     if (!saved.ok) return { success: false, output: `Saving didn't finish: ${saved.message.slice(-3000)}` };
     // The preview: Blender's own thumbnail render (the camera view). The add-on
     // writes it in its own temp folder and reports the path, so copy it in. No
     // camera, or no luck: the 3D view as it is.
     const previewPath = join(model.dir, 'preview.png');
+    let fresh = true;
     const thumb = await conn.call('render_thumbnail_to_path', { output_path: previewPath }, { timeoutMs: 120_000 }).catch(() => null);
     if (!(thumb && !thumb.isError && (await copyReported(thumb.text, previewPath)))) {
       const view = await liveLook(conn, model.dir);
-      if (view) await writeFile(previewPath, Buffer.from(view, 'base64'));
+      if (view) await writeFile(previewPath, Buffer.from(view, 'base64')); else fresh = false;
     }
 
-    const files = [`${model.slug}.blend`, `${model.slug}.glb`, ...(args.fbx === true ? [`${model.slug}.fbx`] : []), 'preview.png']
+    const list = (k: string) => (Array.isArray(saved.result?.[k]) ? (saved.result[k] as unknown[]).map(String) : []);
+    const files = [`${model.slug}.blend`, ...list('files'), ...(fresh ? ['preview.png'] : [])]
       .filter((f) => existsSync(join(model.dir, f)));
     const version = String(saved.result?.version ?? live.lastStatus.blenderVersion ?? '?');
     const description = typeof args.description === 'string' ? args.description : undefined;
+    let libraryProblem: string | null = null;
     await upsertLibraryEntry({
       slug: model.slug, name: model.name, description, files, blenderVersion: version,
       triangles: Number(saved.result?.triangles) || undefined, sizeM: saved.result?.size_m as number[] | undefined,
-    }).catch(() => {});
-    const step = await recordModelStep(model.slug, description ?? '').catch(() => null);
+    }).catch((err) => { libraryProblem = err instanceof Error ? err.message : String(err); });
+    const step = await recordModelStep(model.slug, description ?? '', { freshPreview: fresh }).catch(() => null);
     await fileLinkedWork('blender', model.slug).catch(() => {});
     const who = avaContext(context);
     await appendMaking(model.dir, {
       event: 'step', by: 'ava', ai: who.ai, ask: who.ask, tool: 'blender', app: `Blender ${version} (Live)`,
       description: description ?? null, live: true, historyStep: step?.number ?? null, files,
+      fonts: await fontLicences(list('fonts')), imagesUsed: list('images_used'), kitLogos: list('kit_logos'),
       sources: await sourcesNow(model.dir, 'blender'),
     }).catch(() => {});
 
     let preview: string | undefined;
-    try { preview = (await readFile(join(model.dir, 'preview.png'))).toString('base64'); } catch { /* none */ }
+    if (fresh) try { preview = (await readFile(previewPath)).toString('base64'); } catch { /* none */ }
+    const warnings = list('warnings');
     return {
       success: true,
       output: `Saved "${model.name}"${step ? ` as step ${step.number}` : ''}: ${files.join(', ')}. ` +
-        `${saved.result?.triangles ?? 0} triangles, size ${(saved.result?.size_m as number[] | undefined)?.join(' × ') ?? '?'} m (X × Y × Z). It's in the Library.`,
+        `${saved.result?.triangles ?? 0} triangles, size ${(saved.result?.size_m as number[] | undefined)?.join(' × ') ?? '?'} m (X × Y × Z). ${libraryProblem ? `Its Library card could not be updated: ${libraryProblem} Tell them.` : 'It\'s in the Library.'}` +
+        (warnings.length ? `\nWarnings: ${warnings.join(' ')}` : '') +
+        (preview ? '' : '\nNo new picture could be taken this time: say so rather than describing it.'),
       metadata: preview ? { base64_image: preview, mime_type: 'image/png' } : undefined,
     };
   }

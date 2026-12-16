@@ -10,7 +10,7 @@
 
 import { writeFile, readFile, mkdir, rm, stat, readdir } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { copyWorkToProject, projectAssetDir } from '@ava/core';
+import { copyWorkToProject, projectAssetDir, updateLibraryIndex, renameLibraryEntry, type LibraryEntry } from '@ava/core';
 
 export type CreativeKind = 'image' | 'video' | 'music' | 'voice' | 'sfx';
 
@@ -134,9 +134,10 @@ export async function readLocalCreative(scopedDir: string): Promise<LocalCreativ
   }
 }
 
-async function writeLocalCreative(scopedDir: string, items: LocalCreativeItem[]): Promise<void> {
-  await mkdir(creativeDir(scopedDir), { recursive: true });
-  await writeFile(metadataPath(scopedDir), JSON.stringify(items, null, 2), 'utf-8');
+/** Change the list through core's one safe writer: locked, swapped in whole,
+ *  and never written over a list that couldn't be read. */
+function changeLocalCreative(scopedDir: string, change: (items: LocalCreativeItem[]) => LocalCreativeItem[] | null): Promise<void> {
+  return updateLibraryIndex((items) => change(items as unknown as LocalCreativeItem[]) as unknown as LibraryEntry[] | null, metadataPath(scopedDir));
 }
 
 /** Read the gallery, backfilling on-disk byte sizes for any item saved before
@@ -144,20 +145,27 @@ async function writeLocalCreative(scopedDir: string, items: LocalCreativeItem[])
  *  This is what the storage view reads, so pre-existing assets count correctly. */
 export async function readLocalCreativeSized(scopedDir: string): Promise<LocalCreativeItem[]> {
   const items = await readLocalCreative(scopedDir);
-  let changed = false;
+  const sizes = new Map<string, number>();
   for (const it of items) {
     // A model's folder changes whenever it is opened and saved in Blender by
     // hand, so its size is measured every time rather than trusted.
     const folder = modelFolder(scopedDir, it);
     if (folder) {
       const b = await folderBytes(folder);
-      if (b !== it.bytes) { it.bytes = b; changed = true; }
+      if (b !== it.bytes) { it.bytes = b; sizes.set(it.id, b); }
       continue;
     }
     if (typeof it.bytes === 'number') continue;
-    try { it.bytes = (await stat(it.absolutePath)).size; changed = true; } catch { /* file gone */ }
+    try { it.bytes = (await stat(it.absolutePath)).size; sizes.set(it.id, it.bytes); } catch { /* file gone */ }
   }
-  if (changed) await writeLocalCreative(scopedDir, items).catch(() => {});
+  // Only the sizes are written back, onto the list as it is now: something may
+  // have been added or renamed while the files were being measured.
+  if (sizes.size) {
+    await changeLocalCreative(scopedDir, (now) => {
+      for (const i of now) { const b = sizes.get(i.id); if (b !== undefined) i.bytes = b; }
+      return now;
+    }).catch(() => {});
+  }
   return items;
 }
 
@@ -207,8 +215,7 @@ export async function saveLocalCreative(
       bytes: bytes.length,
       ...(args.made ? { origin: args.made.origin, ...(args.made.aiModel ? { aiModel: args.made.aiModel } : {}), ...(args.made.aiProvider ? { aiProvider: args.made.aiProvider } : {}) } : {}),
     };
-    const items = await readLocalCreative(scopedDir);
-    await writeLocalCreative(scopedDir, [item, ...items.filter((i) => i.id !== id)]);
+    await changeLocalCreative(scopedDir, (items) => [item, ...items.filter((i) => i.id !== id)]);
     return item;
   } catch {
     return null;
@@ -223,12 +230,8 @@ export async function saveLocalCreative(
 export async function renameLocalCreative(scopedDir: string, id: string, title: string): Promise<string | null> {
   const next = title.trim();
   if (!next) return null;
-  const items = await readLocalCreative(scopedDir);
-  const item = items.find((i) => i.id === id);
-  if (!item) return null;
-  item.title = next;
-  await writeLocalCreative(scopedDir, items).catch(() => {});
-  return next;
+  const done = await renameLibraryEntry(id, next, metadataPath(scopedDir)).catch(() => false);
+  return done ? next : null;
 }
 
 /**
@@ -305,7 +308,7 @@ export async function deleteLocalCreative(scopedDir: string, id: string): Promis
   if (!item) return;
   const folder = modelFolder(scopedDir, item);
   try { await rm(folder ?? item.absolutePath, { force: true, recursive: !!folder }); } catch { /* already gone */ }
-  await writeLocalCreative(scopedDir, items.filter((i) => i.id !== id)).catch(() => {});
+  await changeLocalCreative(scopedDir, (now) => now.filter((i) => i.id !== id)).catch(() => {});
 }
 
 /** Bulk-delete stored assets by id (files + metadata entries). Best-effort per
@@ -319,6 +322,6 @@ export async function pruneLocalCreative(scopedDir: string, ids: string[]): Prom
     const folder = modelFolder(scopedDir, it);
     try { await rm(folder ?? it.absolutePath, { force: true, recursive: !!folder }); } catch { /* already gone */ }
   }
-  await writeLocalCreative(scopedDir, items.filter((i) => !kill.has(i.id))).catch(() => {});
+  await changeLocalCreative(scopedDir, (now) => now.filter((i) => !kill.has(i.id))).catch(() => {});
   return doomed.length;
 }

@@ -60,7 +60,7 @@ async function signatureOfStep(slug: string, step: ModelStep): Promise<string | 
 }
 
 /** Save the model as it stands now as the next step. */
-export async function recordModelStep(slug: string, label: string): Promise<ModelStep | null> {
+export async function recordModelStep(slug: string, label: string, opts: { freshPreview?: boolean } = {}): Promise<ModelStep | null> {
   const dir = join(modelsDir(), slug);
   const blend = join(dir, `${slug}.blend`);
   if (!existsSync(blend)) return null;
@@ -69,7 +69,8 @@ export async function recordModelStep(slug: string, label: string): Promise<Mode
   const folder = stepFolder(slug, number);
   await mkdir(folder, { recursive: true });
   await copyFile(blend, join(folder, `${slug}.blend`));
-  for (const f of [`${slug}.glb`, 'preview.png']) {
+  // A picture left from an earlier step is not this step's picture.
+  for (const f of [`${slug}.glb`, ...(opts.freshPreview === false ? [] : ['preview.png'])]) {
     if (existsSync(join(dir, f))) await copyFile(join(dir, f), join(folder, f));
   }
   // Textures only when they changed since the last step.
@@ -132,6 +133,10 @@ export async function restoreModelStep(
     if (existsSync(join(folder, f))) await copyFile(join(folder, f), join(dir, f));
     else await rm(join(dir, f), { force: true });
   }
+  // Steps don't keep the .fbx (it carries every texture again), and one from a
+  // later step would be the wrong model under the right name.
+  await rm(join(dir, `${slug}.fbx`), { force: true });
+  await rm(join(dir, `${slug}.fbm`), { recursive: true, force: true });
   await rm(join(dir, 'textures'), { recursive: true, force: true });
   if (step.texturesIn !== null && existsSync(join(stepFolder(slug, step.texturesIn), 'textures'))) {
     await cp(join(stepFolder(slug, step.texturesIn), 'textures'), join(dir, 'textures'), { recursive: true, preserveTimestamps: true });

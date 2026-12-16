@@ -126,8 +126,8 @@ describe.skipIf(!blender)('in Blender', () => {
 
   it.each([
     // Disguised so the script check misses them — this is the guard INSIDE Blender.
-    ['__import__("sub" + "process").run(["cmd"])', 'starting other programs'],
-    ['__import__("so" + "cket").create_connection(("1.1.1.1", 80))', 'network access'],
+    ['import builtins\ngetattr(builtins, "__imp" + "ort__")("sub" + "process").run(["cmd"])', 'starting other programs'],
+    ['import builtins\ngetattr(builtins, "__imp" + "ort__")("so" + "cket").create_connection(("1.1.1.1", 80))', 'network access'],
     ['import os\nos.mkdir(os.path.join(os.path.dirname(ASSET_DIR), "escape"))', 'changing files outside the model folder'],
     // The system temp folder is NOT the model folder (it was allowed once; 3 Nov 2026).
     ['import os, tempfile\nopen(os.path.join(os.path.dirname(bpy.app.tempdir.rstrip(os.sep)), "ava-escape-test.txt"), "w")', 'writing outside the model folder'],

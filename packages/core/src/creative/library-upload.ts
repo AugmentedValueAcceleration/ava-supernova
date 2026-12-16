@@ -17,7 +17,8 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, normalize } from 'node:path';
-import { creativeDir, metadataFile, modelSlug } from '../tools/blender/paths.js';
+import { creativeDir, modelSlug } from '../tools/blender/paths.js';
+import { putLibraryEntry } from './library-index.js';
 import { findBlender } from '../tools/blender/find-blender.js';
 
 export const UPLOAD_KINDS: Record<string, 'image' | 'video' | 'music' | 'model'> = {
@@ -34,13 +35,7 @@ export interface UploadOutcome { source: string; ok: boolean; id?: string; error
 const uploadsDir = () => join(creativeDir(), 'uploads');
 
 async function addEntry(entry: Record<string, unknown>): Promise<void> {
-  let items: Array<Record<string, unknown>> = [];
-  try {
-    const parsed = JSON.parse(await readFile(metadataFile(), 'utf-8'));
-    if (Array.isArray(parsed)) items = parsed;
-  } catch { /* none yet */ }
-  await mkdir(creativeDir(), { recursive: true });
-  await writeFile(metadataFile(), JSON.stringify([entry, ...items.filter((i) => i.id !== entry.id)], null, 2), 'utf-8');
+  await putLibraryEntry(String(entry.id), () => entry);
 }
 
 const titleOf = (file: string) => basename(file, extname(file)).replace(/[-_]+/g, ' ').trim() || 'Untitled';

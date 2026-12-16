@@ -24,7 +24,8 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import type { GenerationManager } from '../generation-manager.js';
 import { designRunRefusal, recordDesignRun } from '../design-checkin.js';
-import { creativeDir, imagesDir, metadataFile, modelSlug } from '../blender/paths.js';
+import { imagesDir, metadataFile, modelSlug } from '../blender/paths.js';
+import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi } from '../making-record.js';
@@ -513,16 +514,11 @@ async function folderBytes(dir: string): Promise<number> {
 }
 
 async function upsertLibraryEntry(m: { slug: string; name: string; description?: string; files: string[]; gimpVersion: string; imageCount: number }): Promise<void> {
-  let items: Array<Record<string, unknown>> = [];
-  try {
-    const parsed = JSON.parse(await readFile(metadataFile(), 'utf-8'));
-    if (Array.isArray(parsed)) items = parsed;
-  } catch { /* none yet */ }
   const id = `gimp_${m.slug}`;
-  const existing = items.find((i) => i.id === id);
   const folder = join(imagesDir(), m.slug);
   const now = new Date().toISOString();
-  const entry: Record<string, unknown> = {
+  const bytes = await folderBytes(folder);
+  await putLibraryEntry(id, (existing) => ({
     ...(existing ?? {}),
     id, kind: 'gimp', designType: 'gimp',
     path: `gimp/${m.slug}/preview.png`,
@@ -536,10 +532,8 @@ async function upsertLibraryEntry(m: { slug: string; name: string; description?:
     gimpVersion: m.gimpVersion,
     createdAt: (existing?.createdAt as string | undefined) ?? now,
     updatedAt: now,
-    bytes: await folderBytes(folder),
-  };
-  await mkdir(creativeDir(), { recursive: true });
-  await writeFile(metadataFile(), JSON.stringify([entry, ...items.filter((i) => i.id !== id)], null, 2), 'utf-8');
+    bytes,
+  }));
 }
 
 // ── Running GIMP ─────────────────────────────────────────────────────────────

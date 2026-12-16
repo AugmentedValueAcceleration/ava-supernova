@@ -34,7 +34,8 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import type { GenerationManager } from '../generation-manager.js';
 import { designRunRefusal, recordDesignRun } from '../design-checkin.js';
-import { creativeDir, modelsDir, metadataFile, modelSlug } from './paths.js';
+import { modelsDir, metadataFile, modelSlug } from './paths.js';
+import { putLibraryEntry, updateLibraryIndex } from '../../creative/library-index.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
@@ -45,32 +46,14 @@ export { modelsDir, modelSlug } from './paths.js';
 import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
 import { BLENDER_RUNNER_PY } from './runner-py.js';
 import { BlenderLive } from './live.js';
+import { checkBlenderScript } from './script-check.js';
+import { keepBefore } from './before-run.js';
+
+export { checkBlenderScript } from './script-check.js';
 
 const DEFAULT_TIMEOUT_S = 300;
 const MAX_TIMEOUT_S = 900;
 const MAX_OUTPUT = 400_000;
-
-// ── The script check (layer one of the guard) ────────────────────────────────
-// Each rule names WHY in words she can act on, so a refusal leads to a fix
-// rather than a retry of the same thing.
-const SCRIPT_RULES: Array<{ re: RegExp; why: string }> = [
-  { re: /\bsubprocess\b|\bos\.(system|popen|exec\w*|spawn\w*|startfile|kill)\b/, why: 'it starts other programs' },
-  { re: /\b(socket|urllib|requests|http\.client|ftplib|smtplib|asyncio\.open_connection)\b/, why: 'it uses the network' },
-  { re: /\b(ctypes|cffi|winreg|_winapi|msvcrt)\b/, why: 'it reaches native code or the registry' },
-  { re: /bpy\.ops\.wm\.(save_as_mainfile|save_mainfile|read_homefile|read_factory_settings|quit_blender|url_open)\b/, why: 'it saves, resets or closes Blender itself — the tool saves the model for you after your script runs' },
-  { re: /bpy\.ops\.(preferences|script)\.|addon_(install|enable|remove)|bpy\.utils\.execfile/, why: 'it changes Blender\'s own setup or runs another script' },
-  { re: /\blibraries\.write\b|\bexpanduser\b|Path\.home\b|\bos\.environ\b|\bgetenv\b/, why: 'it builds a path outside the model folder' },
-  { re: /["'](?:[A-Za-z]:[\\/]|\\\\|~[\\/]|\/(?:Users|home|etc|tmp|var|Applications|mnt|opt)\b)/, why: 'it contains an absolute path — build every path from ASSET_DIR, e.g. os.path.join(ASSET_DIR, "icon.png")' },
-  { re: /\.\.[\\/]/, why: 'it climbs out of the model folder with ".." — build every path from ASSET_DIR' },
-];
-
-export function checkBlenderScript(script: string): string | null {
-  for (const rule of SCRIPT_RULES) {
-    const m = rule.re.exec(script);
-    if (m) return `The script was not run: ${rule.why} (found "${m[0]}"). Scripts here only build the model and write inside its own folder.`;
-  }
-  return null;
-}
 
 // ── Library entry (one asset, one folder) ────────────────────────────────────
 // The same metadata.json the extension and the IDE both read. `path` points at
@@ -93,16 +76,11 @@ export interface ModelEntry {
 }
 
 export async function upsertLibraryEntry(m: ModelEntry): Promise<void> {
-  let items: Array<Record<string, unknown>> = [];
-  try {
-    const parsed = JSON.parse(await readFile(metadataFile(), 'utf-8'));
-    if (Array.isArray(parsed)) items = parsed;
-  } catch { /* none yet */ }
   const id = `model_${m.slug}`;
-  const existing = items.find((i) => i.id === id);
   const folder = join(modelsDir(), m.slug);
   const now = new Date().toISOString();
-  const entry: Record<string, unknown> = {
+  const bytes = await folderBytes(folder);
+  await putLibraryEntry(id, (existing) => ({
     ...(existing ?? {}),
     id,
     kind: 'model',
@@ -120,10 +98,8 @@ export async function upsertLibraryEntry(m: ModelEntry): Promise<void> {
     sizeM: m.sizeM,
     createdAt: (existing?.createdAt as string | undefined) ?? now,
     updatedAt: now,
-    bytes: await folderBytes(folder),
-  };
-  await mkdir(creativeDir(), { recursive: true });
-  await writeFile(metadataFile(), JSON.stringify([entry, ...items.filter((i) => i.id !== id)], null, 2), 'utf-8');
+    bytes,
+  }));
 }
 
 // ── Running Blender ──────────────────────────────────────────────────────────
@@ -132,7 +108,7 @@ interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string;
   objects?: number; triangles?: number; size_m?: number[];
   preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
-  fonts?: string[]; images_used?: string[]; kit_logos?: string[];
+  fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
 }
 
 function runBlender(exe: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal):
@@ -157,7 +133,7 @@ function runBlender(exe: string, args: string[], cwd: string, timeoutMs: number,
 
 /** Her own print() lines, without Blender's start-up and render chatter. */
 function scriptOutput(stdout: string): string {
-  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|Color management|\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
+  const noise = /^(Blender \d|Read prefs|Read blend|Fra:|Saved: |Time: |Info: |Warning: Unable|Blender quit|Color management|@@AVA_SAVING@@|FBX export starting|export finished in |INFO (?:Draco|MeshOptimizer) |\d\d:\d\d:\d\d \| (?:INFO|WARNING): |\s*$|@@AVA_RESULT@@|\d\d:\d\d\.\d{3}\s)/;
   const lines = stdout.split(/\r?\n/).filter((l) => !noise.test(l));
   return lines.slice(-30).join('\n').slice(-3000);
 }
@@ -187,8 +163,10 @@ export class DesignBuildModelTool implements Tool {
       'other programs, network and native code are refused. Units are metres, Z is up. If the script errors, nothing is saved and you get the traceback: fix it and run again. ' +
       'TEXTURING: live shader nodes (noise, math, ramps, bump) do NOT export — engines and the Library viewer show the model flat until it is baked. ' +
       'Two helpers are predefined for that: ava_unwrap() packs every object\'s UVs into one shared, non-overlapping square (your old layout is kept as "LiveUV" and your shader keeps reading it, so the look does not change), ' +
-      'and ava_bake(size=2048) bakes colour, roughness, metal and normal into textures/ and puts an export-ready material on the objects (your live material is kept for re-baking — change it and call ava_bake() again). ' +
-      'Use them rather than writing your own bake. Cycles IS available for baking even though Blender\'s engine list only shows EEVEE. ' +
+      'and ava_bake(size=2048) bakes colour, roughness, metal and normal (and glow and see-through parts, when the material has them) into textures/ and puts an export-ready material on the objects (your live material is kept for re-baking — change it and call ava_bake() again). ' +
+      'Use them rather than writing your own bake. Glass, skin, clear coat and fabric sheen cannot be baked: the report names them, so tell them. ' +
+      'HIDDEN objects (hidden in the view or from renders) stay in the .blend but are LEFT OUT of the export, so hide a shape that only cuts a hole; the report lists them. ' +
+      'Cycles IS available for baking even though Blender\'s engine list only shows EEVEE. ' +
       'The Blender Python API changes between versions — the result tells you the installed version; check its API docs when unsure.',
     parameters: {
       type: 'object',
@@ -321,7 +299,7 @@ export class DesignBuildModelTool implements Tool {
     const runnerPath = join(tmpdir(), `ava-blender-runner-${runId}.py`);
     const jobPath = join(tmpdir(), `ava-blender-job-${runId}.json`);
     await writeFile(runnerPath, BLENDER_RUNNER_PY, 'utf-8');
-    await writeFile(jobPath, JSON.stringify({ assetDir, name: slug, continue: continuing, fbx: args.fbx === true, kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
+    await writeFile(jobPath, JSON.stringify({ assetDir, name: slug, continue: continuing, fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
 
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
     const blenderArgs = [
@@ -329,6 +307,15 @@ export class DesignBuildModelTool implements Tool {
       '--factory-startup', '--disable-autoexec',
       '--python', runnerPath, '--', jobPath,
     ];
+
+    // An .fbx they already have is kept up to date, never left showing an older model.
+    const before = await keepBefore(assetDir, slug);
+    const notSaved = async (blendIsTheirs: boolean): Promise<string> => {
+      const stuck = await before.putBack(blendIsTheirs);
+      return stuck.length
+        ? `Some files could not be put back (another program is using them): ${stuck.join(', ')}. The model from before this run is safe in ${join(assetDir, '.before')}. Tell them.`
+        : `Nothing was saved — "${name}" is exactly as it was before this run.`;
+    };
 
     started(name, slug, assetDir);
     let run;
@@ -339,45 +326,57 @@ export class DesignBuildModelTool implements Tool {
       await rm(jobPath, { force: true }).catch(() => {});
     }
 
-    if (run.aborted) return { success: false, output: 'Stopped before Blender finished. Nothing new was saved.' };
+    const reachedSaving = run.stdout.includes('@@AVA_SAVING@@');
+    if (run.aborted) return { success: false, output: `Stopped before Blender finished. ${await notSaved(!reachedSaving)}` };
     if (run.timedOut) {
       return {
         success: false,
-        output: `Blender was stopped after ${timeoutS}s and nothing new was saved. Make the step smaller, lower render samples, or raise timeout_seconds if it is a heavy bake.`,
+        output: `Blender was stopped after ${timeoutS}s. ${await notSaved(!reachedSaving)} Make the step smaller, lower render samples, or raise timeout_seconds if it is a heavy bake.`,
       };
     }
 
     const marker = run.stdout.lastIndexOf('@@AVA_RESULT@@');
     if (marker < 0) {
       const tail = (run.stderr || run.stdout).split(/\r?\n/).slice(-25).join('\n');
-      return { success: false, output: `Blender closed without finishing the run, so nothing new was saved. Its last output:\n${tail}` };
+      return { success: false, output: `Blender closed without finishing the run. ${await notSaved(!reachedSaving)} Its last output:\n${tail}` };
     }
     let result: RunnerResult;
     try {
       result = JSON.parse(run.stdout.slice(marker + '@@AVA_RESULT@@'.length).split(/\r?\n/)[0]);
     } catch {
-      return { success: false, output: 'Blender finished, but its report could not be read. Nothing was changed by the tool.' };
+      return { success: false, output: `Blender finished, but its report could not be read. ${await notSaved(!reachedSaving)}` };
     }
 
     const printed = scriptOutput(run.stdout);
+    if (result.error === 'changed-by-person') {
+      await before.putBack(true);
+      return {
+        success: false,
+        output: `They saved "${name}" in their own Blender while this step was running, so this step was NOT saved over their work. Run it again: it will start from what they saved.`,
+      };
+    }
     if (!result.ok) {
+      const kept = await notSaved(!reachedSaving);
       return {
         success: false,
         output:
-          `Your script stopped with an error in Blender ${blender.version}. Nothing was saved — "${name}" is exactly as it was before this run.\n\n` +
+          `${reachedSaving ? 'Saving or exporting failed' : 'Your script stopped with an error'} in Blender ${blender.version}. ${kept}\n\n` +
           `${(result.error ?? '').trim()}` +
           (printed ? `\n\nWhat the script printed:\n${printed}` : '') +
           '\n\nFix it and run the step again.',
       };
     }
 
+    await before.worked().catch(() => {});
+
+    let libraryProblem: string | null = null;
     await upsertLibraryEntry({
       slug, name, description: typeof args.description === 'string' ? args.description : undefined,
       files: result.files, blenderVersion: blender.version, triangles: result.triangles, sizeM: result.size_m,
-    }).catch(() => { /* the model is saved either way; the Library catches up on the next run */ });
+    }).catch((err) => { libraryProblem = err instanceof Error ? err.message : String(err); });
 
     // Every step is saved, with its picture, so they can go back to it (the GIMP room's strip).
-    const saved = await recordModelStep(slug, typeof args.description === 'string' ? args.description : '').catch(() => null);
+    const saved = await recordModelStep(slug, typeof args.description === 'string' ? args.description : '', { freshPreview: result.files.includes('preview.png') }).catch(() => null);
 
     // A pack plan that names this model files it into its place in the pack.
     await fileLinkedWork('blender', slug);
@@ -400,6 +399,8 @@ export class DesignBuildModelTool implements Tool {
       `Files in ${assetDir}: ${result.files.join(', ')}.`,
     ];
     if (result.warnings?.length) lines.push(`Warnings: ${result.warnings.join(' ')}`);
+    if (libraryProblem) lines.push(`The model is saved, but its Library card could not be updated: ${libraryProblem} Tell them.`);
+    if (before.interrupted) lines.push(`An earlier run was cut off when the app closed. The model from before it is kept as versions/${before.interrupted}.`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
 
     let previewB64: string | undefined;
@@ -410,7 +411,7 @@ export class DesignBuildModelTool implements Tool {
 ${formatModelBrief(brief)}`);
     lines.push(previewB64
       ? 'LOOK at the preview now and check it against the brief — shape, proportions, true scale, detail, condition. Say plainly what is off and fix it in the next step; the next run opens this saved model, so write only the change.'
-      : 'There is no preview image this time — say so rather than describing what you think it looks like.');
+      : 'There is no preview image this time (the Library still shows the one from before) — say so rather than describing what you think it looks like.');
 
     return {
       success: true,
@@ -464,7 +465,7 @@ export class DesignDuplicateModelTool implements Tool {
     // Its making record DOES travel: the copy was made the same way, up to here.
     await beforeChange(src, 'blender');
     // Its own history starts fresh: the original's steps name the original's files.
-    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
+    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
     for (const ext of ['blend', 'glb', 'fbx']) {
       if (existsSync(join(dst, `${from}.${ext}`))) await rename(join(dst, `${from}.${ext}`), join(dst, `${to}.${ext}`));
     }
@@ -527,6 +528,7 @@ export class DesignRestoreModelTool implements Tool {
     const slug = modelSlug(String(args.name ?? ''));
     const number = Number(args.step);
     const steps = slug ? await readModelHistory(slug) : [];
+    const hadFbx = !!slug && existsSync(join(modelsDir(), slug, `${slug}.fbx`));
     const step = slug ? await restoreModelStep(slug, number, { by: 'ava', ...avaContext(context) }).catch(() => null) : null;
     if (!step) {
       return { success: false, output: `There is no step ${args.step} on "${args.name}". Steps here: ${steps.map((s) => s.number).join(', ') || 'none yet'}.` };
@@ -536,7 +538,7 @@ export class DesignRestoreModelTool implements Tool {
     const preview = await readFile(join(modelsDir(), slug, 'preview.png')).catch(() => null);
     return {
       success: true,
-      output: `"${args.name}" is back as it was at step ${number} (${step.label}). Later steps are still in the history. LOOK at it and carry on from here; the next run opens this.`,
+      output: `"${args.name}" is back as it was at step ${number} (${step.label}).${hadFbx ? ' Its .fbx was from a later step, so it was removed: send fbx on the next run to make a new one.' : ''} Later steps are still in the history. LOOK at it and carry on from here; the next run opens this.`,
       metadata: { model: slug, ...(preview ? { base64_image: preview.toString('base64'), mime_type: 'image/png' } : {}) },
     };
   }
@@ -544,9 +546,14 @@ export class DesignRestoreModelTool implements Tool {
 
 /** A going-back changes the files without a build: move the entry's time so every view refreshes. */
 export async function touchLibraryEntry(slug: string, kind: 'model' | 'gimp' = 'model'): Promise<void> {
-  const items = JSON.parse(await readFile(metadataFile(), 'utf-8')) as Array<Record<string, unknown>>;
-  const entry = items.find((i) => i.id === `${kind}_${slug}`);
-  if (!entry) return;
-  entry.updatedAt = new Date().toISOString();
-  await writeFile(metadataFile(), JSON.stringify(items, null, 2), 'utf-8');
+  await updateLibraryIndex((items) => {
+    const entry = items.find((i) => i.id === `${kind}_${slug}`);
+    if (!entry) return null;
+    entry.updatedAt = new Date().toISOString();
+    // Going back can take files away (an .fbx from a later step), so the card stops listing them.
+    if (kind === 'model' && Array.isArray(entry.files)) {
+      entry.files = entry.files.filter((f) => existsSync(join(modelsDir(), slug, String(f))));
+    }
+    return items;
+  });
 }

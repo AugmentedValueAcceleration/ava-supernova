@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { McpConnection } from '../src/mcp/connection.js';
 import { BlenderLive, installedServer, versionAtLeast } from '../src/tools/blender/live.js';
-import { blenderLiveTools, DesignLiveStepTool, DesignLiveOpenModelTool } from '../src/tools/blender/live-tools.js';
+import { blenderLiveTools, stepPy, DesignLiveStepTool, DesignLiveOpenModelTool } from '../src/tools/blender/live-tools.js';
 
 const FAKE = join(__dirname, 'fixtures', 'fake-blender-mcp.mjs');
 let dir: string;
@@ -217,4 +217,12 @@ describe('setup (Phase 4)', () => {
     const r = await new DesignLiveSetupTool().execute({ action: 'install_everything' }, { cwd: '.' });
     expect(r.success).toBe(false);
   });
+});
+
+// Proven with real Ctrl+Z presses through the real add-on on 5.3.1 and 5.2.2 (16 Dec 2026).
+it('a step is one undo step of its own, marked before and after even when it fails', () => {
+  const code = stepPy('raise ValueError("x")', 'a "quoted" step');
+  const at = ['_ava_mark("Before Ava")', 'try:\n    exec(', 'finally:', '_ava_mark("Ava: a \\"quoted\\" step")'].map((t) => code.lastIndexOf(t));
+  expect(at.every((n) => n > 0)).toBe(true);
+  expect([...at].sort((a, b) => a - b)).toEqual(at);
 });
