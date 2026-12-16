@@ -44,6 +44,7 @@ export async function acquireLock(filePath: string): Promise<() => Promise<void>
   // tells this lock apart from a later one taken by the same process.
   const content = `${process.pid}:${randomBytes(8).toString('hex')}`;
   const startTime = Date.now();
+  let busySince: number | null = null;
   const release = async () => {
     await unlinkIfUnchanged(lockPath, content);
   };
@@ -55,8 +56,12 @@ export async function acquireLock(filePath: string): Promise<() => Promise<void>
     } catch (err: any) {
       const code = err?.code;
       const waited = Date.now() - startTime;
+      // Counted from the first "busy" in a row, not from the start: a writer that
+      // had queued for 2 s behind others went ahead without the lock on its first
+      // one, and an update was lost (16 Dec 2026).
+      busySince = BUSY_CODES.has(code) ? busySince ?? Date.now() : null;
       const busy = code === 'EEXIST'
-        || (process.platform === 'win32' && BUSY_CODES.has(code) && waited < BUSY_RETRY_MS);
+        || (process.platform === 'win32' && busySince !== null && Date.now() - busySince < BUSY_RETRY_MS);
       if (!busy) {
         // A real error (permissions, disk) — proceed without the lock.
         return async () => {};
