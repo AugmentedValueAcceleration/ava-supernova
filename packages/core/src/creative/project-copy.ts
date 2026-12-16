@@ -29,7 +29,7 @@ import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
-import { exportModel, safeName, useEngineFiles, type ExportWarning } from './folder-export.js';
+import { exportModel, safeName, wantsEngineFiles, type ExportWarning } from './folder-export.js';
 
 export type ProjectEngine = 'unity' | 'unreal' | 'godot' | null;
 
@@ -148,7 +148,7 @@ export async function copyWorkToProject(item: WorkToCopy, projectRoot: string): 
 
   const has = (ext: string) => existsSync(join(out, `${name}${ext}`));
   const drop = async (ext: string) => rm(join(out, `${name}${ext}`), { force: true });
-  if (engine && await useEngineFiles(out, name, engine)) {
+  if (engine && await wantsEngineFiles(out, name, engine)) {
     // These carry the pivots, collision and LODs.
   } else if (engine === 'unity' || engine === 'unreal') {
     await drop('.blend');

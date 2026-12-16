@@ -382,7 +382,7 @@ export async function exportModel(op: { label: string; folder: string; slug: str
  * For one engine only: where files were made for it, they take the place of the
  * plain ones, so the same model never arrives twice. False when there are none.
  */
-export async function useEngineFiles(out: string, name: string, engine: ModelTarget, keepBlend = false): Promise<boolean> {
+export async function wantsEngineFiles(out: string, name: string, engine: ModelTarget, keepBlend = false): Promise<boolean> {
   const made = await listFiles(join(out, engine));
   if (!made.length) return false;
   for (const ext of ['.glb', '.fbx', ...(keepBlend ? [] : ['.blend'])]) await rm(join(out, `${name}${ext}`), { force: true });
@@ -474,7 +474,7 @@ export async function exportFolder(folderId: string, destParent: string, opts: {
         const only = opts.store === 'unity' || opts.store === 'godot' ? opts.store : null;
         const engines = only ? [only] : opts.store === 'fab' || opts.store === 'superhive' ? [] : undefined;
         files += (await exportModel({ ...op, engines }, root, blender, warnings)).length;
-        if (only) await useEngineFiles(join(root, op.to), op.name, only, only === 'unity');
+        if (only) await wantsEngineFiles(join(root, op.to), op.name, only, only === 'unity');
       }
       done++;
     }
