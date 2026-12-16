@@ -4959,6 +4959,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Ava 注意到但您从未提及的事情。在您说“是”之前不会被使用。她绝不会在聊天中向您询问这些内容。',
   'dash.studio.asset.model_both': 'Blender (无头/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': '其中的 MCP 插件版本为 {have}，{latest} 已发布。',
   'dash.studio.live.closed': '没有打开运行着 MCP 插件的 Blender。请打开 Blender 5.1 或更新版本。',
   'dash.studio.live.connecting': '正在连接 Blender…',
   'dash.studio.live.error': 'MCP 无法连接到 Blender。',
@@ -4972,6 +4973,8 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP 需要一次性设置。请让 Ava 帮你设置。',
   'dash.studio.live.setup_ask': '请帮我为 Blender 设置 MCP。',
   'dash.studio.live.setup_button': '设置',
+  'dash.studio.live.update_ask': '请更新我的 Blender 里的 MCP 插件。',
+  'dash.studio.live.update_button': '更新',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': '添加',
   'mcp.page.add.add_key': '+ 添加密钥',

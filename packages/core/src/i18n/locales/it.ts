@@ -4979,6 +4979,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Cose che Ava ha notato ma non hai mai detto. Non vengono usate finché non dici sì. Lei non ti chiede mai di queste in una conversazione.',
   'dash.studio.asset.model_both': 'Blender (Senza interfaccia/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'Il suo add-on MCP è alla {have} ed è uscita la {latest}.',
   'dash.studio.live.closed': 'Blender non è aperto con il componente aggiuntivo MCP in esecuzione. Apri Blender 5.1 o successivo.',
   'dash.studio.live.connecting': 'Connessione a Blender…',
   'dash.studio.live.error': 'MCP non è riuscito a connettersi a Blender.',
@@ -4992,6 +4993,8 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP richiede una configurazione iniziale. Chiedi ad Ava di farla per te.',
   'dash.studio.live.setup_ask': 'Per favore, configura MCP per Blender al posto mio.',
   'dash.studio.live.setup_button': 'Configura',
+  'dash.studio.live.update_ask': 'Per favore, aggiorna l’add-on MCP nel mio Blender.',
+  'dash.studio.live.update_button': 'Aggiorna',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': 'Aggiungilo',
   'mcp.page.add.add_key': '+ Aggiungi una chiave',

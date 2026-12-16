@@ -12,7 +12,7 @@ import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import { appendMaking, beforeChange, libraryOrigin } from '../making-record.js';
 import { modelsDir, modelSlug } from './paths.js';
-import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
+import { findBlender, blenderMissingMessage } from './find-blender.js';
 import { lookAtArt } from './looks.js';
 
 /** What the file dialog offers. */
@@ -150,7 +150,7 @@ export class DesignLookAtArtTool implements Tool {
       return { success: true, output: `Their art: ${file}. Say what you see in it that matters for this model.`, metadata: { base64_image: (await readFile(path)).toString('base64'), mime_type: mime } };
     }
     const blender = await findBlender();
-    if (!blender) return { success: false, output: `Blender isn't installed here, or can't be found, so ${file} can't be shown. It's free from ${BLENDER_DOWNLOAD_URL}.` };
+    if (!blender) return { success: false, output: `${file} can't be shown. ${blenderMissingMessage()}` };
     const seen = await lookAtArt(blender.path, dir, file, kindOf(file) === 'model', context?.signal);
     if (!seen.image) return { success: false, output: `${file} could not be opened${seen.said ? `: ${seen.said}` : ''}. Tell them plainly; don't guess what is in it.` };
     return {

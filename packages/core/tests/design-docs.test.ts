@@ -17,6 +17,8 @@ describe('official docs only', () => {
     ['https://docs.gimp.org/3.2/en/', true],
     ['https://developer.gimp.org/resource/', true],
     ['https://gegl.org/operations/', true],
+    ['https://developer.blender.org/docs/release_notes/5.3/', true],
+    ['https://developer.blender.org/T100847', false],
     ['http://docs.blender.org/api/current/', false],
     ['https://docs.blender.org.evil.example/', false],
     ['https://evil.example/docs.blender.org', false],
@@ -37,6 +39,11 @@ describe('official docs only', () => {
     expect(text).toContain('The real text');
     expect(text).not.toContain('site menu');
     expect(text).not.toContain('toc');
+  });
+
+  it('a page whose <main> holds the menu too', () => {
+    const text = docsHtmlToText('<main><div>site menu</div><article><p>What changed</p></article></main>');
+    expect(text).toBe('What changed');
   });
 
   it('turns a page into readable text', () => {

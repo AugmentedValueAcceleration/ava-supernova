@@ -47,7 +47,7 @@ import {
   todayLocal,
   testProviderKey,
   // Design Studio 3D — open a model in Blender from the Library.
-  findBlender, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
+  blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
   listModels, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
@@ -2216,11 +2216,17 @@ export class DashboardPanel {
           vscode.window.showWarningMessage('Could not find that model’s Blender file.');
           break;
         }
-        const blender = await findBlender();
+        // A newer Blender takes over when the file needs it; if there is none, they decide.
+        const { install: blender, tooNew } = await blenderFor(blend);
         if (!blender) {
-          const pick = await vscode.window.showWarningMessage('Blender is not installed, or Ava can’t find it. It’s free.', 'Get Blender');
+          const pick = await vscode.window.showWarningMessage(blenderMissingMessage(), 'Get Blender');
           if (pick) await vscode.env.openExternal(vscode.Uri.parse(BLENDER_DOWNLOAD_URL));
           break;
+        }
+        if (tooNew) {
+          const pick = await vscode.window.showWarningMessage(olderBlenderWarning(tooNew, blender.version), { modal: true }, 'Open anyway', 'Get Blender');
+          if (pick === 'Get Blender') await vscode.env.openExternal(vscode.Uri.parse(BLENDER_DOWNLOAD_URL));
+          if (pick !== 'Open anyway') break;
         }
         // The person's own Blender, with its window — detached, so closing the
         // dashboard never closes their work. Their saves land in the model
@@ -3708,7 +3714,7 @@ export class DashboardPanel {
 
   private async postBlenderLiveStatus(busy = false): Promise<void> {
     const s = BlenderLive.current().lastStatus;
-    this.post({ type: 'blender_live_status', wanted: await blenderLiveWanted(), state: s.state, message: s.message, blenderVersion: s.blenderVersion ?? null, ...(busy ? { busy: true } : {}) });
+    this.post({ type: 'blender_live_status', wanted: await blenderLiveWanted(), state: s.state, message: s.message, blenderVersion: s.blenderVersion ?? null, addonBehind: s.addonBehind ?? null, ...(busy ? { busy: true } : {}) });
   }
 
   private async postBlenderStatus(error?: string): Promise<void> {

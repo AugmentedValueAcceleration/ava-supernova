@@ -1757,7 +1757,7 @@ export type ExtToDashboardMessage =
   | { type: 'gimp_status'; path: string | null; version: string | null; source: string | null; configured: string | null; error?: string }
   | { type: 'blender_status'; path: string | null; version: string | null; source: string | null; configured: string | null; error?: string }
   /** Blender Live (Ava in their open Blender): the room's switch and status line. */
-  | { type: 'blender_live_status'; wanted: boolean; state: 'needs-uv' | 'needs-server' | 'off' | 'blender-closed' | 'ready' | 'error'; message: string; blenderVersion: string | null; busy?: boolean }
+  | { type: 'blender_live_status'; wanted: boolean; state: 'needs-uv' | 'needs-server' | 'off' | 'blender-closed' | 'ready' | 'error'; message: string; blenderVersion: string | null; addonBehind?: { have: string; latest: string } | null; busy?: boolean }
   | { type: 'storage_scan_loaded'; scan: StorageScan }
   /** What the projects folder costs, with the age of the figure. */
   | { type: 'projects_usage_loaded'; usage: ProjectsUsage | null }

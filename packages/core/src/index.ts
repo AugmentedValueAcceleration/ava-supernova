@@ -682,7 +682,8 @@ export { mergeAccountFolders, pickActiveAccount, ACCOUNT_MERGE_MARKER } from './
 export type { AccountMergeReport } from './config/account-merge.js';
 
 // Design Studio 3D — the surfaces open models in Blender and list them in the Library.
-export { findBlender, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL } from './tools/blender/find-blender.js';
+export { findBlender, setBlenderPath, blenderStatus, blenderMissingMessage, BLENDER_DOWNLOAD_URL } from './tools/blender/find-blender.js';
+export { blenderFor, olderBlenderWarning } from './tools/blender/blender-for-file.js';
 export type { BlenderInstall } from './tools/blender/find-blender.js';
 export { modelsDir, modelSlug } from './tools/blender/paths.js';
 export { readModelBrief, agreeModelBrief, saveModelBriefEdits, listModels, formatModelBrief, BRIEF_FIELDS } from './tools/blender/model-brief.js';

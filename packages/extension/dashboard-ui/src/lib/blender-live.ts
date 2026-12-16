@@ -15,10 +15,12 @@ export interface BlenderLive {
   /** The host's own words (English) — shown only for an unexpected error. */
   message: string;
   blenderVersion: string | null;
+  /** The MCP add-on in that Blender, when a newer one is out. */
+  addonBehind: { have: string; latest: string } | null;
   busy: boolean;
 }
 
-const initial: BlenderLive = { wanted: false, state: 'off', message: '', blenderVersion: null, busy: false };
+const initial: BlenderLive = { wanted: false, state: 'off', message: '', blenderVersion: null, addonBehind: null, busy: false };
 let last = initial;
 const listeners = new Set<(s: BlenderLive) => void>();
 let listening = false;
@@ -34,6 +36,7 @@ function listen(): void {
       state: (m.state ?? 'off') as BlenderLiveState,
       message: String(m.message ?? ''),
       blenderVersion: m.blenderVersion ?? null,
+      addonBehind: m.addonBehind ?? null,
       busy: m.busy === true,
     };
     for (const l of listeners) l(last);
@@ -64,7 +67,8 @@ export function blenderRoomName(wanted: boolean): string {
 export function blenderLiveLine(s: BlenderLive): string {
   if (s.busy) return tt('dash.studio.live.connecting', 'Connecting to Blender…');
   switch (s.state) {
-    case 'ready': return tt('dash.studio.live.ready', 'Connected to Blender {version} · ready').replace('{version}', s.blenderVersion ?? '');
+    case 'ready': return tt('dash.studio.live.ready', 'Connected to Blender {version} · ready').replace('{version}', s.blenderVersion ?? '')
+      + (s.addonBehind ? `. ${tt('dash.studio.live.addon_behind', 'Its MCP add-on is {have}, and {latest} is out.').replace('{have}', s.addonBehind.have).replace('{latest}', s.addonBehind.latest)}` : '');
     case 'blender-closed': return tt('dash.studio.live.closed', 'Blender isn’t open with the MCP add-on running. Open Blender 5.1 or newer.');
     case 'needs-uv':
     case 'needs-server': return tt('dash.studio.live.setup', 'MCP needs a one-time setup. Ask Ava to set it up for you.');

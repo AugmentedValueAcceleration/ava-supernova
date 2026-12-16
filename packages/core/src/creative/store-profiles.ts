@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, relative } from 'node:path';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
+import { blenderFor } from '../tools/blender/blender-for-file.js';
 import { decodeImage, type RawImage } from './image-local.js';
 import { MAKING_RECORD_FILE, type ReportPiece } from './making-report.js';
 import { readMaking, type MakingFont } from '../tools/making-record.js';
@@ -460,7 +461,7 @@ async function forSuperhive(ctx: StoreContext): Promise<void> {
   if (!blends.length) { ctx.warn('Superhive', 'There are no .blend files in this pack; Superhive is a Blender marketplace.'); return; }
   if (!ctx.blender) { ctx.warn('Superhive', 'Blender isn\'t installed, so the .blend files couldn\'t be packed with their textures.'); return; }
   for (const b of blends) {
-    const out = await runBlender(ctx.blender, PACK_PY, [b]);
+    const out = await runBlender((await blenderFor(b)).install?.path ?? ctx.blender, PACK_PY, [b]);
     const at = out.lastIndexOf('@@AVA_PACK@@');
     const r = at >= 0 ? JSON.parse(out.slice(at + 12).split(/\r?\n/)[0]) as { ok: boolean; bad: string[]; defaults?: string[] } : { ok: false, bad: [] };
     if (!r.ok) ctx.warn(basename(b), 'Couldn\'t pack its textures into the .blend.');

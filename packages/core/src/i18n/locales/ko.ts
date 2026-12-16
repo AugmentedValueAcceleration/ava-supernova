@@ -4979,6 +4979,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Ava 가 발견했지만 당신이 말하지 않은 것들입니다. 확인하기 전까지는 사용되지 않습니다. 채팅에서는 이에 대해 묻지 않습니다.',
   'dash.studio.asset.model_both': '블렌더 (헤드리스/MCP)',
   'dash.studio.asset.model_mcp': '블렌더 (MCP)',
+  'dash.studio.live.addon_behind': '이 Blender의 MCP 애드온은 {have}이며, {latest} 버전이 나와 있습니다.',
   'dash.studio.live.closed': 'MCP 애드온이 실행 중인 Blender가 열려 있지 않습니다. Blender 5.1 이상을 열어 주세요.',
   'dash.studio.live.connecting': 'Blender에 연결하는 중…',
   'dash.studio.live.error': 'MCP가 Blender에 연결하지 못했습니다.',
@@ -4992,6 +4993,8 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP는 처음 한 번 설정이 필요합니다. Ava에게 설정을 부탁해 보세요.',
   'dash.studio.live.setup_ask': 'Blender용 MCP를 설정해 줘.',
   'dash.studio.live.setup_button': '설정하기',
+  'dash.studio.live.update_ask': '제 Blender의 MCP 애드온을 업데이트해 주세요.',
+  'dash.studio.live.update_button': '업데이트',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': '추가',
   'mcp.page.add.add_key': '+ 키 추가',

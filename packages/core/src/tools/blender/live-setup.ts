@@ -18,14 +18,14 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { unzipSync } from 'fflate';
 import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../types.js';
 import type { FunctionSchema } from '../../providers/types.js';
 import { BlenderLive, blenderMcpRoot, findUv, installedServer, versionAtLeast, BLENDER_LIVE_MIN, blenderLiveWanted } from './live.js';
-import { findBlender, readBlenderVersion } from './find-blender.js';
+import { allBlenders, findBlender } from './find-blender.js';
 
 const RELEASES_API = 'https://projects.blender.org/api/v1/repos/lab/blender_mcp/releases?limit=10';
 const OFFICIAL_HOST = 'projects.blender.org';
@@ -100,8 +100,10 @@ function blenderConfigDir(version: string): string | null {
 }
 
 /** The MCP add-on's version inside a Blender, or null. */
-async function addonVersion(version: string): Promise<string | null> {
-  const dir = blenderConfigDir(version);
+async function addonVersion(version: string, exe: string): Promise<string | null> {
+  // A portable copy (Scoop's too) keeps its add-ons beside the program.
+  const portable = join(dirname(exe), ...(process.platform === 'darwin' ? ['..', 'Resources'] : []), 'portable');
+  const dir = existsSync(portable) ? portable : blenderConfigDir(version);
   if (!dir) return null;
   try {
     const toml = await readFile(join(dir, 'extensions', 'user_default', 'mcp', 'blender_manifest.toml'), 'utf-8');
@@ -113,30 +115,13 @@ async function addonVersion(version: string): Promise<string | null> {
 
 /** Every Blender on the machine we can find (several versions side by side is normal). */
 export async function blenderInstalls(): Promise<BlenderInstallInfo[]> {
-  const paths = new Set<string>();
   const found = await findBlender().catch(() => null);
-  if (found?.path) paths.add(found.path);
-  if (process.platform === 'win32') {
-    for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean) as string[]) {
-      const root = join(base, 'Blender Foundation');
-      for (const e of await readdir(root, { withFileTypes: true }).catch(() => [])) {
-        const exe = join(root, e.name, 'blender.exe');
-        if (e.isDirectory() && existsSync(exe)) paths.add(exe);
-      }
-    }
-  } else if (process.platform === 'darwin') {
-    for (const e of await readdir('/Applications', { withFileTypes: true }).catch(() => [])) {
-      const exe = join('/Applications', e.name, 'Contents', 'MacOS', 'Blender');
-      if (/^Blender/i.test(e.name) && existsSync(exe)) paths.add(exe);
-    }
-  }
-  const out: BlenderInstallInfo[] = [];
-  for (const path of paths) {
-    const version = (await readBlenderVersion(path).catch(() => null)) ?? null;
-    if (!version) continue;
-    const inUse = !!found?.path && resolve(found.path).toLowerCase() === resolve(path).toLowerCase();
-    out.push({ path, version, addon: await addonVersion(version), liveOk: versionAtLeast(version, BLENDER_LIVE_MIN), inUse, chosen: inUse && found?.source === 'settings' });
-  }
+  const all = await allBlenders();
+  if (found && !all.some((b) => resolve(b.path).toLowerCase() === resolve(found.path).toLowerCase())) all.unshift(found);
+  const out: BlenderInstallInfo[] = await Promise.all(all.map(async ({ path, version }) => {
+    const inUse = !!found && resolve(found.path).toLowerCase() === resolve(path).toLowerCase();
+    return { path, version, addon: await addonVersion(version, path), liveOk: versionAtLeast(version, BLENDER_LIVE_MIN), inUse, chosen: inUse && found?.source === 'settings' };
+  }));
   // The one they use first (their choice in Settings wins), then newest.
   return out.sort((a, b) => (a.inUse !== b.inUse ? (a.inUse ? -1 : 1) : versionAtLeast(a.version, b.version) ? -1 : 1));
 }
@@ -203,8 +188,10 @@ async function installAddon(blenderPath?: string): Promise<string> {
     await rm(zip, { force: true }).catch(() => {});
   }
   const others = installs.filter((b) => b !== target && !b.addon);
+  const behind = installs.filter((b) => b !== target && b.addon && b.addon !== '?' && !versionAtLeast(b.addon, rel.version));
   return `The MCP add-on is installed and switched on in Blender ${target.version}. Open that Blender: the add-on starts its server by itself.` +
-    (others.length ? ` Other Blenders that could use it too: ${others.map((b) => b.version).join(', ')} — offer to install it there as well.` : '');
+    (others.length ? ` Other Blenders that could use it too: ${others.map((b) => b.version).join(', ')} — offer to install it there as well.` : '') +
+    (behind.length ? ` Still on an older add-on: ${behind.map((b) => `Blender ${b.version} (${b.addon})`).join(', ')} — offer to update it there too.` : '');
 }
 
 async function check(): Promise<string> {

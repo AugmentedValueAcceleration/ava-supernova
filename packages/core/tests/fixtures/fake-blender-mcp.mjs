@@ -30,7 +30,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const json = (o) => ({ content: [{ type: 'text', text: JSON.stringify(o) }] });
   if (name === 'execute_blender_code') {
     const code = String(a.code ?? '');
-    if (code.includes('bpy.app.version_string') && code.includes('"version"') && code.length < 120) return json({ status: 'ok', result: { version: VERSION } });
+    if (code.includes('bpy.app.version_string') && code.startsWith('import bpy, sys, os, re\nresult = {"version"')) return json({ status: 'ok', result: { version: VERSION } });
     if (code.includes('raise_please')) return json({ status: 'error', message: 'Traceback (most recent call last):\nNameError: raise_please' });
     return json({ status: 'ok', result: { ran: true }, stdout: 'printed by the step' });
   }

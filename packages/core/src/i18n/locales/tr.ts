@@ -4979,6 +4979,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Ava\'nın fark ettiği ama sizin söylemediğiniz şeyler. Onlar \'evet\' demeden kullanılmaz. Ava asla sohbet sırasında bunlar hakkında size sormaz.',
   'dash.studio.asset.model_both': 'Blender (Başsız/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'MCP eklentisi {have} sürümünde, {latest} yayımlandı.',
   'dash.studio.live.closed': 'Blender, MCP eklentisi çalışır durumda açık değil. Blender 5.1 veya daha yenisini açın.',
   'dash.studio.live.connecting': 'Blender\'a bağlanılıyor…',
   'dash.studio.live.error': 'MCP, Blender\'a bağlanamadı.',
@@ -4992,6 +4993,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP için tek seferlik bir kurulum gerekiyor. Ava\'dan sizin için kurmasını isteyin.',
   'dash.studio.live.setup_ask': 'Lütfen benim için Blender\'a MCP\'yi kur.',
   'dash.studio.live.setup_button': 'Kur',
+  'dash.studio.live.update_ask': 'Lütfen Blender’ımdaki MCP eklentisini güncelle.',
+  'dash.studio.live.update_button': 'Güncelle',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': 'Ekle',
   'mcp.page.add.add_key': '+ Anahtar ekle',

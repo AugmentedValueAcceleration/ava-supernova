@@ -34,6 +34,8 @@ import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
 import { BLENDER_ART_PY } from './art-py.js';
 import { MARK_FILE_PY, runPy } from './live-file.js';
+import { blendSavedIn, OLDER_OK } from './blender-for-file.js';
+import { allBlenders, olderSeries } from './find-blender.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
 import { BLENDER_ASK_PY } from './look-py.js';
 import { BLENDER_GAME_PY, modelTargets } from './game-py.js';
@@ -156,7 +158,7 @@ export class DesignLiveOpenModelTool implements Tool {
   readonly schema = schema(this.name,
     'Open the model\'s own .blend in THEIR open Blender so you can work on it Live, or start it on an empty scene if it is new. ' +
     'Do this before design_live_step. If their Blender has unsaved work in another file, nothing is opened — ask them to save it first. Needs an agreed brief.',
-    { name: { type: 'string', description: 'The model\'s name, e.g. "Worn Supply Crate".' } }, ['name']);
+    { name: { type: 'string', description: 'The model\'s name, e.g. "Worn Supply Crate".' }, older_blender_ok: OLDER_OK }, ['name']);
 
   async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
     const name = String(args.name ?? '').trim();
@@ -169,6 +171,19 @@ export class DesignLiveOpenModelTool implements Tool {
 
     const dir = join(modelsDir(), slug);
     const blend = join(dir, `${slug}.blend`);
+    // Their open Blender may be the older of two: opening is safe, saving is not.
+    const saved = await blendSavedIn(blend);
+    const theirs = BlenderLive.current().lastStatus.blenderVersion;
+    const olderOk = args.older_blender_ok === true;
+    if (saved && theirs && olderSeries(theirs, saved) && !olderOk) {
+      const newer = (await allBlenders()).find((b) => !olderSeries(b.version, saved));
+      return {
+        success: false,
+        output: `Nothing was opened: "${name}" was last saved in Blender ${saved}, and the Blender they have open is ${theirs}. An older Blender can lose what the newer one added, and saving makes that permanent. ` +
+          (newer ? `Blender ${newer.version} is on this computer too: ask them to close this one and open that (it needs the MCP add-on; design_live_setup_check shows if it has it), or switch the room to Headless, which uses the newer one by itself.` : `The safe way is to install Blender ${saved} or newer, beside the one they have.`) +
+          ` If they say to go on in ${theirs} anyway, send this again with older_blender_ok.`,
+      };
+    }
     await mkdir(dir, { recursive: true });
     await beforeChange(dir, 'blender');
     const isNew = !existsSync(blend);
@@ -211,7 +226,7 @@ else:
       }
       if (!opened) return { success: false, output: `Blender didn't open "${name}" in time. Ask them to look at Blender, then try again.` };
     }
-    BlenderLive.current().openModel = { slug, name, dir, blend };
+    BlenderLive.current().openModel = { slug, name, dir, blend, ...(olderOk ? { olderOk } : {}) };
     return {
       success: true,
       output: `"${name}" is open in their Blender${isNew ? ' on an empty scene (no default cube, camera or light)' : ''}. ` +
@@ -377,6 +392,8 @@ export class DesignLiveSaveTool implements Tool {
 target = ${py(model.blend)}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(target)):
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
+if bpy.data.version[:2] > bpy.app.version[:2] and not ${model.olderOk ? 'True' : 'False'}:
+    raise RuntimeError("This step was saved in Blender %d.%d, and this is %d.%d: saving here could lose what the newer one added, for good. Nothing was saved. Tell them. If they say to go on, open it again with design_live_open_model and older_blender_ok." % (*bpy.data.version[:2], *bpy.app.version[:2]))
 ${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
 ${BLENDER_ART_PY}

@@ -42,7 +42,8 @@ import { recordModelStep, restoreModelStep, readModelHistory } from './model-his
 import { modelTargets } from './game-py.js';
 
 export { modelsDir, modelSlug } from './paths.js';
-import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
+import { findBlender, blenderMissingMessage } from './find-blender.js';
+import { blenderFor, olderBlenderRefusal, OLDER_OK, switchedNote } from './blender-for-file.js';
 import { runModelScript, scriptOutput } from './run-model.js';
 import { UnsavedInBlenderError } from './live-file.js';
 import { BlenderLive } from './live.js';
@@ -171,6 +172,7 @@ export class DesignBuildModelTool implements Tool {
           type: 'boolean',
           description: 'Also export an .fbx — for rigged or animated models (characters) going to Unreal or Unity. Props go to Unreal as the .glb, which is always exported (tested on Unreal 5.9, 19 Nov: cleaner import, packed textures, no warnings).',
         },
+        older_blender_ok: OLDER_OK,
         timeout_seconds: {
           type: 'number',
           description: `How long Blender may run before it is stopped. Default ${DEFAULT_TIMEOUT_S}, most ${MAX_TIMEOUT_S}. Raise it only for heavy renders or bakes.`,
@@ -251,19 +253,14 @@ export class DesignBuildModelTool implements Tool {
       };
     }
 
-    const blender = await findBlender();
-    if (!blender) {
-      return {
-        success: false,
-        output: `Blender isn't installed on this computer, or I can't find it. It's free from ${BLENDER_DOWNLOAD_URL} — ` +
-          'once it is installed, try again. If it is installed somewhere unusual, its path can be set in Settings.',
-      };
-    }
-
     const assetDir = join(modelsDir(), slug);
     const blendPath = join(assetDir, `${slug}.blend`);
     const hadModel = existsSync(blendPath);
     const continuing = hadModel && args.start_fresh !== true;
+    const which = continuing ? await blenderFor(blendPath) : { install: await findBlender() };
+    const blender = which.install;
+    if (!blender) return { success: false, output: blenderMissingMessage() };
+    if (which.tooNew && args.older_blender_ok !== true) return { success: false, output: olderBlenderRefusal(name, which.tooNew, blender.version) };
     await mkdir(assetDir, { recursive: true });
     // Before anything changes: start the record, or note hand edits since the last step.
     await beforeChange(assetDir, 'blender');
@@ -357,6 +354,8 @@ export class DesignBuildModelTool implements Tool {
       `${result.objects ?? 0} mesh objects, ${result.triangles ?? 0} triangles, overall size ${fmtSize(result.size_m)} (X × Y × Z, Z is up).`,
       `Files in ${assetDir}: ${result.files.join(', ')}.`,
     ];
+    const switched = switchedNote(which);
+    if (switched) lines.push(switched);
     if (result.warnings?.length) lines.push(`Warnings: ${result.warnings.join(' ')}`);
     lines.push(...(result.engines ?? []), ...modelCheckLines(result, brief.budget));
     if (libraryProblem) lines.push(`The model is saved, but its Library card could not be updated: ${libraryProblem} Tell them.`);
@@ -429,8 +428,10 @@ export class DesignDuplicateModelTool implements Tool {
       if (existsSync(join(dst, `${from}.${ext}`))) await rename(join(dst, `${from}.${ext}`), join(dst, `${to}.${ext}`));
     }
     // The copy reads its own textures from now on, not the original's.
-    const exe = (await findBlender().catch(() => null))?.path;
-    if (exe) await pointAtOwnFiles(exe, join(dst, `${to}.blend`), context?.signal);
+    // (Not by an older Blender than it was saved in: that would save it down.)
+    const copied = join(dst, `${to}.blend`);
+    const { install, tooNew } = await blenderFor(copied);
+    if (install && !tooNew) await pointAtOwnFiles(install.path, copied, context?.signal);
     const who = avaContext(context);
     await appendMaking(dst, {
       event: 'copied_from', by: 'ava', ai: who.ai, ask: who.ask, tool: 'blender', from: fromName,

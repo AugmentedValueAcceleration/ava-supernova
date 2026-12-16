@@ -4981,6 +4981,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Ava が気づいたが、あなたが言わなかったこと。あなたは「はい」と言うまでそれらは使用されません。チャットではこれらについて尋ねることはありません。',
   'dash.studio.asset.model_both': 'Blender（ヘッドレス/MCP）',
   'dash.studio.asset.model_mcp': 'Blender（MCP）',
+  'dash.studio.live.addon_behind': 'この Blender の MCP アドオンは {have} で、{latest} が公開されています。',
   'dash.studio.live.closed': 'MCP アドオンが動いた状態の Blender が開いていません。Blender 5.1 以降を開いてください。',
   'dash.studio.live.connecting': 'Blender に接続しています…',
   'dash.studio.live.error': 'MCP が Blender に接続できませんでした。',
@@ -4994,6 +4995,8 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP には最初に一度だけ設定が必要です。Ava に設定を頼んでください。',
   'dash.studio.live.setup_ask': 'Blender の MCP を設定してください。',
   'dash.studio.live.setup_button': '設定する',
+  'dash.studio.live.update_ask': '私の Blender の MCP アドオンを更新してください。',
+  'dash.studio.live.update_button': '更新',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': '追加する',
   'mcp.page.add.add_key': '+ キーを追加',

@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel, ToolOutputTrust } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { findBlender, BLENDER_DOWNLOAD_URL } from './blender/find-blender.js';
+import { findBlender, blenderMissingMessage } from './blender/find-blender.js';
 import { findGimp, gimpMissingMessage } from './gimp/find-gimp.js';
 
 const MAX_LOOKUP = 8_000;
@@ -283,7 +283,7 @@ export class DesignApiLookupTool implements Tool {
     try {
       if (tool === 'blender') {
         const b = await findBlender();
-        if (!b) return { success: false, output: `Blender isn't installed here, or I can't find it. It's free from ${BLENDER_DOWNLOAD_URL}.` };
+        if (!b) return { success: false, output: blenderMissingMessage() };
         version = `Blender ${b.version}`;
         await writeFile(scriptPath, BLENDER_LOOKUP_PY, 'utf-8');
         out = await runLookup(b.path, ['-b', '--factory-startup', '--disable-autoexec', '--python', scriptPath, '--', JSON.stringify(query)], process.env, context.signal);
@@ -307,11 +307,13 @@ export class DesignApiLookupTool implements Tool {
 // ── design_read_docs ─────────────────────────────────────────────────────────
 
 /** Official documentation only. Anything else is refused, redirects included. */
-const OFFICIAL_HOSTS = ['docs.blender.org', 'developer.gimp.org', 'docs.gimp.org', 'gegl.org', 'www.gegl.org'];
+const OFFICIAL_HOSTS = ['docs.blender.org', 'developer.blender.org', 'developer.gimp.org', 'docs.gimp.org', 'gegl.org', 'www.gegl.org'];
 
 export function isOfficialDocsUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
+    // Blender's developer site: its documentation (release notes), not the old bug tracker.
+    if (u.hostname === 'developer.blender.org' && !u.pathname.startsWith('/docs/')) return false;
     return u.protocol === 'https:' && OFFICIAL_HOSTS.includes(u.hostname);
   } catch {
     return false;
@@ -321,7 +323,8 @@ export function isOfficialDocsUrl(raw: string): boolean {
 export function docsHtmlToText(html: string): string {
   // The page's own content when it marks it: otherwise the site menu fills the
   // first screenful and she reads navigation instead of the docs.
-  const main = /<(article|main)\b[\s\S]*<\/\1>/i.exec(html);
+  // <article> before <main>: where a page has both, <main> still holds the menu.
+  const main = /<article\b[\s\S]*<\/article>/i.exec(html) ?? /<main\b[\s\S]*<\/main>/i.exec(html);
   return (main ? main[0] : html)
     .replace(/<(script|style|nav|header|footer|aside|svg)\b[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/pre|\/dd|\/dt)\b[^>]*>/gi, '\n')
@@ -343,6 +346,7 @@ export class DesignReadDocsTool implements Tool {
     description:
       'Open a page of the OFFICIAL documentation and read it: for how a feature is meant to be used, a technique, or what a setting really does. Only these sites work: ' +
       'docs.blender.org (manual: /manual/en/latest/ ; Python API: /api/current/ , e.g. /api/current/bpy.ops.object.html), ' +
+      'developer.blender.org/docs/release_notes/ (what changed in each Blender: /docs/release_notes/5.3/ lists the areas, /docs/release_notes/5.3/python_api/ the changes that break older scripts), ' +
       'docs.gimp.org (the GIMP 3.2 manual: /3.2/en/), developer.gimp.org (Python tutorial: /resource/writing-a-plug-in/tutorial-python/ ; ' +
       'GIMP 2 call to GIMP 3 call table: /resource/gimp3-plug-in-porting-guide/pdb-calls/ ; how GEGL filters work: /resource/writing-a-filter/ ; ' +
       'plug-in basics: /resource/about-plugins/ ; API reference, newest published is 3.0 and 3.2 keeps it: /api/3.0/libgimp/), ' +

@@ -4979,6 +4979,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'สิ่งต่าง ๆ ที่ Ava สังเกตเห็นแต่คุณไม่เคยพูด สิ่งเหล่านี้จะไม่ถูกใช้จนกว่าคุณจะตอบใช่ เธอไม่เคยถามคุณเรื่องเหล่านี้ในการแชท',
   'dash.studio.asset.model_both': 'Blender (โหมดไร้หน้าจอ/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'ส่วนเสริม MCP ในนี้เป็นรุ่น {have} และ {latest} ออกแล้ว',
   'dash.studio.live.closed': 'ยังไม่ได้เปิด Blender ที่มีส่วนเสริม MCP ทำงานอยู่ เปิด Blender 5.1 ขึ้นไป',
   'dash.studio.live.connecting': 'กำลังเชื่อมต่อกับ Blender…',
   'dash.studio.live.error': 'MCP เชื่อมต่อกับ Blender ไม่ได้',
@@ -4992,6 +4993,8 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP ต้องตั้งค่าครั้งเดียวก่อน ขอให้ Ava ตั้งค่าให้คุณได้เลย',
   'dash.studio.live.setup_ask': 'ช่วยตั้งค่า MCP สำหรับ Blender ให้หน่อยนะ',
   'dash.studio.live.setup_button': 'ตั้งค่า',
+  'dash.studio.live.update_ask': 'ช่วยอัปเดตส่วนเสริม MCP ใน Blender ของฉันให้หน่อย',
+  'dash.studio.live.update_button': 'อัปเดต',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': 'เพิ่ม',
   'mcp.page.add.add_key': '+ เพิ่มคีย์',

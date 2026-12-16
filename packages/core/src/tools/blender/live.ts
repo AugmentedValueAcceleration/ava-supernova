@@ -43,6 +43,8 @@ export interface LiveStatus {
   blenderVersion?: string;
   /** The server bundle's version (e.g. "1.0.3"). */
   serverVersion?: string;
+  /** The MCP add-on inside that Blender, when the server is newer: what it has, and what's out. */
+  addonBehind?: { have: string; latest: string };
   /** Plain words for the room, and for Ava. */
   message: string;
 }
@@ -146,7 +148,11 @@ export async function setBlenderLiveWanted(on: boolean): Promise<void> {
 }
 
 /** The model open Live in their Blender (one model, one place: Headless won't touch it). */
-export interface LiveModel { slug: string; name: string; dir: string; blend: string }
+export interface LiveModel {
+  slug: string; name: string; dir: string; blend: string;
+  /** They said to go on in an older Blender than it was saved in. */
+  olderOk?: boolean;
+}
 
 // ── The connection ──────────────────────────────────────────────────────────
 
@@ -158,6 +164,21 @@ const MESSAGES: Record<LiveState, string> = {
   ready: 'Connected to your Blender.',
   error: 'MCP hit a problem connecting to Blender.',
 };
+
+/**
+ * Which Blender answered, and its add-on's version. Each Blender has its own
+ * copy of the add-on, so updating one leaves the others behind (his 5.2,
+ * 16 Dec 2026). The server and the add-on are released together.
+ */
+const STATUS_PY = `import bpy, sys, os, re
+result = {"version": bpy.app.version_string}
+for _n, _m in list(sys.modules.items()):
+    if re.fullmatch(r"bl_ext\\.\\w+\\.mcp", _n) and getattr(_m, "__file__", None):
+        try:
+            with open(os.path.join(os.path.dirname(_m.__file__), "blender_manifest.toml"), encoding="utf-8") as _f:
+                result["addon"] = re.search(r'^version\\s*=\\s*"([^"]+)"', _f.read(), re.M).group(1)
+        except Exception:
+            pass`;
 
 type Listener = (s: LiveStatus) => void;
 
@@ -266,13 +287,18 @@ export class BlenderLive {
       return this.set({ state: 'blender-closed', serverVersion, message: MESSAGES['blender-closed'] });
     }
     try {
-      const r = await conn.call('execute_blender_code', { code: 'import bpy\nresult = {"version": bpy.app.version_string}' }, { timeoutMs: 15_000 });
+      const r = await conn.call('execute_blender_code', { code: STATUS_PY }, { timeoutMs: 15_000 });
       const version = /"version"\s*:\s*"([^"]+)"/.exec(r.text)?.[1] ?? /\b(\d+\.\d+(?:\.\d+)?)\b/.exec(r.text)?.[1];
       if (r.isError || !version) return this.set({ state: 'blender-closed', serverVersion, message: MESSAGES['blender-closed'] });
       if (!versionAtLeast(version, BLENDER_LIVE_MIN)) {
         return this.set({ state: 'error', serverVersion, blenderVersion: version, message: `This is Blender ${version}; MCP needs ${BLENDER_LIVE_MIN} or newer. Headless works with any version.` });
       }
-      return this.set({ state: 'ready', serverVersion, blenderVersion: version, message: `Connected to Blender ${version} · ready` });
+      const addon = /"addon"\s*:\s*"([^"]+)"/.exec(r.text)?.[1];
+      const addonBehind = addon && serverVersion && /^\d/.test(serverVersion) && !versionAtLeast(addon, serverVersion) ? { have: addon, latest: serverVersion } : undefined;
+      return this.set({
+        state: 'ready', serverVersion, blenderVersion: version, ...(addonBehind ? { addonBehind } : {}),
+        message: `Connected to Blender ${version} · ready${addonBehind ? `. Its MCP add-on is ${addonBehind.have}, and ${addonBehind.latest} is out.` : ''}`,
+      });
     } catch {
       return this.set({ state: 'blender-closed', serverVersion, message: MESSAGES['blender-closed'] });
     }

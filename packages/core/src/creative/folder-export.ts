@@ -43,6 +43,7 @@ import { BLENDER_FINISH_PY } from '../tools/blender/finish-py.js';
 import { modelTargets, type ModelTarget } from '../tools/blender/game-py.js';
 import { readModelBrief } from '../tools/blender/model-brief.js';
 import { findBlender } from '../tools/blender/find-blender.js';
+import { blenderFor } from '../tools/blender/blender-for-file.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
 import { readFolders, type LibraryFolder, type FolderMember } from './library-folders.js';
 import { buildMakingReport, MAKING_RECORD_FILE, type ReportPiece } from './making-report.js';
@@ -337,12 +338,16 @@ export async function exportModel(op: { label: string; folder: string; slug: str
     return written;
   }
   const engines = op.engines ?? modelTargets((await readModelBrief(op.slug).catch(() => null))?.target);
+  // Never saved down by an older Blender than it was last saved in, if a newer one is here.
+  const which = await blenderFor(blend);
+  const exe = which.install?.path ?? blenderPath;
+  if (which.tooNew) warnings.push({ item: op.label, message: `It was last saved in Blender ${which.tooNew}, newer than the ${which.install!.version} on this computer, so this copy may have lost what the newer one added. Install Blender ${which.tooNew} or newer and try again to be sure.` });
   const script = join(tmpdir(), `ava-export-${randomUUID()}.py`);
   await writeFile(script, MODEL_EXPORT_PY, 'utf-8');
   let stdout = '';
   try {
     await new Promise<void>((resolve) => {
-      const child = spawn(blenderPath, ['-b', '--factory-startup', '--disable-autoexec', '--python', script, '--', blend, out, op.name, '1', engines.join(',') || ','], { windowsHide: true });
+      const child = spawn(exe, ['-b', '--factory-startup', '--disable-autoexec', '--python', script, '--', blend, out, op.name, '1', engines.join(',') || ','], { windowsHide: true });
       const timer = setTimeout(() => child.kill(), 300_000);
       child.stdout.on('data', (d) => { if (stdout.length < 200_000) stdout += d; });
       child.on('close', () => { clearTimeout(timer); resolve(); });

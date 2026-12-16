@@ -5296,6 +5296,7 @@ export const enStrings = {
   // ── Added 17 Nov 2026 from tt() fallbacks: the Blender room's Headless · MCP switch, status and setup ──
   'dash.studio.asset.model_both': 'Blender (Headless/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'Its MCP add-on is {have}, and {latest} is out.',
   'dash.studio.live.closed': 'Blender isn’t open with the MCP add-on running. Open Blender 5.1 or newer.',
   'dash.studio.live.connecting': 'Connecting to Blender…',
   'dash.studio.live.error': 'MCP couldn’t connect to Blender.',
@@ -5309,6 +5310,8 @@ export const enStrings = {
   'dash.studio.live.setup': 'MCP needs a one-time setup. Ask Ava to set it up for you.',
   'dash.studio.live.setup_ask': 'Please set up MCP for Blender for me.',
   'dash.studio.live.setup_button': 'Set up',
+  'dash.studio.live.update_ask': 'Please update the MCP add-on in my Blender.',
+  'dash.studio.live.update_button': 'Update',
   // ── Added 17 Nov 2026 from tt() fallbacks: the Connections page (his MCP servers) ──
   'mcp.page.add.add': 'Add it',
   'mcp.page.add.add_key': '+ Add a key',

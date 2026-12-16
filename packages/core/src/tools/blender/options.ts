@@ -33,7 +33,8 @@ import { readModelBrief, formatModelBrief } from './model-brief.js';
 import { dropMadeFiles, readModelHistory, recordModelStep, type ModelStep } from './model-history.js';
 import { copyWithTimes, filesIn, keepIfNotAStep } from './before-run.js';
 import { checkBlenderScript } from './script-check.js';
-import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
+import { blenderMissingMessage } from './find-blender.js';
+import { blenderFor, olderBlenderRefusal, OLDER_OK, switchedNote } from './blender-for-file.js';
 import { beforeReplacing, openInBlender, reopenInBlender, UnsavedInBlenderError } from './live-file.js';
 import { runModelScript, scriptOutput } from './run-model.js';
 import { lookPictures, modelCheckLines, pictureMetadata } from './looks.js';
@@ -195,6 +196,7 @@ export class DesignModelOptionsTool implements Tool {
           },
         },
         pick: { type: 'string', description: 'The label they chose in their own words. Only when they have said it.' },
+        older_blender_ok: OLDER_OK,
         timeout_seconds: { type: 'number', description: `How long each version may run. Default ${DEFAULT_TIMEOUT_S}, most ${MAX_TIMEOUT_S}.` },
       },
       required: ['name'],
@@ -271,12 +273,13 @@ export class DesignModelOptionsTool implements Tool {
     // Options start from the saved file, so what they have open must be in it.
     const open = await openInBlender(slug);
     if (open?.dirty) return { success: false, output: `"${name}" is open in their Blender with changes that aren't saved, and options are made from the saved model. Save it with design_live_save first, then send this again.` };
-    const blender = await findBlender();
-    const exe = open?.exe ?? blender?.path;
-    if (!exe) return { success: false, output: `Blender isn't installed on this computer, or I can't find it. It's free from ${BLENDER_DOWNLOAD_URL}.` };
-
     const dir = join(modelsDir(), slug);
     const blend = join(dir, `${slug}.blend`);
+    const which = await blenderFor(blend);
+    const blender = which.install;
+    const exe = open?.exe ?? blender?.path;
+    if (!exe) return { success: false, output: blenderMissingMessage() };
+    if (!open && which.tooNew && args.older_blender_ok !== true) return { success: false, output: olderBlenderRefusal(name, which.tooNew, blender!.version) };
     const continuing = existsSync(blend);
     await mkdir(dir, { recursive: true });
     await beforeChange(dir, 'blender');
@@ -386,7 +389,7 @@ export class DesignModelOptionsTool implements Tool {
     });
     return {
       success: true,
-      output: `${made.length} options are on the stage for "${name}", each one a model they can turn. ${continuing ? 'The model itself has not changed.' : 'Nothing is built until they choose.'}\n\n${lines.join('\n\n')}\n\n` +
+      output: `${made.length} options are on the stage for "${name}", each one a model they can turn. ${continuing ? 'The model itself has not changed.' : 'Nothing is built until they choose.'}${!open && which.insteadOf ? `\n${switchedNote(which)}` : ''}\n\n${lines.join('\n\n')}\n\n` +
         `The agreed brief:\n${formatModelBrief(brief)}\n\nLOOK at each one first. If one is broken, say so and fix it. Then stop here and wait: tell them in a line or two which you'd pick and why, and end your turn. Their click makes it the model and comes back as their next message.`,
       metadata: { model: slug, folder: dir, ...pictureMetadata(images) },
     };

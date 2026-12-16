@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, normalize } from 'node:path';
 import { creativeDir, modelSlug } from '../tools/blender/paths.js';
 import { putLibraryEntry } from './library-index.js';
-import { findBlender } from '../tools/blender/find-blender.js';
+import { blenderFor } from '../tools/blender/blender-for-file.js';
 
 export const UPLOAD_KINDS: Record<string, 'image' | 'video' | 'music' | 'model'> = {
   png: 'image', jpg: 'image', jpeg: 'image', webp: 'image', gif: 'image', svg: 'image',
@@ -193,7 +193,7 @@ bpy.ops.render.render(write_still=True)
 `;
 
 async function renderPreview(model: string, out: string): Promise<boolean> {
-  const blender = await findBlender();
+  const blender = (await blenderFor(model)).install;
   if (!blender) return false;
   const script = join(tmpdir(), `ava-upload-preview-${randomUUID()}.py`);
   await writeFile(script, PREVIEW_PY, 'utf-8');

@@ -4979,6 +4979,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Những điều Ava chú ý nhưng bạn chưa bao giờ nói. Chúng không được sử dụng cho đến khi bạn nói \'Có\'. Cô ấy không bao giờ hỏi bạn về những điều này trong cuộc trò chuyện.',
   'dash.studio.asset.model_both': 'Blender (Chạy nền/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'Tiện ích MCP trong đó là bản {have}, và bản {latest} đã ra mắt.',
   'dash.studio.live.closed': 'Blender chưa mở với tiện ích MCP đang chạy. Hãy mở Blender 5.1 trở lên.',
   'dash.studio.live.connecting': 'Đang kết nối với Blender…',
   'dash.studio.live.error': 'MCP không kết nối được với Blender.',
@@ -4992,6 +4993,8 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP cần cài đặt một lần. Hãy nhờ Ava cài giúp bạn.',
   'dash.studio.live.setup_ask': 'Bạn cài MCP cho Blender giúp mình nhé.',
   'dash.studio.live.setup_button': 'Cài đặt',
+  'dash.studio.live.update_ask': 'Vui lòng cập nhật tiện ích MCP trong Blender của tôi.',
+  'dash.studio.live.update_button': 'Cập nhật',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': 'Thêm',
   'mcp.page.add.add_key': '+ Thêm khóa',

@@ -4959,6 +4959,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.yes_intro': 'Речі, які Ava помітила, але ви ніколи не казали. Вони не використовуються, доки ви не скажете так. Вона ніколи не запитує вас про це в чаті.',
   'dash.studio.asset.model_both': 'Blender (без GUI/MCP)',
   'dash.studio.asset.model_mcp': 'Blender (MCP)',
+  'dash.studio.live.addon_behind': 'Додаток MCP у ньому версії {have}, а вже вийшла {latest}.',
   'dash.studio.live.closed': 'Blender не відкрито з увімкненим доповненням MCP. Відкрийте Blender 5.1 або новіший.',
   'dash.studio.live.connecting': 'Підключення до Blender…',
   'dash.studio.live.error': 'MCP не вдалося підключитися до Blender.',
@@ -4972,6 +4973,8 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.live.setup': 'MCP потребує одноразового налаштування. Попросіть Аву зробити це за Вас.',
   'dash.studio.live.setup_ask': 'Будь ласка, налаштуй за мене MCP для Blender.',
   'dash.studio.live.setup_button': 'Налаштувати',
+  'dash.studio.live.update_ask': 'Будь ласка, онови додаток MCP у моєму Blender.',
+  'dash.studio.live.update_button': 'Оновити',
   // ── The Connections page (his MCP servers), 17 Nov 2026 — translated by hand ──
   'mcp.page.add.add': 'Додати',
   'mcp.page.add.add_key': '+ Додати ключ',
