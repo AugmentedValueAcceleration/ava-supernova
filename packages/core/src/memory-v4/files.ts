@@ -80,7 +80,15 @@ export async function withLock<T>(root: string, fn: () => Promise<T>): Promise<T
       await mkdir(lockDir);
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const code = (err as NodeJS.ErrnoException).code ?? '';
+      // Windows says "not allowed" while the last holder's lock is still being
+      // deleted. That is "busy", not a failure (the same as core/file-lock.ts);
+      // if it lasts, it is a real permission problem and is thrown.
+      if (process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(code) && Date.now() - started < 2000) {
+        await sleep(Math.min(5 + 5 * attempt, 50));
+        continue;
+      }
+      if (code !== 'EEXIST') throw err;
       try {
         const age = Date.now() - (await stat(lockDir)).mtimeMs;
         if (age > STALE_LOCK_MS) {
