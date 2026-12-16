@@ -145,6 +145,8 @@ Modes aren't tool restrictions. They're states of mind. The toolkit and the pers
 
 Switch with the mode menu, or start a message with its prefix.
 
+**She knows her own rooms.** Mention the Creative Studio or the Blender room in passing and Ava already has the right page of her own docs in front of her, so you never have to explain her to herself.
+
 **Brainstorming has its own room.** Open Brainstorm in the sidebar and bring part of an idea: a project, a feature, how it should feel for the people using it, or where a project goes next. Every brainstorm keeps its ideas (including the ones you turn down, and why), a living plan and the experience beside the chat. Assign a plan to a project, and in Code and Plan mode Ava builds from it and keeps it up to date.
 
 ---
@@ -186,7 +188,7 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 | **Voice** | Voiceovers and narration — same voice, any of 19 languages |
 | **Background removal** | Cut out subjects from existing images |
 | **2D in GIMP** | Icon sets, game UI, pixel art, sprite sheets, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects, groups and masks stay editable, logos and icons can be sharp vector shapes, sprite sheets come with a frame map engines read, and finals can be PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF |
-| **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures, then exported as .glb and .fbx (smoothing and textures carried inside the .fbx) |
+| **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures. Pivots, collision shapes and LODs for games; two to four versions to choose from; your own pictures, textures and models to build with. Saved as .glb, .fbx (smoothing and textures carried inside) and the files Unreal, Unity, Godot or a 3D printer needs |
 
 **Logos and icons are built, not guessed.** Ava composes them from geometric primitives and real fonts into clean, resolution-independent SVG — so a mark stays razor-sharp at any size and drops straight into your favicon or JSX. She'll show you **several directions and let you pick** the one that fits.
 
@@ -357,7 +359,7 @@ A dedicated **Memory Agent** curates a short brief of what's relevant to your cu
 | **Git** | `git_status`, `git_diff`, `git_commit`, `git_create_pr`, `rollback` |
 | **Web & research** | `web_search`, `http_request`, `browser`, `weather`, `news`, `release_notes`, `paper_fetch_full_text` |
 | **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `library_rename`, `open_design_studio` |
-| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_live_setup`, `design_live_setup_check`, `design_api_lookup`, `design_read_docs` |
+| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_model_options`, `design_look_at_art`, `design_live_setup`, `design_live_setup_check`, `design_api_lookup`, `design_read_docs` |
 | **Brand kits, fonts & folders** | `design_propose_kit`, `design_save_to_kit`, `design_fonts`, `design_install_font`, `design_folder` |
 | **Office & Authoring** | `document_author`, `document_manage`, `email_draft`, `report_generate`, `doc_generate` |
 | **Memory** | `memory_save`, `memory_recall`, `memory_update`, `memory_delete`, `conversation_recall`, `profile_lookup` |

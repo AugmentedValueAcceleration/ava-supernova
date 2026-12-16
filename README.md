@@ -78,6 +78,8 @@ Modes aren't tool restrictions — they're states of mind. The toolkit and the p
 
 Switch with the mode menu, or start a message with its prefix.
 
+**She knows her own rooms.** Mention the Creative Studio or the Blender room in passing and Ava already has the right page of her own docs in front of her, so you never have to explain her to herself.
+
 **Brainstorming has its own room.** Open Brainstorm in the sidebar and bring part of an idea: a project, a feature, how it should feel for the people using it, or where a project goes next. Every brainstorm keeps its ideas (including the ones you turn down, and why), a living plan and the experience beside the chat. Assign a plan to a project, and in Code and Plan mode Ava builds from it and keeps it up to date.
 
 ## Personas — Ava's Internal Specialist Team
@@ -167,7 +169,7 @@ On first launch, Ava runs a short setup: pick a provider and paste your key (or 
 | **Git** | `git_status`, `git_diff`, `git_commit`, `git_create_pr`, `rollback` |
 | **Web & research** | `web_search`, `http_request`, `browser`, `news`, `weather`, `release_notes`, `paper_fetch_full_text` |
 | **Creative Studio** | `design_generate_logo`, `design_explore_logos`, `design_generate_icon`, `design_generate_image`, `design_generate_set`, `design_generate_video`, `design_generate_voice`, `design_brand_kit`, `design_find_shape`, `design_save`, `remove_background`, `browse_library`, `library_rename`, `open_design_studio` |
-| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_live_setup`, `design_live_setup_check`, `design_api_lookup`, `design_read_docs` |
+| **2D & 3D rooms** *(GIMP, Blender)* | `design_propose_image_brief`, `design_build_image`, `design_duplicate_image`, `design_restore_image`, `design_show_options`, `design_mark_final`, `design_propose_model_brief`, `design_build_model`, `design_duplicate_model`, `design_restore_model`, `design_model_options`, `design_look_at_art`, `design_live_setup`, `design_live_setup_check`, `design_api_lookup`, `design_read_docs` |
 | **Brand kits, fonts & folders** | `design_propose_kit`, `design_save_to_kit`, `design_fonts`, `design_install_font`, `design_folder` |
 | **Documents & tasks** | `document_author`, `document_manage`, `email_draft`, `report_generate`, `doc_generate`, `todo_write`, `task_manage`, `task_suggest`, `present_plan`, `apply_plan`, `journal_write` |
 | **Memory** | `memory_save`, `memory_recall`, `memory_update`, `memory_delete`, `conversation_recall`, `profile_lookup` |
@@ -184,7 +186,7 @@ On first launch, Ava runs a short setup: pick a provider and paste your key (or 
 Ava designs whole brand identities and wires them straight into your project — a logo into `public/`, a hero clip into your landing page.
 
 - **Logos & icons** are **constructed as true vectors (SVG), not pixels** — composed from geometric primitives and real fonts on your own machine, so they stay razor-sharp at any size. A logo brief yields a full system: primary, stacked, symbol, wordmark, monochrome and favicon. Ava shows several directions and lets you pick.
-- **2D work in GIMP and 3D models in Blender**, made by Ava on your own computer with the window closed — icon sets, game UI, pixel art, sprite sheets (with a frame map engines read) and textures as layered GIMP files whose shadows, glows, masks and colour changes stay editable, and logos and icons as sharp vector shapes; finished as PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF; game-ready models with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures, exported as .glb and .fbx. **The brief comes first**: Ava researches it, you agree it, and nothing is made until you do. Every step is saved, so you can always go back. GIMP 3 and Blender are free.
+- **2D work in GIMP and 3D models in Blender**, made by Ava on your own computer with the window closed — icon sets, game UI, pixel art, sprite sheets (with a frame map engines read) and textures as layered GIMP files whose shadows, glows, masks and colour changes stay editable, and logos and icons as sharp vector shapes; finished as PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF; game-ready models with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures, with pivots, collision shapes and LODs for games, two to four versions to choose from, built with your own art when you bring it, and saved as .glb, .fbx and the files Unreal, Unity, Godot or a 3D printer needs. **The brief comes first**: Ava researches it, you agree it, and nothing is made until you do. Every step is saved, so you can always go back. GIMP 3 and Blender are free.
 - **Brand kits** hold a project's look and voice — colours, fonts and pairings, logo, image style, rules. Link a kit to a project and everything Ava makes for it follows the kit, inside GIMP and Blender too.
 - **Images & video** run on **Wan**, **voiceovers** on **Qwen3-TTS** (Alibaba's models) — on your own Qwen key.
 - **Background removal and logo vectorising** run on your machine, free.

@@ -1,6 +1,6 @@
 {
   "name": "@ava/core",
-  "version": "0.2.230",
+  "version": "0.2.231",
   "description": "Core engine for Ava Supernova — agent, providers, tools, config",
   "type": "module",
   "main": "./dist/index.js",
