@@ -6,7 +6,7 @@
  * cube with 12 triangles where Headless gave 188, because only one of them
  * applied modifiers (found 16 Dec 2026).
  *
- * Needs `bpy` and `os` in scope. Changes nothing in the scene: the selection is
+ * Needs `bpy` and `os` in scope, and checks-py.ts for ava_finish. Changes nothing in the scene: the selection is
  * put back, because in MCP it is the person's own open Blender.
  */
 
@@ -54,6 +54,10 @@ def _ava_export_fbx(path, **kw):
             o.select_set(o in was)
         bpy.context.view_layer.objects.active = active
 
+def _ava_export_glb(path):
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
+                              use_visible=True, use_renderable=True)
+
 def ava_finish(asset_dir, name, fbx):
     """Export the .glb (and .fbx), measure it, and say what did not come along."""
     import math
@@ -63,6 +67,7 @@ def ava_finish(asset_dir, name, fbx):
     left = sorted(o.name for o in bpy.context.scene.objects if o.type in solid and not _ava_shown(o))
     out['left_out'] = left
 
+    checks = _AvaChecks()
     deps = bpy.context.evaluated_depsgraph_get()
     tris = count = 0
     lo = [math.inf] * 3; hi = [-math.inf] * 3
@@ -79,6 +84,10 @@ def ava_finish(asset_dir, name, fbx):
         m.calc_loop_triangles()
         tris += len(m.loop_triangles)
         count += 1
+        try:
+            checks.add(o, m)
+        except Exception as e:      # a check must never cost them the save
+            out['warnings'].append(f'{o.name} could not be checked: {e}')
         for v in m.vertices:
             w = ev.matrix_world @ v.co
             for i in range(3):
@@ -86,13 +95,17 @@ def ava_finish(asset_dir, name, fbx):
         ev.to_mesh_clear()
     out['objects'] = count
     out['triangles'] = tris
+    out['parts'] = [[n, t] for t, n in sorted(checks.tris, reverse=True)]
+    try:
+        out['checks'] = checks.lines()
+    except Exception as e:
+        out['checks'] = []; out['warnings'].append(f'The model checks could not finish: {e}')
     if lo[0] != math.inf:
         out['size_m'] = [round(hi[i] - lo[i], 3) for i in range(3)]
         out['center'] = [(hi[i] + lo[i]) / 2 for i in range(3)]
 
     glb = os.path.join(asset_dir, name + '.glb')
-    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=False, export_apply=True,
-                              use_visible=True, use_renderable=True)
+    _ava_export_glb(glb)
     out['files'].append(name + '.glb')
     if fbx:
         _ava_export_fbx(os.path.join(asset_dir, name + '.fbx'), path_mode='COPY', embed_textures=True)
@@ -103,9 +116,14 @@ def ava_finish(asset_dir, name, fbx):
                                + (f' and {len(left) - 12} more' if len(left) > 12 else '') + '. Unhide anything that belongs in the model.')
     live = _ava_unbaked(shown)
     if live:
+        try:
+            bake = ('the UVs are ready, so ava_bake() can use them as they are.' if checks.ready_to_bake() else
+                    'ava_unwrap() first, so every part has its own space in the texture, then ava_bake().')
+        except Exception:
+            bake = 'ava_unwrap() if the UVs overlap, then ava_bake().'
         out['warnings'].append(
             'The exported model carries NONE of the live shader detail in ' + ', '.join(live) +
-            ' — game engines and the Library viewer will show it flat. Bake it: ava_unwrap() if the UVs overlap, then ava_bake().')
+            ' — game engines and the Library viewer will show it flat. Bake it: ' + bake)
     lost = sorted({line for o in shown for sl in getattr(o, 'material_slots', ())
                    if sl.material for line in (sl.material.get('ava_lost') or [])})
     if lost:

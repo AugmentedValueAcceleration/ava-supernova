@@ -10,6 +10,8 @@
  */
 import { KIT_PY } from '../../brand/kit-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_CHECKS_PY } from './checks-py.js';
+import { BLENDER_ASK_PY, BLENDER_LOOK_PY } from './look-py.js';
 
 /**
  * The helpers Ava calls from her scripts (ava_unwrap, ava_bake). Shared by
@@ -125,6 +127,27 @@ def _pixels(img):
     img.pixels.foreach_get(a)
     return a
 
+def _ava_padding(covered, reach):
+    """For every pixel, which pixel to copy: itself where something was baked,
+    the nearest baked one in the empty space around it. Engines blur textures at
+    a distance, so colour must run on past the edge of each island. Blender's own
+    padding paints over neighbouring islands when they sit close together: a
+    lamp's glow leaked onto its iron posts (found 16 Dec 2026)."""
+    import numpy as np
+    h, w = covered.shape
+    src = np.arange(h * w, dtype=np.int32).reshape(h, w)
+    full = covered.copy()
+    for _ in range(reach):
+        before = full.copy()
+        for to, frm in (((slice(1, None), slice(None)), (slice(None, -1), slice(None))),
+                        ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+                        ((slice(None), slice(1, None)), (slice(None), slice(None, -1))),
+                        ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+            new = before[frm] & ~full[to]
+            src[to][new] = src[frm][new]
+            full[to] |= new
+    return src.ravel()
+
 def ava_bake(objects=None, size=2048, maps=None, samples=16):
     """Bake the live materials into image textures in ASSET_DIR/textures and
     put a clean, export-ready material on the objects — the step procedural
@@ -183,7 +206,7 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     sc.render.engine = 'CYCLES'          # baking is Cycles-only; it IS available
     sc.cycles.device = 'CPU'
     sc.cycles.samples = samples
-    sc.render.bake.margin = 8
+    sc.render.bake.margin = 0            # padded afterwards, into empty space only
     _select_only(obs)
 
     asset = _os.path.basename(ASSET_DIR.rstrip('\\/'))
@@ -200,14 +223,16 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
     images = {}
     glow = 1.0
     cutout = False
+    pad = covered = None
+    import numpy as np
     for key in maps:
         if key not in SPEC:
             raise ValueError(f'ava_bake: unknown map "{key}" — use base_color, roughness, metallic, normal, emission, alpha')
         socket_name, label, data = SPEC[key]
-        # A glow can be brighter than a picture can hold, so it is baked in full
-        # range first and scaled into the picture afterwards.
-        img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=key == 'base_color' and 'alpha' in maps,
-                                  float_buffer=key == 'emission')
+        # Baked in full range with a see-through background: a glow can be brighter
+        # than a picture can hold, and the background shows which pixels are empty.
+        img = bpy.data.images.new(f'{asset}_{label}_raw', size, size, alpha=True, float_buffer=True)
+        img.generated_color = (0, 0, 0, 0)
         if data:
             img.colorspace_settings.name = 'Non-Color'
         temp = []   # (material, nodes added, links to restore)
@@ -245,32 +270,41 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16):
                 m.node_tree.links.new(restore, out.inputs['Surface'])
             for n in added:
                 m.node_tree.nodes.remove(n)
+        px = _pixels(img).reshape(-1, 4)
+        bpy.data.images.remove(img)
+        if pad is None:
+            covered = px[:, 3] > 0.5
+            if not covered.any():        # never pad from nothing
+                covered[:] = True
+            pad = _ava_padding(covered.reshape(size, size), max(8, size // 128))
         if key == 'alpha':
             # Into the colour picture, where .glb, .fbx and the engines look for it.
-            a = _pixels(img)[0::4]
-            base = images['base_color']
-            px = _pixels(base)
-            px[3::4] = a
-            base.pixels.foreach_set(px)
-            base.update()
-            base.save()
+            a = px[:, 0]
             # Only fully there or fully gone (leaves, a grille): a clean cut-out,
             # which engines draw far better than a blend.
-            cutout = float((((a > 0.02) & (a < 0.98)).mean())) < 0.02
-            bpy.data.images.remove(img)
+            own = a[covered]
+            cutout = float(((own > 0.02) & (own < 0.98)).mean()) < 0.02
+            base = images['base_color']
+            col = _pixels(base)
+            col[3::4] = a[pad]
+            base.pixels.foreach_set(col)
+            base.update()
+            base.save()
             continue
+        rgb = px[:, :3]
         if key == 'emission':
-            import numpy as np
-            px = _pixels(img)
-            rgb = px.reshape(-1, 4)[:, :3]
-            glow = max(1.0, float(rgb.max()))
-            rgb = np.clip(rgb / glow, 0.0, 1.0)
-            out8 = np.ones((size * size, 4), dtype=np.float32)
-            out8[:, :3] = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(np.maximum(rgb, 1e-8), 1 / 2.4) - 0.055)
-            bpy.data.images.remove(img)
-            img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=False)
-            img.pixels.foreach_set(out8.ravel())
-            img.update()
+            glow = max(1.0, float(rgb[covered].max()))
+            rgb = rgb / glow
+        rgb = np.clip(rgb, 0.0, 1.0)
+        if key in ('base_color', 'emission'):    # colours are stored the way screens show them
+            rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(np.maximum(rgb, 1e-8), 1 / 2.4) - 0.055)
+        out8 = np.ones((size * size, 4), dtype=np.float32)
+        out8[:, :3] = rgb[pad]
+        img = bpy.data.images.new(f'{asset}_{label}', size, size, alpha=key == 'base_color' and 'alpha' in maps)
+        if data and key != 'emission':
+            img.colorspace_settings.name = 'Non-Color'
+        img.pixels.foreach_set(out8.ravel())
+        img.update()
         img.filepath_raw = _os.path.join(tex_dir, f'{asset}_{label}.png')
         img.file_format = 'PNG'
         img.save()
@@ -422,7 +456,7 @@ def _hook(event, args):
 # pulls in ctypes for Draco). Import them BEFORE the guard goes up, so the guard
 # only ever sees what Ava's script does.
 import ctypes  # noqa: F401
-for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin'):
+for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin', 'io_scene_gltf2.blender.imp.blender_gltf'):
     try:
         __import__(_mod)
     except Exception as e:
@@ -431,11 +465,14 @@ for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin')
 sys.addaudithook(_hook)
 
 ${BLENDER_HELPERS_PY}
+${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
+${BLENDER_ASK_PY}
+${BLENDER_LOOK_PY}
 # ── Ava's script ─────────────────────────────────────────────────────────────
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
-      'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake}
+      'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof}
 try:
     with open(script_path, encoding='utf-8') as f:
         _src = f.read()
@@ -474,44 +511,28 @@ except BaseException as e:
     sys.exit(0)
 
 # ── Preview ──────────────────────────────────────────────────────────────────
-# Her own render wins. Otherwise use her camera, or frame the model from a
-# three-quarter view. Temporary camera/lights are added AFTER saving, so they
-# never end up in the model.
+# Her own render wins. Anything added for a picture is added AFTER saving, so
+# it never ends up in the model.
 preview = os.path.join(ASSET_DIR, 'preview.png')
 try:
     if os.path.exists(preview) and os.path.getmtime(preview) >= STARTED:
         result['preview'] = 'hers'
     elif 'size_m' in result:
-        scene = bpy.context.scene
-        if scene.camera is None:
-            from mathutils import Vector
-            c = Vector(result['center']); size = max(result['size_m']) or 1.0
-            cam_data = bpy.data.cameras.new('AvaPreviewCam'); cam_data.lens = 50
-            cam = bpy.data.objects.new('AvaPreviewCam', cam_data)
-            scene.collection.objects.link(cam)
-            cam.location = c + Vector((1.0, -1.25, 0.8)).normalized() * size * 2.6
-            cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
-            cam_data.clip_end = size * 100
-            scene.camera = cam
+        if ava_preview(preview, result['center'], result['size_m']):
             result['preview_camera'] = 'auto'
-        if not any(o.type == 'LIGHT' for o in scene.objects):
-            for nm, rot, energy in (('AvaKey', (0.9, 0.2, 0.8), 4.0), ('AvaFill', (1.1, -0.3, -2.4), 1.5)):
-                ld = bpy.data.lights.new(nm, 'SUN'); ld.energy = energy
-                lo_ = bpy.data.objects.new(nm, ld); lo_.rotation_euler = rot
-                scene.collection.objects.link(lo_)
-        if scene.world is None:
-            scene.world = bpy.data.worlds.new('AvaPreviewWorld')
-        r = scene.render
-        r.resolution_x = r.resolution_y = 1024; r.resolution_percentage = 100
-        r.film_transparent = True
-        r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'
-        r.filepath = preview
-        bpy.ops.render.render(write_still=True)
         result['preview'] = 'auto'
     if result.get('preview'):      # this run's picture, never one left from before
         result['files'].append('preview.png')
 except BaseException as e:
     result['warnings'].append('Preview render failed: ' + str(e))
+
+# The sheet and whatever she asked to see. After the preview: the camera and
+# lights it brings are not for the Library's picture.
+try:
+    _seen = ava_take_looks(os.path.join(ASSET_DIR, '.look'), os.path.join(ASSET_DIR, NAME + '.glb'), _AVA_LOOKS)
+    result['looks'] = _seen['looks']; result['warnings'] += _seen['warnings']
+except BaseException as e:
+    result['warnings'].append(f'The pictures could not be taken: {e}')
 
 result['ok'] = True
 result['seconds'] = round(time.time() - STARTED, 1)

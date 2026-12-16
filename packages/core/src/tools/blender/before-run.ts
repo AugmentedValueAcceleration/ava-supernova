@@ -18,7 +18,7 @@ import { dirname, join, relative } from 'node:path';
 
 const COPY = '.before';
 /** Records and the person's own files: never touched by putting a model back. */
-const LEAVE = new Set([COPY, '.live', 'versions', 'history', 'history.json', 'scripts', 'script.py', 'references', 'brief.json', 'making.jsonl']);
+const LEAVE = new Set([COPY, '.live', '.look', 'versions', 'history', 'history.json', 'scripts', 'script.py', 'references', 'brief.json', 'making.jsonl']);
 const KEEP_VERSIONS = 5;
 
 async function filesIn(dir: string, top = dir): Promise<string[]> {

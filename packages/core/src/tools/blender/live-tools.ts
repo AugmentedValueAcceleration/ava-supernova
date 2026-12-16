@@ -22,7 +22,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../types.js';
 import type { FunctionSchema } from '../../providers/types.js';
@@ -31,6 +31,9 @@ import type { McpConnection } from '../../mcp/connection.js';
 import { BlenderLive } from './live.js';
 import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_CHECKS_PY } from './checks-py.js';
+import { BLENDER_ASK_PY } from './look-py.js';
+import { lookPictures, modelCheckLines, pictureMetadata, takeLooks, type Look } from './looks.js';
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { modelsDir, modelSlug } from './paths.js';
@@ -226,6 +229,7 @@ finally:
         _used = bpy.app.driver_namespace.setdefault("ava_kit_logos", [])
         _used.extend(x for x in KIT_LOGOS_USED if x not in _used)
     _ava_mark(${py(`Ava: ${label}`)})
+bpy.app.driver_namespace["ava_looks"] = list(globals().get("_AVA_LOOKS", []))
 `;
 
 // ── design_live_step ─────────────────────────────────────────────────────────
@@ -238,7 +242,7 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap() and ava_bake() are predefined, exactly as in Headless — bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_clean(), ava_show() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
     {
       script: { type: 'string', description: 'The Blender Python for this one step.' },
@@ -267,6 +271,8 @@ ASSET_DIR = ${py(model.dir)}
 JOB = json.loads(${py(JSON.stringify({ kit: kit ?? null }))})
 ${KIT_PY}
 ${BLENDER_HELPERS_PY}
+${BLENDER_CHECKS_PY}
+${BLENDER_ASK_PY}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
     raise RuntimeError("The file open in Blender isn't the model any more (they may have opened another). Open it again with design_live_open_model.")
 `;
@@ -274,6 +280,7 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     const run = await runPy(conn, `${prelude}\n${stepPy(script, label)}`, context.signal);
     const picture = await liveLook(conn, model.dir);
     const image = picture ? { data: picture, mimeType: 'image/png' } : undefined;
+    const asked = run.ok && /\bava_(show|proof)\b/.test(script) ? await this.lookCloser(conn, model.dir, context.signal) : { images: [], lines: [] };
     const said = [run.stdout && `What the script printed:\n${run.stdout.slice(-4000)}`].filter(Boolean).join('\n');
     if (!run.ok) {
       return {
@@ -285,10 +292,35 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     const result = run.result && Object.keys(run.result).length ? `\nresult: ${JSON.stringify(run.result).slice(0, 4000)}` : '';
     return {
       success: true,
-      output: `Step done in their Blender${typeof args.description === 'string' ? ` (${args.description})` : ''}.${result}${said ? `\n${said}` : ''}\n` +
+      output: `Step done in their Blender${typeof args.description === 'string' ? ` (${args.description})` : ''}.${result}${said ? `\n${said}` : ''}\n${asked.lines.map((l) => `${l}\n`).join('')}` +
         (image ? 'Here is the 3D view now — check it against the brief before you say anything about it.' : 'No picture could be taken of the 3D view (is a 3D viewport open?). Read the scene with blender_live_get_objects_summary instead.'),
-      metadata: image ? { base64_image: image.data, mime_type: image.mimeType } : undefined,
+      metadata: pictureMetadata([...(image ? [image.data] : []), ...asked.images]),
     };
+  }
+
+  /**
+   * What she asked to see with ava_show() and ava_proof(). Taken from a copy, in
+   * a Blender of our own: their scene, camera and lights stay as they are.
+   */
+  private async lookCloser(conn: McpConnection, dir: string, signal?: AbortSignal): Promise<{ images: string[]; lines: string[] }> {
+    const copy = join(dir, '.live', 'look.blend');
+    const got = await runPy(conn, `import bpy, os
+asked = bpy.app.driver_namespace.pop("ava_looks", [])
+copy = ${py(copy)}
+if asked:
+    os.makedirs(os.path.dirname(copy), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=copy, copy=True)
+result = {"asked": asked, "exe": bpy.app.binary_path}`, signal).catch(() => null);
+    const asked = Array.isArray(got?.result?.asked) ? got.result.asked as unknown[] : [];
+    if (!asked.length) return { images: [], lines: got?.ok === false ? [`The pictures you asked for could not be taken: ${got.message.slice(-400)}`] : [] };
+    const taken = await takeLooks({ exe: String(got!.result!.exe), blend: copy, assetDir: dir, asked, sheet: false }, signal);
+    await rm(copy, { force: true }).catch(() => {});
+    if (!taken) return { images: [], lines: ['The pictures you asked for could not be taken. Say so rather than describing them.'] };
+    const seen = await lookPictures(dir, taken.looks, false);
+    return { images: seen.images, lines: [
+      ...(taken.looks.length ? [`After the 3D view, in order: ${taken.looks.map((l) => l.label).join('; ')}.`] : []),
+      ...taken.warnings,
+    ] };
   }
 }
 
@@ -320,20 +352,32 @@ export class DesignLiveSaveTool implements Tool {
 target = ${py(model.blend)}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(target)):
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
+${BLENDER_CHECKS_PY}
 ${BLENDER_FINISH_PY}
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'})
 bpy.ops.wm.save_mainfile()
 result["version"] = bpy.app.version_string
+result["exe"] = bpy.app.binary_path
 result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
 `, context.signal);
     if (!saved.ok) return { success: false, output: `Saving didn't finish: ${saved.message.slice(-3000)}` };
-    // The preview: Blender's own thumbnail render (the camera view). The add-on
-    // writes it in its own temp folder and reports the path, so copy it in. No
-    // camera, or no luck: the 3D view as it is.
+    // The preview and the sheet, exactly as Headless takes them, in a Blender of
+    // our own from the file just saved. If that can't run: Blender's own
+    // thumbnail render (the add-on writes it in its temp folder and reports the
+    // path), then the 3D view as it is.
     const previewPath = join(model.dir, 'preview.png');
+    const nums = (k: string) => (Array.isArray(saved.result?.[k]) ? (saved.result[k] as unknown[]).map(Number) : undefined);
+    const center = nums('center'), sizeM = nums('size_m');
+    const taken = saved.result?.exe && center && sizeM
+      ? await takeLooks({
+          exe: String(saved.result.exe), blend: model.blend, assetDir: model.dir, glb: join(model.dir, `${model.slug}.glb`),
+          asked: [], sheet: true, preview: { path: previewPath, center, sizeM },
+        }, context.signal)
+      : null;
+    const looks: Look[] = taken?.looks ?? [];
     let fresh = true;
-    const thumb = await conn.call('render_thumbnail_to_path', { output_path: previewPath }, { timeoutMs: 120_000 }).catch(() => null);
-    if (!(thumb && !thumb.isError && (await copyReported(thumb.text, previewPath)))) {
+    const thumb = taken?.preview ? null : await conn.call('render_thumbnail_to_path', { output_path: previewPath }, { timeoutMs: 120_000 }).catch(() => null);
+    if (!taken?.preview && !(thumb && !thumb.isError && (await copyReported(thumb.text, previewPath)))) {
       const view = await liveLook(conn, model.dir);
       if (view) await writeFile(previewPath, Buffer.from(view, 'base64')); else fresh = false;
     }
@@ -358,16 +402,20 @@ result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
       sources: await sourcesNow(model.dir, 'blender'),
     }).catch(() => {});
 
-    let preview: string | undefined;
-    if (fresh) try { preview = (await readFile(previewPath)).toString('base64'); } catch { /* none */ }
-    const warnings = list('warnings');
+    const seen = await lookPictures(model.dir, looks, fresh);
+    const warnings = [...list('warnings'), ...(taken?.warnings ?? [])];
+    const checks = modelCheckLines({
+      triangles: Number(saved.result?.triangles) || 0, checks: list('checks'),
+      parts: Array.isArray(saved.result?.parts) ? saved.result.parts as Array<[string, number]> : [],
+    }, (await readModelBrief(model.slug))?.budget);
     return {
       success: true,
       output: `Saved "${model.name}"${step ? ` as step ${step.number}` : ''}: ${files.join(', ')}. ` +
         `${saved.result?.triangles ?? 0} triangles, size ${(saved.result?.size_m as number[] | undefined)?.join(' × ') ?? '?'} m (X × Y × Z). ${libraryProblem ? `Its Library card could not be updated: ${libraryProblem} Tell them.` : 'It\'s in the Library.'}` +
         (warnings.length ? `\nWarnings: ${warnings.join(' ')}` : '') +
-        (preview ? '' : '\nNo new picture could be taken this time: say so rather than describing it.'),
-      metadata: preview ? { base64_image: preview, mime_type: 'image/png' } : undefined,
+        (checks.length ? `\n${checks.join('\n')}` : '') +
+        (seen.said ? `\n${seen.said} LOOK at every side and say plainly what is off.` : '\nNo new picture could be taken this time: say so rather than describing it.'),
+      metadata: pictureMetadata(seen.images),
     };
   }
 }

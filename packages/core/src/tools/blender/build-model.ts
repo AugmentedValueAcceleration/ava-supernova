@@ -24,7 +24,6 @@
  * run core in Node, so both surfaces get the same tool with no host wiring.
  */
 
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile, readFile, readdir, stat, rm, cp, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -47,13 +46,14 @@ import { findBlender, BLENDER_DOWNLOAD_URL } from './find-blender.js';
 import { BLENDER_RUNNER_PY } from './runner-py.js';
 import { BlenderLive } from './live.js';
 import { checkBlenderScript } from './script-check.js';
+import { runBlender } from './run-blender.js';
+import { lookPictures, modelCheckLines, pictureMetadata, type Look } from './looks.js';
 import { keepBefore } from './before-run.js';
 
 export { checkBlenderScript } from './script-check.js';
 
 const DEFAULT_TIMEOUT_S = 300;
 const MAX_TIMEOUT_S = 900;
-const MAX_OUTPUT = 400_000;
 
 // ── Library entry (one asset, one folder) ────────────────────────────────────
 // The same metadata.json the extension and the IDE both read. `path` points at
@@ -109,26 +109,7 @@ interface RunnerResult {
   objects?: number; triangles?: number; size_m?: number[];
   preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
   fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
-}
-
-function runBlender(exe: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal):
-  Promise<{ stdout: string; stderr: string; timedOut: boolean; aborted: boolean }> {
-  return new Promise((resolve) => {
-    const child = spawn(exe, args, { cwd, windowsHide: true });
-    let stdout = '', stderr = '', timedOut = false, aborted = false;
-    child.stdout.on('data', (d) => { if (stdout.length < MAX_OUTPUT) stdout += d; });
-    child.stderr.on('data', (d) => { if (stderr.length < MAX_OUTPUT) stderr += d; });
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
-    const onAbort = () => { aborted = true; child.kill(); };
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const done = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      resolve({ stdout, stderr, timedOut, aborted });
-    };
-    child.on('close', done);
-    child.on('error', (err) => { stderr += String(err); done(); });
-  });
+  looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
 }
 
 /** Her own print() lines, without Blender's start-up and render chatter. */
@@ -165,6 +146,10 @@ export class DesignBuildModelTool implements Tool {
       'Two helpers are predefined for that: ava_unwrap() packs every object\'s UVs into one shared, non-overlapping square (your old layout is kept as "LiveUV" and your shader keeps reading it, so the look does not change), ' +
       'and ava_bake(size=2048) bakes colour, roughness, metal and normal (and glow and see-through parts, when the material has them) into textures/ and puts an export-ready material on the objects (your live material is kept for re-baking — change it and call ava_bake() again). ' +
       'Use them rather than writing your own bake. Glass, skin, clear coat and fabric sheen cannot be baked: the report names them, so tell them. ' +
+      'SEEING: every run brings back the preview and a sheet of six views (front, right, from behind, back, top, underneath). To see more, call these in your script: ' +
+      'ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) for a close-up of a part, its faces drawn on it, or any angle (a name, or (degrees round, degrees up)); ' +
+      'ava_proof() for the model beside the exported file opened again, which shows anything the export lost. Up to 4 a run, taken as the model is when the step ends. ' +
+      'CHECK THESE in the report lists holes, wrong-way faces, loose points, scale, UVs and materials on the model as exported. ava_clean() (or ava_clean(["Lid"])) joins doubled points, turns faces round, removes leftovers and applies scale. ' +
       'HIDDEN objects (hidden in the view or from renders) stay in the .blend but are LEFT OUT of the export, so hide a shape that only cuts a hole; the report lists them. ' +
       'Cycles IS available for baking even though Blender\'s engine list only shows EEVEE. ' +
       'The Blender Python API changes between versions — the result tells you the installed version; check its API docs when unsure.',
@@ -399,18 +384,17 @@ export class DesignBuildModelTool implements Tool {
       `Files in ${assetDir}: ${result.files.join(', ')}.`,
     ];
     if (result.warnings?.length) lines.push(`Warnings: ${result.warnings.join(' ')}`);
+    lines.push(...modelCheckLines(result, brief.budget));
     if (libraryProblem) lines.push(`The model is saved, but its Library card could not be updated: ${libraryProblem} Tell them.`);
     if (before.interrupted) lines.push(`An earlier run was cut off when the app closed. The model from before it is kept as versions/${before.interrupted}.`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
 
-    let previewB64: string | undefined;
-    if (result.files.includes('preview.png')) {
-      try { previewB64 = (await readFile(join(assetDir, 'preview.png'))).toString('base64'); } catch { /* none */ }
-    }
+    const seen = await lookPictures(assetDir, result.looks ?? [], result.files.includes('preview.png'));
     lines.push(`The agreed brief:
 ${formatModelBrief(brief)}`);
-    lines.push(previewB64
-      ? 'LOOK at the preview now and check it against the brief — shape, proportions, true scale, detail, condition. Say plainly what is off and fix it in the next step; the next run opens this saved model, so write only the change.'
+    if (seen.said) lines.push(seen.said);
+    lines.push(seen.images.length
+      ? 'LOOK at every side now and check it against the brief — shape, proportions, true scale, detail, condition. Anything too small to judge: ava_show() that part in the next step. Say plainly what is off and fix it; the next run opens this saved model, so write only the change.'
       : 'There is no preview image this time (the Library still shows the one from before) — say so rather than describing what you think it looks like.');
 
     return {
@@ -419,7 +403,7 @@ ${formatModelBrief(brief)}`);
       metadata: {
         model: slug, folder: assetDir, files: result.files, triangles: result.triangles, sizeM: result.size_m,
         blenderVersion: blender.version,
-        ...(previewB64 ? { base64_image: previewB64, mime_type: 'image/png' } : {}),
+        ...pictureMetadata(seen.images),
       },
     };
   }
@@ -465,7 +449,7 @@ export class DesignDuplicateModelTool implements Tool {
     // Its making record DOES travel: the copy was made the same way, up to here.
     await beforeChange(src, 'blender');
     // Its own history starts fresh: the original's steps name the original's files.
-    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
+    await cp(src, dst, { recursive: true, filter: (p) => !/[\\/](versions|scripts|history|\.before|\.live|\.look)([\\/]|$)|[\\/]history\.json$/.test(p.slice(src.length)) });
     for (const ext of ['blend', 'glb', 'fbx']) {
       if (existsSync(join(dst, `${from}.${ext}`))) await rename(join(dst, `${from}.${ext}`), join(dst, `${to}.${ext}`));
     }

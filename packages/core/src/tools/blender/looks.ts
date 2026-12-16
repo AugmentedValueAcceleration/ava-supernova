@@ -1,0 +1,114 @@
+/**
+ * What a run tells Ava about the model: its pictures and its checks, worded the
+ * same for Headless and MCP (Blender room upgrade, Phase 2, 16 Dec 2026).
+ */
+
+import { randomUUID } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BLENDER_FINISH_PY } from './finish-py.js';
+import { BLENDER_ASK_PY, BLENDER_LOOK_PY } from './look-py.js';
+import { runBlender } from './run-blender.js';
+
+/** Where a model's latest pictures are kept, beside it. Replaced every run. */
+export const LOOK_DIR = '.look';
+
+export interface Look { file: string; label: string }
+
+/** Triangles part by part beside the agreed budget, then anything the checks found. */
+export function modelCheckLines(r: { triangles?: number; parts?: Array<[string, number]>; checks?: string[] }, budget?: string): string[] {
+  const lines: string[] = [];
+  const parts = r.parts ?? [];
+  if (parts.length > 1) {
+    lines.push(`Triangles by part: ${parts.slice(0, 10).map(([name, n]) => `${name} ${n}`).join(', ')}${parts.length > 10 ? `, and ${parts.length - 10} smaller ones` : ''}.`);
+  }
+  if (budget?.trim()) lines.push(`The brief's budget, to hold ${r.triangles ?? 0} triangles against: ${budget.trim()}`);
+  if (r.checks?.length) {
+    lines.push(`CHECK THESE (they don't stop anything; some are right for this model, so judge each one):\n${r.checks.map((c) => `- ${c}`).join('\n')}`);
+  }
+  return lines;
+}
+
+/** The pictures for the model to see, in order: the preview, the sheet, then what she asked for. */
+export async function lookPictures(assetDir: string, looks: Look[], preview: boolean): Promise<{ images: string[]; said: string | null }> {
+  const images: string[] = [];
+  const said: string[] = [];
+  const add = async (path: string, label: string) => {
+    try { images.push((await readFile(path)).toString('base64')); said.push(label); } catch { /* the next one may be there */ }
+  };
+  if (preview) await add(join(assetDir, 'preview.png'), 'the preview');
+  for (const l of looks) await add(join(assetDir, LOOK_DIR, l.file), l.label);
+  return { images, said: said.length ? `You are looking at, in order: ${said.join('; ')}.` : null };
+}
+
+/** Pictures as tool metadata. */
+export const pictureMetadata = (images: string[]): Record<string, unknown> => (images.length
+  ? { base64_image: images[0], mime_type: 'image/png', ...(images.length > 1 ? { more_images: images.slice(1) } : {}) }
+  : {});
+
+// prettier-ignore
+const LOOK_RUNNER_PY = String.raw`import sys, os, json
+import bpy
+JOB = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
+${BLENDER_FINISH_PY}
+${BLENDER_ASK_PY}
+${BLENDER_LOOK_PY}
+out = {'looks': [], 'warnings': [], 'preview': False}
+glb = JOB.get('glb')
+try:
+    if not glb and any(a['kind'] == 'proof' for a in JOB['asked']):
+        glb = os.path.join(JOB['folder'], '_proof.glb')
+        os.makedirs(JOB['folder'], exist_ok=True)
+        _ava_export_glb(glb)
+    if JOB.get('preview'):
+        try:
+            ava_preview(JOB['preview'], JOB['center'], JOB['size_m'])
+            out['preview'] = True
+        except Exception as e:
+            out['warnings'].append(f'Preview render failed: {e}')
+    got = ava_take_looks(JOB['folder'], glb, JOB['asked'], JOB['sheet'])
+    out['looks'] = got['looks']; out['warnings'] += got['warnings']
+except Exception as e:
+    out['warnings'].append(f'The pictures could not be taken: {e}')
+finally:
+    if not JOB.get('glb') and glb and os.path.exists(glb):
+        os.remove(glb)
+sys.stdout.write('\n@@AVA_LOOKS@@' + json.dumps(out) + '\n'); sys.stdout.flush()
+`;
+
+export interface LookJob {
+  /** The Blender program: the one they have open, so a newer file always opens. */
+  exe: string;
+  /** Opened and never saved. */
+  blend: string;
+  assetDir: string;
+  glb?: string;
+  asked: unknown[];
+  sheet: boolean;
+  /** Render the Library's preview too, framed on the measured model. */
+  preview?: { path: string; center: number[]; sizeM: number[] };
+}
+
+/** Take the pictures in a Blender of our own, with no window. Null when it couldn't. */
+export async function takeLooks(job: LookJob, signal?: AbortSignal): Promise<{ looks: Look[]; warnings: string[]; preview: boolean } | null> {
+  const id = randomUUID();
+  const script = join(tmpdir(), `ava-blender-look-${id}.py`);
+  const file = join(tmpdir(), `ava-blender-look-${id}.json`);
+  try {
+    await writeFile(script, LOOK_RUNNER_PY, 'utf-8');
+    await writeFile(file, JSON.stringify({
+      folder: join(job.assetDir, LOOK_DIR), glb: job.glb ?? null, asked: job.asked, sheet: job.sheet,
+      preview: job.preview?.path ?? null, center: job.preview?.center, size_m: job.preview?.sizeM,
+    }), 'utf-8');
+    const run = await runBlender(job.exe, ['-b', job.blend, '--factory-startup', '--disable-autoexec', '--python', script, '--', file], job.assetDir, 180_000, signal);
+    const at = run.stdout.lastIndexOf('@@AVA_LOOKS@@');
+    if (at < 0) return null;
+    return JSON.parse(run.stdout.slice(at + '@@AVA_LOOKS@@'.length).split(/\r?\n/)[0]);
+  } catch {
+    return null;
+  } finally {
+    await rm(script, { force: true }).catch(() => {});
+    await rm(file, { force: true }).catch(() => {});
+  }
+}
