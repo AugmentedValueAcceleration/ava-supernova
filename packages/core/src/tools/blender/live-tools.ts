@@ -253,6 +253,7 @@ _ava_src = ${py(script)}
 import linecache as _lc
 _lc.cache["step.py"] = (len(_ava_src), None, _ava_src.splitlines(True), "step.py")
 _ava_mark("Before Ava")
+_ava_was = _ava_range()
 try:
     exec(compile(_ava_src, "step.py", "exec"), globals())
 finally:
@@ -261,6 +262,7 @@ finally:
         _used.extend(x for x in KIT_LOGOS_USED if x not in _used)
     try:
         _ava_keep_clips()      # or their own Ctrl+S drops a clip no part is set to
+        _ava_fit_timeline(_ava_was)
     except Exception:
         pass
     _ava_mark(${py(`Ava: ${label}`)})
@@ -416,6 +418,10 @@ ${BLENDER_ART_PY}
 _ava_own_files(${py(model.dir)}, ${py(modelsDir())})
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
 _ava_keep_clips()
+try:
+    _ava_fit_timeline(_ava_range())
+except Exception:
+    pass
 bpy.ops.wm.save_mainfile()
 ${MARK_FILE_PY}
 result["version"] = bpy.app.version_string

@@ -140,6 +140,32 @@ def _ava_keep_clips():
         if a.library is None and not a.use_fake_user and _ava_curves(a):
             a.use_fake_user = True
 
+def _ava_range():
+    sc = bpy.context.scene
+    return [sc.frame_start, sc.frame_end]
+
+def _ava_fit_timeline(was):
+    """Play in Blender runs the length of the clips that are on, not to frame
+    250. Only while the range is Blender's own or one set here: a range the
+    person chose is left alone. was: the range before her script, which may
+    have set one itself."""
+    import math
+    sc = bpy.context.scene
+    if _ava_range() != was:
+        sc['ava_timeline'] = _ava_range()
+        return
+    if was != [1, 250] and was != list(sc.get('ava_timeline', [])):
+        return
+    if any(not t.mute and len(t.strips) for m, _, _ in _ava_movers() if m.animation_data for t in m.animation_data.nla_tracks):
+        return          # they are arranging clips on tracks: the length is theirs
+    on = [c for c in _ava_clips() if any(w['now'] for w in c['who']) and c['end'] - c['start'] >= 1]
+    if not on:
+        return
+    sc.frame_start = math.floor(min(c['start'] for c in on)); sc.frame_end = math.ceil(max(c['end'] for c in on))
+    sc['ava_timeline'] = _ava_range()
+    if not sc.frame_start <= sc.frame_current <= sc.frame_end:
+        sc.frame_set(sc.frame_start)
+
 class _AvaEveryClip:
     """While the .glb is written, every clip is on a quiet track of its part, or
     only the one each part is set to would be exported. Taken off afterwards."""

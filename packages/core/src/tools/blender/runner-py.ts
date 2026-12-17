@@ -570,6 +570,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, '
       'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in,
       'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone}
 _LOOK = os.path.join(ASSET_DIR, '.look')
+_RANGE = _ava_range()
 try:
     _tuned = _ava_by_hand(_LOOK) if JOB['continue'] else {}
 except Exception:
@@ -598,6 +599,10 @@ try:
     sys.stdout.write('\n@@AVA_SAVING@@\n'); sys.stdout.flush()
     _ava_own_files(ASSET_DIR, JOB['modelsDir'])
     _ava_keep_clips()
+    try:
+        _ava_fit_timeline(_RANGE)
+    except Exception as e:
+        result['warnings'].append(f'The timeline could not be set to the length of the clip: {e}')
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
     result['files'].append(NAME + '.blend')
     _done = ava_finish(ASSET_DIR, NAME, JOB.get('fbx'), JOB.get('targets') or [])

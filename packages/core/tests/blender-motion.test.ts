@@ -212,6 +212,20 @@ for n, y in (("foot_l", ${slip}), ("hips", .1)):
     expect(planted.output).toContain('"Swing": frames 1 to 30');
   }, 180_000);
 
+  it('sets the timeline to the clip, and leaves a range they chose alone', async () => {
+    await ready('Range');
+    const RANGE = 'import bpy\nprint("RANGE", bpy.context.scene.frame_start, bpy.context.scene.frame_end)';
+    await run('Range', `${KEY}${CUBE('A')}key(bpy.data.objects["A"], "Rise", "location", 2, ((1, 0), (30, 1)))`);
+    expect((await run('Range', RANGE)).output).toContain('RANGE 1 30');
+    await run('Range', `${KEY}key(bpy.data.objects["A"], "Rise", "location", 2, ((48, 2),))`);
+    expect((await run('Range', RANGE)).output).toContain('RANGE 1 48');      // follows the clip
+    const { execFileSync } = await import('node:child_process');
+    execFileSync(blender!.path, ['-b', join(dir, 'blender', 'range', 'range.blend'), '--factory-startup', '--python-expr',
+      'import bpy\nbpy.context.scene.frame_end = 100\nbpy.ops.wm.save_mainfile()']);
+    await run('Range', `${KEY}key(bpy.data.objects["A"], "Rise", "location", 2, ((60, 2),))`);
+    expect((await run('Range', RANGE)).output).toContain('RANGE 1 100');
+  }, 240_000);
+
   it('says so when a step changes a clip they tuned by hand', async () => {
     const d = await ready('Tuned');
     await run('Tuned', `${KEY}${CUBE('A')}key(bpy.data.objects["A"], "Rise", "location", 2, ((1, 0), (20, 1)))`);
@@ -246,9 +260,9 @@ key(a, "Turn", "rotation_euler", 2, ((1, 0), (20, 1.5708)))`);
       expect(made.output).toContain('"Rise": frames 1 to 20');
       expect(made.output).toContain('A turns 90° about Z');
       expect(made.output).toContain('the clip "Turn", three-quarter');
-      const other = await step('import bpy\nprint("ACTION", bpy.data.actions[0].name, bpy.context.scene.frame_current, len(bpy.data.objects))');
+      const other = await step('import bpy\nprint("ACTION", bpy.data.actions[0].name, bpy.context.scene.frame_current, len(bpy.data.objects), bpy.context.scene.frame_end)');
       expect(other.output).not.toContain('MOVEMENT');                  // nothing new to show
-      expect(other.output).toContain('ACTION Rise 1 1');                // and their scene is as it was
+      expect(other.output).toContain('ACTION Rise 1 1 20');                // and their scene is as it was
       const old = await step('import bpy\nfor c in getattr(bpy.data.actions[0], "fcurves"): pass');
       expect(old.output).toContain('action_get_channelbag_for_slot');
       const saved = await new DesignLiveSaveTool().execute({}, ctx);
