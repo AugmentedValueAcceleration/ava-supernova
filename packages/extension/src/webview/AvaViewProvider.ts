@@ -3311,13 +3311,16 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       const runner = this.autoCoordinator || this.agent;
       if (runner) {
         this.log(`handleUserMessage: injecting interjection — "${text.slice(0, 80)}"`);
-        // The studio's switch counts mid-build too: from her next step.
-        runner.inject(text, mode === 'design' && this.activeLane === 'design' ? talk : undefined);
+        // The Talk switch counts mid-build too, from her next step: Code's for
+        // a main-chat run, the studio's for a studio run.
+        const ownSwitch = (mode === 'code' && this.activeLane === 'main') || (mode === 'design' && this.activeLane === 'design');
+        runner.inject(text, ownSwitch ? talk : undefined);
         echo();
       }
       return;
     }
     this.isRunning = true;
+    (this.autoCoordinator || this.agent)?.setTalkSwitch(null); // this turn's own mode says where the switch stands
     // The session is alive again — do not reflect mid-flow.
     this.cancelIdleReflection();
     this.runAbortController = new AbortController();

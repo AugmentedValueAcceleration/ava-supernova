@@ -172,6 +172,7 @@ describe('flipping the switch while she works', () => {
       { content: 'Built.' },
     ], (agent) => agent.inject('hang on a moment, thoughts?', true), '[Design Studio]');
     await t.go();
+    t.agent.setTalkSwitch(null); // what both hosts do as a turn starts
     await t.go();
     expect(t.ran).toEqual(['design_build_model', 'design_build_model']);
   });

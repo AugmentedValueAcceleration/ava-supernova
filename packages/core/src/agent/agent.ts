@@ -1477,6 +1477,15 @@ export class Agent {
   }
 
   /**
+   * Set the Talk switch without a message: the hosts clear it (null) as a turn
+   * starts, because a new turn's own mode says where it stands, and a fleet
+   * hands it to the next agent it starts in the same turn.
+   */
+  setTalkSwitch(talk: boolean | null): void {
+    this.talkSwitch = talk;
+  }
+
+  /**
    * Request a graceful pause. Unlike the abort signal (a hard, immediate
    * stop), this lets the current step finish and then exits the loop cleanly
    * at the next boundary — so a typed "wait"/"pause" never rips Ava out
@@ -1935,9 +1944,6 @@ export class Agent {
 
     // Detect mode early — needed for tool filtering downstream.
     const detectedMode = this.detectModeForSurface(messages);
-    // A switch left over from an earlier run says nothing about this one. With
-    // a message still queued it was sent for this run, so it stands.
-    if (this.pendingInterjections.length === 0) this.talkSwitch = null;
 
     // Knowledge-pack auto-activation removed in v0.59.2. The 12 builtin
     // domain packs (marketing, finance, devops, etc.) added ~750-1000

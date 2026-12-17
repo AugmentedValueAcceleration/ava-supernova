@@ -43,6 +43,8 @@ export interface TaskExecutorOptions {
    * calls into the currently-running Builder.
    */
   onActiveAgentChange?: (agent: Agent | null) => void;
+  /** True once the person switches to Talk mid-run: no further task is started. */
+  isOnHold?: () => boolean;
   /**
    * The same base-prompt options the main agent is built with. Threaded
    * through so the Builder sub-agent inherits the full base prompt — every
@@ -77,6 +79,7 @@ export class TaskExecutor {
   private readonly sharedState: Record<string, unknown>;
   private readonly fleet: string | undefined;
   private readonly onActiveAgentChange?: (agent: Agent | null) => void;
+  private readonly isOnHold: () => boolean;
   private readonly systemPromptOpts: Record<string, unknown>;
 
   constructor(opts: TaskExecutorOptions) {
@@ -88,6 +91,7 @@ export class TaskExecutor {
     this.sharedState = opts.sharedState;
     this.fleet = opts.fleet;
     this.onActiveAgentChange = opts.onActiveAgentChange;
+    this.isOnHold = opts.isOnHold ?? (() => false);
     this.systemPromptOpts = opts.systemPromptOpts ?? {};
   }
 
@@ -123,6 +127,7 @@ export class TaskExecutor {
         logger.debug('[task-executor] Aborted by signal');
         break;
       }
+      if (this.isOnHold()) break;
 
       const task = pending[i];
       logger.debug(`[task-executor] Task ${i + 1}/${pending.length}: ${task.title}`);
@@ -139,6 +144,13 @@ export class TaskExecutor {
 
       try {
         const outcome = await this.executeTask(task, planContext, allTasks, i, onEvent, signal);
+        if (this.isOnHold() && outcome.success) {
+          // Switched to Talk part-way: it stopped and answered them, so this
+          // task is not done. It goes back on the list for when they carry on.
+          this.taskManager.updateSessionTask(task.id, 'todo');
+          for (const f of outcome.files ?? []) changedFiles.add(f);
+          break;
+        }
         if (outcome.success) {
           this.taskManager.updateSessionTask(task.id, 'done');
           completed++;
@@ -194,7 +206,9 @@ export class TaskExecutor {
       logger.debug(`[task-executor] flushSessionTasks failed: ${err}`);
     }
 
-    const headline = blocked > 0
+    const headline = this.isOnHold() && completed < pending.length && blocked === 0
+      ? `Paused — you switched to Talk. ${completed} of ${pending.length} tasks are done; the rest are still on the list. Switch to Build and say so to carry on.`
+      : blocked > 0
       ? `Executed ${completed}/${pending.length} tasks. ${blocked} blocked.`
       : `Executed all ${completed} tasks successfully.`;
 

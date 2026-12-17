@@ -83,6 +83,12 @@ export class AutoCoordinator {
   // or a Builder spawned by TaskExecutor. inject() forwards to whichever is
   // active so user mid-run messages reach the agent that's actually running.
   private activeAgent: Agent | null = null;
+  /**
+   * Where the Talk switch stood on the latest message sent this turn; null =
+   * as the turn began. Kept here as well as on the running agent because a
+   * turn can start several: a Builder per task, a retry after a failed check.
+   */
+  private talkSwitch: boolean | null = null;
   /** Agents for direct (no-team) turns, keyed `provider:model`. Built lazily
    *  by resolveDirectAgent and reused — a chat-heavy session would otherwise
    *  construct a fresh Agent on every turn. */
@@ -472,7 +478,11 @@ export class AutoCoordinator {
       // The tasks are kept, not discarded. A plan the user asked for is still
       // a good plan; it just does not get to build itself. They stay in the
       // list to be dispatched from Code mode.
-      const avaMode = this.detectMode(messages);
+      // The switch may have moved since the turn began, either way.
+      const startedIn = this.detectMode(messages);
+      const avaMode = this.talkSwitch === null ? startedIn
+        : this.talkSwitch ? `${startedIn.replace(/:talking$/, '')}:talking`
+        : startedIn.replace(/:talking$/, '');
       if (shouldDispatch && !modeCanEditFiles(avaMode)) {
         logger.info(
           `[auto-coordinator] Mode gate: ${avaMode} mode cannot edit files — ` +
@@ -523,6 +533,7 @@ export class AutoCoordinator {
           // injections during execution land in the running Builder, not
           // the dead coordinator queue.
           onActiveAgentChange: (agent) => this.setActiveAgent(agent),
+          isOnHold: () => this.heldByTalk(),
           // Full base-prompt opts so the Builder sub-agent inherits the same
           // rules, trust boundary, code craft, verified-done discipline and
           // completion contract the main agent runs on — instead of the thin
@@ -549,7 +560,7 @@ export class AutoCoordinator {
           // semantics) — here we surface a failure rather than auto-fixing,
           // since the fix could span multiple tasks and is the user's call.
           let integrationBlock: string | null = null;
-          if (execResult.blocked === 0 && execResult.changedFiles.length > 0 && !signal?.aborted) {
+          if (execResult.blocked === 0 && !this.heldByTalk() && execResult.changedFiles.length > 0 && !signal?.aborted) {
             try {
               const integrationResult = await this.runPostBuildVerification(
                 execResult.changedFiles,
@@ -839,7 +850,7 @@ export class AutoCoordinator {
     onEvent: AgentEventHandler,
     signal?: AbortSignal,
   ): Promise<Message[]> {
-    this.activeAgent = agent;
+    this.setActiveAgent(agent);
     try {
       return await agent.run(messages, onEvent, signal);
     } finally {
@@ -854,6 +865,19 @@ export class AutoCoordinator {
    */
   setActiveAgent(agent: Agent | null): void {
     this.activeAgent = agent;
+    if (agent && this.talkSwitch !== null) agent.setTalkSwitch(this.talkSwitch);
+  }
+
+  /** The hosts clear this (null) as each turn starts. See Agent.setTalkSwitch. */
+  setTalkSwitch(talk: boolean | null): void {
+    this.talkSwitch = talk;
+    for (const a of [this.coordinatorAgent, ...this.directAgents.values()]) a.setTalkSwitch(talk);
+    this.activeAgent?.setTalkSwitch(talk);
+  }
+
+  /** Switched to Talk while she was working. A call, because it can change during any await. */
+  private heldByTalk(): boolean {
+    return this.talkSwitch === true;
   }
 
   /** Pull the TaskManager out of sharedState if the host wired it in. */
@@ -1009,6 +1033,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
    * still queue when no run is in flight.
    */
   inject(message: string, talk?: boolean): void {
+    if (talk !== undefined) this.talkSwitch = talk;
     if (this.activeAgent) {
       this.activeAgent.inject(message, talk);
       return;
@@ -1148,6 +1173,9 @@ Should these tasks be executed as a plan? Output yes or no.`;
       const userMode = detectModeFromMessages(taskConversation.getMessages());
       const teamMode = !modeCanEditFiles(userMode) && modeCanEditFiles(mode) ? 'plan' : mode;
       if (taskConductor.needsOrchestration(taskText, teamMode)) {
+        // Active from here, not only once it runs: a message sent while the team
+        // works used to go to the coordinator's queue, where nothing read it.
+        this.setActiveAgent(taskAgent);
         try {
           const { synthesisPrompt } = await taskConductor.orchestrate(
             taskText,
@@ -1206,7 +1234,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
 
     // Run the task agent — register it as the active agent so user
     // injections are routed here while it's running.
-    this.activeAgent = taskAgent;
+    this.setActiveAgent(taskAgent);
     let updatedTaskMessages: Message[];
     try {
       updatedTaskMessages = await taskAgent.run(
@@ -1237,7 +1265,8 @@ Should these tasks be executed as a plan? Output yes or no.`;
     // surfacing).
     if (agentResult) {
       const declared = extractChangesSummary(agentResult);
-      if (declared && declared.files.length > 0) {
+      // Switched to Talk part-way: the work is paused, so there is nothing to check or fix yet.
+      if (declared && declared.files.length > 0 && this.talkSwitch !== true) {
         try {
           const verifyResult = await this.runPostBuildVerification(
             declared.files,
@@ -1246,7 +1275,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
           );
 
           // Auto-retry path — verification failed, attempt not aborted.
-          if (verifyResult && !verifyResult.passed && !signal?.aborted) {
+          if (verifyResult && !verifyResult.passed && !signal?.aborted && !this.heldByTalk()) {
             onEvent({
               type: 'verification_retry_start',
               reason: verifyResult.report.slice(0, 400),
@@ -1273,7 +1302,7 @@ Should these tasks be executed as a plan? Output yes or no.`;
               { role: 'user', content: retryContext },
             ];
 
-            this.activeAgent = taskAgent;
+            this.setActiveAgent(taskAgent);
             let retryMessages: Message[];
             try {
               retryMessages = await taskAgent.run(retryInputMessages, wrappedOnEvent, signal);
