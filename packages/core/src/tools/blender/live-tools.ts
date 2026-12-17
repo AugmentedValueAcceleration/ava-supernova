@@ -33,7 +33,7 @@ import { BlenderLive } from './live.js';
 import { BLENDER_HELPERS_PY } from './runner-py.js';
 import { BLENDER_FINISH_PY } from './finish-py.js';
 import { BLENDER_ART_PY } from './art-py.js';
-import { MARK_FILE_PY, runPy } from './live-file.js';
+import { MARK_FILE_PY, runPy, useLib } from './live-file.js';
 import { blendSavedIn, OLDER_OK } from './blender-for-file.js';
 import { allBlenders, olderSeries } from './find-blender.js';
 import { BLENDER_CHECKS_PY } from './checks-py.js';
@@ -244,6 +244,10 @@ else:
  * keeps their work as it was; a mark after, even when the step fails, makes
  * one Ctrl+Z take back exactly this step.
  */
+// Kept inside their Blender once, not sent with every step (see useLib).
+const STEP_LIB = () => useLib(`${KIT_PY}\n${BLENDER_HELPERS_PY}\n${BLENDER_GAME_PY}\n${BLENDER_CHECKS_PY}\n${BLENDER_ASK_PY}\n${BLENDER_ART_PY}\n`);
+const SAVE_LIB = () => useLib(`${BLENDER_CHECKS_PY}\n${BLENDER_FINISH_PY}\n${BLENDER_ART_PY}\n`);
+
 export const stepPy = (script: string, label: string) => `def _ava_mark(message):
     try:
         with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
@@ -321,12 +325,7 @@ export class DesignLiveStepTool implements Tool {
 ASSET_DIR = ${py(model.dir)}
 SKELETONS_DIR = ${py(skeletonsDir())}
 JOB = json.loads(${py(JSON.stringify({ kit: kit ?? null }))})
-${KIT_PY}
-${BLENDER_HELPERS_PY}
-${BLENDER_GAME_PY}
-${BLENDER_CHECKS_PY}
-${BLENDER_ASK_PY}
-${BLENDER_ART_PY}
+${STEP_LIB()}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
     raise RuntimeError("The file open in Blender isn't the model any more (they may have opened another). Open it again with design_live_open_model.")
 `;
@@ -414,9 +413,7 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
 if bpy.data.version[:2] > bpy.app.version[:2] and not ${model.olderOk ? 'True' : 'False'}:
     raise RuntimeError("This step was saved in Blender %d.%d, and this is %d.%d: saving here could lose what the newer one added, for good. Nothing was saved. Tell them. If they say to go on, open it again with design_live_open_model and older_blender_ok." % (*bpy.data.version[:2], *bpy.app.version[:2]))
-${BLENDER_CHECKS_PY}
-${BLENDER_FINISH_PY}
-${BLENDER_ART_PY}
+${SAVE_LIB()}
 _ava_own_files(${py(model.dir)}, ${py(modelsDir())})
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
 _ava_keep_clips()

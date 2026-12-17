@@ -7,13 +7,82 @@
  * open the new one straight after (Phase 4, 16 Dec 2026).
  */
 
+import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import type { McpConnection } from '../../mcp/connection.js';
 import { BlenderLive } from './live.js';
 
 export interface PyRun { ok: boolean; result?: Record<string, unknown>; message: string; stdout: string }
 
-/** Run code in their Blender through the server; read Blender's {status, result | message, stdout}. */
+/*
+ * Our helpers go into their Blender ONCE, not with every call (17 Dec 2026).
+ * Blender's MCP add-on reads a request 4 KB at a time on its timer and drops a
+ * caller that has not sent it all within its count of ticks. Measured in his
+ * Blender 5.3: 100 KB arrived in 11 s; 160 KB and 260 KB were dropped ("Client
+ * timed out"), even for a step that did nothing. The helpers had grown to 260 KB.
+ * So they are sent in small compressed pieces, compiled and kept inside Blender
+ * under their fingerprint, and each call carries one line to run them.
+ */
+const LIBS = new Map<string, string>();
+const PIECE = 24 * 1024;
+const MISSING = 'AVA_LIB_MISSING';
+
+/** The line that runs these helpers in a call to runPy (bpy must be imported above it). */
+export function useLib(src: string): string {
+  const h = createHash('sha1').update(src).digest('hex').slice(0, 16);
+  LIBS.set(h, src);
+  return `exec(bpy.app.driver_namespace["ava_lib"][${JSON.stringify(h)}], globals())  # @@AVA_LIB:${h}`;
+}
+
+const needed = (code: string) => [...code.matchAll(/# @@AVA_LIB:([0-9a-f]{16})/g)].map((m) => m[1]);
+
+/** Send helpers to their Blender in pieces small enough for the add-on, and keep them there compiled. */
+async function sendLib(conn: McpConnection, h: string, signal?: AbortSignal): Promise<string | null> {
+  const src = LIBS.get(h);
+  if (src === undefined) return `helpers ${h} are not known here`;
+  const packed = deflateSync(Buffer.from(src, 'utf-8')).toString('base64');
+  const pieces = Math.ceil(packed.length / PIECE);
+  for (let i = 0; i < pieces; i++) {
+    const last = i === pieces - 1;
+    const code = `import bpy
+_p = bpy.app.driver_namespace.setdefault("ava_lib_parts", {}).setdefault(${JSON.stringify(h)}, {})
+_p[${i}] = ${JSON.stringify(packed.slice(i * PIECE, (i + 1) * PIECE))}
+${last ? `import base64, zlib, linecache
+_src = zlib.decompress(base64.b64decode("".join(_p[k] for k in range(${pieces})))).decode("utf-8")
+linecache.cache["ava_helpers.py"] = (len(_src), None, _src.splitlines(True), "ava_helpers.py")
+bpy.app.driver_namespace.setdefault("ava_lib", {})[${JSON.stringify(h)}] = compile(_src, "ava_helpers.py", "exec")
+bpy.app.driver_namespace["ava_lib_parts"].pop(${JSON.stringify(h)}, None)` : ''}
+result = {}`;
+    const r = await callPy(conn, code, signal);
+    if (!r.ok) return r.message;
+  }
+  return null;
+}
+
+/**
+ * Run code in their Blender through the server; read Blender's {status, result | message, stdout}.
+ * Helpers placed with useLib() are checked for first, before anything runs, and sent if Blender
+ * does not have them yet (a new Blender, or a new version of Ava).
+ */
 export async function runPy(conn: McpConnection, code: string, signal?: AbortSignal): Promise<PyRun> {
+  const want = needed(code);
+  if (!want.length) return callPy(conn, code, signal);
+  const guarded = `import bpy
+_ava_missing = [h for h in ${JSON.stringify(want)} if h not in bpy.app.driver_namespace.get("ava_lib", {})]
+if _ava_missing:
+    raise RuntimeError("${MISSING} " + " ".join(_ava_missing))
+${code}`;
+  const first = await callPy(conn, guarded, signal);
+  if (first.ok || !first.message.includes(MISSING)) return first;
+  const gone = /AVA_LIB_MISSING ([0-9a-f ]+)/.exec(first.message)?.[1].trim().split(/\s+/) ?? want;
+  for (const h of gone) {
+    const failed = await sendLib(conn, h, signal);
+    if (failed) return { ok: false, message: `Ava's helpers could not be put into their Blender: ${failed}`, stdout: '' };
+  }
+  return callPy(conn, guarded, signal);
+}
+
+async function callPy(conn: McpConnection, code: string, signal?: AbortSignal): Promise<PyRun> {
   const r = await conn.call('execute_blender_code', { code }, { signal, timeoutMs: 300_000 });
   let body: Record<string, unknown> = {};
   try { body = JSON.parse(r.text); } catch { /* not JSON: report the text */ }
