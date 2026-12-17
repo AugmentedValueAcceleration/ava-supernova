@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BLENDER_RUNNER_PY } from './runner-py.js';
 import { runBlender } from './run-blender.js';
-import { modelsDir } from './paths.js';
+import { modelsDir, skeletonsDir } from './paths.js';
 import type { ModelTarget } from './game-py.js';
 import type { Look } from './looks.js';
 
@@ -49,7 +49,7 @@ export async function runModelScript(job: ModelRun): Promise<ModelRunEnd & { std
   const file = join(tmpdir(), `ava-blender-job-${id}.json`);
   await writeFile(runner, BLENDER_RUNNER_PY, 'utf-8');
   await writeFile(file, JSON.stringify({
-    assetDir: job.assetDir, modelsDir: modelsDir(), name: job.slug, continue: job.continuing,
+    assetDir: job.assetDir, modelsDir: modelsDir(), skeletonsDir: skeletonsDir(), name: job.slug, continue: job.continuing,
     fbx: job.fbx, targets: job.targets, kit: job.kit, sheet: job.sheet,
   }), 'utf-8');
   const args = [

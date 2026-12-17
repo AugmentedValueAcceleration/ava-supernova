@@ -419,6 +419,8 @@ def ava_take_looks(folder, glb, asked, sheet=True, motion=None):
         try:
             if look['kind'] == 'proof':
                 _avl_proof(studio, folder, file, look, shown, whole, glb)
+            elif look['kind'] in ('joints', 'bend'):
+                _avc_look(studio, folder, file, look, shown)
             else:
                 _avl_show(studio, folder, file, look, shown)
             out['looks'].append({'file': file, 'label': look['label']})

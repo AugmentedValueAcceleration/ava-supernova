@@ -24,6 +24,7 @@
 
 import { BLENDER_CLIPS_PY } from './motion-py.js';
 import { BLENDER_RIG_PY } from './rig-py.js';
+import { BLENDER_CHARACTER_PY } from './character-py.js';
 
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
 export const ENGINE_DIRS = ['unreal', 'unity', 'godot', 'print'] as const;
@@ -609,6 +610,8 @@ def _ava_engine_files(out_dir, engine, name):
         return files, said
 
     if engine == 'unreal' and _ava_rigged():
+        if _avc_is_character(_ava_rig()):
+            return _avc_unreal(out_dir, title)
         return _ava_unreal_rigged(out_dir, title)
 
     base = ('SM_' if engine == 'unreal' else '') + title
@@ -703,4 +706,5 @@ def _ava_engines(asset_dir, name, targets):
         report.append('Godot makes its own LODs when it imports, so yours are not in its file.')
     return files, report, warnings
 ${BLENDER_RIG_PY}
+${BLENDER_CHARACTER_PY}
 `;

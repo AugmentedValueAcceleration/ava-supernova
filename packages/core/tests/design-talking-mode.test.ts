@@ -26,7 +26,7 @@ const passes = (name: string, args?: Record<string, unknown>) => toolPassesModeG
 
 /** Every studio tool that makes, changes, saves, installs or spends. */
 const OFF = [
-  'design_build_model', 'design_duplicate_model', 'design_restore_model', 'design_model_options',
+  'design_build_model', 'design_get_skeleton', 'design_duplicate_model', 'design_restore_model', 'design_model_options',
   'design_build_image', 'design_duplicate_image', 'design_restore_image', 'design_show_options', 'design_mark_final',
   'design_generate_icon', 'design_generate_set', 'design_generate_image', 'design_generate_video', 'design_generate_voice',
   'design_generate_logo', 'design_explore_logos', 'design_save', 'design_save_to_kit', 'design_install_font',

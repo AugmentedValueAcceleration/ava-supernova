@@ -100,6 +100,7 @@ import { DesignFolderTool } from './design-folder.js';
 import { DesignModelOptionsTool } from './blender/options.js';
 import { DesignLookAtArtTool } from './blender/references.js';
 import { DesignBuildModelTool, DesignRestoreModelTool, DesignDuplicateModelTool } from './blender/build-model.js';
+import { DesignGetSkeletonTool } from './blender/skeletons.js';
 import { DesignLiveSetupTool, DesignLiveSetupCheckTool } from './blender/live-setup.js';
 import { DesignProposeModelBriefTool } from './blender/model-brief.js';
 import { DesignBuildImageTool, DesignDuplicateImageTool, DesignProposeImageBriefTool, DesignShowOptionsTool, DesignMarkFinalTool } from './gimp/build-image.js';
@@ -508,6 +509,7 @@ export class ToolRegistry {
       new DesignSaveTool(),
       new DesignProposeModelBriefTool(),
       new DesignBuildModelTool(),
+      new DesignGetSkeletonTool(),
       new DesignLiveSetupCheckTool(),
       new DesignLiveSetupTool(),
       new DesignDuplicateModelTool(),

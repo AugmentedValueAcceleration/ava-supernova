@@ -504,6 +504,7 @@ import sys, os, json, time, traceback, tempfile, shutil, math
 JOB = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 ASSET_DIR = os.path.realpath(JOB['assetDir'])
 NAME = JOB['name']
+SKELETONS_DIR = JOB.get('skeletonsDir') or ''
 BLEND = os.path.join(ASSET_DIR, NAME + '.blend')
 STARTED = time.time()
 result = {'ok': False, 'files': [], 'warnings': []}
@@ -587,7 +588,7 @@ def _hook(event, args):
 # pulls in ctypes for Draco). Import them BEFORE the guard goes up, so the guard
 # only ever sees what Ava's script does.
 import ctypes  # noqa: F401
-for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin', 'io_scene_gltf2.blender.imp.blender_gltf'):
+for _mod in ('io_scene_gltf2.blender.exp.export', 'io_scene_fbx.export_fbx_bin', 'io_scene_fbx.import_fbx', 'io_scene_gltf2.blender.imp.blender_gltf'):
     try:
         __import__(_mod)
     except Exception as e:
@@ -608,7 +609,9 @@ script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
       'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in,
-      'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone, 'ava_bone': ava_bone, 'ava_clip': ava_clip}
+      'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone, 'ava_bone': ava_bone, 'ava_clip': ava_clip,
+      'ava_skeleton': ava_skeleton, 'ava_rig_character': ava_rig_character, 'ava_show_joints': ava_show_joints, 'ava_move_joint': ava_move_joint,
+      'ava_skin': ava_skin, 'ava_check_bend': ava_check_bend, 'SKELETONS_DIR': SKELETONS_DIR}
 _LOOK = os.path.join(ASSET_DIR, '.look')
 _RANGE = _ava_range()
 try:

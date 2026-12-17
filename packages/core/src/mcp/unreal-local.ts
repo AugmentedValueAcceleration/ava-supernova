@@ -188,3 +188,44 @@ export function launcherV2Engines(file: string): string[] {
   }
   return [...out];
 }
+
+/**
+ * Where each Launcher-installed Unreal Engine is: [{ version, dir }], newest
+ * first, only those whose folder is really there. From the same two Launcher
+ * files as unrealInstalls (InstallLocation in LauncherInstalled.dat, dir in
+ * the new launcher's installations.jsonl). Never throws.
+ */
+export function unrealInstallDirs(): Array<{ version: string; dir: string }> {
+  const found = new Map<string, string>();
+  const datFiles = process.platform === 'win32'
+    ? [join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat')]
+    : [join(homedir(), 'Library', 'Application Support', 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'),
+       join(homedir(), '.config', 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat')];
+  for (const f of datFiles) {
+    try {
+      const list = (JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) as { InstallationList?: Array<{ AppName?: string; InstallLocation?: string }> }).InstallationList ?? [];
+      for (const i of list) {
+        const v = /^UE_(\d+\.\d+)$/.exec(i.AppName ?? '')?.[1];
+        if (v && i.InstallLocation && existsSync(join(i.InstallLocation, 'Engine'))) found.set(v, i.InstallLocation);
+      }
+    } catch { /* no Launcher list here */ }
+  }
+  if (process.platform === 'win32') {
+    const file = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'com.epicgames.eglv2', 'installations.jsonl');
+    try {
+      const latest = new Map<string, { complete?: boolean; dir?: string; artifactId?: string }>();
+      for (const line of readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try {
+          const r = JSON.parse(line) as { installationId?: unknown; complete?: boolean; dir?: string; artifactId?: string };
+          if (typeof r.installationId === 'string') latest.set(r.installationId, r);
+        } catch { /* a half-written line */ }
+      }
+      for (const r of latest.values()) {
+        const v = /^UE_(\d+\.\d+)$/.exec(r.artifactId ?? '')?.[1];
+        if (v && r.complete === true && r.dir && existsSync(join(r.dir, 'Engine')) && !found.has(v)) found.set(v, r.dir);
+      }
+    } catch { /* no new launcher here */ }
+  }
+  return [...found].map(([version, dir]) => ({ version, dir })).sort((a, b) => compareVersions(b.version, a.version));
+}

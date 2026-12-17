@@ -12,6 +12,8 @@ import { removeLibraryEntries } from '../../creative/library-index.js';
 
 export const creativeDir = () => process.env.AVA_CREATIVE_DIR || join(AVA_HOME, 'creative');
 export const modelsDir = () => join(creativeDir(), 'blender');
+/** Skeletons read from their own engine or game, for fitting characters (never shipped by us). */
+export const skeletonsDir = () => join(creativeDir(), 'skeletons');
 export const imagesDir = () => join(creativeDir(), 'gimp');
 export const metadataFile = () => join(creativeDir(), 'metadata.json');
 
