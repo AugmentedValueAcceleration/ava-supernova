@@ -6,7 +6,7 @@
  * Always in a scratch folder.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtemp, rm, mkdir, writeFile, readFile, cp, stat } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, readFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -178,10 +178,15 @@ ava_walk(name='Walk In Place')`);
     const cards = JSON.parse(await readFile(join(d, 'anims', 'cards.json'), 'utf-8')).cards as Array<Record<string, unknown>>;
     expect(cards.map((c) => c.name).sort()).toEqual(['Walk', 'Walk In Place']);
     const card = cards.find((c) => c.name === 'Walk')!;
-    expect(card).toMatchObject({ loop: true, skeleton: 'Unreal 5 (Manny / Quinn)', fbx: 'unreal/A_Strider_Walk.fbx', preview: 'anims/Walk.webm' });
+    expect(card).toMatchObject({ loop: true, skeleton: 'Unreal 5 (Manny / Quinn)', fbx: 'unreal/A_Strider_Walk.fbx', preview: 'anims/Walk.mp4' });
     expect(card.travel_m as number).toBeGreaterThan(1.2);
     expect(cards.find((c) => c.name === 'Walk In Place')).toMatchObject({ travel_m: 0, fbx: 'unreal/A_Strider_Walk_In_Place.fbx' });
-    for (const c of cards) expect((await stat(join(d, c.preview as string))).size, String(c.preview)).toBeGreaterThan(2000);
+    for (const c of cards) {
+      const movie = await readFile(join(d, c.preview as string));
+      expect(movie.length, String(c.preview)).toBeGreaterThan(2000);
+      // VS Code's player opens an .mp4 and decodes VP9; it has neither WebM nor H.264.
+      expect(movie.includes('vp09'), `${c.preview} has VP9 inside`).toBe(true);
+    }
     if (process.env.AVA_KEEP) await cp(d, join(process.env.AVA_KEEP, 'strider'), { recursive: true });
     // Read back the way Unreal reads it: a fresh Blender importing the clip's file.
     const READ = String.raw`

@@ -340,7 +340,7 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
 
 def _avp_card_file(name):
     import re
-    return (re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'clip') + '.webm'
+    return (re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'clip') + '.mp4'
 
 def _avp_cards(studio, clips, shown, asset_dir, prints, out):
     """A clip on a game skeleton stands on its own: it plays on any character on
@@ -383,7 +383,7 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
                     for f in _avm_moments(c):
                         stage.at(f); pts += _avl_points(shown)
                     studio.shot(pts, _AVA_ANGLES['three-quarter'], 16, 16, 1.0)
-                    _avm_film(studio, os.path.join(folder, file), a, b, 360, webm=True)
+                    _avm_film(studio, os.path.join(folder, file), a, b, 360, card=True)
                 finally:
                     for k in held:
                         k.mute = False
@@ -401,7 +401,7 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
     keep = {os.path.basename(k['preview']) for k in cards if k['preview']}
     if os.path.isdir(folder):
         for f in os.listdir(folder):
-            if f.endswith('.webm') and f not in keep:
+            if f.endswith(('.mp4', '.webm')) and f not in keep:     # .webm: cards made before 17 Dec
                 os.remove(os.path.join(folder, f))
     os.makedirs(folder, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:

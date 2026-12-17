@@ -3570,6 +3570,7 @@ export class DashboardPanel {
           // stamp makes each save a new URL.
           const v = encodeURIComponent(it.updatedAt || it.createdAt);
           const glbPath = it.glb ? path.join(this.getUserDataDir(), 'creative', it.glb) : undefined;
+          const posterPath = it.poster ? path.join(this.getUserDataDir(), 'creative', it.poster) : undefined;
           return {
             ...base,
             url: `${uri}?v=${v}`,
@@ -3578,6 +3579,7 @@ export class DashboardPanel {
               glb_url: glbPath && existsSync(glbPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(glbPath)).toString()}?v=${v}` : undefined,
               clip: it.clip, seconds: it.seconds, loop: it.loop, skeleton: it.skeleton, travel_m: it.travelM,
               fbx: it.fbx, of: it.of, of_title: it.ofTitle, has_movie: it.hasMovie, updated_at: it.updatedAt,
+              poster_url: posterPath && existsSync(posterPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(posterPath)).toString()}?v=${v}` : undefined,
             },
           };
         }

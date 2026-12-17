@@ -715,10 +715,11 @@ def _avm_strip(studio, stage, clip, look, shown, folder, file):
     _avl_save(page, os.path.join(folder, file))
     return picks, pts
 
-def _avm_film(studio, path, a, b, size, webm=False):
+def _avm_film(studio, path, a, b, size, card=False):
     """Frames a to b through the camera studio.shot last placed, on an even dark
-    background: an .mp4 for sharing, or a small .webm for a Library card (the
-    editor's webviews play WebM, not H.264)."""
+    background: an .mp4 for sharing (H.264), or a small one for a Library card
+    with VP9 inside. VS Code's player has neither H.264 nor WebM, but it opens
+    an .mp4 and decodes VP9 (17 Dec 2026: a .webm card showed nothing there)."""
     sc = studio.sc; r = sc.render
     was = (r.image_settings.file_format, r.film_transparent, sc.world, sc.frame_start, sc.frame_end, sc.frame_step, r.resolution_x, r.resolution_y)
     w = sc.world.copy(); sc.world = w
@@ -733,8 +734,8 @@ def _avm_film(studio, path, a, b, size, webm=False):
         if hasattr(r.image_settings, 'media_type'):
             r.image_settings.media_type = 'VIDEO'
         r.image_settings.file_format = 'FFMPEG'
-        if webm:
-            r.ffmpeg.format = 'WEBM'; r.ffmpeg.codec = 'WEBM'; r.ffmpeg.constant_rate_factor = 'MEDIUM'
+        if card:
+            r.ffmpeg.format = 'MPEG4'; r.ffmpeg.codec = 'WEBM'; r.ffmpeg.constant_rate_factor = 'MEDIUM'
         else:
             r.ffmpeg.format = 'MPEG4'; r.ffmpeg.codec = 'H264'; r.ffmpeg.constant_rate_factor = 'HIGH'
         r.ffmpeg.audio_codec = 'NONE'

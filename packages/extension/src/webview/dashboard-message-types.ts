@@ -1491,6 +1491,8 @@ export interface CreativeAsset {
     of?: string;
     of_title?: string;
     has_movie?: boolean;
+    /** The model's own picture, under the moving one on the card. */
+    poster_url?: string;
   };
 }
 

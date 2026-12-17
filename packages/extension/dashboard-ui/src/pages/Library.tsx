@@ -1060,7 +1060,7 @@ function PreviewModal({
           // The model itself, turnable, on this animation.
           <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} clip={rawCreative.model.clip} loop={rawCreative.model.loop} />
         ) : isAnim && rawCreative.model?.has_movie && rawCreative.url ? (
-          <video src={rawCreative.url} autoPlay muted loop playsInline className="max-h-[50vh] w-full bg-[#1b1d24] object-contain" />
+          <video src={rawCreative.url} poster={rawCreative.model.poster_url} autoPlay muted loop playsInline className="max-h-[50vh] w-full bg-[#1b1d24] object-contain" />
         ) : isModel && rawCreative.model?.glb_url ? (
           // Turn and zoom the model itself; Ava's preview render is the poster.
           <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} />
@@ -2024,7 +2024,8 @@ function AssetCard({
     >
       {anim?.has_movie && mediaUrl ? (
         // An animation shows itself moving, quietly, over and over.
-        <video src={mediaUrl} autoPlay muted loop playsInline className="h-24 w-full bg-[#1b1d24] object-contain pointer-events-none" />
+        // Its model's picture sits under it, so the card is never empty.
+        <video src={mediaUrl} poster={anim.poster_url} autoPlay muted loop playsInline className="h-24 w-full bg-[#1b1d24] object-contain pointer-events-none" />
       ) : item.thumbnail ? (
         // An icon or a logo is shown WHOLE. `cover` is right for a photo — a
         // frame filling its card is the gallery look — but it crops a square
@@ -2203,7 +2204,7 @@ function AssetRow({
       }`}
     >
       {item.kind === 'animation' && (item.raw as Partial<CreativeAsset>).model?.has_movie && (item.raw as Partial<CreativeAsset>).url ? (
-        <video src={(item.raw as Partial<CreativeAsset>).url!} autoPlay muted loop playsInline className="h-10 w-10 flex-shrink-0 rounded bg-[#1b1d24] object-contain pointer-events-none" />
+        <video src={(item.raw as Partial<CreativeAsset>).url!} poster={(item.raw as Partial<CreativeAsset>).model?.poster_url} autoPlay muted loop playsInline className="h-10 w-10 flex-shrink-0 rounded bg-[#1b1d24] object-contain pointer-events-none" />
       ) : item.thumbnail ? (
         <img
           src={item.thumbnail}

@@ -61,6 +61,7 @@ export interface LocalCreativeItem {
   travelM?: number;
   fbx?: string;             // "blender/<slug>/unreal/A_<Name>_<Clip>.fbx"
   hasMovie?: boolean;
+  poster?: string;          // "blender/<slug>/preview.png": the model's picture
   // ── GIMP work (kind 'gimp', written by core's design_build_image): same
   // shape, its folder under creative/gimp/.
   imageCount?: number;

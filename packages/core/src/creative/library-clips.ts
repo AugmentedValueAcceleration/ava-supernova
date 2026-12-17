@@ -126,6 +126,8 @@ export async function syncAnimationCards(slug: string, modelName: string, file =
         path: preview ? `blender/${slug}/${c.preview}` : `blender/${slug}/preview.png`,
         absolutePath: preview ?? join(folder, 'preview.png'),
         hasMovie: !!preview,
+        // The model's own picture, shown on the card until the moving one plays, and if it cannot.
+        poster: `blender/${slug}/preview.png`,
         of,
         ofTitle: modelName,
         glb: `blender/${slug}/${slug}.glb`,
