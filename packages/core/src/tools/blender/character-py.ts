@@ -1452,8 +1452,12 @@ def _avc_is_character(rig):
     return rig is not None and 'ava_skeleton' in rig
 
 def _avc_posed(rig):
-    from mathutils import Matrix
-    return any((p.matrix_basis - Matrix.Identity(4)).to_3x3().to_quaternion().angle > 1e-4 or p.matrix_basis.translation.length > 1e-5
+    """A pose someone set: a bone turned more than 0.05 degrees or moved more
+    than 0.1 mm. Smaller is rounding left by putting the test bends back (found
+    17 Dec 2026 in his Dawn Base Body: 0.03 mm), which wrote a "Pose" file of
+    a character no one had posed."""
+    import math
+    return any(p.matrix_basis.to_quaternion().angle > math.radians(0.05) or p.matrix_basis.translation.length > 1e-4
                for p in rig.pose.bones)
 
 def _avc_bake(src, dst, names, frames, name, scale=1.0):
@@ -1597,7 +1601,8 @@ def _avc_unreal(out_dir, title):
                                          use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
                                          bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, **_AVC_FBX)
                 written.append(f)
-            r.animation_data.action = None if r.animation_data else None
+            if r.animation_data:
+                r.animation_data.action = None
         finally:
             for nm, act, _ in baked:
                 try:

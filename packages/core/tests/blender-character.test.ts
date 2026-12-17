@@ -193,6 +193,18 @@ print('POSED hand follows', (pb['hand_l'].head - pb['CTRL_hand_l'].head).length,
     expect(fbx.includes(Buffer.from('MCH_'))).toBe(false);
   }, 600_000);
 
+  it('writes no "Pose" file for a character no one posed, even after the bend check', async () => {
+    const d = await ready('Still', 'Unreal 5.9');
+    const r = await run('Still', `${BODY_PY}
+body('Body')
+ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_check_bend()`);
+    expect(r.success, r.output).toBe(true);
+    expect(existsSync(join(d, 'unreal', 'SK_Still.fbx')), r.output).toBe(true);
+    expect(existsSync(join(d, 'unreal', 'A_Still_Pose.fbx')), r.output).toBe(false);
+  }, 600_000);
+
   it('says plainly when there is no such skeleton yet', async () => {
     await ready('Nobody', 'Unreal 5.9');
     const r = await run('Nobody', `${BODY_PY}
