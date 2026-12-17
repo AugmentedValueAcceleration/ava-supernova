@@ -523,8 +523,14 @@ def _avm_feet(clip, rigs, tracks, frames, loop, said):
         for b in feet:
             t = np.array(tracks[r.name][b]); low = t[:, :, 2].argmin(1)
             p = t[np.arange(len(t)), low]
-            down = p[:, 2] < p[:, 2].min() + 0.02 * tall
-            v = np.diff(t[:, 0, :2], axis=0)
+            # On the ground: as low as it stands at rest (a foot only near its
+            # own lowest, as in a fall through the air, is not down).
+            bone = r.data.bones.get(b)
+            floor = min((r.matrix_world @ bone.head_local).z, (r.matrix_world @ bone.tail_local).z) if bone else p[:, 2].min()
+            down = p[:, 2] < min(floor, p[:, 2].min()) + 0.02 * tall
+            # The end that is on the ground: a heel coming up rolls the foot
+            # over the ball, and the ankle rightly moves while the ball stays.
+            v = np.diff(t[:, :, :2], axis=0)[np.arange(len(t) - 1), low[:-1]]
             runs.append((b, down[:-1] & down[1:], v))
         steps = np.concatenate([v[d] for _, d, v in runs]) if runs else np.zeros((0, 2))
         walking = bool(re.search(r'walk|run|jog|sprint|strafe', clip['name'], re.I))

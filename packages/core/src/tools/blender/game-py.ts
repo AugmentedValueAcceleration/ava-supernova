@@ -25,6 +25,7 @@
 import { BLENDER_CLIPS_PY } from './motion-py.js';
 import { BLENDER_RIG_PY } from './rig-py.js';
 import { BLENDER_CHARACTER_PY } from './character-py.js';
+import { BLENDER_MOVES_PY } from './moves-py.js';
 
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
 export const ENGINE_DIRS = ['unreal', 'unity', 'godot', 'print'] as const;
@@ -707,4 +708,5 @@ def _ava_engines(asset_dir, name, targets):
     return files, report, warnings
 ${BLENDER_RIG_PY}
 ${BLENDER_CHARACTER_PY}
+${BLENDER_MOVES_PY}
 `;

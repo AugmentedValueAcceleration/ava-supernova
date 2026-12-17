@@ -41,6 +41,7 @@ import { BLENDER_ASK_PY } from './look-py.js';
 import { BLENDER_GAME_PY, modelTargets } from './game-py.js';
 import { CLIPS_SHORT, oldAnimationCode } from './motion-py.js';
 import { CHARACTERS_SHORT } from './character-py.js';
+import { MOVES_SHORT } from './moves-py.js';
 import { lookPictures, modelCheckLines, pictureMetadata, takeLooks, type Look } from './looks.js';
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
@@ -292,8 +293,8 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show(), ava_bone(), ava_clip(), ava_show_motion(), ava_rename_bone(), ava_proof(), and for characters ava_skeleton(), ava_rig_character(), ava_show_joints(), ava_move_joint(), ava_skin() and ava_check_bend(), are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. ' +
-    `${CLIPS_SHORT} ${CHARACTERS_SHORT} ` +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show(), ava_bone(), ava_clip(), ava_show_motion(), ava_rename_bone(), ava_proof(), and for characters ava_skeleton(), ava_rig_character(), ava_show_joints(), ava_move_joint(), ava_skin(), ava_check_bend(), ava_move(), ava_walk(), ava_run(), ava_idle(), ava_jump(), ava_fall(), ava_swing() and ava_hit(), are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. ' +
+    `${CLIPS_SHORT} ${CHARACTERS_SHORT} ${MOVES_SHORT} ` +
     'Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
     {

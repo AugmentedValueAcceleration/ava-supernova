@@ -1,0 +1,621 @@
+/**
+ * Blender animation plan, Phase 4 (17 Dec 2026): characters that move. ONE
+ * copy, inlined after character-py.ts for Headless and MCP alike.
+ *
+ * A pose is said in body words (hips up, chest lean, foot forward, hand swing),
+ * from the character's resting pose, with its own front (-Y), left (+X) and up.
+ * ava_move() keys whole poses on the controls from Phase 3 (pose to pose, the
+ * way animators work); ava_walk() and the other starters build their key
+ * poses from measured numbers scaled to this body:
+ *  - people (Murray; Perry; OUHSC): 117 steps a minute, centre of mass up and
+ *    down ~5 cm and side to side ~5-6 cm, pelvis turning ~10 degrees and
+ *    dipping ~4, shoulders swinging 20-25 degrees against the legs, stance 60%
+ *    of a walking cycle and ~35% of a running one;
+ *  - Epic's own clips, measured on the same skeleton in Unreal 5.9: a walking
+ *    step every 0.45 s with the hips bobbing 4-6 cm, a running step every
+ *    0.31 s with ~9 cm, an idle that barely moves (hips 0.4 cm);
+ *  - Williams' method: per step, contact, down, passing, up.
+ * Nothing of Epic's is in here: only those measured facts.
+ */
+
+// prettier-ignore
+export const BLENDER_MOVES_PY = String.raw`
+# ── Characters that move (Phase 4) ──────────────────────────────────────────
+
+_AVP_SIDES = (('l', 'L', 1), ('r', 'R', -1))
+
+def _avp_rot(lean=0.0, side=0.0, twist=0.0):
+    """A turn in the character's own words, in degrees: lean forward, side (the
+    top toward their left), twist (the front toward their left)."""
+    import math
+    from mathutils import Matrix
+    return (Matrix.Rotation(math.radians(twist), 3, 'Z') @ Matrix.Rotation(math.radians(side), 3, 'Y')
+            @ Matrix.Rotation(math.radians(lean), 3, 'X'))
+
+def _avp_body(rig):
+    """The body's own measures, at rest: where the joints are, how long the
+    legs and arms are, how wide the body is where the hands hang."""
+    import numpy as np
+    from mathutils import Vector
+    info = _avc_info(rig); R = info['roles']; B = rig.data.bones
+    need = ['CTRL_hips', 'CTRL_head'] + [f'CTRL_{p}_{s}' for p in ('hand', 'foot') for s in 'lr'] + [f'MCH_{p}_{s}' for p in ('upper_arm', 'thigh') for s in 'lr']
+    gone = [n for n in need if n not in B]
+    if gone:
+        raise ValueError('The character has no controls yet (' + ', '.join(gone[:3]) + '): fit it with ava_rig_character() first')
+    at = lambda n: B[n].head_local.copy()
+    H = float(info.get('height') or 1.8)
+    K = {'H': H, 'roles': R, 'rig': rig}
+    chain = []
+    n = B[R['neck']].parent.name if 'neck' in R and B[R['neck']].parent else None
+    while n and n != R.get('hips'):
+        chain.append(n); n = B[n].parent.name if B[n].parent else None
+    K['spine'] = list(reversed(chain))
+    with _AvaAtRest():
+        V = _avc_points(_avc_body(rig))
+    ground = float(V[:, 2].min()) if len(V) else 0.0
+    for s, S, sign in _AVP_SIDES:
+        k = {'shoulder': at(R[f'upper_arm.{S}']), 'elbow': at(R[f'lower_arm.{S}']), 'hand': at(R[f'hand.{S}']),
+             'hip': at(R[f'thigh.{S}']), 'knee': at(R[f'calf.{S}']), 'ankle': at(R[f'foot.{S}'])}
+        k['ball'] = at(R[f'toes.{S}']) if f'toes.{S}' in R else k['ankle'] + Vector((0, -0.08 * H, -(k['ankle'].z - ground)))
+        back = k['ankle'].y + 0.3 * abs(k['ankle'].y - k['ball'].y)
+        k['heel'] = Vector((k['ankle'].x, back, ground))
+        k['leg'] = (k['knee'] - k['hip']).length + (k['ankle'] - k['knee']).length
+        k['upper'] = (k['elbow'] - k['shoulder']).length; k['fore'] = (k['hand'] - k['elbow']).length
+        a, b = k['upper'], k['fore']; d = (k['hand'] - k['shoulder']).length
+        import math
+        k['elbow0'] = math.degrees(math.acos(max(-1.0, min(1.0, (d * d - a * a - b * b) / (2 * a * b)))))
+        K[s] = k
+    # How far the hands hang out: just clear of the body where they reach.
+    sx = min(abs(K['l']['shoulder'].x), abs(K['r']['shoulder'].x))
+    z0 = K['l']['hip'].z - 0.06 * H
+    band = V[(np.abs(V[:, 0]) < 0.95 * sx) & (np.abs(V[:, 2] - z0) < 0.06 * H)] if len(V) else V
+    K['waist'] = float(np.abs(band[:, 0]).max()) if len(band) else 0.12 * H
+    K['ground'] = ground
+    K['arm_deg'] = float(info.get('arm_deg') or 45.0)
+    return K
+
+def _avp_hang(K, s):
+    """The 'out' (degrees) that brings an arm down from the A-pose to hang beside
+    the body, clear of it: negative, toward the body."""
+    import math
+    k = K[s]; sh = k['shoulder']
+    reach = (k['hand'] - sh).length
+    clear = K['waist'] + 0.035 * K['H']
+    drop = sh.x * (1 if s == 'l' else -1)
+    want = math.degrees(math.asin(max(-1.0, min(1.0, (clear - drop) / reach))))       # out from straight down
+    now = 90.0 - K['arm_deg']                                                           # the A-pose, out from straight down
+    return want - now
+
+def _avp_managed(K):
+    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine']
+
+_AVP_WORDS = {
+    'hips': ('up', 'forward', 'left', 'lean', 'side', 'twist'),
+    'chest': ('lean', 'side', 'twist'),
+    'head': ('nod', 'tilt', 'turn'),
+    'hand': ('swing', 'out', 'elbow', 'forward', 'up'),
+    'foot': ('forward', 'up', 'out', 'heel', 'toe', 'turn'),
+}
+
+def _avp_check(pose, where):
+    for part, v in pose.items():
+        kind = part[:-2] if part[-2:] in ('_l', '_r') else part
+        if kind not in _AVP_WORDS or (part[-2:] in ('_l', '_r')) != (kind in ('hand', 'foot')):
+            raise ValueError(f'{where}: "{part}" is not a part a pose sets. Parts: hips, chest, head, hand_l, hand_r, foot_l, foot_r')
+        if not isinstance(v, dict):
+            raise ValueError(f'{where}: {part} takes words, e.g. {{"{_AVP_WORDS[kind][0]}": ...}}')
+        bad = [w for w in v if w not in _AVP_WORDS[kind]]
+        if bad:
+            raise ValueError(f'{where}: {part} has no "{bad[0]}". It takes: ' + ', '.join(_AVP_WORDS[kind]))
+
+def _avp_apply(rig, K, pose):
+    """Put the controls in this pose. Parts it leaves out rest."""
+    import math
+    from mathutils import Matrix, Vector
+    pb = rig.pose.bones; B = rig.data.bones
+    L, F, U = Vector((1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))
+    for n in _avp_managed(K):
+        pb[n].rotation_mode = 'QUATERNION'
+        pb[n].matrix_basis = Matrix.Identity(4)
+    def world(n, M):                     # a control with no parent: its place in the rig
+        pb[n].matrix_basis = B[n].matrix_local.inverted() @ M
+    def about(rest, pivot, R3, move):
+        return Matrix.Translation(move) @ Matrix.Translation(pivot) @ R3.to_4x4() @ Matrix.Translation(-pivot) @ rest
+    def local(n, R3):                    # a bone that rides on its parent: turned about its own joint
+        r = B[n].matrix_local.to_3x3()
+        pb[n].matrix_basis = (r.inverted() @ R3 @ r).to_4x4()
+    g = lambda part, w: float(pose.get(part, {}).get(w, 0.0))
+    world('CTRL_hips', about(B['CTRL_hips'].matrix_local, B['CTRL_hips'].head_local,
+                             _avp_rot(g('hips', 'lean'), g('hips', 'side'), g('hips', 'twist')),
+                             L * g('hips', 'left') + F * g('hips', 'forward') + U * g('hips', 'up')))
+    n = len(K['spine'])
+    if n:
+        R = _avp_rot(g('chest', 'lean') / n, g('chest', 'side') / n, g('chest', 'twist') / n)
+        for b in K['spine']:
+            local(b, R)
+    local('CTRL_head', _avp_rot(g('head', 'nod'), g('head', 'tilt'), g('head', 'turn')))
+    bpy.context.view_layer.update()
+    top = K['spine'][-1] if K['spine'] else K['roles']['hips']
+    chest = pb[top].matrix.to_3x3() @ B[top].matrix_local.to_3x3().inverted()
+    for s, S, sign in _AVP_SIDES:
+        k = K[s]; hp = 'hand_' + s; ft = 'foot_' + s
+        sh = pb[f'MCH_upper_arm_{s}'].head.copy()
+        turn = chest @ Matrix.Rotation(math.radians(-g(hp, 'swing')), 3, 'X') @ Matrix.Rotation(math.radians(-sign * g(hp, 'out')), 3, 'Y')
+        e = math.radians(g(hp, 'elbow') if 'elbow' in pose.get(hp, {}) else k['elbow0'])
+        a, b = k['upper'], k['fore']
+        d = math.sqrt(max(1e-8, a * a + b * b + 2 * a * b * math.cos(e)))
+        to = sh + turn @ (k['hand'] - k['shoulder']).normalized() * d + F * g(hp, 'forward') + U * g(hp, 'up')
+        rest = B['CTRL_hand_' + s].matrix_local
+        world('CTRL_hand_' + s, Matrix.Translation(to) @ (turn @ rest.to_3x3()).to_4x4())
+        R = Matrix.Identity(3); pivot = k['ankle']
+        if g(ft, 'heel'):
+            R = Matrix.Rotation(math.radians(g(ft, 'heel')), 3, 'X'); pivot = k['ball']
+        elif g(ft, 'toe'):
+            R = Matrix.Rotation(math.radians(-g(ft, 'toe')), 3, 'X'); pivot = k['heel']
+        if g(ft, 'turn'):
+            R = Matrix.Rotation(math.radians(sign * g(ft, 'turn')), 3, 'Z') @ R
+        world('CTRL_foot_' + s, about(B['CTRL_foot_' + s].matrix_local, pivot, R,
+                                      F * g(ft, 'forward') + U * g(ft, 'up') + L * sign * g(ft, 'out')))
+    bpy.context.view_layer.update()
+    # The wrists straight: each hand turns as its forearm did, once the elbow
+    # has settled (the hand's turn does not move the arm).
+    for s in 'lr':
+        fa = 'MCH_lower_arm_' + s; n = 'CTRL_hand_' + s
+        R = pb[fa].matrix.to_3x3() @ B[fa].matrix_local.to_3x3().inverted()
+        world(n, Matrix.Translation(pb[n].head.copy()) @ (R @ B[n].matrix_local.to_3x3()).to_4x4())
+    bpy.context.view_layer.update()
+
+def _avp_legs(rig, K):
+    """How far each leg is stretched, as a share of its length (1 = straight)."""
+    pb = rig.pose.bones
+    return {s: (pb['CTRL_foot_' + s].head - pb['MCH_thigh_' + s].head).length / K[s]['leg'] for s in 'lr'}
+
+def _avp_need(rig, K, pose, most=0.985):
+    """How far the hips must come down so neither leg is straighter than most,
+    with the character put in this pose."""
+    import math
+    _avp_apply(rig, K, pose)
+    pb = rig.pose.bones; drop = 0.0
+    for s in 'lr':
+        hip = pb['MCH_thigh_' + s].head; foot = pb['CTRL_foot_' + s].head
+        flat = math.hypot(hip.x - foot.x, hip.y - foot.y); want = most * K[s]['leg']
+        if flat < want:
+            drop = max(drop, hip.z - foot.z - math.sqrt(want * want - flat * flat))
+    return drop
+
+def _avp_reach(rig, K, pose, most=0.985):
+    """Lower the hips until neither leg is straighter than most (a straight leg
+    in IK snaps). Returns how far, in metres."""
+    drop = _avp_need(rig, K, pose, most)
+    if drop > 1e-4:
+        pose.setdefault('hips', {})['up'] = float(pose.get('hips', {}).get('up', 0.0)) - drop
+        _avp_apply(rig, K, pose)
+    return drop
+
+def _avp_key(rig, K, frame, last):
+    """Key every control as it stands. Quaternions keep to the short way round."""
+    pb = rig.pose.bones
+    for n in _avp_managed(K):
+        p = pb[n]; q = p.rotation_quaternion.copy()
+        if n in last and last[n].dot(q) < 0:
+            q.negate(); p.rotation_quaternion = q
+        last[n] = q.copy()
+        p.keyframe_insert('location', frame=frame, group=n)
+        p.keyframe_insert('rotation_quaternion', frame=frame, group=n)
+
+def _avp_meet(c, loop):
+    """Where a part moving at one speed (a planted foot) meets a curve, the
+    curve arrives and leaves at that speed: no stop, no jolt, no skid. Left to
+    themselves, Blender's handles go flat at a turning point, and a foot would
+    land still and then jump to the ground's speed."""
+    kp = c.keyframe_points; n = len(kp)
+    if n < 3:
+        return
+    def seg(i):                          # the stretch from key i to the next: (straight?, slope, frames)
+        if i >= n - 1:
+            if not loop:
+                return None
+            i = 0
+        if i < 0:
+            if not loop:
+                return None
+            i = n - 2
+        a, b = kp[i].co, kp[i + 1].co
+        dx = max(b.x - a.x, 1e-6)
+        return (kp[i].interpolation == 'LINEAR', (b.y - a.y) / dx, dx)
+    for i in range(n):
+        k = kp[i]; before = seg(i - 1); after = seg(i)
+        if after and after[0] and before and not before[0]:
+            k.handle_left_type = 'FREE'
+            k.handle_left = (k.co.x - before[2] / 3, k.co.y - after[1] * before[2] / 3)
+        if before and before[0] and after and not after[0]:
+            k.handle_right_type = 'FREE'
+            k.handle_right = (k.co.x + after[2] / 3, k.co.y + before[1] * after[2] / 3)
+
+def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=None):
+    """A clip for the character, pose to pose:
+      ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}, "chest": {"side": -4}}),
+                        (0.7, {"hand_r": {"swing": 20, "out": 70, "elbow": 100}}), (1.2, {})])
+    keys: (seconds, pose); a part a pose leaves out is at rest there. Parts and
+    their words, from the resting pose, in the character's own front, left, up:
+      hips: up, forward, left (metres); lean, side, twist (degrees)
+      chest: lean (forward), side (top toward their left), twist (front toward their left), shared along the spine
+      head: nod (down), tilt (toward their left), turn (toward their left)
+      hand_l / hand_r: swing (forward, about the shoulder), out (away from the body), elbow (degrees bent; 0 straight), forward, up (metres)
+      foot_l / foot_r: forward, up, out (metres); heel (lifted, on the ball), toe (toes up, on the heel), turn (toes out)
+    even: [(part, from_seconds, to_seconds)]: moves at one speed there (a planted
+    foot). loop: ends where it starts and plays round. travel: metres the whole
+    character moves forward over the clip (root motion in Unreal); 0 stays on
+    the spot. A clip tuned by hand is not written over: replace=True only when
+    they said so."""
+    import json
+    rig = _ava_rig()
+    if rig is None or 'ava_skeleton' not in rig:
+        raise ValueError('ava_move: there is no fitted character here. ava_rig_character() first')
+    K = _avp_body(rig)
+    if not keys or len(keys) < 2:
+        raise ValueError('ava_move: give at least two poses, as (seconds, pose)')
+    for t, p in keys:
+        _avp_check(p, f'ava_move("{name}")')
+    times = [float(t) for t, _ in keys]
+    if times[0] < 0 or any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError('ava_move: the times must start at 0 or later and go up')
+    old = bpy.data.actions.get(name)
+    if old is not None and not replace and _ava_curves(old):
+        if not old.get('ava_print') or old['ava_print'] != _ava_clip_now(old):
+            raise ValueError(f'ava_move: "{name}" is not as Ava left it: they tuned it by hand. Change only what they asked about, make it under another name, or replace=True if they said to write over it')
+    sc = bpy.context.scene
+    if not any(_ava_curves(a) for a in bpy.data.actions if a != old) and sc.render.fps == 24 and sc.render.fps_base == 1:
+        sc.render.fps = 30
+    fps = sc.render.fps / sc.render.fps_base
+    if loop is None:
+        loop = _ava_is_loop({'name': name, 'action': None})
+    if loop and json.dumps(keys[0][1], sort_keys=True) != json.dumps(keys[-1][1], sort_keys=True):
+        raise ValueError(f'ava_move: "{name}" loops, so its last pose must be its first')
+    kept = {p.name: p.matrix_basis.copy() for p in rig.pose.bones}
+    ad = rig.animation_data_create()
+    was = (ad.action, ad.action_slot) if ad.action and ad.action != old else None
+    base = rig.location.copy()
+    if old is not None:
+        for s in list(old.slots):
+            old.slots.remove(s)
+    act = old or bpy.data.actions.new(name)
+    act.use_fake_user = True; act.use_cyclic = bool(loop)
+    ad.action = act
+    slot = act.slots.new(id_type='OBJECT', name=rig.name); ad.action_slot = slot
+    frames = []
+    for t in times:
+        f = 1 + round(t * fps)
+        frames.append(max(f, frames[-1] + 1) if frames else f)
+    last = {}; drops = []
+    try:
+        for f, (_, pose) in zip(frames, keys):
+            pose = json.loads(json.dumps(pose))
+            drops.append(_avp_reach(rig, K, pose))
+            _avp_key(rig, K, f, last)
+        if travel:
+            for f in (frames[0], frames[-1]):
+                rig.location = base + __import__('mathutils').Vector((0, -float(travel) * (f - frames[0]) / max(1, frames[-1] - frames[0]), 0))
+                rig.keyframe_insert('location', index=1, frame=f, group='Travel')
+            rig.location = base
+    finally:
+        for p in rig.pose.bones:
+            p.matrix_basis = kept.get(p.name, p.matrix_basis)
+    from bpy_extras import anim_utils
+    bag = anim_utils.action_get_channelbag_for_slot(act, slot)
+    flat = {}
+    for part, a, b in (even or []):
+        n = {'hips': 'CTRL_hips', 'head': 'CTRL_head'}.get(part, 'CTRL_' + part)
+        fa, fb = 1 + round(float(a) * fps), 1 + round(float(b) * fps)
+        flat.setdefault(n, []).append((fa, fb))
+    for c in bag.fcurves:
+        n = c.group.name if c.group else ''
+        for k in c.keyframe_points:
+            k.handle_left_type = k.handle_right_type = 'AUTO_CLAMPED'
+            k.interpolation = 'LINEAR' if n == 'Travel' or any(fa - 0.5 <= k.co.x < fb - 0.5 for fa, fb in flat.get(n, ())) else 'BEZIER'
+        if flat.get(n):
+            _avp_meet(c, loop)
+        if loop:
+            m = c.modifiers.new('CYCLES')
+            if n == 'Travel':
+                m.mode_before = m.mode_after = 'REPEAT_OFFSET'
+        c.update()
+    act.use_frame_range = True
+    act.frame_start, act.frame_end = frames[0], frames[-1]
+    act['ava_move'] = json.dumps({'keys': keys, 'loop': bool(loop), 'even': even or [], 'travel': float(travel), 'about': about or {}})
+    if was:
+        ad.action, ad.action_slot = was
+    else:
+        sc.frame_set(frames[0])
+    act['ava_print'] = _ava_clip_now(act)
+    long = (frames[-1] - frames[0]) / fps
+    said = [f'"{name}", {long:.2f} s at {fps:g} frames a second, {len(keys)} poses' + (', loops' if loop else '') +
+            (f', moves {float(travel):.2f} m forward (root motion)' if travel else ', on the spot')]
+    if max(drops) > 0.01:
+        said.append(f'the hips came down up to {max(drops) * 100:.1f} cm so no leg goes straight (a straight leg snaps)')
+    print('AVA_MOVE: ' + '; '.join(said))
+    return act
+
+# ── The starters, from measured numbers, scaled to this body ────────────────
+
+def _avp_fps():
+    """Frames a second for movement: a scene's first clip moves it from
+    Blender's 24 to 30, what game engines run at."""
+    sc = bpy.context.scene
+    if not any(_ava_curves(a) for a in bpy.data.actions) and sc.render.fps == 24 and sc.render.fps_base == 1:
+        sc.render.fps = 30
+    return sc.render.fps / sc.render.fps_base
+
+def _avp_mix(K, a, b, x):
+    """A pose part way (x, 0 to 1) from pose a to pose b; a part one of them
+    leaves out is at rest there (an elbow at rest is bent as the body's is)."""
+    out = {}
+    for part in set(a) | set(b):
+        pa, pb = a.get(part, {}), b.get(part, {})
+        rest = lambda w: K[part[-1]]['elbow0'] if w == 'elbow' else 0.0
+        out[part] = {w: (1 - x) * float(pa.get(w, rest(w))) + x * float(pb.get(w, rest(w))) for w in set(pa) | set(pb)}
+    return out
+
+def _avp_cycle(K, kind, speed, steps, bounce, sway, twist, dip, lean, swing, elbow, lift, stance, heel, toe, arms):
+    """One full cycle (two steps) of walking or running, as poses at the moments
+    animators key: per step contact, down, passing, up, and where each foot
+    lands and leaves the ground, each on a whole frame (a key between frames
+    would be rounded, and a planted foot would change speed). Returns (keys,
+    even, seconds, stride)."""
+    import math
+    H = K['H']; fps = _avp_fps()
+    N = max(4, 2 * round(60.0 / steps * fps))   # frames in two steps, an even number
+    T = N / fps
+    S = speed * T                           # a stride: how far the body goes in a cycle
+    A = stance * S / 2                      # half of how far a planted foot goes under the body
+    # People land closer in than they push off: the foot comes down about 40%
+    # of its way in front of the hips (35% running) and leaves well behind,
+    # heel high. That is what lets the hips ride high over a near-straight leg.
+    ahead = 0.35 if kind == 'run' else 0.4
+    shift = (1 - 2 * ahead) * A
+    def foot(psi):
+        """forward, up, heel, toe for a foot at its own point in the cycle."""
+        if psi < stance:
+            u = psi / stance
+            f = A - 2 * A * u
+            h = heel * max(0.0, (u - 0.7) / 0.3)
+            t = toe * max(0.0, 1 - u / 0.15)
+            return f - shift, 0.0, h, t
+        u = (psi - stance) / (1 - stance)
+        # It leaves and lands moving with the ground (a curve from behind to
+        # ahead whose ends keep the planted foot's speed), so it never skids.
+        m = -2 * A * (1 - stance) / stance
+        f = (2 * u ** 3 - 3 * u * u + 1) * -A + (u ** 3 - 2 * u * u + u) * m + (-2 * u ** 3 + 3 * u * u) * A + (u ** 3 - u * u) * m
+        up = lift * math.sin(math.pi * min(1.0, u * 1.1))
+        h = heel * max(0.0, 1 - u / 0.35)
+        t = toe * max(0.0, (u - 0.75) / 0.25)
+        return f - shift, max(0.0, up), h, t
+    moments = set()
+    for off in (0.0, 0.5):
+        for x in (0.0, 0.125, 0.25, 0.375):                     # contact, down, passing, up
+            moments.add(round((off + x) % 1.0, 4))
+        moments.add(round((off + stance) % 1.0, 4))              # this foot leaves the ground
+        moments.add(round((off + stance + 0.05) % 1.0, 4))       # and just after, as its toes come up
+        moments.add(round((off + stance + (1 - stance) / 2) % 1.0, 4))   # highest in the air
+    moments = sorted({round(m * N) / N for m in moments} - {1.0}) + [1.0]
+    hang = {s: _avp_hang(K, s) for s in 'lr'}
+    # How high the hips ride: no higher than lets the front leg reach its foot
+    # at contact with the knee a little bent (people's hips never get back to
+    # standing height while they walk), and the bounce on top of that.
+    low = 0.15 if kind == 'run' else 0.2                   # the lowest moment, in a step
+    osc = lambda step: -bounce / 2 * math.cos(2 * math.pi * (step - low))
+    def make(p, up):
+        q = p % 1.0
+        pose = {'hips': {'up': up, 'left': sway * math.cos(2 * math.pi * (q - stance / 2)),
+                         'twist': -twist * math.cos(2 * math.pi * q), 'side': -dip * math.cos(2 * math.pi * (q - stance / 2))},
+                'chest': {'lean': lean, 'twist': 1.6 * twist * math.cos(2 * math.pi * q), 'side': dip * math.cos(2 * math.pi * (q - stance / 2))},
+                'head': {'nod': -lean * 0.6, 'turn': -0.6 * twist * math.cos(2 * math.pi * q)}}
+        for s, off in (('l', 0.0), ('r', 0.5)):
+            f, u, h, t = foot((q - off) % 1.0)
+            pose['foot_' + s] = {'forward': f, 'up': u, **({'heel': h} if h > 0.05 else {'toe': t} if t > 0.05 else {})}
+            a = math.cos(2 * math.pi * (q - 0.04))
+            sw = (-swing if s == 'l' else swing) * a
+            pose['hand_' + s] = {'swing': sw, 'out': hang[s] + arms, 'elbow': elbow + max(0.0, sw) * 0.5}
+        return pose
+    # Measured on this character: the hips at contact as high as the legs reach.
+    rig = K['rig']; kept = {b.name: b.matrix_basis.copy() for b in rig.pose.bones}
+    try:
+        need = _avp_need(rig, K, make(0.0, 0.0))
+    finally:
+        for b in rig.pose.bones:
+            b.matrix_basis = kept[b.name]
+        bpy.context.view_layer.update()
+    base = min(-(0.03 if kind == 'run' else 0.01) * H, -need - osc(0.0))
+    keys = [(round(p * T, 4), make(p, base + osc((2 * p) % 1.0))) for p in moments]
+    even = []
+    for s, off in (('l', 0.0), ('r', 0.5)):
+        a = off; b = off + stance
+        if b <= 1.0:
+            even.append(('foot_' + s, a * T, b * T))
+        else:
+            even.append(('foot_' + s, a * T, T)); even.append(('foot_' + s, 0.0, (b - 1.0) * T))
+    return keys, even, T, S
+
+def ava_walk(name='Walk', speed=None, steps=110, bounce=None, sway=None, twist=5.0, dip=3.0, lean=3.0,
+             swing=12.0, elbow=15.0, lift=None, travel=False, replace=False):
+    """A walking loop on this character, two steps, built from key poses.
+    speed in m/s (1.3 for a 1.75 m person, scaled to this one), steps a minute
+    (people walk ~117), bounce: how far the hips go up and down (m), sway: side
+    to side (m), twist and dip: the pelvis turning and dipping (degrees), lean:
+    forward (degrees), swing: the arms (degrees each way), elbow: how bent the
+    arms hang, lift: how high a foot clears the ground at its highest (m).
+    travel=True: it moves forward (root motion); otherwise on the spot."""
+    rig = _ava_rig(); K = _avp_body(rig); k = K['H'] / 1.75
+    speed = 1.3 * k if speed is None else float(speed)
+    bounce = 0.04 * k if bounce is None else float(bounce)
+    sway = 0.02 * k if sway is None else float(sway)
+    lift = 0.07 * K['H'] if lift is None else float(lift)
+    keys, even, T, S = _avp_cycle(K, 'walk', speed, float(steps), bounce, sway, twist, dip, lean, swing, elbow, lift, 0.6, 50.0, 15.0, 0.0)
+    about = dict(kind='walk', speed=speed, steps=steps, bounce=bounce, sway=sway, twist=twist, dip=dip, lean=lean, swing=swing, elbow=elbow, lift=lift)
+    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about)
+    steps = 120.0 / T
+    print(f'AVA_WALK: a step every {T / 2:.2f} s ({steps:.0f} a minute; people ~117, Epic\'s walk 133), {speed:.2f} m/s, a stride of {S:.2f} m; '
+          f'hips {bounce * 100:.1f} cm up and down (people ~5 cm), {sway * 100:.1f} cm side to side; arms {swing:g} degrees each way. '
+          'Planted feet move at one speed, so they do not slide. The movement comes back with this step: look at the contact and passing poses first')
+    return act
+
+def ava_run(name='Run', speed=None, steps=165, bounce=None, lean=9.0, swing=30.0, elbow=85.0, lift=None, travel=False, replace=False):
+    """A running loop, two steps, from key poses: speed m/s (3.2 for a 1.75 m
+    person, scaled), steps a minute (~165), bounce (m), lean (degrees forward),
+    swing and elbow for the arms, lift: how high a foot comes up behind (m)."""
+    rig = _ava_rig(); K = _avp_body(rig); k = K['H'] / 1.75
+    speed = 3.2 * k if speed is None else float(speed)
+    bounce = 0.07 * k if bounce is None else float(bounce)
+    lift = 0.16 * K['H'] if lift is None else float(lift)
+    keys, even, T, S = _avp_cycle(K, 'run', speed, float(steps), bounce, 0.01 * k, 6.0, 3.0, lean, swing, elbow, lift, 0.35, 50.0, 10.0, 10.0)
+    about = dict(kind='run', speed=speed, steps=steps, bounce=bounce, lean=lean, swing=swing, elbow=elbow, lift=lift)
+    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about)
+    steps = 120.0 / T
+    print(f'AVA_RUN: a step every {T / 2:.2f} s ({steps:.0f} a minute; runners ~165, Epic\'s run ~190), {speed:.2f} m/s, a stride of {S:.2f} m, '
+          f'both feet off the ground {1 - 2 * 0.35:.0%} of the time; hips {bounce * 100:.1f} cm up and down; leaning {lean:g} degrees. The movement comes back with this step')
+    return act
+
+def ava_idle(name='Idle', seconds=4.0, breath=None, shift=None, replace=False):
+    """Standing, breathing, the weight moving a little from foot to foot: a loop.
+    seconds: one breath and back (people breathe every 3-5 s), breath: how much
+    the chest rises (degrees), shift: the hips side to side (m)."""
+    rig = _ava_rig(); K = _avp_body(rig); H = K['H']
+    breath = 1.2 if breath is None else float(breath)
+    shift = 0.008 * H if shift is None else float(shift)
+    hang = {s: _avp_hang(K, s) for s in 'lr'}
+    def pose(t):
+        import math
+        b = math.sin(2 * math.pi * t)                      # breath in and out
+        w = math.sin(2 * math.pi * t + 0.6)               # the weight, a little behind
+        return {'hips': {'left': shift * w, 'up': -0.004 * H, 'side': -0.6 * w},
+                'chest': {'lean': -breath * b, 'side': 0.6 * w},
+                'head': {'nod': 0.5 * breath * b, 'tilt': -0.4 * w},
+                'hand_l': {'out': hang['l'], 'elbow': 12 + 2 * b, 'swing': 1.5 * b},
+                'hand_r': {'out': hang['r'], 'elbow': 12 + 2 * b, 'swing': 1.5 * b}}
+    s = float(seconds)
+    keys = [(s * x, pose(x)) for x in (0.0, 0.25, 0.5, 0.75)] + [(s, pose(0.0))]
+    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='idle', seconds=s, breath=breath, shift=shift))
+    print(f'AVA_IDLE: one breath every {s:g} s (people 3-5 s), the chest {breath:g} degrees, the weight {shift * 100:.1f} cm side to side. The movement comes back with this step')
+    return act
+
+def ava_jump(name='Jump', height=None, crouch=None, weight=1.0, replace=False):
+    """A jump on the spot, from key poses: anticipation (crouch, arms back),
+    push off (arms up, onto the toes), in the air (feet tucked; keys gather at
+    the top), landing (it gives), recovery. height: how high the hips go (m),
+    crouch: how low before it (m), weight: 1 normal, more is heavier and slower."""
+    rig = _ava_rig(); K = _avp_body(rig); H = K['H']
+    height = 0.18 * H if height is None else float(height)
+    crouch = 0.12 * H if crouch is None else float(crouch)
+    w = max(0.5, float(weight))
+    hang = {s: _avp_hang(K, s) for s in 'lr'}
+    def arms(swing, elbow, out=0.0):
+        return {'hand_' + s: {'swing': swing, 'elbow': elbow, 'out': hang[s] + out} for s in 'lr'}
+    import math
+    g = 9.81; air = 2 * math.sqrt(2 * height / g)
+    t = [0.0, 0.32 * w, 0.42 * w]
+    up = t[2] + air / 2; down = t[2] + air
+    t += [up - air / 4, up, up + air / 4, down, down + 0.12 * w, down + 0.55 * w]
+    fps = _avp_fps(); t = [round(x * fps) / fps for x in t]       # on whole frames, as it plays
+    tuck = 0.06 * H
+    keys = [
+        (t[0], {**arms(0, 15)}),
+        (t[1], {'hips': {'up': -crouch, 'forward': 0.02 * H}, 'chest': {'lean': 22}, 'head': {'nod': -12}, **arms(-45, 25)}),
+        (t[2], {'hips': {'up': 0.02 * H}, 'chest': {'lean': -4}, 'foot_l': {'heel': 40}, 'foot_r': {'heel': 40}, **arms(70, 20, 10)}),
+        (t[3], {'hips': {'up': height * 0.75}, 'foot_l': {'up': height * 0.75 + tuck * 0.5, 'heel': 25}, 'foot_r': {'up': height * 0.75 + tuck * 0.5, 'heel': 25}, **arms(55, 30, 15)}),
+        (t[4], {'hips': {'up': height}, 'foot_l': {'up': height + tuck, 'heel': 15}, 'foot_r': {'up': height + tuck, 'heel': 15}, **arms(40, 35, 20)}),
+        (t[5], {'hips': {'up': height * 0.75}, 'foot_l': {'up': height * 0.75 + tuck * 0.4, 'heel': 10}, 'foot_r': {'up': height * 0.75 + tuck * 0.4, 'heel': 10}, **arms(25, 30, 25)}),
+        (t[6], {'hips': {'up': 0.0}, 'foot_l': {'heel': 20}, 'foot_r': {'heel': 20}, **arms(15, 25, 20)}),
+        (t[7], {'hips': {'up': -0.09 * H * w, 'forward': 0.015 * H}, 'chest': {'lean': 16}, 'head': {'nod': -8}, **arms(25, 35, 10)}),
+        (t[8], {**arms(0, 15)}),
+    ]
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='jump', height=height, crouch=crouch, weight=w))
+    print(f'AVA_JUMP: {t[-1]:.2f} s: crouch {crouch * 100:.0f} cm by {t[1]:.2f} s, off the ground at {t[2]:.2f} s, the hips {height * 100:.0f} cm up at {t[4]:.2f} s '
+          f'(in the air {air:.2f} s, as falling would take), landing at {t[6]:.2f} s and giving {0.09 * H * w * 100:.0f} cm. The movement comes back with this step')
+    return act
+
+def ava_fall(name='Fall', seconds=0.8, replace=False):
+    """Falling through the air, as a loop: legs bent and a little apart, arms up
+    and out, moving a little (what a game plays between a jump and landing)."""
+    rig = _ava_rig(); K = _avp_body(rig); H = K['H']
+    hang = {s: _avp_hang(K, s) for s in 'lr'}
+    def pose(x):
+        import math
+        a = math.sin(2 * math.pi * x)
+        return {'hips': {'up': 0.02 * H}, 'chest': {'lean': -6 + 2 * a}, 'head': {'nod': -4},
+                'foot_l': {'up': 0.08 * H + 0.015 * H * a, 'forward': 0.03 * H * a, 'out': 0.02 * H, 'heel': 20},
+                'foot_r': {'up': 0.08 * H - 0.015 * H * a, 'forward': -0.03 * H * a, 'out': 0.02 * H, 'heel': 20},
+                'hand_l': {'out': hang['l'] + 55 + 8 * a, 'swing': 10, 'elbow': 35},
+                'hand_r': {'out': hang['r'] + 55 - 8 * a, 'swing': 10, 'elbow': 35}}
+    s = float(seconds)
+    keys = [(s * x, pose(x)) for x in (0.0, 0.25, 0.5, 0.75)] + [(s, pose(0.0))]
+    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='fall', seconds=s))
+    print(f'AVA_FALL: falling through the air, a {s:g} s loop: legs bent and apart, arms up and out. The movement comes back with this step')
+    return act
+
+def ava_swing(name='Swing', hand='right', weight=1.0, replace=False):
+    """A swing with one hand (a sword, an axe, a punch thrown wide), from key
+    poses: wind-up, strike, follow-through, recovery. weight: 1 normal; more is
+    heavier (a longer wind-up and recovery, a bigger follow-through); less is
+    quicker. Short wind-up and strike, long recovery, as fighters move."""
+    rig = _ava_rig(); K = _avp_body(rig); H = K['H']
+    w = max(0.5, float(weight))
+    s = 'r' if str(hand).lower().startswith('r') else 'l'; o = 'l' if s == 'r' else 'r'
+    m = 1 if s == 'r' else -1               # the twist that turns toward the swinging side
+    hang = {x: _avp_hang(K, x) for x in 'lr'}
+    # The front foot steps (lifted, never dragged) into the stance and back out
+    # of it; the back foot stays where it stands.
+    stance = {'foot_' + o: {'forward': 0.1 * H}}
+    lifted = {'foot_' + o: {'forward': 0.05 * H, 'up': 0.04 * H, 'toe': 10}}
+    t = [0.0, 0.10 * w, 0.30 * w, 0.30 * w + 0.12 * (0.8 + 0.2 * w), 0.0, 0.0]
+    t[4] = t[3] + 0.14 * w; t[5] = t[4] + 0.55 * w
+    fps = _avp_fps(); t = [round(x * fps) / fps for x in t]       # on whole frames, as it plays
+    keys = [
+        (t[0], {'hand_l': {'out': hang['l'], 'elbow': 15}, 'hand_r': {'out': hang['r'], 'elbow': 15}}),
+        (t[1], {**lifted, 'hips': {'up': -0.025 * H}, 'hand_' + s: {'out': hang[s] + 20, 'elbow': 40}, 'hand_' + o: {'out': hang[o] + 10, 'swing': 20, 'elbow': 50}}),
+        (t[2], {**stance, 'hips': {'up': -0.035 * H, 'forward': -0.02 * H, 'twist': -12 * m}, 'chest': {'twist': -38 * m, 'lean': -4},
+                'head': {'turn': 25 * m}, 'hand_' + s: {'swing': -25, 'out': hang[s] + 110, 'elbow': 95}, 'hand_' + o: {'swing': 35, 'out': hang[o] + 15, 'elbow': 60}}),
+        (t[3], {**stance, 'hips': {'up': -0.05 * H, 'forward': 0.035 * H, 'twist': 14 * m}, 'chest': {'twist': 40 * m, 'lean': 16},
+                'head': {'turn': -20 * m, 'nod': 6}, 'hand_' + s: {'swing': 80, 'out': hang[s] + 25, 'elbow': 10}, 'hand_' + o: {'swing': -10, 'out': hang[o] + 10, 'elbow': 70}}),
+        (t[4], {**stance, 'hips': {'up': -0.05 * H, 'forward': 0.03 * H, 'twist': 18 * m}, 'chest': {'twist': (50 + 10 * (w - 1)) * m, 'lean': 20},
+                'head': {'turn': -22 * m, 'nod': 8}, 'hand_' + s: {'swing': 45, 'out': hang[s] - 25, 'elbow': 30}, 'hand_' + o: {'swing': -15, 'out': hang[o] + 10, 'elbow': 70}}),
+        (t[5], {'hand_l': {'out': hang['l'], 'elbow': 15}, 'hand_r': {'out': hang['r'], 'elbow': 15}}),
+    ]
+    back = round((t[4] + 0.5 * (t[5] - t[4])) * fps) / fps          # stepping back, half way home
+    keys.insert(5, (back, {**_avp_mix(K, keys[4][1], keys[5][1], 0.5), **lifted}))
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='swing', hand=s, weight=w))
+    print(f'AVA_SWING: {t[-1]:.2f} s with the {"right" if s == "r" else "left"} hand: wind-up to {t[2]:.2f} s, the strike lands at {t[3]:.2f} s, '
+          f'follow-through to {t[4]:.2f} s, back to rest by {t[5]:.2f} s (weight {w:g}). The movement comes back with this step')
+    return act
+
+def ava_hit(name='Hit', side='front', strength=1.0, replace=False):
+    """Taking a hit, from key poses: the snap at impact (the body thrown away
+    from it, the head behind), a small overshoot, recovery. side: where the hit
+    comes from (front, back, left, right). strength: 1 normal, more is harder."""
+    rig = _ava_rig(); K = _avp_body(rig); H = K['H']
+    k = max(0.3, float(strength))
+    hang = {x: _avp_hang(K, x) for x in 'lr'}
+    d = str(side).lower()
+    lean, sideways = {'front': (-1, 0), 'back': (1, 0), 'left': (0, -1), 'right': (0, 1)}.get(d, (-1, 0))
+    rest = {'hand_l': {'out': hang['l'], 'elbow': 15}, 'hand_r': {'out': hang['r'], 'elbow': 15}}
+    keys = [
+        (0.0, rest),
+        (0.07, {'hips': {'forward': 0.03 * H * lean * k, 'left': -0.03 * H * sideways * k, 'up': -0.015 * H * k},
+                'chest': {'lean': 18 * lean * k, 'side': 14 * sideways * k}, 'head': {'nod': 22 * lean * k, 'tilt': 18 * sideways * k},
+                'hand_l': {'out': hang['l'] + 25 * k, 'swing': -15 * lean * k, 'elbow': 40}, 'hand_r': {'out': hang['r'] + 25 * k, 'swing': -15 * lean * k, 'elbow': 40}}),
+        (0.28, {'hips': {'forward': -0.008 * H * lean * k}, 'chest': {'lean': -5 * lean * k, 'side': -4 * sideways * k}, 'head': {'nod': -6 * lean * k},
+                'hand_l': {'out': hang['l'] + 8, 'elbow': 25}, 'hand_r': {'out': hang['r'] + 8, 'elbow': 25}}),
+        (0.75, rest),
+    ]
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='hit', side=d, strength=k))
+    print(f'AVA_HIT: hit from the {d}: thrown back at 0.07 s, a small overshoot at 0.28 s, standing again at 0.75 s (strength {k:g}). The movement comes back with this step')
+    return act
+`;
+
+/** What both tools tell her about character movement; the room's guidance has the rest. */
+export const MOVES_SHORT =
+  'CHARACTER MOVEMENT (a character fitted with ava_rig_character and skinned): the starters build a clip from key poses, from measured numbers scaled to this body, and print what they made: ' +
+  'ava_walk(), ava_run(), ava_idle(), ava_jump(), ava_fall() (in the air, a loop), ava_swing(hand="right", weight=1), ava_hit(side="front"). Each takes its own words to tune it: ' +
+  'ava_walk(speed=1.1, steps=100, bounce=0.03, swing=15, lean=2, lift=0.1), ava_swing(weight=1.6) for heavier (longer wind-up and recovery), ava_jump(height=0.4); travel=True on walk and run moves the character forward (root motion in Unreal); otherwise on the spot. ' +
+  'Your own clip, pose to pose: ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}}), (1.2, {})]); parts: hips (up, forward, left m; lean, side, twist deg), chest (lean, side, twist), head (nod, tilt, turn), ' +
+  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg). A part a pose leaves out is at rest. ' +
+  'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal.';
