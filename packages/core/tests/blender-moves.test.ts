@@ -172,7 +172,7 @@ ava_walk(name='Walk In Place')`);
     expect(r.success, r.output).toBe(true);
     expect(r.output).toMatch(/AVA_MOVE: "Walk", [\d.]+ s at 30 frames a second, \d+ poses, loops, moves 1\.\d\d m forward \(root motion\)/);
     expect(r.output).not.toContain('A foot slides');
-    expect(r.output).toMatch(/A_Strider_Walk\.fbx \([\d.]+ s, moves 1\.\d\d m forward on its root\), A_Strider_Walk_In_Place\.fbx \([\d.]+ s\)/);
+    expect(r.output).toMatch(/A_Strider_Walk\.fbx \([\d.]+ s, loops, moves 1\.\d\d m forward on its root bone\), A_Strider_Walk_In_Place\.fbx \([\d.]+ s, loops\)/);
     expect(r.output).toContain('tick Enable Root Motion on that clip in Unreal');
     // Each stands on its own in the Library: a card with a still from it and what it is.
     const cards = JSON.parse(await readFile(join(d, 'anims', 'cards.json'), 'utf-8')).cards as Array<Record<string, unknown>>;

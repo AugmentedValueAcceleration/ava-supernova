@@ -786,7 +786,7 @@ ${CLIP_HOW}
   - *Collision,* for models that stand still (a model with bones gets its shapes from Unreal itself): the simplest shape that plays right. "box" for a crate, "convex" for a rock, "capsule" for a post, "pieces" for something built of loose parts. Anything hollow that things go inside (an open chest, a doorway, a room) needs your own few simple boxes, or players bump into thin air. Check it with ava_show(collision=True).
   - *LODs:* ava_lods() for anything seen from far away or placed many times. Look at the lightest with ava_show(lod=3) and raise its share if the outline breaks.
   - *High to low:* when the look needs real sculpted detail (worn edges, bolts, carving, cloth) and the budget is tight, build the detailed version, build a light one in the same place, ava_unwrap() the light one, then ava_bake_from(detailed, light).
-  - These are settings, remade at every save, so set them once. The files for each engine named in the brief land in their own folder (unreal/, unity/, godot/, print/), and "Copy to project" and downloads carry them. Tell them which file to import and pass on what the report says about it.
+  - These are settings, remade at every save, so set them once. The files for each engine named in the brief land in their own folder (unreal/, unity/, godot/, print/), and "Copy to project" and downloads carry them. Tell them which file to import and pass on what the report says about it. A rigged character's Unity and Godot files are written from those engines' manuals, not tested in them: say so, and ask how it went there.
   - For a 3D print: no open edges, walls thick enough to print, and a flat side to stand on.
 
 ## Folders — a pack has to hang together

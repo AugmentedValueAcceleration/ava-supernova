@@ -553,7 +553,8 @@ def _ava_extras():
 def _ava_wants(engine):
     """Does this engine need files of its own, or is the .glb right as it is?"""
     lods, collision, separate = _ava_extras()
-    return {'unreal': lods or collision or separate or _ava_rigged(), 'unity': True, 'godot': collision, 'print': True}[engine]
+    person = _ava_rigged() and _avc_is_character(_ava_rig())
+    return {'unreal': lods or collision or separate or _ava_rigged(), 'unity': True, 'godot': collision or person, 'print': True}[engine]
 
 def _ava_write_glb(path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False)
@@ -611,10 +612,11 @@ def _ava_engine_files(out_dir, engine, name):
         said.append(f'{title}.stl and .3mf: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm printed at full size. The .3mf knows its size; for the .stl, choose millimetres.')
         return files, said
 
-    if engine == 'unreal' and _ava_rigged():
+    if _ava_rigged() and engine != 'print':
         if _avc_is_character(_ava_rig()):
-            return _avc_unreal(out_dir, title)
-        return _ava_unreal_rigged(out_dir, title)
+            return _avc_export(out_dir, title, engine)
+        if engine == 'unreal':
+            return _ava_unreal_rigged(out_dir, title)
 
     base = ('SM_' if engine == 'unreal' else '') + title
     names = {}; used = set()
@@ -681,7 +683,12 @@ def _ava_engines(asset_dir, name, targets):
     for e in _AVA_ENGINES:
         shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
     lods, collision, separate = _ava_extras()
-    if _ava_rigged():
+    if _ava_rigged() and _avc_is_character(_ava_rig()):
+        # A character: its own files for each engine (Unity and Godot from their manuals, untested there).
+        if (lods or collision) and {'unity', 'godot'} & set(targets):
+            report.append('LODs and collision are not in the Unity and Godot files of a character.')
+        lods = False
+    elif _ava_rigged():
         # Files of their own for these two come once they can be tested there.
         if 'unity' in targets:
             report.append('For Unity: the .fbx (fbx=true) has the rig and every clip. Not tested in Unity here, so check it there.')

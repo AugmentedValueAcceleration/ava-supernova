@@ -1581,15 +1581,20 @@ def _avc_posed(rig):
     return any(p.matrix_basis.to_quaternion().angle > math.radians(0.05) or p.matrix_basis.translation.length > 1e-4
                for p in rig.pose.bones)
 
-def _avc_bake(src, dst, names, frames, name, scale=1.0):
+def _avc_bake(src, dst, names, frames, name, scale=1.0, carry=None):
     """A new clip on dst: its bones keyed to where src's bones really are
-    (controls and all), frame by frame. dst is src at this scale."""
+    (controls and all), frame by frame. dst is src at this scale. A bone dst
+    has and src does not (a root added for an engine) stays at rest. carry: the
+    bone the character's travel goes on; without one it goes on dst itself."""
     import numpy as np
     from mathutils import Matrix
     act = bpy.data.actions.new(name)
     ad = dst.animation_data_create(); ad.action = act
     rest = {n: dst.data.bones[n].matrix_local for n in names}
-    par = {n: (dst.data.bones[n].parent.name if dst.data.bones[n].parent else None) for n in names}
+    par = {}
+    for n in names:
+        up = dst.data.bones[n].parent
+        par[n] = up.name if up and up.name in rest else None
     for n in names:
         dst.pose.bones[n].rotation_mode = 'QUATERNION'
     sc = bpy.context.scene
@@ -1599,7 +1604,14 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0):
         trip.append(src.matrix_world.translation.copy())
         pose = {}
         for n in names:
-            m = src.pose.bones[n].matrix.copy(); m.translation = m.translation * scale; pose[n] = m
+            sb = src.pose.bones.get(n)
+            if sb is None:
+                pose[n] = rest[n].copy(); continue
+            m = sb.matrix.copy(); m.translation = m.translation * scale; pose[n] = m
+        if carry:               # the whole skeleton goes with its root
+            go = Matrix.Translation((trip[-1] - trip[0]) * scale)
+            for n in names:
+                pose[n] = go @ pose[n]
         for n in names:
             p = par[n]
             if p:
@@ -1614,7 +1626,7 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0):
                 pb.keyframe_insert(what, frame=f - frames[0] + 1, group=n)
     # In Unreal the rig object is the root bone, so travel goes on it, from
     # where the clip starts, in the file's units.
-    if max((v - trip[0]).length for v in trip) > 1e-5:
+    if not carry and max((v - trip[0]).length for v in trip) > 1e-5:
         for f, v in zip(frames, trip):
             dst.location = (v - trip[0]) * scale
             dst.keyframe_insert('location', frame=f - frames[0] + 1, group='root')
@@ -1629,12 +1641,24 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0):
 # keeps on the root's track: measured 17 Dec 2026.)
 _AVC_FBX = dict(apply_unit_scale=False, global_scale=0.01, apply_scale_options='FBX_SCALE_NONE')
 
+# Unity reads one unit as one metre (its manual: "1 m in the game world to be 1
+# unit in the imported file"); written at full size so nothing is left scaled.
+_AVC_FBX_UNITY = dict(apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL')
+
 def _avc_unreal(out_dir, title):
-    """One .fbx: the character's mesh on its own game skeleton, every clip and
-    a set pose baked onto that skeleton, the controls left behind."""
+    return _avc_export(out_dir, title, 'unreal')
+
+def _avc_export(out_dir, title, engine='unreal'):
+    """The character's mesh on its own game skeleton, every clip and a set pose
+    baked onto that skeleton, the controls left behind. Unreal: SK_ .fbx and an
+    A_ .fbx per clip. Unity: the same in metres, as its manual describes (mesh
+    in one file, each animation in its own). Godot: one .glb with every clip.
+    Unity and Godot are written from their manuals, not tested in them."""
     from mathutils import Matrix
     rig = _ava_rig(); info = _avc_info(rig)
-    n = 'SK_' + title; said = []
+    unreal = engine == 'unreal'
+    n = ('SK_' if unreal else '') + title; said = []
+    big = 100.0 if unreal else 1.0
     body = [o for o in _avc_body(rig) if any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers)]
     if not body:
         return [], ['The character is not skinned, so there is nothing to export on its skeleton yet: ava_skin() first.']
@@ -1649,13 +1673,23 @@ def _avc_unreal(out_dir, title):
             if b in was and Quaternion(was[b]).rotation_difference(Quaternion(q)).angle > 0.01:
                 turned.append(b)
     match = _avc_known_match(info['kind'], names)
-    obj_name = 'Armature' if info.get('root_bone') else info.get('object') or 'root'
+    obj_name = 'Armature' if info.get('root_bone') or not unreal else info.get('object') or 'root'
+    carry = None; added = None
+    if not unreal:
+        # Root motion in Unity and Godot is read from a bone, so the travel goes
+        # on the root bone; a skeleton whose root became the object gets one back.
+        carry = next((b.name for b in rig.data.bones if b.parent is None and b.name.lower() == 'root'), None)
+        if carry is None:
+            added = info.get('object') or 'root'
+            while added in rig.data.bones:
+                added += '_'
+            carry = added
     sc = bpy.context.scene; frame = sc.frame_current
     stage = _AvmStage() if clips else None
     had = [(t, t.animation_data.action, getattr(t.animation_data, 'action_slot', None), t.animation_data.use_nla)
            for t, _, _ in (stage.movers if stage else []) if t.animation_data]
     kept = {p.name: p.matrix_basis.copy() for p in rig.pose.bones}
-    arm = None; baked = []; trips = {}
+    arm = None; baked = []; trips = {}; loops = {}; keyed = names; bones_out = names
     with _AvaBench() as b:
         try:
             for thing in [x for x in (bpy.data.objects.get(obj_name), bpy.data.armatures.get(obj_name)) if x]:
@@ -1673,14 +1707,22 @@ def _avc_unreal(out_dir, title):
             bpy.ops.object.mode_set(mode='EDIT')
             for e in [e for e in arm.edit_bones if e.name.startswith(_AVC_TOOLS)]:
                 arm.edit_bones.remove(e)
+            if added:
+                tops = [e for e in arm.edit_bones if e.parent is None]
+                e = arm.edit_bones.new(added); e.head = (0, 0, 0); e.tail = (0, 0, 0.2); e.roll = 0.0
+                for t in tops:
+                    t.parent = e
             bpy.ops.object.mode_set(mode='OBJECT')
+            keyed = ([added] if added else []) + names
+            bones_out = keyed
             for c in list(arm.collections_all):
                 arm.collections.remove(c)
             arm.pose_position = 'POSE'
             # Built in centimetres and written with no unit change: Unreal then reads
             # every bone, key and vertex as it is, and its root keeps a scale of 1
             # (written in metres, Unreal put a scale of 100 on the root's track).
-            arm.transform(Matrix.Scale(100.0, 4))
+            if unreal:
+                arm.transform(Matrix.Scale(100.0, 4))
             fps = sc.render.fps / (sc.render.fps_base or 1.0)
             if clips:
                 used = set()
@@ -1690,12 +1732,16 @@ def _avc_unreal(out_dir, title):
                     while nm in used:
                         nm += '_B'
                     used.add(nm)
-                    baked.append((nm, _avc_bake(rig, r, names, _avm_frames(k, 100000), '~' + nm, 100.0), (k['end'] - k['start']) / fps))
-                    ends = [(c.evaluate(c.range()[0]), c.evaluate(c.range()[1])) for c in _ava_curves(baked[-1][1]) if c.data_path == 'location']
+                    baked.append((nm, _avc_bake(rig, r, keyed, _avm_frames(k, 100000), '~' + nm, big, carry), (k['end'] - k['start']) / fps))
+                    loops[nm] = bool(_ava_is_loop(k))
+                    where = f'pose.bones["{carry}"].location' if carry else 'location'
+                    ends = [(c.evaluate(c.range()[0]), c.evaluate(c.range()[1])) for c in _ava_curves(baked[-1][1]) if c.data_path == where]
                     if ends:
-                        trips[nm] = sum((b - a) ** 2 for a, b in ends) ** 0.5 / 100.0
+                        go = sum((b - a) ** 2 for a, b in ends) ** 0.5 / big
+                        if go > 1e-4:
+                            trips[nm] = go
             elif posed:
-                baked.append(('Pose', _avc_bake(rig, r, names, [frame], '~Pose', 100.0), 0.0))
+                baked.append(('Pose', _avc_bake(rig, r, keyed, [frame], '~Pose', big, carry), 0.0))
             with _AvaAtRest():
                 def hold(o, p):
                     for g in [g for g in o.vertex_groups if g.name not in arm.bones]:
@@ -1717,33 +1763,63 @@ def _avc_unreal(out_dir, title):
                                 m.show_viewport = True; m.show_render = True
             if mesh is None:
                 return [], ['There is nothing solid to export.']
-            mesh.data.transform(Matrix.Scale(100.0, 4))
+            # The body on its skeleton, not where the last clip left the character
+            # (a travelling walk put it 1.39 m ahead of its bones, 17 Dec 2026).
+            mesh.data.transform(rig.matrix_world.inverted())
+            if unreal:
+                mesh.data.transform(Matrix.Scale(100.0, 4))
             mesh.parent = r; mesh.modifiers.new('Armature', 'ARMATURE').object = r
             tris = _ava_tris(mesh.data)
             # The mesh and its skeleton in one file, every clip in a file of its
             # own, as Epic ships its own characters: with a clip in the same file,
             # Unreal took the clip's first frame as the skeleton's resting pose.
             b.pick([r, mesh])
-            bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, n + '.fbx'), use_selection=True, object_types={'ARMATURE', 'MESH'},
-                                     add_leaf_bones=False, use_armature_deform_only=False, bake_anim=False, use_mesh_modifiers=False, **_AVC_FBX)
-            written = [n + '.fbx']
+            if engine == 'godot':
+                # One .glb, each clip a track of its own named as it plays; a
+                # name ending in -loop is how Godot's glTF import sets looping.
+                ad = r.animation_data_create(); ad.action = None
+                for nm, act, _ in baked:
+                    tr = ad.nla_tracks.new(); tr.name = nm + ('-loop' if loops.get(nm) else '')
+                    lo, hi = act.frame_range
+                    st = tr.strips.new(tr.name, int(round(lo)), act)
+                    if hasattr(st, 'action_slot') and act.slots and st.action_slot is None:
+                        st.action_slot = act.slots[0]
+                bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, n + '.glb'), export_format='GLB', use_selection=True,
+                                          export_apply=False, export_animations=bool(baked), export_animation_mode='NLA_TRACKS')
+                for tr in list(ad.nla_tracks):
+                    ad.nla_tracks.remove(tr)
+                written = [n + '.glb']
+                baked_files = []
+            else:
+                bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, n + '.fbx'), use_selection=True, object_types={'ARMATURE', 'MESH'},
+                                         add_leaf_bones=False, use_armature_deform_only=False, bake_anim=False, use_mesh_modifiers=False,
+                                         **(_AVC_FBX if unreal else _AVC_FBX_UNITY))
+                written = [n + '.fbx']
+                baked_files = baked
             b.pick([r])
-            for nm, act, _ in baked:
+            for nm, act, _ in baked_files:
                 r.location = (0, 0, 0)          # a clip that does not travel must not keep where the last one ended
                 r.animation_data_create().action = act
-                f = f'A_{title}_{nm}.fbx'
+                f = f'A_{title}_{nm}.fbx' if unreal else f'{title}_{nm}.fbx'
                 # The exporter writes the scene's frames, not the clip's: each
                 # clip gets its own length (a swing written with a walk's frames
                 # came out the walk's length, 17 Dec 2026).
                 span = (sc.frame_start, sc.frame_end)
                 lo, hi = act.frame_range
                 sc.frame_start, sc.frame_end = int(round(lo)), max(int(round(lo)), int(round(hi)))
+                # The exporter names the take after the scene, and Unity names the
+                # clip after the take: "Walk", not "Scene".
+                called = sc.name
+                if not unreal:
+                    sc.name = nm
                 try:
                     bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, f), use_selection=True, object_types={'ARMATURE'}, add_leaf_bones=False,
                                              use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
-                                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, **_AVC_FBX)
+                                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
+                                             **(_AVC_FBX if unreal else _AVC_FBX_UNITY))
                 finally:
                     sc.frame_start, sc.frame_end = span
+                    sc.name = called
                 written.append(f)
             if r.animation_data:
                 r.animation_data.action = None
@@ -1773,13 +1849,35 @@ def _avc_unreal(out_dir, title):
             for p in rig.pose.bones:
                 p.matrix_basis = kept.get(p.name, p.matrix_basis)
             sc.frame_set(frame)
-    line = f'{n}.fbx: a skeletal mesh on the {_AVC_KINDS.get(info["kind"], info["kind"])} skeleton from {info["file"]}, {tris:,} triangles, {len(names)} bones'
-    said.append(line + '. In Unreal, import it and pick that skeleton (for Manny and Quinn: SK_Mannequin) to share its animations, or leave the skeleton empty to give it its own.')
-    if baked:
-        said.append('Each clip is a file of its own, to import onto the same skeleton after it: ' + ', '.join(f'A_{title}_{nm}.fbx' + (f' ({s:.2f} s' + (f', moves {trips[nm]:.2f} m forward on its root' if nm in trips else '') + ')' if s else ' (the pose set on the controls, one frame)') for nm, _, s in baked) + '.')
+    kind = _AVC_KINDS.get(info["kind"], info["kind"])
+    def clip(nm, s, f=None):
+        if not s:
+            return (f or nm) + ' (the pose set on the controls, one frame)'
+        bits = [f'{s:.2f} s'] + (['loops'] if loops.get(nm) else []) + ([f'moves {trips[nm]:.2f} m forward on its root bone'] if nm in trips else [])
+        return (f or nm) + f' ({", ".join(bits)})'
+    if unreal:
+        said.append(f'{n}.fbx: a skeletal mesh on the {kind} skeleton from {info["file"]}, {tris:,} triangles, {len(names)} bones. In Unreal, import it and pick that skeleton (for Manny and Quinn: SK_Mannequin) to share its animations, or leave the skeleton empty to give it its own.')
+        if baked:
+            said.append('Each clip is a file of its own, to import onto the same skeleton after it: ' + ', '.join(clip(nm, s, f'A_{title}_{nm}.fbx') for nm, _, s in baked) + '.')
+            if trips:
+                said.append('A clip that moves carries it on its root bone, as Epic\'s own walks do: to have Unreal move the character by it (root motion), tick Enable Root Motion on that clip in Unreal; left off, it plays on the spot and the game moves the character.')
+    elif engine == 'unity':
+        said.append(f'{n}.fbx: the character on its {kind} skeleton, {tris:,} triangles, {len(bones_out)} bones, in metres. NOT TESTED IN UNITY: written as Unity\'s manual describes, so check it there.')
+        said.append('In Unity, on its Rig tab choose Humanoid and Create From This Model; Unity asks for a T-pose, and if it says the character is not in one, Pose > Enforce T-Pose fixes that.')
+        if baked:
+            said.append('Each clip is a file of its own: ' + ', '.join(clip(nm, s, f'{title}_{nm}.fbx') for nm, _, s in baked) + f'. On each one\'s Rig tab choose Humanoid and Copy From Other Avatar, with {n}\'s avatar.')
+            if trips:
+                said.append('A clip that moves carries it on the root bone; Unity\'s Apply Root Motion on the Animator decides whether the character is moved by it.')
+    else:
+        said.append(f'{n}.glb: the character on its {kind} skeleton, {tris:,} triangles, {len(bones_out)} bones' + (', and every clip as an animation of its own: ' + ', '.join(clip(nm, s) for nm, _, s in baked) if baked else '') + '. NOT TESTED IN GODOT: written as Godot\'s manual describes, so check it there.')
+        if any(loops.values()):
+            said.append('A looping clip\'s name ends in -loop, which Godot\'s import reads as Loop and takes off the name.')
+        said.append('To share animations with other humanoid characters, give it a Bone Map with SkeletonProfileHumanoid in Godot\'s Advanced Import Settings.')
         if trips:
-            said.append('A clip that moves carries it on its root bone, as Epic\'s own walks do: to have Unreal move the character by it (root motion), tick Enable Root Motion on that clip in Unreal; left off, it plays on the spot and the game moves the character.')
-    if match:
+            said.append(f'A clip that moves carries it on the "{carry}" bone: set that bone as the Root Motion Track on the AnimationTree or AnimationPlayer to have it move the character.')
+    if added:
+        said.append(f'The skeleton\'s root was the rig itself, as Unreal reads it, so a "{added}" bone was added at the floor for {_AVA_ENGINE_NAME[engine]}.')
+    if match and unreal:
         miss, extra = match
         if miss:
             said.append(f'It is missing {len(miss)} of that skeleton\'s bones ({", ".join(miss[:6])}), so Unreal may refuse to put it on that skeleton.')
@@ -1796,4 +1894,4 @@ export const CHARACTERS_SHORT =
   'ava_rig_character(skeleton="ue5") fits it to the character (standing, facing -Y, arms away from the body) with controls CTRL_hand/foot/hips/head; ' +
   'ava_show_joints() brings back the joints over the body; ava_move_joint("left elbow", by=(0, 0.02, 0)) moves one, mirrored; ' +
   'ava_skin() skins it; ava_check_bend() bends it and brings back the picture. ' +
-  'A character that is ALREADY rigged (their own .fbx/.glb, or Manny or Quinn from their own Unreal when there is no character): ava_use_rigged("manny" | "quinn" | file | None for the one in the scene) keeps its skeleton, body and skinning exactly and adds the same controls; no fitting or skinning. For Unreal: SK_<Name>.fbx, and A_<Name>_<Clip>.fbx for each clip or set pose.';
+  'A character that is ALREADY rigged (their own .fbx/.glb, or Manny or Quinn from their own Unreal when there is no character): ava_use_rigged("manny" | "quinn" | file | None for the one in the scene) keeps its skeleton, body and skinning exactly and adds the same controls; no fitting or skinning. For Unreal: SK_<Name>.fbx, and A_<Name>_<Clip>.fbx for each clip or set pose. For Unity: <Name>.fbx and <Name>_<Clip>.fbx, in metres; for Godot: one <Name>.glb with every clip (a looping one named -loop). Unity and Godot files are written from their manuals and NOT tested in them: say so.';
