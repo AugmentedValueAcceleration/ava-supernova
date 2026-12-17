@@ -169,7 +169,7 @@ function unifyCreativeAsset(a: CreativeAsset): UnifiedItem {
     designType: a.design_type || undefined,
     title: a.title || 'Untitled',
     subtitle: kind === 'animation' && a.model ? [a.model.of_title, animLine(a.model)].filter(Boolean).join(' · ') : a.prompt?.slice(0, 80) || '',
-    // An animation shows its moving picture; until it has one, its model's picture.
+    // An animation shows a still from itself (or, until it has one, its model's picture).
     thumbnail: (kind === 'image' || kind === 'model' || kind === 'gimp' ? (a.thumbnail_url || a.url) : kind === 'animation' ? a.thumbnail_url : undefined) || undefined,
     createdAt: a.model?.updated_at || a.created_at,
     raw: a,
@@ -1059,8 +1059,6 @@ function PreviewModal({
         ) : isAnim && rawCreative.model?.glb_url ? (
           // The model itself, turnable, on this animation.
           <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} clip={rawCreative.model.clip} loop={rawCreative.model.loop} />
-        ) : isAnim && rawCreative.model?.has_movie && rawCreative.url ? (
-          <video src={rawCreative.url} poster={rawCreative.model.poster_url} autoPlay muted loop playsInline className="max-h-[50vh] w-full bg-[#1b1d24] object-contain" />
         ) : isModel && rawCreative.model?.glb_url ? (
           // Turn and zoom the model itself; Ava's preview render is the poster.
           <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} />
@@ -2022,11 +2020,7 @@ function AssetCard({
         selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
-      {anim?.has_movie && mediaUrl ? (
-        // An animation shows itself moving, quietly, over and over.
-        // Its model's picture sits under it, so the card is never empty.
-        <video src={mediaUrl} poster={anim.poster_url} autoPlay muted loop playsInline className="h-24 w-full bg-[#1b1d24] object-contain pointer-events-none" />
-      ) : item.thumbnail ? (
+      {item.thumbnail ? (
         // An icon or a logo is shown WHOLE. `cover` is right for a photo — a
         // frame filling its card is the gallery look — but it crops a square
         // icon on a wide card to the middle of the glyph, which for a bell
@@ -2203,9 +2197,7 @@ function AssetRow({
         selected ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
-      {item.kind === 'animation' && (item.raw as Partial<CreativeAsset>).model?.has_movie && (item.raw as Partial<CreativeAsset>).url ? (
-        <video src={(item.raw as Partial<CreativeAsset>).url!} poster={(item.raw as Partial<CreativeAsset>).model?.poster_url} autoPlay muted loop playsInline className="h-10 w-10 flex-shrink-0 rounded bg-[#1b1d24] object-contain pointer-events-none" />
-      ) : item.thumbnail ? (
+      {item.thumbnail ? (
         <img
           src={item.thumbnail}
           alt={item.title}

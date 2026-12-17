@@ -3570,16 +3570,22 @@ export class DashboardPanel {
           // stamp makes each save a new URL.
           const v = encodeURIComponent(it.updatedAt || it.createdAt);
           const glbPath = it.glb ? path.join(this.getUserDataDir(), 'creative', it.glb) : undefined;
-          const posterPath = it.poster ? path.join(this.getUserDataDir(), 'creative', it.poster) : undefined;
+          // The model's picture: named on the card, or (cards made before 17 Dec) beside its .glb.
+          const posterRel = it.poster ?? (it.glb ? path.posix.join(path.posix.dirname(it.glb), 'preview.png') : undefined);
+          const posterPath = posterRel ? path.join(this.getUserDataDir(), 'creative', posterRel) : undefined;
+          const posterUrl = posterPath && existsSync(posterPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(posterPath)).toString()}?v=${v}` : undefined;
+          // The card shows a still from the clip. Cards made before 17 Dec had a
+          // moving picture VS Code cannot play: they show the model's picture
+          // until the next save makes the still.
           return {
             ...base,
             url: `${uri}?v=${v}`,
-            thumbnail_url: it.hasMovie ? undefined : `${uri}?v=${v}`,
+            thumbnail_url: it.hasMovie ? posterUrl : `${uri}?v=${v}`,
             model: {
               glb_url: glbPath && existsSync(glbPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(glbPath)).toString()}?v=${v}` : undefined,
               clip: it.clip, seconds: it.seconds, loop: it.loop, skeleton: it.skeleton, travel_m: it.travelM,
-              fbx: it.fbx, of: it.of, of_title: it.ofTitle, has_movie: it.hasMovie, updated_at: it.updatedAt,
-              poster_url: posterPath && existsSync(posterPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(posterPath)).toString()}?v=${v}` : undefined,
+              fbx: it.fbx, of: it.of, of_title: it.ofTitle, has_movie: false, updated_at: it.updatedAt,
+              poster_url: posterUrl,
             },
           };
         }

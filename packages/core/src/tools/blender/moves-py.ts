@@ -340,13 +340,16 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
 
 def _avp_card_file(name):
     import re
-    return (re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'clip') + '.mp4'
+    return (re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'clip') + '.png'
 
 def _avp_cards(studio, clips, shown, asset_dir, prints, out):
     """A clip on a game skeleton stands on its own: it plays on any character on
-    that skeleton, so the Library gives it a card of its own. For each, a short
-    moving picture (made again only when the clip changes) and what the card
-    says, in anims/cards.json. A clip that is gone loses its card."""
+    that skeleton, so the Library gives it a card of its own. For each, a still
+    from the clip at its most telling moment (the furthest it moves from where it
+    starts: the strike of a swing, the stride of a walk), made again only when
+    the clip changes, and what the card says, in anims/cards.json. A clip that is
+    gone loses its card. (A moving picture was tried first, 17 Dec: his call is a
+    still, which every surface shows.)"""
     import json
     folder = os.path.join(asset_dir, 'anims'); path = os.path.join(folder, 'cards.json')
     try:
@@ -367,28 +370,29 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
         n = c['name']; file = _avp_card_file(n); loop = bool(_ava_is_loop(c))
         if not (old.get(n, {}).get('print') == prints.get(n) and os.path.exists(os.path.join(folder, file))):
             try:
+                import numpy as np
                 stage = stage or _AvmStage()
-                a, b = int(c['start']), int(c['end'])
-                if loop and b > a:
-                    b -= 1                      # its last frame is its first: shown once, it loops without a hitch
-                if b - a > 300:
-                    raise RuntimeError(f'it is {b - a + 1} frames long, and 300 is the most for a card')
-                # On a card it walks on the spot, filling the frame: a picture that
-                # crossed it would jump back every time round. The clip keeps its travel.
+                # On a card it stands where it started: a clip that travels would
+                # be framed for the whole journey. The clip keeps its travel.
                 held = [k for k in _ava_curves(c['action']) if k.data_path == 'location' and not k.mute]
                 for k in held:
                     k.mute = True
                 try:
-                    stage.play(c); pts = []
+                    stage.play(c); seen = []
                     for f in _avm_moments(c):
-                        stage.at(f); pts += _avl_points(shown)
-                    studio.shot(pts, _AVA_ANGLES['three-quarter'], 16, 16, 1.0)
-                    _avm_film(studio, os.path.join(folder, file), a, b, 360, card=True)
+                        stage.at(f); pts = _avl_points(shown)
+                        seen.append((f, pts, np.array([tuple(p) for p in pts])))
+                    first = seen[0][2]
+                    best = max(seen, key=lambda m: float(np.linalg.norm(m[2] - first, axis=1).mean()) if m[2].shape == first.shape else 0.0)
+                    stage.at(best[0])
+                    pic = studio.shot(best[1], _AVA_ANGLES['three-quarter'], 360, 360, 1.0)
+                    os.makedirs(folder, exist_ok=True)
+                    _avl_save(_avl_card(pic), os.path.join(folder, file))
                 finally:
                     for k in held:
                         k.mute = False
             except Exception as e:
-                out['warnings'].append(f'No moving picture for the Library card of "{n}": {e}.')
+                out['warnings'].append(f'No picture for the Library card of "{n}": {e}.')
                 file = None
         try:
             trip = float(json.loads(c['action'].get('ava_move') or '{}').get('travel') or 0.0)
@@ -401,7 +405,7 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
     keep = {os.path.basename(k['preview']) for k in cards if k['preview']}
     if os.path.isdir(folder):
         for f in os.listdir(folder):
-            if f.endswith(('.mp4', '.webm')) and f not in keep:     # .webm: cards made before 17 Dec
+            if f.endswith(('.png', '.mp4', '.webm')) and f not in keep:     # .webm/.mp4: cards made before 17 Dec
                 os.remove(os.path.join(folder, f))
     os.makedirs(folder, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:

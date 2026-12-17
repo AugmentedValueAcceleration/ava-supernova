@@ -122,10 +122,11 @@ export async function syncAnimationCards(slug: string, modelName: string, file =
         id,
         kind: 'animation',
         designType: 'animation',
-        // The card's moving picture, or the model's own picture until there is one.
+        // The card's still from the clip, or the model's own picture until there is one.
         path: preview ? `blender/${slug}/${c.preview}` : `blender/${slug}/preview.png`,
         absolutePath: preview ?? join(folder, 'preview.png'),
-        hasMovie: !!preview,
+        // Cards made before 17 Dec had a moving picture (.webm/.mp4).
+        hasMovie: !!preview && /\.(webm|mp4)$/i.test(preview),
         // The model's own picture, shown on the card until the moving one plays, and if it cannot.
         poster: `blender/${slug}/preview.png`,
         of,
