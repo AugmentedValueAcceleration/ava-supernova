@@ -512,6 +512,9 @@ def _avm_feet(clip, rigs, tracks, frames, loop, said):
     import numpy as np
     for r in rigs:
         names = [b for b in tracks.get(r.name, {}) if not re.search(r'ctrl|control|pole|ik[_.]?(target|goal)|^ik|^mch|^org', b, re.I)]
+        # Helper bones (Unreal's ankle_fwd / ankle_bck, twist and corrective
+        # bones) hang off the calf and rightly move while the foot is planted.
+        names = [b for b in names if not re.search(r'fwd|bck|twist|corr|helper|bend', b, re.I)]
         feet = [b for b in names if re.search(r'foot|ankle', b, re.I)] or [b for b in names if re.search(r'toe|ball', b, re.I)]
         if not feet or len(frames) < 6:
             continue

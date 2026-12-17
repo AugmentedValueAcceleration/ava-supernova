@@ -87,7 +87,8 @@ def _avp_hang(K, s):
     return want - now
 
 def _avp_managed(K):
-    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine']
+    toes = [K['roles'][f'toes.{S}'] for S in 'LR' if f'toes.{S}' in K['roles']]
+    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes
 
 _AVP_WORDS = {
     'hips': ('up', 'forward', 'left', 'lean', 'side', 'twist'),
@@ -150,6 +151,10 @@ def _avp_apply(rig, K, pose):
         R = Matrix.Identity(3); pivot = k['ankle']
         if g(ft, 'heel'):
             R = Matrix.Rotation(math.radians(g(ft, 'heel')), 3, 'X'); pivot = k['ball']
+            # The toes stay flat on the ground while the heel comes up: they
+            # bend back at the ball as much as the foot turned over it.
+            if f'toes.{S}' in K['roles']:
+                local(K['roles'][f'toes.{S}'], R.inverted())
         elif g(ft, 'toe'):
             R = Matrix.Rotation(math.radians(-g(ft, 'toe')), 3, 'X'); pivot = k['heel']
         if g(ft, 'turn'):

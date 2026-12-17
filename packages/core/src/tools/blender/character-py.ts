@@ -208,13 +208,33 @@ def _avc_import(path):
     meshes = [o for o in came if o.type == 'MESH' and any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers)]
     bpy.context.view_layer.update()
     pts = _avc_points(meshes, evaluated=False) if meshes else None
+    _avc_home(rig, meshes)
+    return rig, meshes, came, pts
+
+def _avc_home(rig, meshes):
+    """The rig in metres with nothing above it, and the body it moves where it
+    was in the world: in the rig's own space, its shape and skinning untouched."""
+    from mathutils import Matrix
+    bpy.context.view_layer.update()
     world = rig.matrix_world.copy()
     if rig.parent is not None or any(abs(world[i][j] - (1 if i == j else 0)) > 1e-6 for i in range(4) for j in range(4)):
+        # The body hangs on the rig: where it is in the world is kept while the
+        # rig is settled, so it stays the size it was (Manny came in 100 times
+        # too big without this, 17 Dec 2026).
+        held = {o: o.matrix_world.copy() for o in meshes}
         rig.parent = None
         rig.data.transform(world)
         rig.matrix_world = Matrix.Identity(4)
         bpy.context.view_layer.update()
-    return rig, meshes, came, pts
+        for o, w in held.items():
+            o.matrix_world = w
+        bpy.context.view_layer.update()
+    for o in meshes:
+        w = o.matrix_world.copy()
+        o.parent = None
+        o.data.transform(w); o.matrix_world = Matrix.Identity(4)
+        o.parent = rig; o.matrix_parent_inverse = Matrix.Identity(4)
+    bpy.context.view_layer.update()
 
 def _avc_points(objects, evaluated=True):
     """Every vertex of these objects, in the world, as an array."""
@@ -807,6 +827,77 @@ def ava_rig_character(mesh=None, skeleton='ue5'):
         said.append('not in the middle of the limb: ' + ', '.join(f'{_avc_joint_word(r)} ({_avc_off_word(s)})' for r, s in off))
     said.append('controls: CTRL_hand_l/r and CTRL_foot_l/r pull the arms and legs (the elbows and knees point at CTRL_elbow and CTRL_knee), CTRL_hips carries the body, CTRL_head turns the head; the spine, shoulders and fingers turn by their own bones')
     print('AVA_CHARACTER: ' + '; '.join(said) + '. Look at the joints next with ava_show_joints(), move any that are off with ava_move_joint(), then ava_skin()')
+    return rig
+
+def ava_use_rigged(src=None):
+    """Use a rigged character AS IT IS: its skeleton, body and skinning kept
+    exactly (no bone moved, renamed or added to what it deforms), with Ava's
+    light controls on top so it can be posed and animated like one she rigged
+    (CTRL_hand, CTRL_foot, CTRL_hips, CTRL_head; ava_walk(), ava_move() ...).
+    src: "manny" or "quinn" (Unreal 5's mannequins, from their OWN Unreal by
+    design_get_skeleton: Epic's, under Epic's licence, never ours), another file
+    in their skeletons folder by name, the path of their own rigged .fbx/.glb,
+    or None for a rigged character already in the scene."""
+    import numpy as np
+    from mathutils import Matrix
+    if _ava_rig() is not None and 'ava_skeleton' in _ava_rig():
+        raise ValueError('This character already has Ava\'s controls. To start again, remove the rig first')
+    came = []; epic = False
+    if src is None:
+        rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE' and _ava_shown(o)]
+        if not rigs:
+            raise ValueError('ava_use_rigged: there is no rigged character here. Name one: "manny", "quinn", a file in their skeletons folder, or their own .fbx / .glb')
+        rig = max(rigs, key=lambda r: len(r.data.bones))
+        where = f'the rig "{rig.name}"'
+        _avc_home(rig, [o for o in bpy.context.scene.objects if o.type == 'MESH' and any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers)])
+    else:
+        name = str(src)
+        if name.lower() in ('manny', 'quinn'):
+            name = 'UE5_' + name.capitalize()
+        path = name if os.path.isabs(name) else _avc_file_for(name)[0]
+        if not os.path.exists(path):
+            raise ValueError(f'ava_use_rigged: there is no file {path}')
+        epic = os.path.dirname(os.path.abspath(path)) == os.path.abspath(SKELETONS_DIR or '') and os.path.basename(path).upper().startswith(('UE5_', 'UE4_', 'UEFN_'))
+        sc = bpy.context.scene; timing = (sc.render.fps, sc.render.fps_base)
+        try:
+            rig, meshes, came, _ = _avc_import(path)
+        finally:
+            sc.render.fps, sc.render.fps_base = timing      # the file's own timing is not the scene's
+        where = os.path.basename(path)
+        # Unreal's file arrives under a 1/100 empty: settled by the import; the
+        # empty goes.
+        for o in list(came):
+            if o.type == 'EMPTY' and o.name in bpy.data.objects:
+                bpy.data.objects.remove(o)
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers)]
+    if not meshes:
+        raise ValueError(f'{where} has a skeleton but no body skinned to it. Bring the skeletal mesh (SKM_), not only the skeleton')
+    names = [b.name for b in rig.data.bones if not b.name.startswith(_AVC_TOOLS)]
+    kind, sure, roles = _avc_identify(names)
+    missing = [r for r in _AVC_NEEDED if r not in roles]
+    if missing:
+        raise ValueError(f'{where}: no bone was found for {", ".join(_avc_joint_word(r) for r in missing)}, so Ava\'s controls cannot go on it. ava_skeleton() shows what it has')
+    f0 = _avc_pose_facts(rig, roles)
+    if f0.get('facing') == 'back':
+        raise ValueError(f'{where} faces the back (+Y). Turn it to face the front (-Y) and apply the turn, then use it')
+    V = _avc_points(meshes, evaluated=False)
+    H = float(V[:, 2].max() - V[:, 2].min())
+    root_name = rig.name
+    rig.name = 'Rig'; rig.data.name = 'Rig'
+    rig.show_in_front = True
+    twins = _avc_twins(rig, roles)
+    rig['ava_skeleton'] = _avc_json.dumps({'kind': kind, 'file': where, 'roles': roles, 'object': root_name,
+                                           'root_bone': any(b.name.lower() == 'root' and b.parent is None for b in rig.data.bones),
+                                           'height': H, 'twins': twins, 'arm_deg': f0.get('arm_deg'), 'as_is': True})
+    _avc_short(rig, _avc_info(rig))
+    rig['ava_turns'] = _avc_json.dumps(_avc_turns(rig))
+    _avc_record(rig, _avc_info(rig))
+    _avc_controls(rig)
+    said = [f'{_AVC_KINDS.get(kind, kind or "a skeleton not identified")} from {where}, {len(names)} bones, {H:.2f} m tall, used as it is: its skeleton, body and skinning unchanged']
+    if epic:
+        said.append('it is Epic\'s mannequin, from their own Unreal, under Epic\'s licence (not ours): what is made on it is theirs to use in their Unreal projects')
+    said.append('controls: CTRL_hand_l/r and CTRL_foot_l/r pull the arms and legs (the elbows and knees point at CTRL_elbow and CTRL_knee), CTRL_hips carries the body, CTRL_head turns the head')
+    print('AVA_CHARACTER: ' + '; '.join(said) + '. Make it move next (ava_walk, ava_move ...); no ava_skin() is needed')
     return rig
 
 def _avc_widget(name, kind, size=1.0):
@@ -1641,9 +1732,18 @@ def _avc_unreal(out_dir, title):
                 r.location = (0, 0, 0)          # a clip that does not travel must not keep where the last one ended
                 r.animation_data_create().action = act
                 f = f'A_{title}_{nm}.fbx'
-                bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, f), use_selection=True, object_types={'ARMATURE'}, add_leaf_bones=False,
-                                         use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
-                                         bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, **_AVC_FBX)
+                # The exporter writes the scene's frames, not the clip's: each
+                # clip gets its own length (a swing written with a walk's frames
+                # came out the walk's length, 17 Dec 2026).
+                span = (sc.frame_start, sc.frame_end)
+                lo, hi = act.frame_range
+                sc.frame_start, sc.frame_end = int(round(lo)), max(int(round(lo)), int(round(hi)))
+                try:
+                    bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, f), use_selection=True, object_types={'ARMATURE'}, add_leaf_bones=False,
+                                             use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
+                                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, **_AVC_FBX)
+                finally:
+                    sc.frame_start, sc.frame_end = span
                 written.append(f)
             if r.animation_data:
                 r.animation_data.action = None
@@ -1695,4 +1795,5 @@ export const CHARACTERS_SHORT =
   'CHARACTERS: a game skeleton from their own computer (design_get_skeleton), fitted to the body. ava_skeleton("ue5") says what a skeleton is; ' +
   'ava_rig_character(skeleton="ue5") fits it to the character (standing, facing -Y, arms away from the body) with controls CTRL_hand/foot/hips/head; ' +
   'ava_show_joints() brings back the joints over the body; ava_move_joint("left elbow", by=(0, 0.02, 0)) moves one, mirrored; ' +
-  'ava_skin() skins it; ava_check_bend() bends it and brings back the picture. For Unreal: SK_<Name>.fbx, and A_<Name>_<Clip>.fbx for each clip or set pose.';
+  'ava_skin() skins it; ava_check_bend() bends it and brings back the picture. ' +
+  'A character that is ALREADY rigged (their own .fbx/.glb, or Manny or Quinn from their own Unreal when there is no character): ava_use_rigged("manny" | "quinn" | file | None for the one in the scene) keeps its skeleton, body and skinning exactly and adds the same controls; no fitting or skinning. For Unreal: SK_<Name>.fbx, and A_<Name>_<Clip>.fbx for each clip or set pose.';

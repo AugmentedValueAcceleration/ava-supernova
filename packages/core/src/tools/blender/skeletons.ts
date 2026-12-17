@@ -174,7 +174,7 @@ export class DesignGetSkeletonTool implements Tool {
   readonly schema: FunctionSchema = {
     name: this.name,
     description:
-      'Bring a real game skeleton into their skeletons folder, so ava_rig_character() can fit it to a character. Skeletons always come from their own computer, never from Ava. ' +
+      'Bring a real game skeleton into their skeletons folder, so ava_rig_character() can fit it to a character, or ava_use_rigged() can use the mannequin itself to animate on. Skeletons always come from their own computer, never from Ava. ' +
       'skeleton="ue5" (Manny, or body="quinn"), "ue4" or "uefn": their own Unreal exports that mannequin once (a few minutes, in a throwaway project; their projects are not touched) and it is kept. ' +
       'file="...": a skeleton file from their own game (.fbx, .glb, .gltf, with its body skinned to it), copied in. With neither, lists the skeletons they have. Ask before fetching: it runs their Unreal for a few minutes.',
     parameters: {

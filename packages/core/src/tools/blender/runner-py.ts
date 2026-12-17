@@ -610,7 +610,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, '
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
       'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in,
       'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone, 'ava_bone': ava_bone, 'ava_clip': ava_clip,
-      'ava_skeleton': ava_skeleton, 'ava_rig_character': ava_rig_character, 'ava_show_joints': ava_show_joints, 'ava_move_joint': ava_move_joint,
+      'ava_skeleton': ava_skeleton, 'ava_rig_character': ava_rig_character, 'ava_use_rigged': ava_use_rigged, 'ava_show_joints': ava_show_joints, 'ava_move_joint': ava_move_joint,
       'ava_skin': ava_skin, 'ava_check_bend': ava_check_bend, 'SKELETONS_DIR': SKELETONS_DIR,
       'ava_move': ava_move, 'ava_walk': ava_walk, 'ava_run': ava_run, 'ava_idle': ava_idle, 'ava_jump': ava_jump, 'ava_fall': ava_fall,
       'ava_swing': ava_swing, 'ava_hit': ava_hit}
