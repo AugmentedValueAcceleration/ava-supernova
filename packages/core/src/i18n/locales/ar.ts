@@ -4420,6 +4420,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} م إلى الأمام (root motion)',
   'library.anim.on_the_spot': 'في المكان',
   'library.anim.file': 'ملف المحرك',
+  'library.anim.came_from': 'مستورد من',
   'library.anim.delete_note': 'جزء من {model}: تُحذف مع حذف النموذج.',
   'library.anim.its_model': 'نموذجها',
   'library.model.clip_position': 'الموضع في الحركة',

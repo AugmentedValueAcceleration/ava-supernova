@@ -59,6 +59,7 @@ export interface LocalCreativeItem {
   loop?: boolean;
   skeleton?: string;
   travelM?: number;
+  cameFrom?: string;        // a clip made elsewhere (Kimodo, motion capture): the file it came from
   fbx?: string;             // "blender/<slug>/unreal/A_<Name>_<Clip>.fbx"
   hasMovie?: boolean;
   poster?: string;          // "blender/<slug>/preview.png": the model's picture

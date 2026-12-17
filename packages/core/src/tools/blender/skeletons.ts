@@ -25,7 +25,7 @@ import { randomUUID } from 'node:crypto';
 import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../types.js';
 import type { FunctionSchema } from '../../providers/types.js';
 import { unrealInstallDirs } from '../../mcp/unreal-local.js';
-import { skeletonsDir } from './paths.js';
+import { clipsDir, skeletonsDir } from './paths.js';
 
 type Kind = 'ue5' | 'ue4' | 'uefn';
 interface Source { plugin: string; asset: string; file: string; kind: Kind; body?: 'manny' | 'quinn' }
@@ -152,6 +152,11 @@ _handle = unreal.register_slate_post_tick_callback(_export)
   }
 }
 
+/** The clips waiting in their clips folder: file names. */
+export async function clipsHere(): Promise<string[]> {
+  try { return (await readdir(clipsDir())).filter((x) => FILE_TYPES.includes(extname(x).toLowerCase())).sort(); } catch { return []; }
+}
+
 /** The skeletons they have: [{ file, kind, from }]. */
 export async function skeletonsHere(): Promise<Array<{ file: string; kind?: string; from?: string }>> {
   const dir = skeletonsDir();
@@ -168,7 +173,7 @@ export async function skeletonsHere(): Promise<Array<{ file: string; kind?: stri
 
 export class DesignGetSkeletonTool implements Tool {
   readonly name = 'design_get_skeleton';
-  readonly description = 'Bring a game skeleton into their skeletons folder, for characters: from their own Unreal, or a file from their own game.';
+  readonly description = 'Bring a game skeleton into their skeletons folder, for characters: from their own Unreal, or a file from their own game. Also brings in an animation file made elsewhere (clip=).';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
   readonly schema: FunctionSchema = {
@@ -176,13 +181,16 @@ export class DesignGetSkeletonTool implements Tool {
     description:
       'Bring a real game skeleton into their skeletons folder, so ava_rig_character() can fit it to a character, or ava_use_rigged() can use the mannequin itself to animate on. Skeletons always come from their own computer, never from Ava. ' +
       'skeleton="ue5" (Manny, or body="quinn"), "ue4" or "uefn": their own Unreal exports that mannequin once (a few minutes, in a throwaway project; their projects are not touched) and it is kept. ' +
-      'file="...": a skeleton file from their own game (.fbx, .glb, .gltf, with its body skinned to it), copied in. With neither, lists the skeletons they have. Ask before fetching: it runs their Unreal for a few minutes.',
+      'file="...": a skeleton file from their own game (.fbx, .glb, .gltf, with its body skinned to it), copied in. ' +
+      'clip="...": an ANIMATION made elsewhere (Kimodo or any clip exported from their Unreal as .fbx, motion capture, another program), copied into their clips folder; then ava_bring_clip("<its name>") puts it on the character in a build step. ' +
+      'With none of these, lists the skeletons and clips they have. Ask before fetching a mannequin: it runs their Unreal for a few minutes.',
     parameters: {
       type: 'object',
       properties: {
         skeleton: { type: 'string', enum: ['ue5', 'ue4', 'uefn'], description: 'Which Unreal mannequin to export from their own Unreal.' },
         body: { type: 'string', enum: ['manny', 'quinn'], description: "For ue5: Manny (default) or Quinn. Same skeleton; only the body used for fitting differs." },
         file: { type: 'string', description: 'A skeleton file of their own game to copy in: the full path they gave.' },
+        clip: { type: 'string', description: 'An animation file made elsewhere to copy into their clips folder (.fbx, .glb, .gltf): the full path they gave, or one Unreal exported.' },
         again: { type: 'boolean', description: 'Fetch it again even though they have it.' },
       },
       required: [],
@@ -193,6 +201,18 @@ export class DesignGetSkeletonTool implements Tool {
     const dir = skeletonsDir();
     const have = await skeletonsHere();
     const list = () => have.length ? have.map((s) => `${s.file}${s.from ? ` (from ${s.from})` : ''}`).join('; ') : 'none yet';
+    if (typeof args.clip === 'string' && args.clip.trim()) {
+      const src = resolve(args.clip.trim());
+      const ext = extname(src).toLowerCase();
+      if (!FILE_TYPES.includes(ext)) return { success: false, output: `A clip file is .fbx, .glb or .gltf; ${basename(src)} is not.` };
+      if (!existsSync(src)) return { success: false, output: `There is no file at ${src}.` };
+      const into = clipsDir();
+      await mkdir(into, { recursive: true });
+      const name = basename(src).replace(/[^\w.-]+/g, '_');
+      if (resolve(join(into, name)) !== src) await copyFile(src, join(into, name));
+      const stem = name.replace(/\.[^.]+$/, '');
+      return { success: true, output: `${basename(src)} is in their clips folder as ${name}. In a build step on a character with controls, ava_bring_clip("${stem}", name="...") puts it on.` };
+    }
     if (typeof args.file === 'string' && args.file.trim()) {
       const src = resolve(args.file.trim());
       const ext = extname(src).toLowerCase();
@@ -205,7 +225,10 @@ export class DesignGetSkeletonTool implements Tool {
       return { success: true, output: `Copied ${basename(src)} into their skeletons folder as ${name}. In a build step, ava_skeleton("${name.replace(/\.[^.]+$/, '')}") says what it is, and ava_rig_character(skeleton="${name.replace(/\.[^.]+$/, '')}") fits it.` };
     }
     const kind = args.skeleton as Kind | undefined;
-    if (!kind) return { success: true, output: `Skeletons they have: ${list()}. Folder: ${dir}.` };
+    if (!kind) {
+      const clips = await clipsHere();
+      return { success: true, output: `Skeletons they have: ${list()}. Folder: ${dir}. Clips waiting to be brought onto a character: ${clips.join(', ') || 'none'} (folder: ${clipsDir()}).` };
+    }
     if (!['ue5', 'ue4', 'uefn'].includes(kind)) return { success: false, output: 'skeleton is "ue5", "ue4" or "uefn".' };
     const body = args.body === 'quinn' ? 'quinn' : 'manny';
     const unreals = await unrealsWith(kind, body);

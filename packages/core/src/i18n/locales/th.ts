@@ -4420,6 +4420,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': 'ไปข้างหน้า {m} ม. (root motion)',
   'library.anim.on_the_spot': 'อยู่กับที่',
   'library.anim.file': 'ไฟล์สำหรับเอนจิน',
+  'library.anim.came_from': 'นำเข้าจาก',
   'library.anim.delete_note': 'เป็นส่วนของ {model}: จะถูกลบไปพร้อมกับโมเดล',
   'library.anim.its_model': 'โมเดลของมัน',
   'library.model.clip_position': 'ตำแหน่งในแอนิเมชัน',

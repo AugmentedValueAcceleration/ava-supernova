@@ -524,12 +524,16 @@ def _avm_feet(clip, rigs, tracks, frames, loop, said):
         travels = np.linalg.norm(body[-1, :2] - body[0, :2]) > 0.1 * tall
         runs = []
         for b in feet:
-            t = np.array(tracks[r.name][b]); low = t[:, :, 2].argmin(1)
+            # The foot with its toes: whichever point is lowest is the one on the
+            # ground (a heel coming up rolls the foot over the ball, which stays).
+            bone = r.data.bones.get(b)
+            toes = [c.name for c in bone.children if c.name in tracks[r.name] and re.search(r'toe|ball', c.name, re.I)] if bone else []
+            t = np.concatenate([np.array(tracks[r.name][x]) for x in [b] + toes], axis=1); low = t[:, :, 2].argmin(1)
             p = t[np.arange(len(t)), low]
             # On the ground: as low as it stands at rest (a foot only near its
             # own lowest, as in a fall through the air, is not down).
-            bone = r.data.bones.get(b)
-            floor = min((r.matrix_world @ bone.head_local).z, (r.matrix_world @ bone.tail_local).z) if bone else p[:, 2].min()
+            ends = [e for x in [b] + toes for bb in [r.data.bones.get(x)] if bb for e in (bb.head_local, bb.tail_local)]
+            floor = min((r.matrix_world @ e).z for e in ends) if ends else p[:, 2].min()
             down = p[:, 2] < min(floor, p[:, 2].min()) + 0.02 * tall
             # The end that is on the ground: a heel coming up rolls the foot
             # over the ball, and the ankle rightly moves while the ball stays.
@@ -542,7 +546,10 @@ def _avm_feet(clip, rigs, tracks, frames, loop, said):
         for b, d, v in runs:
             far = best = 0.0; at = 0
             for i in range(len(d)):
-                far = far + float(np.linalg.norm(v[i] - with_ground)) if d[i] else 0.0
+                step = float(np.linalg.norm(v[i] - with_ground))
+                # Faster than 2% of the body a frame is a foot swinging low past
+                # the floor, not one sliding on it (Epic's walks skim the floor).
+                far = far + step if d[i] and step < 0.02 * tall else 0.0
                 if far > best:
                     best, at = far, i + 1
             if best > 0.05 * tall:

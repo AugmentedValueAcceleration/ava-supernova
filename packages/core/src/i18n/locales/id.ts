@@ -4418,6 +4418,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m ke depan (root motion)',
   'library.anim.on_the_spot': 'Di tempat',
   'library.anim.file': 'File engine',
+  'library.anim.came_from': 'Dibawa dari',
   'library.anim.delete_note': 'Bagian dari {model}: ikut terhapus saat modelnya dihapus.',
   'library.anim.its_model': 'modelnya',
   'library.model.clip_position': 'Posisi dalam animasi',

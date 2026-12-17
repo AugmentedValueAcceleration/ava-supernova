@@ -4400,6 +4400,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} м уперед (root motion)',
   'library.anim.on_the_spot': 'На місці',
   'library.anim.file': 'Файл для рушія',
+  'library.anim.came_from': 'Перенесена з',
   'library.anim.delete_note': 'Входить до {model}: видаляється разом із моделлю.',
   'library.anim.its_model': 'своєї моделі',
   'library.model.clip_position': 'Позиція в анімації',

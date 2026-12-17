@@ -3583,7 +3583,7 @@ export class DashboardPanel {
             thumbnail_url: it.hasMovie ? posterUrl : `${uri}?v=${v}`,
             model: {
               glb_url: glbPath && existsSync(glbPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(glbPath)).toString()}?v=${v}` : undefined,
-              clip: it.clip, seconds: it.seconds, loop: it.loop, skeleton: it.skeleton, travel_m: it.travelM,
+              clip: it.clip, seconds: it.seconds, loop: it.loop, skeleton: it.skeleton, travel_m: it.travelM, came_from: it.cameFrom,
               fbx: it.fbx, of: it.of, of_title: it.ofTitle, has_movie: false, updated_at: it.updatedAt,
               poster_url: posterUrl,
             },

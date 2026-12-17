@@ -4420,6 +4420,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': 'tiến {m} m (root motion)',
   'library.anim.on_the_spot': 'Tại chỗ',
   'library.anim.file': 'Tệp cho engine',
+  'library.anim.came_from': 'Đưa vào từ',
   'library.anim.delete_note': 'Thuộc {model}: sẽ bị xóa cùng với mô hình.',
   'library.anim.its_model': 'mô hình của nó',
   'library.model.clip_position': 'Vị trí trong hoạt ảnh',

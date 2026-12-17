@@ -4400,6 +4400,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m vorwärts (Root Motion)',
   'library.anim.on_the_spot': 'Auf der Stelle',
   'library.anim.file': 'Engine-Datei',
+  'library.anim.came_from': 'Übernommen aus',
   'library.anim.delete_note': 'Teil von {model}: Sie wird mit dem Modell entfernt.',
   'library.anim.its_model': 'dem Modell',
   'library.model.clip_position': 'Position in der Animation',

@@ -4420,6 +4420,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m vooruit (root motion)',
   'library.anim.on_the_spot': 'Op de plek',
   'library.anim.file': 'Engine-bestand',
+  'library.anim.came_from': 'Overgenomen uit',
   'library.anim.delete_note': 'Onderdeel van {model}: verdwijnt samen met het model.',
   'library.anim.its_model': 'het model',
   'library.model.clip_position': 'Positie in de animatie',

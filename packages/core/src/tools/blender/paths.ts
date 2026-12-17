@@ -14,6 +14,8 @@ export const creativeDir = () => process.env.AVA_CREATIVE_DIR || join(AVA_HOME, 
 export const modelsDir = () => join(creativeDir(), 'blender');
 /** Skeletons read from their own engine or game, for fitting characters (never shipped by us). */
 export const skeletonsDir = () => join(creativeDir(), 'skeletons');
+/** Clips made elsewhere (Kimodo in their Unreal, motion capture), waiting to be brought onto a character. */
+export const clipsDir = () => join(creativeDir(), 'clips');
 export const imagesDir = () => join(creativeDir(), 'gimp');
 export const metadataFile = () => join(creativeDir(), 'metadata.json');
 

@@ -85,7 +85,7 @@ export async function refreshLibraryClips(file = metadataFile()): Promise<boolea
 // says, and its moving picture, into the model's anims/ folder; this turns them
 // into entries: one per clip, `anim_<slug>__<clip>`, with `of` naming the model.
 
-export interface AnimationCard { name: string; seconds: number; loop: boolean; skeleton: string | null; travel_m: number; preview: string | null; fbx: string | null }
+export interface AnimationCard { name: string; seconds: number; loop: boolean; skeleton: string | null; travel_m: number; preview: string | null; fbx: string | null; from?: string | null }
 
 /** The cards Blender wrote for a model, or [] when there are none. */
 export async function readAnimationCards(slug: string): Promise<AnimationCard[]> {
@@ -138,9 +138,11 @@ export async function syncAnimationCards(slug: string, modelName: string, file =
         skeleton: c.skeleton,
         travelM: c.travel_m || 0,
         fbx: c.fbx ? `blender/${slug}/${c.fbx}` : undefined,
+        // A clip made elsewhere (Kimodo, motion capture) and brought onto the model: the file it came from.
+        cameFrom: c.from || undefined,
         // A name they gave it stays; otherwise it is the clip's own.
         title: old && old.title && old.title !== old.clip ? old.title : c.name,
-        prompt: `${c.name}, made on ${modelName}`,
+        prompt: c.from ? `${c.name}, brought from ${c.from} onto ${modelName}` : `${c.name}, made on ${modelName}`,
         createdAt: (old?.createdAt as string | undefined) ?? now,
         updatedAt: now,
         bytes: size ?? 0,

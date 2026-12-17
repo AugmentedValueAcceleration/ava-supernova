@@ -4420,6 +4420,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '앞으로 {m} m (루트 모션)',
   'library.anim.on_the_spot': '제자리',
   'library.anim.file': '엔진 파일',
+  'library.anim.came_from': '가져온 파일',
   'library.anim.delete_note': '{model}의 일부입니다. 모델을 삭제하면 함께 삭제됩니다.',
   'library.anim.its_model': '해당 모델',
   'library.model.clip_position': '애니메이션 위치',

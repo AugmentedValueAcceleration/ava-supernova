@@ -4400,6 +4400,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m do przodu (root motion)',
   'library.anim.on_the_spot': 'W miejscu',
   'library.anim.file': 'Plik dla silnika',
+  'library.anim.came_from': 'Przeniesiona z',
   'library.anim.delete_note': 'Należy do {model}: znika razem z modelem.',
   'library.anim.its_model': 'swojego modelu',
   'library.model.clip_position': 'Pozycja w animacji',

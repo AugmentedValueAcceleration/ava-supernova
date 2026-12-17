@@ -4421,6 +4421,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '向前 {m} 公尺（根運動）',
   'library.anim.on_the_spot': '原地',
   'library.anim.file': '引擎檔案',
+  'library.anim.came_from': '匯入自',
   'library.anim.delete_note': '屬於 {model}：會隨模型一起刪除。',
   'library.anim.its_model': '其模型',
   'library.model.clip_position': '動畫位置',

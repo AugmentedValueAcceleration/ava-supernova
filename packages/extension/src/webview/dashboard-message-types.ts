@@ -1486,6 +1486,8 @@ export interface CreativeAsset {
     skeleton?: string;
     /** How far it carries the character forward on its root (root motion); 0 = on the spot. */
     travel_m?: number;
+    /** A clip made elsewhere (Kimodo, motion capture): the file it was brought in from. */
+    came_from?: string;
     fbx?: string;
     /** The model it belongs to: its entry id and name. */
     of?: string;

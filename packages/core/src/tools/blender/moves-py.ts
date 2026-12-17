@@ -88,7 +88,11 @@ def _avp_hang(K, s):
 
 def _avp_managed(K):
     toes = [K['roles'][f'toes.{S}'] for S in 'LR' if f'toes.{S}' in K['roles']]
-    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes
+    # The elbow and knee targets and the shin and forearm twists too, at rest:
+    # a clip brought in moves them, and one made after it must not inherit them.
+    poles = [n for n in ('CTRL_elbow_l', 'CTRL_elbow_r', 'CTRL_knee_l', 'CTRL_knee_r', 'TGT_lower_arm_l', 'TGT_lower_arm_r', 'TGT_calf_l', 'TGT_calf_r')
+             if n in K['rig'].pose.bones]
+    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes + poles
 
 _AVP_WORDS = {
     'hips': ('up', 'forward', 'left', 'lean', 'side', 'twist'),
@@ -401,13 +405,17 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
                 out['warnings'].append(f'No picture for the Library card of "{n}": {e}.')
                 file = None
         try:
-            trip = float(json.loads(c['action'].get('ava_move') or '{}').get('travel') or 0.0)
+            trip = float(json.loads(c['action'].get('ava_move') or c['action'].get('ava_from') or '{}').get('travel') or 0.0)
         except Exception:
             trip = 0.0
+        try:
+            came = json.loads(c['action'].get('ava_from') or '{}').get('file')
+        except Exception:
+            came = None
         fbx = next((f'unreal/{f}' for f in made if f.startswith('A_') and f.endswith('_' + _ava_title(n) + '.fbx')), None)
         cards.append({'name': n, 'seconds': round((c['end'] - c['start']) / fps, 2), 'loop': loop,
                       'skeleton': _AVC_KINDS.get(kind, kind), 'travel_m': round(trip, 2),
-                      'preview': f'anims/{file}' if file else None, 'fbx': fbx, 'print': prints.get(n), 'look': 2})
+                      'preview': f'anims/{file}' if file else None, 'fbx': fbx, 'print': prints.get(n), 'look': 2, 'from': came})
     keep = {os.path.basename(k['preview']) for k in cards if k['preview']}
     if os.path.isdir(folder):
         for f in os.listdir(folder):
@@ -699,4 +707,5 @@ export const MOVES_SHORT =
   'ava_walk(speed=1.1, steps=100, bounce=0.03, swing=15, lean=2, lift=0.1), ava_swing(weight=1.6) for heavier (longer wind-up and recovery), ava_jump(height=0.4); travel=True on walk and run moves the character forward (root motion in Unreal); otherwise on the spot. ' +
   'Your own clip, pose to pose: ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}}), (1.2, {})]); parts: hips (up, forward, left m; lean, side, twist deg), chest (lean, side, twist), head (nod, tilt, turn), ' +
   'hand_l/hand_r (swing forward, out, elbow bent; forward, up m), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg). A part a pose leaves out is at rest. ' +
-  'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal.';
+  'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal. ' +
+  'A clip MADE ELSEWHERE (Kimodo or any animation exported from their Unreal, motion capture, another program), once in their clips folder (design_get_skeleton clip=): ava_bring_clip("<file name>", name="Wave") puts it on this character, driving the same controls, thinned to the fewest keys that stay within ~1% of their height of it (keep= in metres to change that), root motion kept; same skeleton: every bone by name; another: matched by role, and it names the bones with no partner. Then it is tuned like any clip.';

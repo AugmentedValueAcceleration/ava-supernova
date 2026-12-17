@@ -4416,6 +4416,7 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m vers l\'avant (root motion)',
   'library.anim.on_the_spot': 'Sur place',
   'library.anim.file': 'Fichier moteur',
+  'library.anim.came_from': 'Importée de',
   'library.anim.delete_note': 'Fait partie de {model} : elle est supprimée avec le modèle.',
   'library.anim.its_model': 'son modèle',
   'library.model.clip_position': 'Position dans l’animation',

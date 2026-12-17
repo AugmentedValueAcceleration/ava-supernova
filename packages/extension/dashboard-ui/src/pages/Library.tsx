@@ -1138,6 +1138,10 @@ function PreviewModal({
               <dd className="text-[var(--text-secondary)]">{(rawCreative.model.travel_m ?? 0) > 0.005
                 ? tt('library.anim.root_motion', '{m} m forward (root motion)').replace('{m}', String(+rawCreative.model.travel_m!.toFixed(2)))
                 : tt('library.anim.on_the_spot', 'On the spot')}</dd>
+              {rawCreative.model.came_from && (<>
+                <dt className="text-[var(--text-muted)]">{tt('library.anim.came_from', 'Brought in from')}</dt>
+                <dd className="text-[var(--text-secondary)]">{rawCreative.model.came_from}</dd>
+              </>)}
               {rawCreative.model.fbx && (<>
                 <dt className="text-[var(--text-muted)]">{tt('library.anim.file', 'Engine file')}</dt>
                 <dd className="text-[var(--text-secondary)]">{rawCreative.model.fbx.split('/').pop()}</dd>

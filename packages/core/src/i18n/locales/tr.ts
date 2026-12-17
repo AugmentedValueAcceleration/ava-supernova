@@ -4420,6 +4420,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m ileri (root motion)',
   'library.anim.on_the_spot': 'Yerinde',
   'library.anim.file': 'Motor dosyası',
+  'library.anim.came_from': 'Şuradan alındı',
   'library.anim.delete_note': '{model} parçası: model silinince o da silinir.',
   'library.anim.its_model': 'modelinin',
   'library.model.clip_position': 'Animasyondaki konum',

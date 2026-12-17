@@ -4392,6 +4392,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} m hacia delante (root motion)',
   'library.anim.on_the_spot': 'En el sitio',
   'library.anim.file': 'Archivo del motor',
+  'library.anim.came_from': 'Traída de',
   'library.anim.delete_note': 'Parte de {model}: se elimina junto con el modelo.',
   'library.anim.its_model': 'su modelo',
   'library.model.clip_position': 'Posición en la animación',

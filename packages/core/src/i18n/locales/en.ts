@@ -4724,6 +4724,7 @@ export const enStrings = {
   'library.anim.root_motion': '{m} m forward (root motion)',
   'library.anim.on_the_spot': 'On the spot',
   'library.anim.file': 'Engine file',
+  'library.anim.came_from': 'Brought in from',
   'library.anim.delete_note': 'Part of {model}: it goes when the model goes.',
   'library.anim.its_model': 'its model',
   'library.model.clip_position': 'Position in the animation',

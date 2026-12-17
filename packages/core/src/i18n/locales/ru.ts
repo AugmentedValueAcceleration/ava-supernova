@@ -4420,6 +4420,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} м вперёд (root motion)',
   'library.anim.on_the_spot': 'На месте',
   'library.anim.file': 'Файл для движка',
+  'library.anim.came_from': 'Перенесена из',
   'library.anim.delete_note': 'Входит в {model}: удаляется вместе с моделью.',
   'library.anim.its_model': 'свою модель',
   'library.model.clip_position': 'Позиция в анимации',

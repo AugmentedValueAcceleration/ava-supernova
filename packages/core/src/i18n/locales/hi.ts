@@ -4420,6 +4420,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '{m} मी. आगे (root motion)',
   'library.anim.on_the_spot': 'अपनी जगह पर',
   'library.anim.file': 'इंजन फ़ाइल',
+  'library.anim.came_from': 'यहाँ से लाई गई',
   'library.anim.delete_note': '{model} का हिस्सा: मॉडल हटने पर यह भी हटती है।',
   'library.anim.its_model': 'अपने मॉडल',
   'library.model.clip_position': 'एनिमेशन में स्थिति',

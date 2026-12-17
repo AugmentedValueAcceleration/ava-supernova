@@ -4422,6 +4422,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'library.anim.root_motion': '前方へ {m} m（ルートモーション）',
   'library.anim.on_the_spot': 'その場',
   'library.anim.file': 'エンジン用ファイル',
+  'library.anim.came_from': '取り込み元',
   'library.anim.delete_note': '{model} の一部です。モデルを削除すると一緒に削除されます。',
   'library.anim.its_model': 'そのモデル',
   'library.model.clip_position': 'アニメーションの位置',

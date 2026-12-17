@@ -224,6 +224,7 @@ export async function readLibrary(root: string): Promise<{ items: Item[]; folder
       bits.push(m.loop ? 'loops' : 'plays once');
       if (str(m.skeleton)) bits.push(`${m.skeleton} skeleton`);
       if (typeof m.travelM === 'number' && m.travelM > 0) bits.push(`moves ${+m.travelM.toFixed(2)} m forward (root motion)`);
+      if (str(m.cameFrom)) bits.push(`brought in from ${m.cameFrom}`);
       items.push({ key: id, kind, title: title ?? 'Animation', prompt, detail: bits.join(' · '), main: files[0], others: files.slice(1), folders: [], when, bytes: typeof m.bytes === 'number' ? m.bytes : undefined });
       continue;
     }
