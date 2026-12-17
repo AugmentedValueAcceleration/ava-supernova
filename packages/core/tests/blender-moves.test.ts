@@ -186,6 +186,7 @@ ava_walk(name='Walk In Place')`);
       const still = await readFile(join(d, c.preview as string));
       expect(still.subarray(1, 4).toString(), String(c.preview)).toBe('PNG');
       expect(still.length, String(c.preview)).toBeGreaterThan(2000);
+      expect(still[25], `${c.preview} is see-through (it sits on the card itself)`).toBe(6);
     }
     if (process.env.AVA_KEEP) await cp(d, join(process.env.AVA_KEEP, 'strider'), { recursive: true });
     // Read back the way Unreal reads it: a fresh Blender importing the clip's file.

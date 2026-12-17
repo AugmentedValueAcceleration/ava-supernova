@@ -368,7 +368,8 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
     stage = None; cards = []
     for c in mine:
         n = c['name']; file = _avp_card_file(n); loop = bool(_ava_is_loop(c))
-        if not (old.get(n, {}).get('print') == prints.get(n) and os.path.exists(os.path.join(folder, file))):
+        # 'look' 2 = the see-through still; a card made in an older look is made again.
+        if not (old.get(n, {}).get('print') == prints.get(n) and old.get(n, {}).get('look') == 2 and os.path.exists(os.path.join(folder, file))):
             try:
                 import numpy as np
                 stage = stage or _AvmStage()
@@ -387,7 +388,7 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
                     stage.at(best[0])
                     pic = studio.shot(best[1], _AVA_ANGLES['three-quarter'], 360, 360, 1.0)
                     os.makedirs(folder, exist_ok=True)
-                    _avl_save(_avl_card(pic), os.path.join(folder, file))
+                    _avl_save(pic, os.path.join(folder, file), see_through=True)      # see-through: it sits on the card itself (his call, 17 Dec)
                 finally:
                     for k in held:
                         k.mute = False
@@ -401,7 +402,7 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
         fbx = next((f'unreal/{f}' for f in made if f.startswith('A_') and f.endswith('_' + _ava_title(n) + '.fbx')), None)
         cards.append({'name': n, 'seconds': round((c['end'] - c['start']) / fps, 2), 'loop': loop,
                       'skeleton': _AVC_KINDS.get(kind, kind), 'travel_m': round(trip, 2),
-                      'preview': f'anims/{file}' if file else None, 'fbx': fbx, 'print': prints.get(n)})
+                      'preview': f'anims/{file}' if file else None, 'fbx': fbx, 'print': prints.get(n), 'look': 2})
     keep = {os.path.basename(k['preview']) for k in cards if k['preview']}
     if os.path.isdir(folder):
         for f in os.listdir(folder):

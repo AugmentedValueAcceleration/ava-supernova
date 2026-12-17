@@ -227,8 +227,8 @@ def _avl_write(a, text, x=8, y=8, k=2):
     part = a[y:y + bits.shape[0], x:x + bits.shape[1], :3]
     part[bits[:part.shape[0], :part.shape[1]]] = 1.0
 
-def _avl_save(a, path):
-    img = bpy.data.images.new('AvaLookOut', a.shape[1], a.shape[0], alpha=False)
+def _avl_save(a, path, see_through=False):
+    img = bpy.data.images.new('AvaLookOut', a.shape[1], a.shape[0], alpha=see_through)
     img.pixels.foreach_set(a[::-1].ravel())
     img.filepath_raw = path; img.file_format = 'PNG'; img.save()
     bpy.data.images.remove(img)
