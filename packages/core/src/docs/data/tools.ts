@@ -44,6 +44,7 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_build_model', category: 'media', description: 'Build or change a 3D model in Blender on your own computer — no window, free — and see a preview of the result.', risk: 'write' },
   { name: 'design_duplicate_model', category: 'media', description: 'Copy a 3D model to a new name to try an idea without touching the original.', risk: 'write' },
   { name: 'design_model_options', category: 'media', description: 'Build two to four versions of a 3D model side by side, for you to turn around and choose between.', risk: 'write' },
+  { name: 'design_open_in_blender', category: 'media', description: 'Open a model Ava made in your own Blender, in its window, to look at it or change it by hand.', risk: 'write' },
   { name: 'design_get_skeleton', category: 'media', description: 'Bring a game skeleton for characters from your own Unreal (its mannequin, exported once and kept) or a file from your own game.', risk: 'write' },
   { name: 'design_look_at_art', category: 'media', description: 'Look at the pictures and models you added to a 3D model with Add your art.', risk: 'safe' },
   { name: 'design_propose_image_brief', category: 'media', description: 'Propose the brief for an image or set — what it is, where it is used, style, exact sizes, palette — to agree before anything is made.', risk: 'safe' },

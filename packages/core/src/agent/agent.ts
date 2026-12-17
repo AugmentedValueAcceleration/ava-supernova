@@ -591,6 +591,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'design_propose_model_brief', 'design_build_model', 'design_duplicate_model', 'design_model_options', 'design_look_at_art',
     // Characters: a game skeleton from their own Unreal or game (Blender animation plan, Phase 3, 17 Dec 2026).
     'design_get_skeleton',
+    // Opens the model's .blend in their own Blender window (his ask, 17 Dec 2026).
+    'design_open_in_blender',
     // 2D in headless GIMP — the same pattern (Phase 4, 4 Nov 2026).
     'design_propose_image_brief', 'design_build_image', 'design_duplicate_image', 'design_show_options', 'design_mark_final',
     // Her sources of truth: the installed program, and the official docs.
@@ -952,7 +954,7 @@ export const CHANGING_TOOLS: Set<string> = new Set([
  */
 export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
   'design_propose_model_brief', 'design_propose_image_brief', 'design_propose_kit',
-  'design_find_shape', 'design_look_at_art', 'design_live_look', 'design_live_setup_check',
+  'design_find_shape', 'design_look_at_art', 'design_live_look', 'design_live_setup_check', 'design_open_in_blender',
   'design_api_lookup', 'design_read_docs', 'design_fonts',
   'design_brand_kit', 'design_folder', // only the actions below
   'browse_library', 'web_search', 'ask_user', 'get_datetime',
