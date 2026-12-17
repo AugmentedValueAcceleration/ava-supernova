@@ -36,6 +36,7 @@ export interface ModelBriefFields {
   target: string;      // Unreal / Unity / Godot / 3D print / renders …
   budget: string;      // detail budget: triangles, texture size
   condition: string;   // pristine → ruined
+  movement: string;    // what moves and how: which clips, loops, frames a second, on the spot or moving
   extras: string;      // icon, variants, LODs … or "none"
   purpose: string;     // own project / marketplace …
 }
@@ -51,6 +52,7 @@ export const BRIEF_FIELDS: Array<[keyof ModelBriefFields, string, string]> = [
   ['target', 'Where it goes', 'name it plainly: Unreal, Unity, Godot, a 3D print, or renders only. The files are made ready for what is named here'],
   ['budget', 'Detail budget', 'triangles and texture size, e.g. "~2k triangles, 2K textures"'],
   ['condition', 'Condition', 'pristine → worn → ruined, and what that means for this object'],
+  ['movement', 'Movement', 'what moves and how. A character: which animations (idle, walk, run, jump, a swing, a hit, a fall …), which of them loop, 30 frames a second for games, and whether walking and running stay on the spot or move the character (root motion). A prop: its clips (a lid that opens, a door). Or "none, it stays still"'],
   ['extras', 'Extras', 'inventory icon, variants, LODs — or "none"'],
   ['purpose', 'Purpose', 'their own project, or for sale (a marketplace has stricter checks)'],
 ];
@@ -110,7 +112,7 @@ export function formatModelBrief(b: ModelBrief): string {
 export class DesignProposeModelBriefTool implements Tool {
   readonly name = 'design_propose_model_brief';
   readonly description =
-    'Propose the brief for a 3D model — what it is, where it lives, style, real dimensions, references, target, budget, condition, extras, purpose — for the person to question and agree BEFORE anything is built.';
+    'Propose the brief for a 3D model — what it is, where it lives, style, real dimensions, references, target, budget, condition, movement, extras, purpose — for the person to question and agree BEFORE anything is built.';
   // Writes only the brief file in the model's own folder; builds nothing.
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
