@@ -476,6 +476,8 @@ export const viStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Đội của bạn · Cục bộ',
   'model.fleet_kind.mixed': 'Đội của bạn · Kết hợp',
   'conversation.picture_read_by': 'Ảnh của bạn đã được {model} đọc trên đám mây: mô hình cục bộ của bạn không xem được ảnh.',
+  'ext.model_busy': 'Không thể chuyển mô hình khi Ava đang làm việc. Vui lòng đợi nhiệm vụ hiện tại hoàn thành.',
+  'compression.busy': 'Không thể nén khi Ava đang hoạt động.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Mô hình đã từ chối cuộc trò chuyện này, nên tôi đã khôi phục và tiếp tục.',

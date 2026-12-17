@@ -476,6 +476,8 @@ export const koStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': '내 플릿 · 로컬',
   'model.fleet_kind.mixed': '내 플릿 · 혼합',
   'conversation.picture_read_by': '사진은 클라우드의 {model}이(가) 읽었습니다: 로컬 모델은 사진을 볼 수 없습니다.',
+  'ext.model_busy': 'Ava 작업 중에는 모델을 전환할 수 없습니다. 현재 작업이 완료될 때까지 기다려 주세요.',
+  'compression.busy': 'Ava 실행 중에는 압축할 수 없습니다.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': '모델이 이 대화를 거절했으나, 자동으로 복구하여 계속 이어갔습니다.',

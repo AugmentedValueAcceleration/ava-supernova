@@ -476,6 +476,8 @@ export const trStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Filonuz · Yerel',
   'model.fleet_kind.mixed': 'Filonuz · Karma',
   'conversation.picture_read_by': 'Resminiz bulutta {model} tarafından okundu: yerel modeliniz resimleri göremiyor.',
+  'ext.model_busy': 'Ava çalışırken model değiştirilemez. Mevcut görevin bitmesini bekleyin.',
+  'compression.busy': 'Ava çalışırken sıkıştırılamaz.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Model bu sohbeti reddetti, ancak düzeltildi ve devam edildi.',

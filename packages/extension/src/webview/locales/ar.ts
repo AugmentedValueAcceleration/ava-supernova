@@ -476,6 +476,8 @@ export const arStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'أسطولك · محلي',
   'model.fleet_kind.mixed': 'أسطولك · مختلط',
   'conversation.picture_read_by': 'قرأ {model} صورتك في السحابة: نموذجك المحلي لا يستطيع رؤية الصور.',
+  'ext.model_busy': 'لا يمكن تبديل النموذج أثناء عمل Ava. انتظر حتى تنتهي المهمة الحالية.',
+  'compression.busy': 'لا يمكن الضغط أثناء عمل Ava.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'رفض النموذج هذه المحادثة، لذا أصلحتها وواصلت.',

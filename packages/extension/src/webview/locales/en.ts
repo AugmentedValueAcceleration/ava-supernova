@@ -487,6 +487,8 @@ export const enStrings = {
   'model.fleet_kind.local': 'Your fleet · Local',
   'model.fleet_kind.mixed': 'Your fleet · Mixed',
   'conversation.picture_read_by': 'Your picture was read by {model} in the cloud: your local model can’t see pictures.',
+  'ext.model_busy': 'Cannot switch model while Ava is working. Wait for the current task to finish.',
+  'compression.busy': 'Cannot compress while Ava is working.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'The model refused this conversation, so I repaired it and carried on.',

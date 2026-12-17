@@ -476,6 +476,8 @@ export const hiStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'आपका फ़्लीट · लोकल',
   'model.fleet_kind.mixed': 'आपका फ़्लीट · मिश्रित',
   'conversation.picture_read_by': 'आपकी तस्वीर क्लाउड में {model} ने पढ़ी: आपका लोकल मॉडल तस्वीरें नहीं देख सकता।',
+  'ext.model_busy': 'Ava काम कर रही है तब मॉडल नहीं बदला जा सकता। वर्तमान कार्य पूरा होने का इंतज़ार करें।',
+  'compression.busy': 'Ava काम कर रही है, अभी संपीड़ित नहीं किया जा सकता।',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'मॉडल ने इस बातचीत को अस्वीकार कर दिया था, इसलिए इसे सुधारा गया और बातचीत जारी रखी गई।',

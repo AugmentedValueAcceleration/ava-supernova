@@ -476,6 +476,8 @@ export const ruStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Ваш флот · Локальный',
   'model.fleet_kind.mixed': 'Ваш флот · Смешанный',
   'conversation.picture_read_by': 'Ваше изображение прочитала модель {model} в облаке: ваша локальная модель не видит изображения.',
+  'ext.model_busy': 'Нельзя сменить модель, пока Ava работает. Дождитесь завершения текущей задачи.',
+  'compression.busy': 'Невозможно сжать, пока Ava работает.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Модель отказалась от этого разговора, поэтому я восстановил его и продолжил.',

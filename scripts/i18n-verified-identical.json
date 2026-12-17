@@ -67,7 +67,9 @@
         "dash.usage.tl.tokens": "Tokens",
         "profile.area.training": "Training",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "library.model.pause": "Pause",
+        "library.model.clip": "Animation"
       },
       "es": {
         "health.plans.n_cook": "{n} min",
@@ -166,7 +168,9 @@
         "dash.usage.tl.tokens": "Tokens",
         "dash.usage.tl.by_mode": "Mode",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "library.model.pause": "Pause",
+        "library.model.clip": "Animation"
       },
       "hi": {
         "learning.room.tab.ava": "Ava",

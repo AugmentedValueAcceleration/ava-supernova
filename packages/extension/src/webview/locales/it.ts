@@ -476,6 +476,8 @@ export const itStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'La tua flotta · Locale',
   'model.fleet_kind.mixed': 'La tua flotta · Mista',
   'conversation.picture_read_by': 'La tua immagine è stata letta da {model} nel cloud: il tuo modello locale non può vedere le immagini.',
+  'ext.model_busy': 'Impossibile cambiare modello mentre Ava sta lavorando. Attendi che l\'attività corrente termini.',
+  'compression.busy': 'Impossibile comprimere mentre Ava sta lavorando.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Il modello ha rifiutato questa conversazione, quindi l\'ho corretta e proseguita.',

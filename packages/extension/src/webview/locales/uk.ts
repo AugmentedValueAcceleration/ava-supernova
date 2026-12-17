@@ -476,6 +476,8 @@ export const ukStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Ваш флот · Локальний',
   'model.fleet_kind.mixed': 'Ваш флот · Змішаний',
   'conversation.picture_read_by': 'Ваше зображення прочитала {model} у хмарі: ваша локальна модель не бачить зображень.',
+  'ext.model_busy': 'Неможливо змінити модель, поки Ava працює. Зачекайте, поки завершиться поточне завдання.',
+  'compression.busy': 'Неможливо стиснути, поки Ava працює.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Модель відмовилася від цієї розмови, тому я її відновив і продовжив.',

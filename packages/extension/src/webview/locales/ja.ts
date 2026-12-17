@@ -476,6 +476,8 @@ export const jaStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'あなたのフリート · ローカル',
   'model.fleet_kind.mixed': 'あなたのフリート · 混合',
   'conversation.picture_read_by': '画像はクラウドの {model} が読み取りました。ローカルモデルは画像を見られません。',
+  'ext.model_busy': 'Ava が作業中の間はモデルを変更できません。現在のタスクが完了するまでお待ちください。',
+  'compression.busy': 'Ava の実行中は圧縮できません。',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'モデルはこの会話を拒否しましたが、修復して続行しました。',

@@ -476,6 +476,8 @@ export const idStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Armada Anda · Lokal',
   'model.fleet_kind.mixed': 'Armada Anda · Campuran',
   'conversation.picture_read_by': 'Gambar Anda dibaca oleh {model} di cloud: model lokal Anda tidak bisa melihat gambar.',
+  'ext.model_busy': 'Tidak dapat mengganti model saat Ava sedang bekerja. Tunggu tugas saat ini selesai.',
+  'compression.busy': 'Tidak dapat mengompresi saat Ava sedang bekerja.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Model menolak percakapan ini, jadi saya memperbaikinya dan melanjutkan.',

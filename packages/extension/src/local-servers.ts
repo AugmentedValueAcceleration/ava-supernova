@@ -7,11 +7,11 @@
  * (`local_model`). Each server's API key is in the shared OS keychain under
  * `local.apiKey.<address>` (secrets/shared-keychain.ts), never in the file.
  */
-import { readFileSync, watch } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 import {
-  AVA_HOME, readLocalServers, saveLocalServers, localServersFile, localServerKeyAccount,
+  AVA_HOME, readLocalServers, saveLocalServers, localServersFile, localServerKeyAccount, watchFileContent,
   type LocalServerEntry, type LocalServerConnection,
 } from '@ava/core';
 
@@ -58,24 +58,13 @@ export async function localServerConnections(secrets: vscode.SecretStorage): Pro
 
 /**
  * Call `onChange` when the list changes, here or in another app, so a change
- * takes effect without a restart. The file is replaced on every save (write
- * then rename), so the folder is watched, not the file.
+ * takes effect without a restart.
  */
 export function watchLocalServers(onChange: () => void): vscode.Disposable {
   return watchAvaFile(localServersFile(), onChange);
 }
 
-/** Watch one file in ~/.ava (written whole, by any app), settling 300ms after the last change. */
+/** Watch one file in ~/.ava (written whole, by any app): only a real change to what it says counts. */
 export function watchAvaFile(file: string, onChange: () => void): vscode.Disposable {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const w = watch(dirname(file), (_event, name) => {
-      if (name && basename(String(name)) !== basename(file)) return;
-      clearTimeout(timer);
-      timer = setTimeout(onChange, 300);
-    });
-    return new vscode.Disposable(() => { clearTimeout(timer); w.close(); });
-  } catch {
-    return new vscode.Disposable(() => {});
-  }
+  return new vscode.Disposable(watchFileContent(file, onChange));
 }

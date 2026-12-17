@@ -476,6 +476,8 @@ export const ptStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Sua frota · Local',
   'model.fleet_kind.mixed': 'Sua frota · Mista',
   'conversation.picture_read_by': 'Sua imagem foi lida por {model} na nuvem: seu modelo local não consegue ver imagens.',
+  'ext.model_busy': 'Não é possível alternar o modelo enquanto a Ava estiver trabalhando. Aguarde a tarefa atual terminar.',
+  'compression.busy': 'N\u00e3o \u00e9 poss\u00edvel comprimir enquanto Ava est\u00e1 trabalhando.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'O modelo recusou esta conversa, então a recuperamos e continuamos.',

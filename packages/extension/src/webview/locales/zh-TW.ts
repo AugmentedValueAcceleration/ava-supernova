@@ -476,6 +476,8 @@ export const zhTWStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': '你的艦隊 · 本機',
   'model.fleet_kind.mixed': '你的艦隊 · 混合',
   'conversation.picture_read_by': '你的圖片由雲端的 {model} 讀取：你的本機模型無法查看圖片。',
+  'ext.model_busy': 'Ava 運作時無法切換模型。請等待當前任務完成。',
+  'compression.busy': 'Ava 工作時無法壓縮。',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': '模型拒絕了此對話，已修復並繼續。',

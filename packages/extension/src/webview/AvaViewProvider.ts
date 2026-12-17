@@ -1465,7 +1465,42 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
 
   // ── Private Methods ────────────────────────────────────────────────────────
 
+  /** A session start asked for while Ava was working; it runs when the turn ends. */
+  private sessionStartWaiting = false;
+
+  /** Tell the chat what it needs to draw itself: models, the active one, language. */
+  private postInit(): void {
+    this.postMessage({
+      type: 'init',
+      models: this.getModelList(),
+      activeModel: this.getActiveModelId(),
+      needsSetup: !this.agent,
+      consentRequired: !this.context.globalState.get('ava.consentAccepted'),
+      locale: this.currentLocale,
+      // The webview cannot fetch a locale itself — CSP blocks the dynamic
+      // import and the relative specifier resolves against the wrong base — so
+      // the strings travel with init. Undefined for English, where the
+      // webview's bundled copy is already right. See locale-strings.ts.
+      localeStrings: localeStringsFor(this.currentLocale),
+      userName: this.getLocalUserName(),
+      // Onboarding/welcome now lives in the dashboard (Command Centre) — the
+      // chat webview no longer hosts it. See dashboard-ui WelcomeOnboarding.
+    });
+  }
+
   private async initializeSession(): Promise<void> {
+    // Never under a turn that is running: this empties and refills the provider
+    // list the run is using, and re-applies the model. It waits for the turn to
+    // end (once, however many asked). A chat that has just been opened still
+    // gets what it needs to draw itself.
+    if (this.isRunning) {
+      this.sessionStartWaiting = true;
+      this.log('Session start asked for while Ava is working: it runs when this turn ends');
+      this.postInit();
+      this.sendHistoryList().catch(() => {});
+      return;
+    }
+    this.sessionStartWaiting = false;
     try {
       // Ensure project context (memory, tasks, journal) is ready before proceeding
       if (this.projectContextReady) {
@@ -1473,7 +1508,6 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       }
 
       const config = vscode.workspace.getConfiguration('ava-supernova');
-      this.providerRegistry = new ProviderRegistry();
 
       // Resolve locale from settings, falling back to VS Code language
       const langSetting = config.get<string>('preferences.language') || 'auto';
@@ -1513,6 +1547,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       const apiKeys = await Promise.all(
         providerNames.map((name) => this.context.secrets.get(providerSecrets[name])),
       );
+      // Emptied and refilled in one go, so nothing ever finds it half full.
+      this.providerRegistry = new ProviderRegistry();
       providerNames.forEach((name, i) => {
         const apiKey = apiKeys[i];
         if (!apiKey) return;
@@ -1564,7 +1600,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // to resolve their coordinator chains.
         if (isFleetId(activeModelId) || isCustomFleetId(activeModelId)) {
           this.log(`Restoring orchestrated mode "${activeModelId}" from saved setting`);
-          await this.setActiveModel(activeModelId);
+          await this.setActiveModel(activeModelId, true);
         } else {
           const resolved = this.providerRegistry.resolveModel(activeModelId);
 
@@ -1572,7 +1608,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
             this.log(`Active model: ${resolved.provider.name}:${resolved.model.id} (${resolved.model.name})`);
             // Route through setActiveModel so autoCoordinator state, status bar and webview
             // stay in sync — calling setupAgent() directly skips those resets.
-            await this.setActiveModel(activeModelId);
+            await this.setActiveModel(activeModelId, true);
           } else if (!activeModelId) {
             // TRUE first run — no stored choice exists, so pick a starter
             // model and persist it. This is the ONLY case where we're allowed
@@ -1612,22 +1648,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     // ── Always send init — webview must never be left in loading state ─────
     this.updateStatusBar('ready');
 
-    this.postMessage({
-      type: 'init',
-      models: this.getModelList(),
-      activeModel: this.getActiveModelId(),
-      needsSetup: !this.agent,
-      consentRequired: !this.context.globalState.get('ava.consentAccepted'),
-      locale: this.currentLocale,
-      // The webview cannot fetch a locale itself — CSP blocks the dynamic
-      // import and the relative specifier resolves against the wrong base — so
-      // the strings travel with init. Undefined for English, where the
-      // webview's bundled copy is already right. See locale-strings.ts.
-      localeStrings: localeStringsFor(this.currentLocale),
-      userName: this.getLocalUserName(),
-      // Onboarding/welcome now lives in the dashboard (Command Centre) — the
-      // chat webview no longer hosts it. See dashboard-ui WelcomeOnboarding.
-    });
+    this.postInit();
     // The mode last used in either app (shared with the IDE via ~/.ava).
     this.applyChatMode(this.context.globalState.get<string>('ava.chatMode'));
 
@@ -2147,9 +2168,22 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     return readPermissionMode();
   }
 
-  private async setActiveModel(modelId: string): Promise<void> {
+  /** Something that has to wait for her: a line in the chat, never an 'error',
+   *  which would end the turn on screen while she is still working. */
+  private sayBusy(key: 'ext.model_busy' | 'compression.busy'): void {
+    const strings: Record<string, string> = localeStringsFor(this.currentLocale) ?? webviewEnStrings;
+    this.postMessage({ type: 'system_message', content: strings[key] ?? webviewEnStrings[key] } as ExtToWebviewMessage);
+  }
+
+  /** `restoring`: the saved model put back by a session start, not a person picking one. */
+  private async setActiveModel(modelId: string, restoring = false): Promise<void> {
     if (this.isRunning) {
-      this.postMessage({ type: 'error', message: 'Cannot switch model while Ava is working. Wait for the current task to finish.' });
+      if (restoring) {
+        // A message was sent while the session was starting: finish it after the turn.
+        this.sessionStartWaiting = true;
+        return;
+      }
+      this.sayBusy('ext.model_busy');
       return;
     }
 
@@ -3987,6 +4021,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       this.conversation = mainConversation;
       this.activeLane = 'main';
       this.updateStatusBar('ready');
+      if (this.sessionStartWaiting) {
+        this.initializeSession().catch((err) => this.log(`Waiting session start failed: ${err}`));
+      }
       // Safety net: always send 'done' so the UI clears isStreaming.
       // If 'done' was already sent via onEvent, this is a harmless no-op in the reducer.
       this.postMessage({ type: 'done' });
@@ -4107,11 +4144,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
   private async handleCompressContext(): Promise<void> {
     if (!this.agent || !this.conversation) return;
     if (this.isRunning) {
-      this.postMessage({
-        type: 'error',
-        message: 'Cannot compress while Ava is working.',
-        code: 'busy',
-      });
+      this.sayBusy('compression.busy');
       return;
     }
 

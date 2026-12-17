@@ -476,6 +476,8 @@ export const thStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'ฟลีตของคุณ · ในเครื่อง',
   'model.fleet_kind.mixed': 'ฟลีตของคุณ · ผสม',
   'conversation.picture_read_by': 'รูปภาพของคุณถูกอ่านโดย {model} บนคลาวด์: โมเดลในเครื่องของคุณมองไม่เห็นรูปภาพ',
+  'ext.model_busy': 'ไม่สามารถเปลี่ยนโมเดลได้ขณะ Ava กำลังทำงาน รอให้งานปัจจุบันเสร็จสิ้นก่อน',
+  'compression.busy': 'ไม่สามารถบีบอัดขณะที่ Ava กำลังทำงาน',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'โมเดลปฏิเสธบทสนทนานี้ จึงได้รับการแก้ไขและดำเนินการต่อ',

@@ -474,6 +474,8 @@ export const esStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Tu flota · Local',
   'model.fleet_kind.mixed': 'Tu flota · Mixta',
   'conversation.picture_read_by': '{model} leyó tu imagen en la nube: tu modelo local no puede ver imágenes.',
+  'ext.model_busy': 'No se puede cambiar el modelo mientras Ava está trabajando. Espera a que termine la tarea actual.',
+  'compression.busy': 'No se puede comprimir mientras Ava est\u00e1 trabajando.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'El modelo rechazó esta conversación, así que la restauré y continué.',

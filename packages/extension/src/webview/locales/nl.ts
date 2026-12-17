@@ -476,6 +476,8 @@ export const nlStrings: Record<StringKey, string> = {
   'model.fleet_kind.local': 'Jouw vloot · Lokaal',
   'model.fleet_kind.mixed': 'Jouw vloot · Gemengd',
   'conversation.picture_read_by': 'Je afbeelding is gelezen door {model} in de cloud: je lokale model kan geen afbeeldingen zien.',
+  'ext.model_busy': 'Kan het model niet wisselen terwijl Ava werkt. Wacht tot de huidige taak is voltooid.',
+  'compression.busy': 'Kan niet comprimeren terwijl Ava werkt.',
 
   // ── Rendered by the sidebar; were only in core's locales, so the sidebar showed raw keys ──
   'conversation.repaired': 'Het model heeft dit gesprek geweigerd, dus ik heb het hersteld en voortgezet.',
