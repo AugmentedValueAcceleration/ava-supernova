@@ -1468,6 +1468,8 @@ export interface CreativeAsset {
     files?: string[];
     triangles?: number;
     size_m?: number[];
+    /** Its animations, by name and length. */
+    clips?: { name: string; seconds: number }[];
     blender_version?: string;
     gimp_version?: string;
     image_count?: number;

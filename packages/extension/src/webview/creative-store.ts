@@ -45,6 +45,8 @@ export interface LocalCreativeItem {
   sizeM?: number[];
   blenderVersion?: string;
   updatedAt?: string;
+  /** Its animations, read from the .glb (core's library-clips). */
+  clips?: { name: string; seconds: number }[];
   // ── GIMP work (kind 'gimp', written by core's design_build_image): same
   // shape, its folder under creative/gimp/.
   imageCount?: number;

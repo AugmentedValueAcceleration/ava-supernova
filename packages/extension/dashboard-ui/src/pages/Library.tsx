@@ -138,6 +138,17 @@ function effectiveType(i: UnifiedItem): string {
   return i.designType || coarseKindToType(i.kind);
 }
 
+/** The animations a card holds. A model keeps its own on its one card, so it is
+ *  both a model and, in the Animations category, something that moves. */
+function clipsOf(i: UnifiedItem): { name: string; seconds: number }[] {
+  return (i.raw as Partial<CreativeAsset>).model?.clips ?? [];
+}
+
+/** "1 animation", "2 animations" */
+function clipCount(n: number): string {
+  return n === 1 ? tt('library.animation_one', '1 animation') : tt('library.animation_many', '{n} animations').replace('{n}', String(n));
+}
+
 function unifyCreativeAsset(a: CreativeAsset): UnifiedItem {
   const kind = creativeAssetKind(a);
   return {
@@ -308,6 +319,7 @@ export function Library({
     for (const it of allAssetItems) {
       const et = effectiveType(it);
       counts.set(et, (counts.get(et) ?? 0) + 1);
+      if (clipsOf(it).length) counts.set('animation', (counts.get('animation') ?? 0) + 1);
     }
     return counts;
   }, [allAssetItems]);
@@ -318,7 +330,11 @@ export function Library({
   // they hold assets); SOON / NEXT types show as promotion of what's coming.
   const groupChips = useMemo(() => ALL_DESIGN_GROUPS.map(g => g.label), []);
   const typeChips = useMemo(
-    () => ALL_DESIGN_GROUPS.find(x => x.label === assetGroup)?.items ?? [],
+    () => {
+      const items: { id: string; label: string; badge?: string }[] = ALL_DESIGN_GROUPS.find(x => x.label === assetGroup)?.items ?? [];
+      // Animations are a way to find things here, not a room to make them in, so they are not in the Studio's own list.
+      return assetGroup === '3D' ? [...items, { id: 'animation', label: tt('library.animations', 'Animations') }] : items;
+    },
     [assetGroup],
   );
 
@@ -362,6 +378,7 @@ export function Library({
     const et = effectiveType(it);
     const group = designTypeMeta(et)?.group ?? 'Other';
     if (assetGroup !== 'all' && group !== assetGroup) return false;
+    if (assetType === 'animation') return clipsOf(it).length > 0;
     if (assetType !== 'all' && et !== assetType) return false;
     return true;
   }), [allAssetItems, assetGroup, assetType]);
@@ -1096,6 +1113,10 @@ function PreviewModal({
               {typeof rawCreative.model.triangles === 'number' && (<>
                 <dt className="text-[var(--text-muted)]">{tt('library.model.triangles', 'Triangles')}</dt>
                 <dd className="text-[var(--text-secondary)]">{rawCreative.model.triangles.toLocaleString()}</dd>
+              </>)}
+              {clipsOf(item).length > 0 && (<>
+                <dt className="text-[var(--text-muted)]">{tt('library.animations', 'Animations')}</dt>
+                <dd className="text-[var(--text-secondary)]">{clipsOf(item).map((c) => `${c.name} (${+c.seconds.toFixed(1)} s)`).join(', ')}</dd>
               </>)}
               {rawCreative.model.blender_version && (<>
                 <dt className="text-[var(--text-muted)]">{tt('library.model.made_in', 'Made in')}</dt>
@@ -1980,6 +2001,7 @@ function AssetCard({
           {ASSET_TYPE_ICONS[item.kind] || '\u{1F4C4}'}
         </div>
       )}
+      {clipsOf(item).length > 0 && <ClipBadge n={clipsOf(item).length} className="absolute right-1.5 top-1.5" />}
       <div className="p-2.5">
         <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{item.title}</p>
         <div className="mt-1 flex items-center justify-between gap-1">
@@ -1996,6 +2018,16 @@ function AssetCard({
         </div>
       </div>
     </button>
+  );
+}
+
+/** Says a card moves, and how many animations it holds. */
+function ClipBadge({ n, className }: { n: number; className: string }) {
+  return (
+    <span className={`${className} inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-medium text-white`}>
+      <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+      {clipCount(n)}
+    </span>
   );
 }
 
@@ -2113,6 +2145,7 @@ function AssetRow({
         </div>
       )}
       <p className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text-primary)]">{item.title}</p>
+      {clipsOf(item).length > 0 && <ClipBadge n={clipsOf(item).length} className="flex-shrink-0" />}
       <span className="flex-shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium bg-[var(--text-muted)]/10 text-[var(--text-muted)]">
         {'\u{1F4BE} local'}
       </span>

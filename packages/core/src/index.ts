@@ -669,6 +669,7 @@ export type { ModelOption, ModelOptions } from './tools/blender/options.js';
 export { addModelReference, MODEL_ART_TYPES } from './tools/blender/references.js';
 export { UnsavedInBlenderError } from './tools/blender/live-file.js';
 export { touchLibraryEntry } from './tools/blender/build-model.js';
+export { refreshLibraryClips, readGlbClips, clipsLine, type LibraryClip } from './creative/library-clips.js';
 export { readLibraryIndex, updateLibraryIndex, removeLibraryEntries, renameLibraryEntry, libraryIndexOp, type LibraryEntry } from './creative/library-index.js';
 export type { MakingEvent } from './tools/making-record.js';
 export type { RawImage } from './creative/image-local.js';

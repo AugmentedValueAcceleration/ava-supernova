@@ -4,6 +4,7 @@ import { basename, extname, isAbsolute, join, relative, resolve } from 'node:pat
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { creativeDir as defaultCreativeDir } from './blender/paths.js';
+import { clipsLine, refreshLibraryClips, type LibraryClip } from '../creative/library-clips.js';
 import { findFolder, folderPath, type LibraryFolder } from '../creative/library-folders.js';
 
 /**
@@ -161,6 +162,7 @@ export async function readLibrary(root: string): Promise<{ items: Item[]; folder
   const coveredDirs = new Set<string>();    // work folders already read
   const norm = (p: string) => resolve(p).toLowerCase();
 
+  await refreshLibraryClips(join(root, 'metadata.json')).catch(() => {});
   const meta = await readJson<unknown>(join(root, 'metadata.json'));
   const entries: Meta[] = Array.isArray(meta) ? meta.filter((m): m is Meta => !!m && typeof m === 'object') : [];
   // A logo is saved as one file per variant (logo_<n>_primary, _wordmark, …):
@@ -204,6 +206,8 @@ export async function readLibrary(root: string): Promise<{ items: Item[]; folder
       const bits: string[] = [];
       if (typeof m.triangles === 'number') bits.push(`${m.triangles.toLocaleString('en-GB')} triangles`);
       if (Array.isArray(m.sizeM) && m.sizeM.every((n) => typeof n === 'number')) bits.push(`${(m.sizeM as number[]).map((n) => +n.toFixed(2)).join(' × ')} m`);
+      const clips = Array.isArray(m.clips) ? (m.clips as LibraryClip[]).filter((c) => c && typeof c.name === 'string' && typeof c.seconds === 'number') : [];
+      if (clips.length) bits.push(`animations: ${clipsLine(clips)}`);
       coveredDirs.add(norm(folder));
       items.push({ key: id, kind, title: title ?? basename(folder), prompt, detail: bits.join(' · ') || undefined, main, others, folders: [], when, bytes: typeof m.bytes === 'number' ? m.bytes : undefined });
       continue;

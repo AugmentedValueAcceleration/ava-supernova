@@ -170,7 +170,10 @@
         "dash.unit.st": "st",
         "dash.unit.lb": "lb",
         "library.model.pause": "Pause",
-        "library.model.clip": "Animation"
+        "library.model.clip": "Animation",
+        "library.animations": "Animations",
+        "library.animation_one": "1 animation",
+        "library.animation_many": "{n} animations"
       },
       "hi": {
         "learning.room.tab.ava": "Ava",

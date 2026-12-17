@@ -55,7 +55,7 @@ import {
   // Library folders + their own uploads (Library folders and packs, Phase 1).
   readFolders, createFolder, renameFolder, moveFolder, deleteFolder, addToFolder, removeFromFolder, setMemberPick, missingFiles, uploadToLibrary, UPLOAD_KINDS,
   exportFolder, previewFolderExport, setFolderNote, STORE_PROFILES, STORE_TRADEMARK_NOTICE,
-  loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipeSafety, checkExerciseSafety, type StoreId, restoreModelStep, touchLibraryEntry, agreePackPlan, editPlanItem, deletePackPlan, planStatuses,
+  loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipeSafety, checkExerciseSafety, type StoreId, restoreModelStep, touchLibraryEntry, refreshLibraryClips, agreePackPlan, editPlanItem, deletePackPlan, planStatuses,
   brandKitsForApps, importBrandKits, saveBrandKit, deleteBrandKit, setActiveBrandKit, setBrandLogoFromFile, linkBrandKit, unlinkBrandKit, agreeBrandKit, setBrandPiece, kitLibraryChoices, isLibraryFile, addPieceFromLibrary, addPieceUpload, removePieceFile, fontChoices, installFontTheyChose, type BrandKitRecord,
   AvaMemory, memoryPage, memoryV4Root, removeOldMemoryFiles, type PageOp,
   MemorySession, profileOverview, writeProfileVisibility,
@@ -3534,6 +3534,7 @@ export class DashboardPanel {
 
   private async loadLocalCreative(): Promise<void> {
     try {
+      await refreshLibraryClips().catch((err) => console.warn('[library] animations could not be read:', err));
       const items = await readLocalCreativeSized(this.getUserDataDir());
       const finals = new Map(await Promise.all(items.filter((it) => it.kind === 'gimp').map(async (it) => [it.id, await readImageFinals(it.id.replace(/^gimp_/, ''))] as const)));
       const assets = items.map((it) => {
@@ -3562,7 +3563,7 @@ export class DashboardPanel {
         // A model they uploaded without Blender here has no picture: no thumbnail,
         // so the card shows its kind rather than a broken image.
         if (it.hasPreview === false) {
-          return { ...base, thumbnail_url: undefined, model: { files: it.files, updated_at: it.updatedAt } };
+          return { ...base, thumbnail_url: undefined, model: { files: it.files, clips: it.clips, updated_at: it.updatedAt } };
         }
         // Every rebuild rewrites preview.png and the .glb at the SAME path, so
         // the webview would keep showing the cached first build. The version
@@ -3579,6 +3580,7 @@ export class DashboardPanel {
             files: it.files,
             triangles: it.triangles,
             size_m: it.sizeM,
+            clips: it.clips,
             blender_version: it.blenderVersion,
             updated_at: it.updatedAt,
           },
