@@ -136,6 +136,7 @@ def _ava_unseen(look_dir, asked):
 def _ava_keep_clips():
     """Blender throws away a clip nothing is set to when it saves. Keep every
     one that has keys; deleting a clip is for someone to choose."""
+    _ava_glow_link()             # a new or freshly baked light follows the clips too
     for a in bpy.data.actions:
         if a.library is None and not a.use_fake_user and _ava_curves(a):
             a.use_fake_user = True
@@ -227,7 +228,9 @@ def _ava_clip_report(glb):
                        if w['kind'] != 'object' or getattr(w['thing'], 'type', '') not in ('CAMERA', 'LIGHT')})
         if lost:
             said.append(f'The clip "{c["name"]}" did not reach the .glb for {", ".join(lost)}. The part may be hidden, or its keys change nothing.')
-    return [n for n in got if n], said
+    if any(c.data_path == '["glow"]' for a in bpy.data.actions for c in _ava_curves(a)):
+        said.append('The lights change with the clips in Blender and in Unreal. The .glb has no place for that, so in the 3D view here they stay on.')
+    return [n for n in got if n], said + _ava_set_notes()
 
 def _ava_name_clashes():
     """A mesh and a bone with one name: the .fbx reaches Unreal and the part
@@ -828,7 +831,10 @@ for c in bag.fcurves:
 
 /** What both tools tell her about movement; the room's guidance has the rest. */
 export const CLIPS_SHORT =
-  'MOVEMENT: a clip is an action with a clear name ("Open", "Spin"), made with keyframe_insert. One that is new or changed comes back by itself as nine moments on one picture, with what moved measured. ' +
+  'MOVEMENT: a part that moves gets a bone, then a clip. ava_bone("Lid", opens="up", at="back bottom") puts it on one at its hinge and proves which way is open, so PLUS always opens it; opens="front" for a door, slides="front" for a drawer, axis="X", opens="front" for a wheel. ' +
+  'ava_clip("Open", {"Latch": [(0, 0), (0.15, 30)], "Lid": [(0.1, 0), (0.9, 100)]}, glow=[(0.1, 0), (0.7, 1)]) is (seconds, degrees or metres), weight added at the end of each move; glow warms every light on the model. ava_clip("Close", reverse="Open", seconds=0.6); follows="Open" starts a clip where that one ends; loop=True; ava_clip("Open", seconds=1.4) alone changes its length and keeps their tuning. ' +
+  'For Unreal the file in unreal/ then has the mesh, LODs and every clip in one. ' +
+  'For anything else a clip is an action with a clear name, made with keyframe_insert. One that is new or changed comes back by itself as nine moments on one picture, with what moved measured. ' +
   'ava_show_motion("Open", angle="right") shows it from another side, objects="Lid" closer, frames=[1, 4, 8] at those moments; video=True also writes an .mp4 to clips/ for sharing. ' +
   'Several parts in one clip: give each part the same action, then key it, and each gets its own slot. ' +
   'ava_rename_bone("Rig", "lid", "lid_bone") renames a bone in every clip; renaming it yourself breaks all but one. ' +

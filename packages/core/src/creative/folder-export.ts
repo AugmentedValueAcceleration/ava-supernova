@@ -300,7 +300,7 @@ try:
     # when there is something the plain files can't carry.
     report['extras'] = not _ava_rigged() and any(_ava_extras())
     for e in [x for x in engines.split(',') if x]:
-        if not _ava_rigged() and (e == 'print' or any(_ava_extras())) and _ava_wants(e):
+        if (e in ('unreal', 'print') if _ava_rigged() else e == 'print' or any(_ava_extras())) and _ava_wants(e):
             report['engines'][e] = _ava_engine_files(os.path.join(out_dir, e), e, name)[0]
 except Exception as e:
     report['error'] = str(e)

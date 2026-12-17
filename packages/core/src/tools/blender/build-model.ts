@@ -135,7 +135,7 @@ export class DesignBuildModelTool implements Tool {
       'ASSET_DIR is predefined: the model\'s own folder. Write every file inside it (os.path.join(ASSET_DIR, "icon.png")) — absolute paths, "..", ' +
       'other programs, network and native code are refused. Units are metres, Z is up. If the script errors, nothing is saved and you get the traceback: fix it and run again. ' +
       'TEXTURING: live shader nodes (noise, math, ramps, bump) do NOT export — engines and the Library viewer show the model flat until it is baked. ' +
-      'Two helpers are predefined for that: ava_unwrap() packs every object\'s UVs into one shared, non-overlapping square (your old layout is kept as "LiveUV" and your shader keeps reading it, so the look does not change), ' +
+      'Two helpers are predefined for that: ava_unwrap() packs every object\'s UVs into one shared, non-overlapping square (your old layout is kept as "LiveUV" and your shader keeps reading it, so the look does not change; bevels, wall thickness and cut holes are applied first, so finish the shape before it), ' +
       'and ava_bake(size=2048) bakes colour, roughness, metal and normal (and glow and see-through parts, when the material has them) into textures/ and puts an export-ready material on the objects (your live material is kept for re-baking — change it and call ava_bake() again). ' +
       'Use them rather than writing your own bake. Glass, skin, clear coat and fabric sheen cannot be baked: the report names them, so tell them. ' +
       'SEEING: every run brings back the preview and a sheet of six views (front, right, from behind, back, top, underneath). To see more, call these in your script: ' +
@@ -172,7 +172,7 @@ export class DesignBuildModelTool implements Tool {
         },
         fbx: {
           type: 'boolean',
-          description: 'Also export an .fbx — for rigged or animated models (characters) going to Unreal or Unity. Props go to Unreal as the .glb, which is always exported (tested on Unreal 5.9, 19 Nov: cleaner import, packed textures, no warnings).',
+          description: 'Also export an .fbx — for characters, and for moving models going to Unity. Props go to Unreal as a .glb, moving ones too: the file in unreal/ has the mesh and every clip (tested on Unreal 5.9 and 5.8: cleaner import, proper materials).',
         },
         older_blender_ok: OLDER_OK,
         timeout_seconds: {

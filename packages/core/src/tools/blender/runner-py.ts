@@ -79,15 +79,47 @@ def _keep_live_uvs(obs):
                 nt.links.new(uvn.outputs['UV'], n.inputs['Vector'])
     return mats
 
+# Modifiers that add faces of their own. A layout made underneath them leaves
+# those faces lying across their neighbours': a crate's glow leaked onto its
+# bevelled edges and the inside of its walls (found 17 Dec 2026).
+_AVA_ADDS_FACES = ('BEVEL', 'SOLIDIFY', 'BOOLEAN', 'REMESH', 'SKIN', 'SCREW', 'NODES', 'WIREFRAME')
+
+def _ava_settle_shape(obs):
+    """Apply each part's modifiers down to the last one that adds faces, so the
+    texture is laid out on the surface that is exported."""
+    done = []; kept = []
+    for o in obs:
+        on = [m for m in o.modifiers if m.show_viewport]
+        last = max([i for i, m in enumerate(on) if m.type in _AVA_ADDS_FACES], default=-1)
+        if last < 0:
+            continue
+        if o.data.shape_keys or any(m.type == 'ARMATURE' for m in on[:last]):
+            kept.append(o.name)
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        bpy.context.view_layer.objects.active = o
+        for n in [m.name for m in on[:last + 1]]:
+            bpy.ops.object.modifier_apply(modifier=n)
+        done.append(o.name)
+    bpy.context.view_layer.objects.active = obs[0]
+    if done:
+        print(f'AVA_UNWRAP: bevels, thickness and the like are now part of the mesh on {", ".join(done)}, so the texture fits the finished surface. To change one of them, go back to the step before this')
+    if kept:
+        print(f'AVA_UNWRAP: {", ".join(kept)} has shape keys or bends before its bevels or thickness are added, so those could not be made part of the mesh. Look for texture that lands in the wrong place')
+
 def ava_unwrap(objects=None, margin=0.004, angle=66):
     """Unwrap every mesh (or the ones named) and pack ALL their UV islands into
     one shared 0-1 square with no overlaps — what one texture set for the
     whole asset needs. Safe for a shader that reads its UVs: the old layout is
     kept as 'LiveUV' and the materials keep reading it, so the look does not
-    change. Returns the number of objects unwrapped."""
+    change. Bevels, wall thickness and cut holes are applied first, so finish
+    the shape before calling it. Returns the number of objects unwrapped."""
     obs = _meshes(objects)
     if not obs:
         raise ValueError('ava_unwrap: no mesh objects to unwrap')
+    _select_only(obs)
+    _ava_settle_shape(obs)
     _keep_live_uvs(obs)
     _select_only(obs)
     bpy.ops.object.mode_set(mode='EDIT')
@@ -163,6 +195,12 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16, ao=False, _high=Non
     ao=True adds an ambient occlusion map: the soft dark in corners and gaps,
     which .glb carries and engines use.
     Needs non-overlapping UVs across the objects — ava_unwrap() gives that."""
+    with _AvaFullGlow():                 # a light that is off at this moment of a clip is not black for good
+        files = _ava_bake(objects, size, maps, samples, ao, _high, _reach)
+    _ava_glow_link()
+    return files
+
+def _ava_bake(objects, size, maps, samples, ao, _high, _reach):
     import os as _os
     obs = _meshes(objects)
     if not obs:
@@ -359,6 +397,8 @@ def ava_bake(objects=None, size=2048, maps=None, samples=16, ao=False, _high=Non
     baked = bpy.data.materials.get(f'M_{asset}_Baked') or bpy.data.materials.new(f'M_{asset}_Baked')
     baked.use_nodes = True
     nt = baked.node_tree; nt.nodes.clear()
+    for d in list(nt.animation_data.drivers) if nt.animation_data else []:
+        nt.animation_data.drivers.remove(d)   # it belonged to the nodes just cleared
     bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled'); bsdf.location = (300, 0)
     out = nt.nodes.new('ShaderNodeOutputMaterial'); out.location = (600, 0)
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
@@ -568,7 +608,7 @@ script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, 'bpy': bpy, 'KIT': KIT,
       'ava_unwrap': ava_unwrap, 'ava_bake': ava_bake, 'ava_bake_from': ava_bake_from, 'ava_pivot': ava_pivot,
       'ava_collision': ava_collision, 'ava_lods': ava_lods, 'ava_clean': ava_clean, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_bring_in': ava_bring_in,
-      'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone}
+      'ava_show_motion': ava_show_motion, 'ava_rename_bone': ava_rename_bone, 'ava_bone': ava_bone, 'ava_clip': ava_clip}
 _LOOK = os.path.join(ASSET_DIR, '.look')
 _RANGE = _ava_range()
 try:

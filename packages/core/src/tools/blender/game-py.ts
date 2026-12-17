@@ -23,6 +23,7 @@
  */
 
 import { BLENDER_CLIPS_PY } from './motion-py.js';
+import { BLENDER_RIG_PY } from './rig-py.js';
 
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
 export const ENGINE_DIRS = ['unreal', 'unity', 'godot', 'print'] as const;
@@ -362,8 +363,9 @@ class _AvaBench:
             o.select_set(True)
         bpy.context.view_layer.objects.active = objects[0]
 
-    def joined(self, name, parts, level, frame):
-        """Several parts as one mesh, measured from the piece's own pivot."""
+    def joined(self, name, parts, level, frame, hold=None):
+        """Several parts as one mesh, measured from the piece's own pivot. hold(new, part)
+        puts each on its bone before they are joined."""
         made = []
         for p in parts:
             me, place = self.placed(p, level)
@@ -381,6 +383,8 @@ class _AvaBench:
                 me.uv_layers[0].name = 'UVMap'
             me.update()
             made.append(self.stand(f'AvaPart{len(self.objects)}', me))
+            if hold:
+                hold(made[-1], p)
         if not made:
             return None
         if len(made) > 1:
@@ -546,7 +550,7 @@ def _ava_extras():
 def _ava_wants(engine):
     """Does this engine need files of its own, or is the .glb right as it is?"""
     lods, collision, separate = _ava_extras()
-    return {'unreal': lods or collision or separate, 'unity': True, 'godot': collision, 'print': True}[engine]
+    return {'unreal': lods or collision or separate or _ava_rigged(), 'unity': True, 'godot': collision, 'print': True}[engine]
 
 def _ava_write_glb(path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False)
@@ -603,6 +607,9 @@ def _ava_engine_files(out_dir, engine, name):
         files += [title + '.stl', title + '.3mf']
         said.append(f'{title}.stl and .3mf: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm printed at full size. The .3mf knows its size; for the .stl, choose millimetres.')
         return files, said
+
+    if engine == 'unreal' and _ava_rigged():
+        return _ava_unreal_rigged(out_dir, title)
 
     base = ('SM_' if engine == 'unreal' else '') + title
     names = {}; used = set()
@@ -670,9 +677,15 @@ def _ava_engines(asset_dir, name, targets):
         shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
     lods, collision, separate = _ava_extras()
     if _ava_rigged():
-        if targets and targets != ['print']:
-            report.append('It has a rig, so engines take the .fbx (fbx=true).')
-        return files, report, warnings
+        # Files of their own for these two come once they can be tested there.
+        if 'unity' in targets:
+            report.append('For Unity: the .fbx (fbx=true) has the rig and every clip. Not tested in Unity here, so check it there.')
+        if 'godot' in targets:
+            report.append(f'For Godot: {name}.glb has the rig and every clip. Not tested in Godot here, so check it there.')
+        if (lods or collision) and {'unity', 'godot'} & set(targets):
+            report.append('LODs and collision are not in those two.')
+        targets = [t for t in targets if t in ('unreal', 'print')]
+        lods = False
     if not targets and (lods or collision or separate):
         warnings.append('LODs, collision or separate pieces are set, but the brief names no engine (Unreal, Unity or Godot), so no engine files were made.')
     for e in targets:
@@ -689,4 +702,5 @@ def _ava_engines(asset_dir, name, targets):
     if 'godot' in targets and lods:
         report.append('Godot makes its own LODs when it imports, so yours are not in its file.')
     return files, report, warnings
+${BLENDER_RIG_PY}
 `;

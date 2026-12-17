@@ -275,7 +275,7 @@ bpy.app.driver_namespace["ava_looks"] = _ava_asked
 `;
 
 /** A step that asks for a picture, or that may have touched a clip. */
-const WANTS_PICTURES = /\bava_(show|proof|rename_bone)|keyframe|action|animat|fcurve|\bnla/i;
+const WANTS_PICTURES = /\bava_(show|proof|rename_bone|clip)|keyframe|action|animat|fcurve|\bnla/i;
 
 // ── design_live_step ─────────────────────────────────────────────────────────
 
@@ -287,7 +287,7 @@ export class DesignLiveStepTool implements Tool {
   readonly schema = schema(this.name,
     'Run ONE small step of your Blender Python (bpy) in THEIR open Blender, on the model opened with design_live_open_model, then get a picture of the 3D viewport so you SEE the result. ' +
     'They watch it happen and may have changed things by hand since your last step — read the scene first when unsure (blender_live_get_objects_summary). ' +
-    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show(), ava_show_motion(), ava_rename_bone() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. ' +
+    'ASSET_DIR (the model\'s folder), KIT (the brand kit) and the helpers ava_unwrap(), ava_bake(), ava_bake_from(), ava_pivot(), ava_collision(), ava_lods(), ava_clean(), ava_bring_in(), ava_show(), ava_bone(), ava_clip(), ava_show_motion(), ava_rename_bone() and ava_proof() are predefined, exactly as in Headless. ava_show("Lid", angle="front", wireframe=False, alone=False, zoom=1) brings back a close-up of a part or any angle, and ava_proof() the model beside the exported file, without moving their view. ' +
     `${CLIPS_SHORT} ` +
     'Bake here when the look is right; Blender is busy while it bakes, so tell them first. Write files only inside ASSET_DIR. Don\'t save, open or reset files yourself — design_live_save does that. ' +
     'To return values, set `result` to a JSON-serialisable dict. Units are metres, Z is up.',
@@ -389,7 +389,7 @@ export class DesignLiveSaveTool implements Tool {
     'Do this when a step is worth keeping, and always before stopping. Their own changes in Blender are saved with it.',
     {
       description: { type: 'string', description: 'What this saved step is, in a few words.' },
-      fbx: { type: 'boolean', description: 'Also export an .fbx — for rigged or animated models (characters) going to Unreal or Unity. Props go to Unreal as the .glb, which is always exported (tested on Unreal 5.9, 19 Nov: cleaner import, packed textures, no warnings).' },
+      fbx: { type: 'boolean', description: 'Also export an .fbx — for characters, and for moving models going to Unity. Props go to Unreal as a .glb, moving ones too: the file in unreal/ has the mesh and every clip (tested on Unreal 5.9 and 5.8: cleaner import, proper materials).' },
     }, []);
 
   async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {

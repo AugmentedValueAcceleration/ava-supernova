@@ -45,17 +45,25 @@ def _ava_export_fbx(path, **kw):
     active = bpy.context.view_layer.objects.active
     for o in bpy.context.scene.objects:
         o.select_set(_ava_shown(o))
+    # Called anything but "Armature", a rig becomes an extra bone above the root in Unreal.
+    rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE' and _ava_shown(o)]
+    named = [(rigs[0], rigs[0].name)] if len(rigs) == 1 and 'Armature' not in bpy.data.objects else []
+    for o, _ in named:
+        o.name = 'Armature'
     try:
-        bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'ARMATURE', 'MESH', 'OTHER'},
-                                 apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='FACE', **kw)
+        with _AvaFullGlow():
+            bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'ARMATURE', 'MESH', 'OTHER'},
+                                     apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='FACE', add_leaf_bones=False, **kw)
     finally:
+        for o, n in named:
+            o.name = n
         for o in bpy.context.scene.objects:
             o.select_set(o in was)
         bpy.context.view_layer.objects.active = active
 
 def _ava_export_glb(path):
     # Every clip, each starting at zero: one keyed from frame 100 would stand still for four seconds first.
-    with _AvaEveryClip():
+    with _AvaEveryClip(), _AvaFullGlow():
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
                                   use_visible=True, use_renderable=True, export_anim_slide_to_zero=True)
 
@@ -120,8 +128,8 @@ def ava_finish(asset_dir, name, fbx, targets=()):
 
     made, out['engines'], trouble = _ava_engines(asset_dir, name, list(targets))
     out['files'] += made; out['warnings'] += trouble
-    if made and out['clips'] and any(not f.startswith('print/') for f in made):
-        out['warnings'].append(f'The engine files stand still. The movement ({", ".join(out["clips"][:6])}) is in {name}.glb.')
+    if made and out['clips'] and not _ava_rigged() and any(not f.startswith('print/') for f in made):
+        out['warnings'].append(f'The engine files stand still. The movement ({", ".join(out["clips"][:6])}) is in {name}.glb. For Unreal, put each part that moves on a bone (ava_bone, then ava_clip), and its file has the clips too.')
 
     if left:
         out['warnings'].append('Hidden, so left out of the export (still in the .blend): ' + ', '.join(left[:12])
