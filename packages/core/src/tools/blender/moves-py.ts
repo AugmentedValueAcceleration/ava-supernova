@@ -336,6 +336,77 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
     print('AVA_MOVE: ' + '; '.join(said))
     return act
 
+# ── The Library's cards ─────────────────────────────────────────────────────
+
+def _avp_card_file(name):
+    import re
+    return (re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'clip') + '.webm'
+
+def _avp_cards(studio, clips, shown, asset_dir, prints, out):
+    """A clip on a game skeleton stands on its own: it plays on any character on
+    that skeleton, so the Library gives it a card of its own. For each, a short
+    moving picture (made again only when the clip changes) and what the card
+    says, in anims/cards.json. A clip that is gone loses its card."""
+    import json
+    folder = os.path.join(asset_dir, 'anims'); path = os.path.join(folder, 'cards.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            old = {c['name']: c for c in json.load(f).get('cards', [])}
+    except Exception:
+        old = {}
+    rig = _ava_rig()
+    mine = [c for c in clips if rig is not None and 'ava_skeleton' in rig and any(w['thing'] == rig for w in c['who'])]
+    if not mine and not old:
+        return
+    kind = _avc_info(rig).get('kind') if mine else None
+    sc = bpy.context.scene; fps = sc.render.fps / sc.render.fps_base
+    engines = os.path.join(asset_dir, 'unreal')
+    made = sorted(os.listdir(engines)) if os.path.isdir(engines) else []
+    stage = None; cards = []
+    for c in mine:
+        n = c['name']; file = _avp_card_file(n); loop = bool(_ava_is_loop(c))
+        if not (old.get(n, {}).get('print') == prints.get(n) and os.path.exists(os.path.join(folder, file))):
+            try:
+                stage = stage or _AvmStage()
+                a, b = int(c['start']), int(c['end'])
+                if loop and b > a:
+                    b -= 1                      # its last frame is its first: shown once, it loops without a hitch
+                if b - a > 300:
+                    raise RuntimeError(f'it is {b - a + 1} frames long, and 300 is the most for a card')
+                # On a card it walks on the spot, filling the frame: a picture that
+                # crossed it would jump back every time round. The clip keeps its travel.
+                held = [k for k in _ava_curves(c['action']) if k.data_path == 'location' and not k.mute]
+                for k in held:
+                    k.mute = True
+                try:
+                    stage.play(c); pts = []
+                    for f in _avm_moments(c):
+                        stage.at(f); pts += _avl_points(shown)
+                    studio.shot(pts, _AVA_ANGLES['three-quarter'], 16, 16, 1.0)
+                    _avm_film(studio, os.path.join(folder, file), a, b, 360, webm=True)
+                finally:
+                    for k in held:
+                        k.mute = False
+            except Exception as e:
+                out['warnings'].append(f'No moving picture for the Library card of "{n}": {e}.')
+                file = None
+        try:
+            trip = float(json.loads(c['action'].get('ava_move') or '{}').get('travel') or 0.0)
+        except Exception:
+            trip = 0.0
+        fbx = next((f'unreal/{f}' for f in made if f.startswith('A_') and f.endswith('_' + _ava_title(n) + '.fbx')), None)
+        cards.append({'name': n, 'seconds': round((c['end'] - c['start']) / fps, 2), 'loop': loop,
+                      'skeleton': _AVC_KINDS.get(kind, kind), 'travel_m': round(trip, 2),
+                      'preview': f'anims/{file}' if file else None, 'fbx': fbx, 'print': prints.get(n)})
+    keep = {os.path.basename(k['preview']) for k in cards if k['preview']}
+    if os.path.isdir(folder):
+        for f in os.listdir(folder):
+            if f.endswith('.webm') and f not in keep:
+                os.remove(os.path.join(folder, f))
+    os.makedirs(folder, exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'cards': cards}, f, indent=1)
+
 # ── The starters, from measured numbers, scaled to this body ────────────────
 
 def _avp_fps():

@@ -21,7 +21,8 @@ import { Select } from './Select';
 interface Player { pick: (name: string) => void; play: () => void; pause: () => void; loop: (on: boolean) => void; seek: (part: number) => void }
 
 /** `fill` = take the parent's height (the 3D room's stage) instead of a fixed 50vh. */
-export function ModelViewer({ src, poster, alt, fill = false }: { src: string; poster?: string; alt: string; fill?: boolean }) {
+/** `clip` = the animation to start on (an animation's own card), `loop` = whether it starts looping. */
+export function ModelViewer({ src, poster, alt, fill = false, clip: startClip, loop: startLoop = false }: { src: string; poster?: string; alt: string; fill?: boolean; clip?: string; loop?: boolean }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   // The clips in the file. What they picked is kept in `want`, so a new version
@@ -29,9 +30,9 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
   const [clips, setClips] = useState<string[]>([]);
   const [clip, setClip] = useState('');
   const [playing, setPlaying] = useState(false);
-  const [looping, setLooping] = useState(false);
+  const [looping, setLooping] = useState(startLoop);
   // Nothing moves until they press play, and then it plays once: a short clip going round and round is hard to look at.
-  const want = useRef({ clip: '', playing: false, looping: false });
+  const want = useRef({ clip: startClip ?? '', playing: false, looping: startLoop });
   const player = useRef<Player | null>(null);
   const barRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);

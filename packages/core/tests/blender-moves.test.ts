@@ -6,7 +6,7 @@
  * Always in a scratch folder.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtemp, rm, mkdir, writeFile, readFile, cp } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, readFile, cp, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -174,6 +174,14 @@ ava_walk(name='Walk In Place')`);
     expect(r.output).not.toContain('A foot slides');
     expect(r.output).toMatch(/A_Strider_Walk\.fbx \([\d.]+ s, moves 1\.\d\d m forward on its root\), A_Strider_Walk_In_Place\.fbx \([\d.]+ s\)/);
     expect(r.output).toContain('tick Enable Root Motion on that clip in Unreal');
+    // Each stands on its own in the Library: a card with a moving picture and what it is.
+    const cards = JSON.parse(await readFile(join(d, 'anims', 'cards.json'), 'utf-8')).cards as Array<Record<string, unknown>>;
+    expect(cards.map((c) => c.name).sort()).toEqual(['Walk', 'Walk In Place']);
+    const card = cards.find((c) => c.name === 'Walk')!;
+    expect(card).toMatchObject({ loop: true, skeleton: 'Unreal 5 (Manny / Quinn)', fbx: 'unreal/A_Strider_Walk.fbx', preview: 'anims/Walk.webm' });
+    expect(card.travel_m as number).toBeGreaterThan(1.2);
+    expect(cards.find((c) => c.name === 'Walk In Place')).toMatchObject({ travel_m: 0, fbx: 'unreal/A_Strider_Walk_In_Place.fbx' });
+    for (const c of cards) expect((await stat(join(d, c.preview as string))).size, String(c.preview)).toBeGreaterThan(2000);
     if (process.env.AVA_KEEP) await cp(d, join(process.env.AVA_KEEP, 'strider'), { recursive: true });
     // Read back the way Unreal reads it: a fresh Blender importing the clip's file.
     const READ = String.raw`

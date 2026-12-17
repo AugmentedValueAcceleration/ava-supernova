@@ -34,6 +34,7 @@ import type { GenerationManager } from '../generation-manager.js';
 import { designRunRefusal, recordDesignRun } from '../design-checkin.js';
 import { modelsDir, metadataFile, modelSlug } from './paths.js';
 import { putLibraryEntry, updateLibraryIndex } from '../../creative/library-index.js';
+import { syncAnimationCards } from '../../creative/library-clips.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
@@ -109,6 +110,7 @@ export async function upsertLibraryEntry(m: ModelEntry): Promise<void> {
     updatedAt: now,
     bytes,
   }));
+  await syncAnimationCards(m.slug, m.name);
 }
 
 // ── Running Blender ──────────────────────────────────────────────────────────

@@ -33,13 +33,13 @@ import { findFolder, folderPath, type LibraryFolder } from '../creative/library-
  * which tidies the file as it reads.
  */
 
-export type Kind = 'image' | 'logo' | 'icon' | 'video' | 'audio' | 'model' | 'design' | 'document' | 'spreadsheet' | 'font';
+export type Kind = 'image' | 'logo' | 'icon' | 'video' | 'audio' | 'model' | 'animation' | 'design' | 'document' | 'spreadsheet' | 'font';
 
-const KINDS: Kind[] = ['image', 'logo', 'icon', 'video', 'audio', 'model', 'design', 'document', 'spreadsheet', 'font'];
+const KINDS: Kind[] = ['image', 'logo', 'icon', 'video', 'audio', 'model', 'animation', 'design', 'document', 'spreadsheet', 'font'];
 
 export const KIND_LABEL: Record<Kind, string> = {
   image: 'image', logo: 'logo', icon: 'icon', video: 'video', audio: 'audio',
-  model: '3D model', design: 'GIMP design', document: 'document', spreadsheet: 'spreadsheet', font: 'font',
+  model: '3D model', animation: 'animation', design: 'GIMP design', document: 'document', spreadsheet: 'spreadsheet', font: 'font',
 };
 
 const EXT_KIND: Record<string, Kind> = {
@@ -95,6 +95,7 @@ function kindOfMeta(m: Meta): Kind {
   const dt = (str(m.designType) ?? '').toLowerCase();
   const k = (str(m.kind) ?? '').toLowerCase();
   if (k === 'model' || dt === 'model') return 'model';
+  if (k === 'animation') return 'animation';
   if (k === 'gimp' || dt === 'gimp') return 'design';
   if (dt === 'logo') return 'logo';
   if (dt === 'icon') return 'icon';
@@ -210,6 +211,20 @@ export async function readLibrary(root: string): Promise<{ items: Item[]; folder
       if (clips.length) bits.push(`animations: ${clipsLine(clips)}`);
       coveredDirs.add(norm(folder));
       items.push({ key: id, kind, title: title ?? basename(folder), prompt, detail: bits.join(' · ') || undefined, main, others, folders: [], when, bytes: typeof m.bytes === 'number' ? m.bytes : undefined });
+      continue;
+    }
+
+    if (kind === 'animation') {
+      // A clip on a game skeleton, with its own card: its engine file first, then the model it was made on.
+      const at = (rel: unknown) => (str(rel) ? join(root, String(rel)) : undefined);
+      const files = [at(m.fbx), at(m.glb), at(m.path)].filter((f): f is string => !!f && existsSync(f));
+      if (!files.length) continue;
+      const bits = [`on ${str(m.ofTitle) ?? 'a model'}`];
+      if (typeof m.seconds === 'number') bits.push(`${+m.seconds.toFixed(2)} s`);
+      bits.push(m.loop ? 'loops' : 'plays once');
+      if (str(m.skeleton)) bits.push(`${m.skeleton} skeleton`);
+      if (typeof m.travelM === 'number' && m.travelM > 0) bits.push(`moves ${+m.travelM.toFixed(2)} m forward (root motion)`);
+      items.push({ key: id, kind, title: title ?? 'Animation', prompt, detail: bits.join(' · '), main: files[0], others: files.slice(1), folders: [], when, bytes: typeof m.bytes === 'number' ? m.bytes : undefined });
       continue;
     }
 
@@ -338,7 +353,7 @@ export class BrowseLibraryTool implements Tool {
         type: {
           type: 'string',
           enum: ['all', ...KINDS],
-          description: 'Only this kind. model = 3D models; design = GIMP work. Default: all.',
+          description: 'Only this kind. model = 3D models; animation = a character\'s clips that have cards of their own; design = GIMP work. Default: all.',
         },
         folder: {
           type: 'string',

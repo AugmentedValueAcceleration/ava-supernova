@@ -57,6 +57,9 @@ const TYPE_INDEX: Record<string, { label: string; group: string }> = (() => {
   const idx: Record<string, { label: string; group: string }> = {
     // Made by Ava's tools before their room is in the sidebar — still sorted
     // into the group they belong to. 3D models come from design_build_model.
+    // An animation that stands on its own (a walk for any character) is made
+    // with a model, in the Blender room, and found under 3D.
+    animation: { label: 'Animations', group: '3D' },
   };
   for (const g of ALL_DESIGN_GROUPS) for (const it of g.items) idx[it.id] = { label: it.label, group: g.label };
   return idx;

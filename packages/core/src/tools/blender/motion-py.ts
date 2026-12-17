@@ -715,15 +715,12 @@ def _avm_strip(studio, stage, clip, look, shown, folder, file):
     _avl_save(page, os.path.join(folder, file))
     return picks, pts
 
-def _avm_video(studio, stage, clip, look, pts, asset_dir):
-    """An .mp4 for sharing, on an even dark background."""
-    import re
-    a, b = int(clip['start']), int(clip['end'])
-    if b - a > 600:
-        raise RuntimeError(f'it is {b - a + 1} frames long, and 600 is the most for a video here')
-    studio.shot(pts, look['at'], 16, 16, look.get('zoom', 1.0))      # puts the camera where the strip has it
+def _avm_film(studio, path, a, b, size, webm=False):
+    """Frames a to b through the camera studio.shot last placed, on an even dark
+    background: an .mp4 for sharing, or a small .webm for a Library card (the
+    editor's webviews play WebM, not H.264)."""
     sc = studio.sc; r = sc.render
-    was = (r.image_settings.file_format, r.film_transparent, sc.world)
+    was = (r.image_settings.file_format, r.film_transparent, sc.world, sc.frame_start, sc.frame_end, sc.frame_step, r.resolution_x, r.resolution_y)
     w = sc.world.copy(); sc.world = w
     nt = w.node_tree
     back = next(n for n in nt.nodes if n.type == 'BACKGROUND'); end = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD')
@@ -731,15 +728,17 @@ def _avm_video(studio, stage, clip, look, pts, asset_dir):
     mix = nt.nodes.new('ShaderNodeMixShader'); ray = nt.nodes.new('ShaderNodeLightPath')
     nt.links.new(ray.outputs['Is Camera Ray'], mix.inputs[0]); nt.links.new(back.outputs[0], mix.inputs[1]); nt.links.new(dark.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], end.inputs['Surface'])
-    file = (re.sub(r'[^A-Za-z0-9]+', '-', clip['name']).strip('-') or 'clip') + '.mp4'
-    os.makedirs(os.path.join(asset_dir, 'clips'), exist_ok=True)
-    path = os.path.join(asset_dir, 'clips', file)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
         if hasattr(r.image_settings, 'media_type'):
             r.image_settings.media_type = 'VIDEO'
         r.image_settings.file_format = 'FFMPEG'
-        r.ffmpeg.format = 'MPEG4'; r.ffmpeg.codec = 'H264'; r.ffmpeg.constant_rate_factor = 'HIGH'; r.ffmpeg.audio_codec = 'NONE'
-        r.film_transparent = False; r.resolution_x = r.resolution_y = 1080
+        if webm:
+            r.ffmpeg.format = 'WEBM'; r.ffmpeg.codec = 'WEBM'; r.ffmpeg.constant_rate_factor = 'MEDIUM'
+        else:
+            r.ffmpeg.format = 'MPEG4'; r.ffmpeg.codec = 'H264'; r.ffmpeg.constant_rate_factor = 'HIGH'
+        r.ffmpeg.audio_codec = 'NONE'
+        r.film_transparent = False; r.resolution_x = r.resolution_y = size
         sc.frame_start, sc.frame_end, sc.frame_step = a, b, 1
         r.use_file_extension = True
         r.filepath = path
@@ -749,8 +748,21 @@ def _avm_video(studio, stage, clip, look, pts, asset_dir):
             r.image_settings.media_type = 'IMAGE'
         r.image_settings.file_format = was[0]; r.image_settings.color_mode = 'RGBA'
         r.film_transparent = was[1]; sc.world = was[2]
+        sc.frame_start, sc.frame_end, sc.frame_step = was[3], was[4], was[5]
+        r.resolution_x, r.resolution_y = was[6], was[7]
+        bpy.data.worlds.remove(w)
     if not os.path.exists(path):
         raise RuntimeError('Blender did not write it')
+
+def _avm_video(studio, stage, clip, look, pts, asset_dir):
+    """An .mp4 for sharing, on an even dark background."""
+    import re
+    a, b = int(clip['start']), int(clip['end'])
+    if b - a > 600:
+        raise RuntimeError(f'it is {b - a + 1} frames long, and 600 is the most for a video here')
+    studio.shot(pts, look['at'], 16, 16, look.get('zoom', 1.0))      # puts the camera where the strip has it
+    file = (re.sub(r'[^A-Za-z0-9]+', '-', clip['name']).strip('-') or 'clip') + '.mp4'
+    _avm_film(studio, os.path.join(asset_dir, 'clips', file), a, b, 1080)
     return 'clips/' + file
 
 def _avm_take(studio, folder, clips, asked, shown, auto, out):
@@ -759,9 +771,13 @@ def _avm_take(studio, folder, clips, asked, shown, auto, out):
     import time
     notes = _ava_motion_notes(folder)
     clips = [c for c in clips if c['who'] and _ava_curves(c['action'])]
+    prints = {c['name']: _ava_clip_print(c) for c in clips}
+    try:
+        _avp_cards(studio, clips, shown, os.path.dirname(folder), prints, out)
+    except Exception as e:
+        out['warnings'].append(f'The Library cards for the animations could not be made: {e}.')
     if not clips and not asked:
         return
-    prints = {c['name']: _ava_clip_print(c) for c in clips}
     by = {c['name']: c for c in clips}
     jobs = [a for a in asked if a['clip'] in by]
     for a in asked:

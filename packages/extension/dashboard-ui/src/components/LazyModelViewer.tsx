@@ -17,7 +17,7 @@ class FallbackOnError extends Component<{ fallback: ReactNode; children: ReactNo
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function LazyModelViewer({ src, poster, alt, fill = false }: { src: string; poster?: string; alt: string; fill?: boolean }) {
+export function LazyModelViewer({ src, poster, alt, fill = false, clip, loop }: { src: string; poster?: string; alt: string; fill?: boolean; clip?: string; loop?: boolean }) {
   const box = fill ? 'flex-1 min-h-[260px]' : '';
   const style = fill ? undefined : { height: '50vh', minHeight: 260 };
   const still = poster
@@ -26,7 +26,7 @@ export function LazyModelViewer({ src, poster, alt, fill = false }: { src: strin
   return (
     <FallbackOnError key={src} fallback={still}>
       <Suspense fallback={still}>
-        <ModelViewer src={src} poster={poster} alt={alt} fill={fill} />
+        <ModelViewer src={src} poster={poster} alt={alt} fill={fill} clip={clip} loop={loop} />
       </Suspense>
     </FallbackOnError>
   );

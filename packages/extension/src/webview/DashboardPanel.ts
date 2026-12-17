@@ -2558,6 +2558,11 @@ export class DashboardPanel {
       case 'reveal_creative': {
         const item = (await readLocalCreative(this.getUserDataDir())).find((i) => i.id === msg.id);
         if (!item) break;
+        // An animation: its engine file, where it sits among the model's exports.
+        if (item.kind === 'animation' && item.fbx) {
+          const fbx = path.join(this.getUserDataDir(), 'creative', item.fbx);
+          if (existsSync(fbx)) { await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(fbx)); break; }
+        }
         const folder = modelFolder(this.getUserDataDir(), item);
         // A model is its folder, so open the folder; anything else, its file.
         if (folder) await vscode.env.openExternal(vscode.Uri.file(folder));
@@ -3559,6 +3564,23 @@ export class DashboardPanel {
             model: { files: it.files, gimp_version: it.gimpVersion, image_count: it.imageCount, updated_at: it.updatedAt, finals: finals.get(it.id) },
           };
         }
+        if (it.kind === 'animation') {
+          // One clip of a character's model: its moving picture, and the model
+          // itself to turn while it plays. Both are rewritten in place, so the
+          // stamp makes each save a new URL.
+          const v = encodeURIComponent(it.updatedAt || it.createdAt);
+          const glbPath = it.glb ? path.join(this.getUserDataDir(), 'creative', it.glb) : undefined;
+          return {
+            ...base,
+            url: `${uri}?v=${v}`,
+            thumbnail_url: it.hasMovie ? undefined : `${uri}?v=${v}`,
+            model: {
+              glb_url: glbPath && existsSync(glbPath) ? `${this.panel.webview.asWebviewUri(vscode.Uri.file(glbPath)).toString()}?v=${v}` : undefined,
+              clip: it.clip, seconds: it.seconds, loop: it.loop, skeleton: it.skeleton, travel_m: it.travelM,
+              fbx: it.fbx, of: it.of, of_title: it.ofTitle, has_movie: it.hasMovie, updated_at: it.updatedAt,
+            },
+          };
+        }
         if (it.kind !== 'model') return base;
         // A model they uploaded without Blender here has no picture: no thumbnail,
         // so the card shows its kind rather than a broken image.
@@ -3581,6 +3603,7 @@ export class DashboardPanel {
             triangles: it.triangles,
             size_m: it.sizeM,
             clips: it.clips,
+            clip_cards: it.clipCards,
             blender_version: it.blenderVersion,
             updated_at: it.updatedAt,
           },

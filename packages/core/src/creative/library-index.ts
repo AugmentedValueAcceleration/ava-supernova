@@ -86,9 +86,16 @@ export async function putLibraryEntry(id: string, make: (existing?: LibraryEntry
   await updateLibraryIndex((items) => [make(items.find((i) => i.id === id)), ...items.filter((i) => i.id !== id)]);
 }
 
-export async function removeLibraryEntries(ids: Iterable<string>): Promise<void> {
-  const gone = new Set(ids);
-  await updateLibraryIndex((items) => (items.some((i) => gone.has(String(i.id))) ? items.filter((i) => !gone.has(String(i.id))) : null));
+/** Remove entries by id. A model's animation cards go with it; a card on its
+ *  own is never removed, as its files are the model's and its next save would
+ *  bring it back (core's syncAnimationCards). */
+export async function removeLibraryEntries(ids: Iterable<string>, file = metadataFile()): Promise<void> {
+  const asked = new Set(ids);
+  await updateLibraryIndex((items) => {
+    const gone = new Set(items.filter((i) => asked.has(String(i.id)) && i.kind !== 'animation').map((i) => String(i.id)));
+    const drop = (i: LibraryEntry) => gone.has(String(i.id)) || (typeof i.of === 'string' && gone.has(i.of));
+    return items.some(drop) ? items.filter((i) => !drop(i)) : null;
+  }, file);
 }
 
 /** Change only the title. False when there is no such entry. */

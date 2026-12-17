@@ -9,7 +9,7 @@
 // local data export and never touches a bucket.
 
 import { writeFile, readFile, mkdir, rm, stat, readdir } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { copyWorkToProject, projectAssetDir, updateLibraryIndex, renameLibraryEntry, type LibraryEntry } from '@ava/core';
 
 export type CreativeKind = 'image' | 'video' | 'music' | 'voice' | 'sfx';
@@ -20,7 +20,7 @@ export interface LocalCreativeItem {
   id: string;
   // 'model' items are written by core (design_build_model), never by
   // saveLocalCreative — hence not in CreativeKind.
-  kind: CreativeKind | 'model' | 'gimp';
+  kind: CreativeKind | 'model' | 'gimp' | 'animation';
   // Fine-grained Design Studio type ('icon' | 'image' | 'logo' | 'game-sprite'
   // …). Optional — legacy assets and non-studio saves have only `kind`. The
   // Library uses it to sort assets into the same bucket they were made in.
@@ -47,6 +47,20 @@ export interface LocalCreativeItem {
   updatedAt?: string;
   /** Its animations, read from the .glb (core's library-clips). */
   clips?: { name: string; seconds: number }[];
+  /** A model's clips that have a card of their own (core's syncAnimationCards). */
+  clipCards?: string[];
+  // ── An animation that stands on its own (kind 'animation', written by core):
+  // one clip of a character's model, with its moving picture (`path`, a .webm
+  // in the model's anims/ folder, or the model's picture when there is none).
+  of?: string;              // the model's entry id
+  ofTitle?: string;
+  clip?: string;
+  seconds?: number;
+  loop?: boolean;
+  skeleton?: string;
+  travelM?: number;
+  fbx?: string;             // "blender/<slug>/unreal/A_<Name>_<Clip>.fbx"
+  hasMovie?: boolean;
   // ── GIMP work (kind 'gimp', written by core's design_build_image): same
   // shape, its folder under creative/gimp/.
   imageCount?: number;
@@ -269,6 +283,21 @@ export async function copyCreativeToProject(
     return { relPath: r.relPath, absPath: r.absPath, warnings: r.warnings.map((w) => w.message) };
   }
 
+  // An animation: its engine file, under the name Unreal knows it by
+  // (A_<Model>_<Clip>.fbx), never the moving picture the card shows.
+  if (item.kind === 'animation') {
+    const src = item.fbx ? resolve(creativeDir(scopedDir), item.fbx) : '';
+    if (!src || !src.toLowerCase().startsWith((resolve(creativeDir(scopedDir)) + sep).toLowerCase())) throw new Error('This animation has no engine file yet.');
+    const { dir } = await projectAssetDir(projectRoot);
+    const dot = basename(src).lastIndexOf('.');
+    const [stem, ext] = [basename(src).slice(0, dot), basename(src).slice(dot)];
+    let name = basename(src);
+    for (let n = 2; await stat(join(dir, name)).then(() => true, () => false); n++) name = `${stem}-${n}${ext}`;
+    await writeFile(join(dir, name), await readFile(src));
+    const absPath = join(dir, name);
+    return { relPath: absPath.slice(projectRoot.length + 1).replace(/\\/g, '/'), absPath, warnings: [] };
+  }
+
   // One file. Same destination rules: the engine's folder, else the
   // project's own convention (public/, src/assets/, assets/, static/,
   // images/). Deliberately NOT <project>/.ava/creative — that's gitignored,
@@ -307,23 +336,26 @@ export async function copyCreativeToProject(
 export async function deleteLocalCreative(scopedDir: string, id: string): Promise<void> {
   const items = await readLocalCreative(scopedDir);
   const item = items.find((i) => i.id === id);
-  if (!item) return;
+  // An animation's card is part of its model: its files are the model's, and the
+  // model's next save would bring it back. It goes when the model goes.
+  if (!item || item.kind === 'animation') return;
   const folder = modelFolder(scopedDir, item);
   try { await rm(folder ?? item.absolutePath, { force: true, recursive: !!folder }); } catch { /* already gone */ }
-  await changeLocalCreative(scopedDir, (now) => now.filter((i) => i.id !== id)).catch(() => {});
+  await changeLocalCreative(scopedDir, (now) => now.filter((i) => i.id !== id && i.of !== id)).catch(() => {});
 }
 
 /** Bulk-delete stored assets by id (files + metadata entries). Best-effort per
  *  file. Returns how many metadata entries were removed. */
 export async function pruneLocalCreative(scopedDir: string, ids: string[]): Promise<number> {
-  const kill = new Set(ids);
-  if (kill.size === 0) return 0;
   const items = await readLocalCreative(scopedDir);
+  // Animation cards go with their model, never on their own (see deleteLocalCreative).
+  const kill = new Set(ids.filter((id) => items.find((i) => i.id === id)?.kind !== 'animation'));
+  if (kill.size === 0) return 0;
   const doomed = items.filter((i) => kill.has(i.id));
   for (const it of doomed) {
     const folder = modelFolder(scopedDir, it);
     try { await rm(folder ?? it.absolutePath, { force: true, recursive: !!folder }); } catch { /* already gone */ }
   }
-  await changeLocalCreative(scopedDir, (now) => now.filter((i) => !kill.has(i.id))).catch(() => {});
+  await changeLocalCreative(scopedDir, (now) => now.filter((i) => !kill.has(i.id) && !(i.of && kill.has(i.of)))).catch(() => {});
   return doomed.length;
 }

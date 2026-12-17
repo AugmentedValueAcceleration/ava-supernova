@@ -1476,6 +1476,21 @@ export interface CreativeAsset {
     updated_at?: string;
     /** GIMP work: the finished files, relative to its folder. */
     finals?: string[];
+    /** A model's clips that have a card of their own. */
+    clip_cards?: string[];
+    // An animation's card (asset_type 'animation'): one clip of a model.
+    clip?: string;
+    seconds?: number;
+    loop?: boolean;
+    /** The skeleton it is made for, e.g. "Unreal 5 (Manny / Quinn)". */
+    skeleton?: string;
+    /** How far it carries the character forward on its root (root motion); 0 = on the spot. */
+    travel_m?: number;
+    fbx?: string;
+    /** The model it belongs to: its entry id and name. */
+    of?: string;
+    of_title?: string;
+    has_movie?: boolean;
   };
 }
 

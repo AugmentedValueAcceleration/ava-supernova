@@ -88,6 +88,7 @@ const ASSET_TYPE_ICONS: Record<string, string> = {
   spreadsheet: '\u{1F4CA}',
   model: '\u{1F9CA}',
   gimp: '\u{1F3A8}',
+  animation: '\u{1F3C3}',
 };
 
 function formatSize(bytes: number): string {
@@ -141,7 +142,17 @@ function effectiveType(i: UnifiedItem): string {
 /** The animations a card holds. A model keeps its own on its one card, so it is
  *  both a model and, in the Animations category, something that moves. */
 function clipsOf(i: UnifiedItem): { name: string; seconds: number }[] {
-  return (i.raw as Partial<CreativeAsset>).model?.clips ?? [];
+  // An animation's own card is not counted again on its model's.
+  if (i.kind === 'animation') return [];
+  const m = (i.raw as Partial<CreativeAsset>).model;
+  const own = new Set(m?.clip_cards ?? []);
+  return (m?.clips ?? []).filter((c) => !own.has(c.name));
+}
+
+/** An animation's card: "1.07 s · loops". */
+function animLine(m: NonNullable<CreativeAsset['model']>): string {
+  const secs = typeof m.seconds === 'number' ? `${+m.seconds.toFixed(2)} s` : '';
+  return [secs, m.loop ? tt('library.anim.loops', 'loops') : tt('library.anim.once', 'plays once')].filter(Boolean).join(' · ');
 }
 
 /** "1 animation", "2 animations" */
@@ -157,8 +168,9 @@ function unifyCreativeAsset(a: CreativeAsset): UnifiedItem {
     kind,
     designType: a.design_type || undefined,
     title: a.title || 'Untitled',
-    subtitle: a.prompt?.slice(0, 80) || '',
-    thumbnail: (kind === 'image' || kind === 'model' || kind === 'gimp' ? (a.thumbnail_url || a.url) : undefined) || undefined,
+    subtitle: kind === 'animation' && a.model ? [a.model.of_title, animLine(a.model)].filter(Boolean).join(' · ') : a.prompt?.slice(0, 80) || '',
+    // An animation shows its moving picture; until it has one, its model's picture.
+    thumbnail: (kind === 'image' || kind === 'model' || kind === 'gimp' ? (a.thumbnail_url || a.url) : kind === 'animation' ? a.thumbnail_url : undefined) || undefined,
     createdAt: a.model?.updated_at || a.created_at,
     raw: a,
   };
@@ -284,7 +296,7 @@ export function Library({
         if (variant === 'primary') g.primary = a;
         continue;
       }
-      if (['image', 'video', 'graphic', 'voice', 'music', 'sfx', 'model', 'gimp'].includes(k)) {
+      if (['image', 'video', 'graphic', 'voice', 'music', 'sfx', 'model', 'gimp', 'animation'].includes(k)) {
         list.push(unifyCreativeAsset(a));
       }
     }
@@ -378,7 +390,7 @@ export function Library({
     const et = effectiveType(it);
     const group = designTypeMeta(et)?.group ?? 'Other';
     if (assetGroup !== 'all' && group !== assetGroup) return false;
-    if (assetType === 'animation') return clipsOf(it).length > 0;
+    if (assetType === 'animation') return et === 'animation' || clipsOf(it).length > 0;
     if (assetType !== 'all' && et !== assetType) return false;
     return true;
   }), [allAssetItems, assetGroup, assetType]);
@@ -823,6 +835,8 @@ function PreviewModal({
   // A piece of GIMP work: also one asset that is a whole folder.
   const isGimp = item.kind === 'gimp';
   const isFolderAsset = isModel || isGimp;
+  // An animation that stands on its own: one clip of a model, with a card.
+  const isAnim = item.kind === 'animation';
 
   // Two kinds of "local": workspace files (LibraryImage, carry a `path`) and
   // local-creative gallery items (CreativeAsset saved by Creative Studio — a
@@ -902,7 +916,8 @@ function PreviewModal({
   // Studio make is known by its id in the creative gallery.
   // Not for a model: it is a folder of files, and Open folder / Use in project
   // are how its files come out.
-  const canDownload = !isFolderAsset && Boolean((isLocal && localPath) || isLocalCreative);
+  // An animation's file is its model's export (Use in project brings it); its moving picture is only the card's.
+  const canDownload = !isFolderAsset && !isAnim && Boolean((isLocal && localPath) || isLocalCreative);
 
   // The formats on offer. Images can be re-encoded here in the webview (see
   // image-export.ts for why SVG is offered only when the source IS vector);
@@ -1041,6 +1056,11 @@ function PreviewModal({
             </div>
             <p className="text-[11px] text-[var(--text-muted)] mt-3 text-center">All {item.logoGroup.variants.length} forms are saved as vector SVG — use “Open folder” to get the files.</p>
           </div>
+        ) : isAnim && rawCreative.model?.glb_url ? (
+          // The model itself, turnable, on this animation.
+          <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} clip={rawCreative.model.clip} loop={rawCreative.model.loop} />
+        ) : isAnim && rawCreative.model?.has_movie && rawCreative.url ? (
+          <video src={rawCreative.url} autoPlay muted loop playsInline className="max-h-[50vh] w-full bg-[#1b1d24] object-contain" />
         ) : isModel && rawCreative.model?.glb_url ? (
           // Turn and zoom the model itself; Ava's preview render is the poster.
           <LazyModelViewer src={rawCreative.model.glb_url} poster={item.thumbnail} alt={item.title} />
@@ -1101,6 +1121,28 @@ function PreviewModal({
               {rawCreative.model.gimp_version && (<>
                 <dt className="text-[var(--text-muted)]">{tt('library.model.made_in', 'Made in')}</dt>
                 <dd className="text-[var(--text-secondary)]">GIMP {rawCreative.model.gimp_version}</dd>
+              </>)}
+            </dl>
+          )}
+          {isAnim && rawCreative.model && (
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11px]">
+              {rawCreative.model.of_title && (<>
+                <dt className="text-[var(--text-muted)]">{tt('library.anim.part_of', 'Part of')}</dt>
+                <dd className="text-[var(--text-secondary)]">{rawCreative.model.of_title}</dd>
+              </>)}
+              {rawCreative.model.skeleton && (<>
+                <dt className="text-[var(--text-muted)]">{tt('library.anim.made_for', 'Made for')}</dt>
+                <dd className="text-[var(--text-secondary)]">{tt('library.anim.skeleton', '{name} skeleton').replace('{name}', rawCreative.model.skeleton)}</dd>
+              </>)}
+              <dt className="text-[var(--text-muted)]">{tt('library.anim.length', 'Length')}</dt>
+              <dd className="text-[var(--text-secondary)]">{animLine(rawCreative.model)}</dd>
+              <dt className="text-[var(--text-muted)]">{tt('library.anim.moves', 'Moves')}</dt>
+              <dd className="text-[var(--text-secondary)]">{(rawCreative.model.travel_m ?? 0) > 0.005
+                ? tt('library.anim.root_motion', '{m} m forward (root motion)').replace('{m}', String(+rawCreative.model.travel_m!.toFixed(2)))
+                : tt('library.anim.on_the_spot', 'On the spot')}</dd>
+              {rawCreative.model.fbx && (<>
+                <dt className="text-[var(--text-muted)]">{tt('library.anim.file', 'Engine file')}</dt>
+                <dd className="text-[var(--text-secondary)]">{rawCreative.model.fbx.split('/').pop()}</dd>
               </>)}
             </dl>
           )}
@@ -1176,6 +1218,22 @@ function PreviewModal({
                   className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
                 >
                   {tt('library.gimp.open_in_gimp', 'Open in GIMP')}
+                </button>
+                <button
+                  onClick={() => post({ type: 'reveal_creative', id: rawCreative.id! })}
+                  className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"
+                >
+                  {tt('library.model.open_folder', 'Open folder')}
+                </button>
+              </>
+            )}
+            {isAnim && rawCreative.model?.of && (
+              <>
+                <button
+                  onClick={() => post({ type: 'open_model_in_blender', id: rawCreative.model!.of! })}
+                  className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+                >
+                  {tt('library.model.open_in_blender', 'Open in Blender')}
                 </button>
                 <button
                   onClick={() => post({ type: 'reveal_creative', id: rawCreative.id! })}
@@ -1413,12 +1471,19 @@ function PreviewModal({
                 {downloading === opt.format ? tt('library.downloading', 'Saving…') : opt.label}
               </button>
             ))}
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="ml-auto rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:text-red-400 hover:border-red-500/40"
-            >
-              {t('library.delete')}
-            </button>
+            {isAnim ? (
+              // Its files are the model's, and the model's next save would bring it back.
+              <span className="ml-auto text-[11px] text-[var(--text-muted)]">
+                {tt('library.anim.delete_note', 'Part of {model}: it goes when the model goes.').replace('{model}', rawCreative.model?.of_title || tt('library.anim.its_model', 'its model'))}
+              </span>
+            ) : (
+              <button
+                onClick={() => setConfirmDelete(true)}
+                className="ml-auto rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:text-red-400 hover:border-red-500/40"
+              >
+                {t('library.delete')}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -1949,6 +2014,7 @@ function AssetCard({
   // Documents and spreadsheets have no thumbnail; the format becomes the art.
   const docExt = item.thumbnail ? '' : fileExtension(item.title);
   const docFormat = docExt ? DOC_FORMAT_TINTS[docExt] : undefined;
+  const anim = item.kind === 'animation' ? rawAny.model : undefined;
   return (
     <button
       onClick={onSelect}
@@ -1956,7 +2022,10 @@ function AssetCard({
         selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
-      {item.thumbnail ? (
+      {anim?.has_movie && mediaUrl ? (
+        // An animation shows itself moving, quietly, over and over.
+        <video src={mediaUrl} autoPlay muted loop playsInline className="h-24 w-full bg-[#1b1d24] object-contain pointer-events-none" />
+      ) : item.thumbnail ? (
         // An icon or a logo is shown WHOLE. `cover` is right for a photo — a
         // frame filling its card is the gallery look — but it crops a square
         // icon on a wide card to the middle of the glyph, which for a bell
@@ -1964,7 +2033,7 @@ function AssetCard({
         <img
           src={item.thumbnail}
           alt={item.title}
-          className={item.designType === 'icon' || item.designType === 'logo' || item.kind === 'model' || item.kind === 'gimp'
+          className={item.designType === 'icon' || item.designType === 'logo' || item.kind === 'model' || item.kind === 'gimp' || item.kind === 'animation'
             ? 'h-24 w-full object-contain p-3'
             : 'h-24 w-full object-cover'}
           loading="lazy"
@@ -2002,6 +2071,7 @@ function AssetCard({
         </div>
       )}
       {clipsOf(item).length > 0 && <ClipBadge n={clipsOf(item).length} className="absolute right-1.5 top-1.5" />}
+      {anim && <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-medium text-white">{animLine(anim)}</span>}
       <div className="p-2.5">
         <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{item.title}</p>
         <div className="mt-1 flex items-center justify-between gap-1">
@@ -2132,7 +2202,9 @@ function AssetRow({
         selected ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/30' : 'border-[var(--border)]'
       }`}
     >
-      {item.thumbnail ? (
+      {item.kind === 'animation' && (item.raw as Partial<CreativeAsset>).model?.has_movie && (item.raw as Partial<CreativeAsset>).url ? (
+        <video src={(item.raw as Partial<CreativeAsset>).url!} autoPlay muted loop playsInline className="h-10 w-10 flex-shrink-0 rounded bg-[#1b1d24] object-contain pointer-events-none" />
+      ) : item.thumbnail ? (
         <img
           src={item.thumbnail}
           alt={item.title}
