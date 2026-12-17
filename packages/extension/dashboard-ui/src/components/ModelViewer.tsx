@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { tt } from '../i18n';
+import { Select } from './Select';
 
 // ─── 3D model viewer (Library) ───────────────────────────────────────────────
 //
@@ -215,15 +216,14 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
             </svg>
           </button>
           {clips.length > 1 ? (
-            <select
+            <Select
+              size="sm"
               value={clip}
-              onChange={(e) => player.current?.pick(e.target.value)}
+              onChange={(name) => player.current?.pick(name)}
+              options={[...new Set(clips)].map((c) => ({ value: c, label: c }))}
               title={tt('library.model.clip', 'Animation')}
-              aria-label={tt('library.model.clip', 'Animation')}
-              className="max-w-[140px] rounded bg-white/10 px-1 py-0.5 text-white outline-none [&>option]:text-black"
-            >
-              {clips.map((c, i) => <option key={`${c}-${i}`} value={c}>{c}</option>)}
-            </select>
+              className="min-w-0 max-w-[140px] shrink-0"
+            />
           ) : (
             <span className="max-w-[140px] truncate" title={clip}>{clip}</span>
           )}

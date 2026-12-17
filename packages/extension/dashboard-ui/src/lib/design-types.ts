@@ -37,10 +37,10 @@ export const ALL_DESIGN_GROUPS: DesignGroup[] = [
     { id: 'logo', label: 'Logo' },
   ] },
   { labelKey: 'dash.studio.group.2d', label: '2D', accent: '#f0a24b', items: [
-    { id: 'gimp', label: 'GIMP (Headless)' },
+    { id: 'gimp', label: 'GIMP' },
   ] },
   { labelKey: 'dash.studio.group.3d', label: '3D', accent: '#f0a24b', items: [
-    { id: 'model', label: 'Blender (Headless)' },
+    { id: 'model', label: 'Blender' },
   ] },
 ];
 
