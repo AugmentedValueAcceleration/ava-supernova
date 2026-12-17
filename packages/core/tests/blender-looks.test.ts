@@ -117,6 +117,86 @@ me = bpy.data.meshes.new("Bare"); me.from_pydata([(0,0,0),(1,0,0),(0,1,0)], [], 
     expect(again.output).toContain('AVA_CLEAN: nothing needed tidying');
   }, 120_000);
 
+  // The alloy crate (17 Dec 2026): solid in Blender, see-through in Unreal.
+  const HOLLOW = `import bpy, bmesh
+from mathutils import Vector
+def box(name, size, at, gone):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at); o = bpy.context.object; o.name = name; o.scale = size
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.dot(Vector(gone)) > 0.9], context="FACES")
+    bm.to_mesh(o.data); bm.free()
+    return o
+base = box("Base", (1, .6, .4), (0, 0, .2), (0, 0, 1)); lid = box("Lid", (1, .6, .1), (0, 0, .45), (0, 0, -1))
+`;
+
+  it('a closed case with no inside is caught, and one with walls is not', async () => {
+    await ready('Hollow');
+    const r = await run('Hollow', HOLLOW);
+    expect(r.output).toMatch(/Walls with only an outside[^\n]*: Base \d+%, Lid \d+%\./);
+    const solid = await run('Hollow', `import bpy
+for n in ("Base", "Lid"):
+    m = bpy.data.objects[n].modifiers.new("Walls", "SOLIDIFY"); m.thickness = 0.02; m.offset = -1`);
+    expect(solid.output).not.toMatch(/Walls with only an outside|wrong way/);
+  }, 90_000);
+
+  it('inner walls turned into the wall are found under a closed lid on a rig, put right, and never turned back', async () => {
+    await ready('Turned');
+    const inner = `
+def floor():
+    o = bpy.data.objects["Case"]
+    f = min((f for f in o.data.polygons if abs(f.normal.z) > 0.9 and f.area > 0.3 and 0.01 < f.center.z < 0.05), key=lambda f: f.center.z)
+    return "up" if f.normal.z > 0 else "down"
+`;
+    const r = await run('Turned', `${HOLLOW}${inner}
+for o in (base, lid):
+    m = o.modifiers.new("Walls", "SOLIDIFY"); m.thickness = 0.02; m.offset = -1
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="Walls")
+    o.vertex_groups.new(name=o.name.lower()).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+for f in base.data.polygons:
+    c = f.center
+    if 0.01 < c.z < 0.39 and abs(c.x) < 0.49 and abs(c.y) < 0.29: f.flip()
+bpy.ops.object.select_all(action="DESELECT"); lid.select_set(True); base.select_set(True)
+bpy.context.view_layer.objects.active = base; bpy.ops.object.join(); base.name = "Case"
+bpy.ops.object.armature_add(); rig = bpy.context.object; bpy.ops.object.mode_set(mode="EDIT")
+rig.data.edit_bones[0].name = "base"; b = rig.data.edit_bones.new("lid"); b.head = (0, .3, .4); b.tail = (0, 0, .4)
+bpy.ops.object.mode_set(mode="OBJECT"); base.parent = rig; base.modifiers.new("Rig", "ARMATURE").object = rig
+print("FLOOR", floor())`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toContain('FLOOR down');
+    expect(r.output).toMatch(/Faces pointing the wrong way[^\n]*: Case 5 of/);
+    const c = await run('Turned', `import bpy${inner}ava_clean()\nprint("FLOOR", floor())\nava_clean()\nprint("AGAIN", floor())`);
+    expect(c.output).toContain('AVA_CLEAN: Case: 5 faces turned round');
+    expect(c.output).toContain('FLOOR up');
+    expect(c.output).toContain('AGAIN up');
+    expect(c.output).not.toMatch(/wrong way|Walls with only/);
+  }, 120_000);
+
+  it('ava_clean() never joins solid pieces that only touch: a lip on a rim, or a lid on its base', async () => {
+    await ready('Lipped');
+    // Joining the lip to the rim is what turned the alloy crate's inner walls.
+    const r = await run('Lipped', `${HOLLOW}
+for o in (base, lid):
+    m = o.modifiers.new("Walls", "SOLIDIFY"); m.thickness = 0.02; m.offset = -1; m.use_even_offset = True
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="Walls")
+bpy.data.objects.remove(lid)
+bm = bmesh.new(); bm.from_mesh(base.data)
+ring = [[bm.verts.new((sx * x, sy * y, z)) for sx, sy in ((-1,-1),(1,-1),(1,1),(-1,1))] for x, y, z in ((.48,.28,.4),(.49,.29,.4),(.49,.29,.41),(.48,.28,.41))]
+for a in range(4):
+    for i in range(4):
+        j = (i + 1) % 4; n = ring[(a + 1) % 4]
+        bm.faces.new((ring[a][i], ring[a][j], n[j], n[i]))
+new = [f for f in bm.faces if all(v in {p for q in ring for p in q} for v in f.verts)]
+bmesh.ops.recalc_face_normals(bm, faces=new)
+bm.to_mesh(base.data); bm.free()
+n = len(base.data.vertices)
+ava_clean()
+print("POINTS", n == len(base.data.vertices), "FLOOR", [round(f.normal.z) for f in base.data.polygons if abs(f.normal.z) > 0.9 and 0.01 < f.center.z < 0.05])`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toContain('POINTS True FLOOR [1]');
+    expect(r.output).not.toMatch(/wrong way|Walls with only|three or more/);
+  }, 60_000);
+
   it('a sound model has nothing to check', async () => {
     await ready('Sound');
     const r = await run('Sound', 'import bpy\nbpy.ops.mesh.primitive_uv_sphere_add()\no = bpy.context.object\nm = bpy.data.materials.new("M"); o.data.materials.append(m)\no.modifiers.new("b", "SUBSURF")');

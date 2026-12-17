@@ -7,6 +7,9 @@
  * applied. ava_clean() repairs what the checks can be sure of, and only when
  * Ava calls it.
  *
+ * An engine draws one side of a face and Blender draws both, so what can be
+ * SEEN is worked out by looking (_AvaSides), never from the shape alone.
+ *
  * Needs `bpy` in scope; ava_clean also needs the helpers' _meshes and _select_only.
  */
 
@@ -30,11 +33,91 @@ def _ava_islands(bm):
         out.append(isle)
     return out
 
-def _ava_flipped(bm):
+def _ava_dirs():
+    import math
+    from mathutils import Vector
+    out = []
+    for i in range(24):             # spread evenly over the half of the world in front of a face
+        z = 0.12 + 0.86 * (i + 0.5) / 24; r = math.sqrt(1 - z * z); a = i * 2.399963
+        out.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    return out
+
+class _AvaSides:
+    """Which sides of a face can be SEEN, by looking out from it. Blender draws
+    both sides of every face and an engine only the front, so a wall whose back
+    can be seen is a hole there and perfect here (the alloy crate, 17 Dec 2026).
+
+    A part is judged on its own, as if what moves apart from it were gone: a
+    closed lid hides the inside of a box only until somebody opens it. Other
+    parts count as cover only when they sit right against it."""
+    def __init__(self, verts, tris, near=None, cover=(), floor=None):
+        from mathutils.bvhtree import BVHTree
+        self.verts = verts; self.tree = BVHTree.FromPolygons(verts, tris)
+        span = [max(v[i] for v in verts) - min(v[i] for v in verts) for i in range(3)] if verts else [1]
+        self.size = max(span) or 1.0
+        self.near = self.size * 0.03 if near is None else near
+        self.cover = cover
+        low = min((v[2] for v in verts), default=0.0)
+        # Standing on the ground: nobody looks up through the bottom.
+        self.grounded = floor is not None and low - floor < self.size * 0.01
+        self.dirs = _ava_dirs()
+
+    def open(self, point, normal):
+        """Can somebody see this side of the face?"""
+        start = point + normal * (self.size * 2e-5)
+        turn = normal.to_track_quat('Z', 'Y'); seen = covered = 0
+        for d in self.dirs:
+            w = turn @ d
+            if self.grounded and w.z < 0:
+                continue
+            if self.tree.ray_cast(start, w)[0] is not None:
+                continue
+            if any(c.ray_cast(start, w, self.near)[0] is not None for c in self.cover):
+                covered += 1
+                continue
+            seen += 1
+        # One stray look past an edge is not a view, nor is the crack round
+        # something lying against another part (a hoop on a barrel).
+        return seen > 1 and covered < len(self.dirs) / 3
+
+    def in_solid(self, point, normal):
+        """Does this side of the face look into the thickness of a wall? From in
+        there everything around is the back of something. (A room built to be
+        seen from inside looks at the fronts of its other walls.)"""
+        start = point + normal * (self.size * 2e-5)
+        turn = normal.to_track_quat('Z', 'Y'); backs = 0
+        for d in self.dirs:
+            w = turn @ d
+            _, n, _, _ = self.tree.ray_cast(start, w)
+            if n is None:
+                return False
+            backs += n.dot(w) > 0
+        return backs > len(self.dirs) * 0.6
+
+    def right(self, point, normal):
+        return self.open(point, normal) and not self.open(point, -normal)
+
+    def inside_out(self, point, normal):
+        return self.open(point, -normal) and self.in_solid(point, normal)
+
+def _ava_face_spots(bm):
+    """For each face, a point that is really on it (the middle of its largest
+    triangle: the middle of a ring is a hole), and every triangle of the mesh."""
+    best = {}; tris = []
+    for a, b, c in bm.calc_loop_triangles():
+        p, q, r = a.vert.co, b.vert.co, c.vert.co
+        tris.append((a.vert.index, b.vert.index, c.vert.index))
+        size = (q - p).cross(r - p).length
+        if size > best.get(a.face.index, (0,))[0]:
+            best[a.face.index] = (size, (p + q + r) / 3)
+    return {i: s[1] for i, s in best.items()}, tris
+
+def _ava_flipped(bm, o=None):
     """Indexes of faces pointing the wrong way. Only what is certain: a closed
     shape has an inside and an outside; on an open one (a leaf, a sail) only
     faces that disagree with their neighbours count, and the smaller side is
-    the one called wrong."""
+    the one called wrong. What can be seen has the last word: the inner walls of
+    a box can pass for a box of their own, which would turn them into the wall."""
     import bmesh
     bm.faces.ensure_lookup_table(); bm.faces.index_update(); bm.normal_update()
     fixed = bm.copy()
@@ -51,7 +134,62 @@ def _ava_flipped(bm):
             if not closed and len(t) > len(idx) / 2:
                 t = [i for i in idx if i not in turned]
             wrong += t
-    return wrong
+    if len(bm.faces) > _AVA_CHECK_MOST:
+        return wrong
+    bm.verts.index_update()
+    spots, tris = _ava_face_spots(bm)
+    co = [v.co.copy() for v in bm.verts]
+    by_face = {}
+    for t, (a, _, _) in zip(tris, bm.calc_loop_triangles()):
+        by_face.setdefault(a.face.index, []).append(t)
+    def look(groups):
+        """(faces that are certainly right, faces that are certainly inside out)"""
+        good = set(); bad = set()
+        for idx in groups:
+            idx = [i for i in idx if i in spots]
+            if not idx:
+                continue
+            mine = [t for i in idx for t in by_face[i]]
+            used = sorted({v for t in mine for v in t}); at = {v: n for n, v in enumerate(used)}
+            sides = _AvaSides([co[v] for v in used], [tuple(at[v] for v in t) for t in mine])
+            # A dense part: a fair sample says whether to look at every face.
+            step = max(1, len(idx) // 4000)
+            if step > 1 and not any(i in doubt for i in idx) and not any(sides.inside_out(spots[i], bm.faces[i].normal) for i in idx[::step]):
+                continue
+            for i in idx:
+                n = bm.faces[i].normal
+                if i in doubt and sides.right(spots[i], n):
+                    good.add(i)
+                elif sides.inside_out(spots[i], n):
+                    bad.add(i)
+        return good, bad
+    doubt = set(wrong)
+    good, bad = look([[f.index for f in isle] for isle in _ava_islands(bm)])
+    if o is not None:               # an inner box that is not joined to its outer one
+        g, b = look(_ava_moving_parts(o, bm).values())
+        good |= g; bad |= b
+    return sorted((doubt | bad) - good)
+
+def _ava_moving_parts(o, bm):
+    """The faces of a mesh in the groups that move together: everything, or on
+    a rig, the pieces that each follow one bone. A skin bending over several
+    bones is one group."""
+    rig = any(m.type == 'ARMATURE' for m in o.modifiers) or (o.parent and o.parent_type == 'ARMATURE')
+    layer = bm.verts.layers.deform.active
+    if not rig or layer is None:
+        return {'': [f.index for f in bm.faces]}
+    names = [g.name for g in o.vertex_groups]; out = {}
+    for isle in _ava_islands(bm):
+        bones = set()
+        for f in isle:
+            for v in f.verts:
+                w = {k: x for k, x in v[layer].items() if x > 0.01}
+                bones.add(max(w, key=w.get) if w else -1)
+                if len(w) > 1:
+                    bones.add(-2)
+        k = next(iter(bones)) if len(bones) == 1 else -2
+        out.setdefault(names[k] if 0 <= k < len(names) else '', []).extend(f.index for f in isle)
+    return out
 
 def _ava_uv_overlap(sets):
     """How much of the used texture space is used twice, 0 to 1. sets: one
@@ -94,7 +232,7 @@ def _ava_uv_overlap(sets):
 class _AvaChecks:
     """Filled one object at a time while the model is measured, then read as lines."""
     def __init__(self):
-        self.found = {}; self.tris = []; self.uv = {}; self.every_uv = []; self.dense = []
+        self.found = {}; self.tris = []; self.uv = {}; self.every_uv = []; self.dense = []; self.seen = []
 
     def note(self, what, name, n=None):
         self.found.setdefault(what, []).append(name if n is None else f'{name} {n}')
@@ -151,11 +289,59 @@ class _AvaChecks:
                     flat += 1
             if flat:
                 self.note('flat', o.name, flat)
-            wrong = len(_ava_flipped(bm))
+            wrong = len(_ava_flipped(bm, o))
             if wrong:
                 self.note('flipped', o.name, f'{wrong} of {len(bm.faces)}')
+            self.remember(o, bm)
         finally:
             bm.free()
+
+    def remember(self, o, bm):
+        """Keep each moving part, in world space, to look at once every part is known."""
+        bm.transform(o.matrix_world)
+        if o.matrix_world.determinant() < 0:
+            for f in bm.faces:
+                f.normal_flip()
+        bm.normal_update(); bm.faces.ensure_lookup_table(); bm.verts.index_update()
+        spots, tris = _ava_face_spots(bm)
+        owner = {}
+        parts = _ava_moving_parts(o, bm)
+        for k, idx in parts.items():
+            for i in idx:
+                owner[i] = k
+        mine = {k: [] for k in parts}
+        for (a, b, c) in bm.calc_loop_triangles():
+            mine[owner[a.face.index]].append((a.vert.index, b.vert.index, c.vert.index))
+        co = [v.co.copy() for v in bm.verts]
+        for k, idx in parts.items():
+            used = sorted({v for t in mine[k] for v in t}); at = {v: n for n, v in enumerate(used)}
+            faces = [(spots[i], bm.faces[i].normal.copy(), bm.faces[i].calc_area()) for i in idx if i in spots]
+            if faces:
+                self.seen.append((f'{o.name} ({k})' if k and len(parts) > 1 else o.name, [co[v] for v in used],
+                                  [tuple(at[v] for v in t) for t in mine[k]], faces))
+
+    def see_through(self):
+        """Walls with only an outside, whose missing inside can be seen."""
+        from mathutils.bvhtree import BVHTree
+        if not self.seen:
+            return
+        floor = min(v.z for _, co, _, _ in self.seen for v in co)
+        trees = [BVHTree.FromPolygons(co, tris) for _, co, tris, _ in self.seen]
+        boxes = [([min(v[i] for v in co) for i in range(3)], [max(v[i] for v in co) for i in range(3)]) for _, co, _, _ in self.seen]
+        budget = max(400, 24000 // len(self.seen))
+        for n, (name, co, tris, faces) in enumerate(self.seen):
+            lo, hi = boxes[n]; span = sorted(hi[i] - lo[i] for i in range(3))
+            if span[0] < span[2] * 0.02:
+                continue            # a card: a leaf, a decal, a pane
+            near = span[2] * 0.03
+            cover = [trees[m] for m, (a, b) in enumerate(boxes) if m != n
+                     and all(a[i] - near <= hi[i] and b[i] + near >= lo[i] for i in range(3))]
+            sides = _AvaSides(co, tris, near, cover, floor)
+            some = faces[::max(1, len(faces) // budget)]
+            whole = sum(f[2] for f in some) or 1.0
+            bare = sum(f[2] for f in some if sides.open(f[0], -f[1]) and sides.open(f[0], f[1]))
+            if bare > whole * 0.01:
+                self.note('thin', name, f'{max(1, round(100 * bare / whole))}%')
 
     def ready_to_bake(self):
         """A bake puts every part in ONE texture, so it is all the parts' UVs
@@ -163,11 +349,15 @@ class _AvaChecks:
         return 'no_uv' not in self.found and _ava_uv_overlap(self.every_uv) <= 0.02
 
     def lines(self):
+        self.see_through(); self.seen = []
         def who(what):
             got = self.found.get(what, [])
             return ', '.join(got[:8]) + (f' and {len(got) - 8} more' if len(got) > 8 else '')
         say = (
             ('flipped', 'Faces pointing the wrong way, invisible or black in an engine: {}. ava_clean() turns them round.'),
+            ('thin', 'Walls with only an outside, seen from behind (share of the part): {}. An engine draws one side of a face, so these are holes you look '
+                     'straight through, though Blender shows them solid. Give anything that opens or can be looked into an inside of its own: a Solidify '
+                     'modifier (thickness in metres, offset -1) or inner walls. Right on a leaf or cloth that gets a two-sided material, or a room only ever seen from inside.'),
             ('open', 'Open edges, where the surface stops: {}. Right on a leaf, cloth or an unseen underside; a hole on anything solid.'),
             ('crowded', 'Edges shared by three or more faces, usually faces left inside the shape: {}.'),
             ('loose', 'Points with no face, left over from editing: {}. ava_clean() removes them.'),
@@ -187,9 +377,26 @@ class _AvaChecks:
             out.append(f'Too dense to check for holes and flipped faces (over {_AVA_CHECK_MOST:,} faces): ' + ', '.join(self.dense[:8]) + '.')
         return out
 
+def _ava_joinable(o, bm):
+    """Sets of points that may be joined to each other. A piece that is already
+    closed has nothing to mend, so it is only tidied within itself: joining it
+    to one it touches pinches both (the alloy crate's rim), and joining a lid to
+    its base stops it opening."""
+    bm.faces.ensure_lookup_table(); bm.faces.index_update()
+    part = {i: k for k, idx in _ava_moving_parts(o, bm).items() for i in idx}
+    out = []; torn = {}
+    for isle in _ava_islands(bm):
+        points = {v for f in isle for v in f.verts}
+        if any(len(e.link_faces) == 1 for f in isle for e in f.edges):
+            torn.setdefault(part[isle[0].index], set()).update(points)
+        else:
+            out.append(list(points))
+    return out + [list(p) for p in torn.values()]
+
 def ava_clean(objects=None, merge=0.0001):
     """Tidy meshes: join points sitting on top of each other (closer than merge,
-    in metres), remove loose points and faces with no area, turn wrong-way faces
+    in metres; never two solid pieces that only touch, nor parts that move apart),
+    remove loose points and faces with no area, turn wrong-way faces
     round, and apply scale. Every shown mesh, or the ones named. It never closes a
     hole or changes the shape. Returns what it did to each."""
     import bmesh
@@ -214,7 +421,8 @@ def ava_clean(objects=None, merge=0.0001):
             done.add(o.data.name)
             bm = bmesh.new(); bm.from_mesh(o.data)
             n = len(bm.verts)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=merge)
+            for points in _ava_joinable(o, bm):
+                bmesh.ops.remove_doubles(bm, verts=points, dist=merge)
             if len(bm.verts) < n:
                 notes.append(f'{n - len(bm.verts)} doubled points joined')
             f = len(bm.faces)
@@ -226,7 +434,7 @@ def ava_clean(objects=None, merge=0.0001):
             if loose:
                 bmesh.ops.delete(bm, geom=loose, context='VERTS')
                 notes.append(f'{len(loose)} loose points removed')
-            wrong = _ava_flipped(bm)
+            wrong = _ava_flipped(bm, o)
             if wrong:
                 bm.faces.ensure_lookup_table()
                 for i in wrong:
