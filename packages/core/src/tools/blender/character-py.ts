@@ -683,6 +683,34 @@ def _avc_place(rig, F, scale=None):
                 e.length = ln * (scale or 1)
     _ava_edit_bones(rig, work)
 
+def _avc_short(rig, info):
+    """Unreal's helper bones drawn short: the IK bones on the hand they rest on
+    and as long as it, their roots, interaction and center_of_mass a tenth of the
+    body. Blender guesses their length on import (ik_hand_gun 48 cm, ik_hand_root
+    1.16 m from the floor, the same in Epic's own file) and they read as wrong.
+    Only the length: each keeps its start and its turn, and Unreal never reads
+    a bone's length (asked for 17 Dec 2026)."""
+    H = float(info.get('height') or 1.8)
+    twins = info.get('twins', {})
+    main = set(info.get('roles', {}).values())
+    tops = [b.name for b in rig.data.bones if b.parent is None and b.name not in main and not b.name.startswith(_AVC_TOOLS)]
+    want = {}
+    for b in rig.data.bones:
+        n = b.name
+        if n in twins and twins[n] in rig.data.bones:
+            want[n] = rig.data.bones[twins[n]].length
+        elif n.lower().startswith('ik_') or n in tops:
+            want[n] = 0.1 * H
+    want = {n: L for n, L in want.items() if L > 1e-4 and abs(rig.data.bones[n].length - L) > 1e-4}
+    if not want:
+        return 0
+    def work(eb):
+        for e in eb:
+            if e.name in want:
+                e.length = want[e.name]
+    _ava_edit_bones(rig, work)
+    return len(want)
+
 def _avc_main_bones(info):
     return {r: b for r, b in info['roles'].items() if r.split('.')[0] in _AVC_BODY + _AVC_LIMB}
 
@@ -761,6 +789,7 @@ def ava_rig_character(mesh=None, skeleton='ue5'):
     rig['ava_skeleton'] = _avc_json.dumps({'kind': kind, 'file': os.path.basename(path), 'roles': roles, 'object': root_name,
                                            'root_bone': any(b.name.lower() == 'root' and b.parent is None for b in rig.data.bones),
                                            'height': float(T['H']), 'twins': twins, 'arm_deg': f0.get('arm_deg')})
+    _avc_short(rig, _avc_info(rig))
     rig['ava_turns'] = _avc_json.dumps(_avc_turns(rig))
     _avc_record(rig, _avc_info(rig))
     for o in body:
@@ -973,6 +1002,7 @@ def _avc_settle(rig):
                 F[twin] = h[of]
         if F:
             _avc_place(rig, F)
+        _avc_short(rig, info)
         _avc_record(rig, info)
     _avc_controls(rig)
     return len(F)

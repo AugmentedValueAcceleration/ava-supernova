@@ -205,6 +205,35 @@ ava_check_bend()`);
     expect(existsSync(join(d, 'unreal', 'A_Still_Pose.fbx')), r.output).toBe(false);
   }, 600_000);
 
+  it('draws Unreal\'s helper bones short, and nothing else about them changes', async () => {
+    await ready('Short', 'Unreal 5.9');
+    const r = await run('Short', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+B = rig.data.bones
+print('LENGTHS', B['ik_hand_gun'].length, B['hand_r'].length, B['ik_hand_root'].length, B['center_of_mass'].length)
+was = {b.name: (b.matrix_local.to_quaternion(), b.head_local.copy()) for b in B}
+# Long again, as Blender's import draws them, then made short by the next settle.
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode='EDIT')
+for n in ('ik_hand_gun', 'ik_hand_root'):
+    rig.data.edit_bones[n].length = 1.0
+bpy.ops.object.mode_set(mode='OBJECT')
+ava_skin()
+worst = max(max(was[b.name][0].rotation_difference(b.matrix_local.to_quaternion()).angle, (was[b.name][1] - b.head_local).length) for b in rig.data.bones if b.name in was)
+print('AFTER', B['ik_hand_gun'].length, B['ik_hand_root'].length, worst)`);
+    expect(r.success, r.output).toBe(true);
+    const [gun, hand, root, com] = /LENGTHS ([\d.e-]+) ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(r.output)!.slice(1).map(Number);
+    expect(gun).toBeCloseTo(hand, 4);
+    expect(root).toBeLessThan(0.2);
+    expect(com).toBeLessThan(0.2);
+    const [gun2, root2, worst] = /AFTER ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(r.output)!.slice(1).map(Number);
+    expect(gun2).toBeCloseTo(hand, 4);
+    expect(root2).toBeLessThan(0.2);
+    expect(worst).toBeLessThan(1e-5);
+    expect(r.output).not.toMatch(/no longer rest at the skeleton's own turn/);
+  }, 600_000);
+
   it('says plainly when there is no such skeleton yet', async () => {
     await ready('Nobody', 'Unreal 5.9');
     const r = await run('Nobody', `${BODY_PY}
