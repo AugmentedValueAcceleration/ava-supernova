@@ -160,4 +160,53 @@ print('WAVE', rig.pose.bones['hand_r'].head.z, rig.pose.bones['head'].head.z, 'T
     const word = await run('Tuner', 'ava_move("Bad", [(0, {"hand_l": {"bend": 1}}), (1, {})])');
     expect(word.output).toMatch(/hand_l has no "bend"\. It takes: swing, out, elbow, forward, up/);
   }, 900_000);
+
+  it('walks forward for root motion: the travel is on the root in the file for Unreal, and the feet stay planted in the world', async () => {
+    const d = await ready('Strider', 'Unreal 5.9');
+    const r = await run('Strider', `${BODY_PY}
+body('Body')
+ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_walk(travel=True)
+ava_walk(name='Walk In Place')`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toMatch(/AVA_MOVE: "Walk", [\d.]+ s at 30 frames a second, \d+ poses, loops, moves 1\.\d\d m forward \(root motion\)/);
+    expect(r.output).not.toContain('A foot slides');
+    expect(r.output).toMatch(/A_Strider_Walk\.fbx \([\d.]+ s, moves 1\.\d\d m forward on its root\), A_Strider_Walk_In_Place\.fbx \([\d.]+ s\)/);
+    expect(r.output).toContain('tick Enable Root Motion on that clip in Unreal');
+    if (process.env.AVA_KEEP) await cp(d, join(process.env.AVA_KEEP, 'strider'), { recursive: true });
+    // Read back the way Unreal reads it: a fresh Blender importing the clip's file.
+    const READ = String.raw`
+import bpy, sys, json
+bpy.ops.wm.read_factory_settings(use_empty=True)
+out = {}
+for f in sys.argv[sys.argv.index('--') + 1:]:
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    bpy.ops.import_scene.fbx(filepath=f)
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    a, b = [int(x) for x in rig.animation_data.action.frame_range]
+    sc = bpy.context.scene; rows = []
+    for fr in range(a, b + 1):
+        sc.frame_set(fr)
+        rows.append({'root': list(rig.matrix_world.translation), 'ball_l': list(rig.matrix_world @ rig.pose.bones['ball_l'].head)})
+    out[f.split('A_Strider_')[-1]] = rows
+print('READ ' + json.dumps(out))`;
+    await writeFile(join(dir, 'read.py'), READ, 'utf-8');
+    const got = await new Promise<string>((ok, bad) => execFile(blender!.path, ['-b', '--factory-startup', '--python', join(dir, 'read.py'), '--',
+      join(d, 'unreal', 'A_Strider_Walk.fbx'), join(d, 'unreal', 'A_Strider_Walk_In_Place.fbx')], { timeout: 120_000, maxBuffer: 1 << 26 }, (e, out) => (e ? bad(e) : ok(String(out)))));
+    const read = JSON.parse(/READ (\{.*\})/.exec(got)![1]) as Record<string, { root: number[]; ball_l: number[] }[]>;
+    const walk = read['Walk.fbx'], still = read['Walk_In_Place.fbx'];
+    const went = (rows: { root: number[] }[]) => Math.hypot(...[0, 1, 2].map((i) => rows[rows.length - 1].root[i] - rows[0].root[i]));
+    expect(went(walk)).toBeGreaterThan(1.2);                              // one stride, about 1.4 m
+    expect(went(walk)).toBeLessThan(1.6);
+    expect(went(still)).toBeLessThan(1e-3);
+    // And the clip made after one that travels stands at home, not where that one ended.
+    expect(Math.hypot(...still[0].root)).toBeLessThan(1e-3);
+    // The left foot's flat part of the step: still in the world while the root goes on.
+    const low = Math.min(...walk.map((x) => x.ball_l[2]));
+    const down = walk.filter((x) => x.ball_l[2] < low + 0.005).map((x) => x.ball_l);
+    expect(down.length).toBeGreaterThan(8);
+    for (const p of down) expect(Math.hypot(p[0] - down[0][0], p[1] - down[0][1])).toBeLessThan(0.02);
+  }, 900_000);
 });

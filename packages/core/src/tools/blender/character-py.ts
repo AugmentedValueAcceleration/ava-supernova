@@ -1502,8 +1502,10 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0):
     for n in names:
         dst.pose.bones[n].rotation_mode = 'QUATERNION'
     sc = bpy.context.scene
+    trip = []                       # the character itself going somewhere: root motion
     for f in frames:
         sc.frame_set(int(f))
+        trip.append(src.matrix_world.translation.copy())
         pose = {}
         for n in names:
             m = src.pose.bones[n].matrix.copy(); m.translation = m.translation * scale; pose[n] = m
@@ -1519,6 +1521,13 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0):
             pb = dst.pose.bones[n]; pb.matrix_basis = basis
             for what in ('location', 'rotation_quaternion', 'scale'):
                 pb.keyframe_insert(what, frame=f - frames[0] + 1, group=n)
+    # In Unreal the rig object is the root bone, so travel goes on it, from
+    # where the clip starts, in the file's units.
+    if max((v - trip[0]).length for v in trip) > 1e-5:
+        for f, v in zip(frames, trip):
+            dst.location = (v - trip[0]) * scale
+            dst.keyframe_insert('location', frame=f - frames[0] + 1, group='root')
+        dst.location = (0, 0, 0)
     ad.action = None
     for n in names:                 # back at rest: the file's resting skeleton is read from here
         dst.pose.bones[n].matrix_basis.identity()
@@ -1555,13 +1564,14 @@ def _avc_unreal(out_dir, title):
     had = [(t, t.animation_data.action, getattr(t.animation_data, 'action_slot', None), t.animation_data.use_nla)
            for t, _, _ in (stage.movers if stage else []) if t.animation_data]
     kept = {p.name: p.matrix_basis.copy() for p in rig.pose.bones}
-    arm = None; baked = []
+    arm = None; baked = []; trips = {}
     with _AvaBench() as b:
         try:
             for thing in [x for x in (bpy.data.objects.get(obj_name), bpy.data.armatures.get(obj_name)) if x]:
                 b.renamed.append((thing, thing.name)); thing.name = '~' + obj_name
             arm = rig.data.copy(); arm.name = obj_name
             r = rig.copy(); r.data = arm; r.name = obj_name; r.animation_data_clear(); b.objects.append(r)
+            r.matrix_world = Matrix.Identity(4)       # the skeleton at home, even if a clip has it mid-walk
             sc.collection.objects.link(r)
             r.hide_set(False); r.hide_viewport = False
             for p in r.pose.bones:
@@ -1590,6 +1600,9 @@ def _avc_unreal(out_dir, title):
                         nm += '_B'
                     used.add(nm)
                     baked.append((nm, _avc_bake(rig, r, names, _avm_frames(k, 100000), '~' + nm, 100.0), (k['end'] - k['start']) / fps))
+                    ends = [(c.evaluate(c.range()[0]), c.evaluate(c.range()[1])) for c in _ava_curves(baked[-1][1]) if c.data_path == 'location']
+                    if ends:
+                        trips[nm] = sum((b - a) ** 2 for a, b in ends) ** 0.5 / 100.0
             elif posed:
                 baked.append(('Pose', _avc_bake(rig, r, names, [frame], '~Pose', 100.0), 0.0))
             with _AvaAtRest():
@@ -1625,6 +1638,7 @@ def _avc_unreal(out_dir, title):
             written = [n + '.fbx']
             b.pick([r])
             for nm, act, _ in baked:
+                r.location = (0, 0, 0)          # a clip that does not travel must not keep where the last one ended
                 r.animation_data_create().action = act
                 f = f'A_{title}_{nm}.fbx'
                 bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, f), use_selection=True, object_types={'ARMATURE'}, add_leaf_bones=False,
@@ -1662,7 +1676,9 @@ def _avc_unreal(out_dir, title):
     line = f'{n}.fbx: a skeletal mesh on the {_AVC_KINDS.get(info["kind"], info["kind"])} skeleton from {info["file"]}, {tris:,} triangles, {len(names)} bones'
     said.append(line + '. In Unreal, import it and pick that skeleton (for Manny and Quinn: SK_Mannequin) to share its animations, or leave the skeleton empty to give it its own.')
     if baked:
-        said.append('Each clip is a file of its own, to import onto the same skeleton after it: ' + ', '.join(f'A_{title}_{nm}.fbx' + (f' ({s:.2f} s)' if s else ' (the pose set on the controls, one frame)') for nm, _, s in baked) + '.')
+        said.append('Each clip is a file of its own, to import onto the same skeleton after it: ' + ', '.join(f'A_{title}_{nm}.fbx' + (f' ({s:.2f} s' + (f', moves {trips[nm]:.2f} m forward on its root' if nm in trips else '') + ')' if s else ' (the pose set on the controls, one frame)') for nm, _, s in baked) + '.')
+        if trips:
+            said.append('A clip that moves carries it on its root bone, as Epic\'s own walks do: to have Unreal move the character by it (root motion), tick Enable Root Motion on that clip in Unreal; left off, it plays on the spot and the game moves the character.')
     if match:
         miss, extra = match
         if miss:
