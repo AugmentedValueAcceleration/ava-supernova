@@ -1,3 +1,4 @@
+import { setStudioTalk, studioTalkOn } from '../../lib/studio-talk';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { t, tt, useLocale } from '../../i18n';
 import { SecretVault } from './SecretVault';
@@ -63,6 +64,8 @@ interface InputAreaProps {
    *  Ava Health & Fitness room, which is locked to health and must not offer
    *  Code/Plan/etc. The caller forces the actual mode on send. */
   lockedModeLabel?: string;
+  /** The Creative Studio: Talk | Build shows here too, with its own saved setting. */
+  studioTalk?: boolean;
   /** Fires when the composer gains focus — the Design Studio uses it to slide
    *  the chat dock up when the user starts typing. Optional; no-op elsewhere. */
   onFocusInput?: () => void;
@@ -96,7 +99,7 @@ const PLACEHOLDER_KEYS: Record<AvaMode, string> = {
   write: 'input.placeholder.write',
 };
 
-export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSupportsVision, prefill, onPaletteAction, lockedModeLabel, onFocusInput, suppressAutoFocus, missingKeyProvider, onAddKey }: InputAreaProps) {
+export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSupportsVision, prefill, onPaletteAction, lockedModeLabel, studioTalk = false, onFocusInput, suppressAutoFocus, missingKeyProvider, onAddKey }: InputAreaProps) {
   useLocale();
   const [text, setText] = useState('');
   // Mode persists across page reload — same shape as webview-ui.
@@ -119,13 +122,15 @@ export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSuppor
   // Code mode's Talk switch — same as the sidebar's InputArea and the IDE.
   // On, she reads and discusses and changes nothing; off (Build), she codes.
   const [talk, setTalk] = useState<boolean>(() => {
+    if (studioTalk) return studioTalkOn();
     try { return localStorage.getItem('ava-dashboard-talk') === '1'; } catch { return false; }
   });
   useEffect(() => {
+    if (studioTalk) { setStudioTalk(talk); return; }
     try { localStorage.setItem('ava-dashboard-talk', talk ? '1' : '0'); } catch { /* quota */ }
-  }, [talk]);
-  // Rooms lock the mode, and the switch means nothing there.
-  const showTalk = !lockedModeLabel && mode === 'code';
+  }, [talk, studioTalk]);
+  // The other rooms lock the mode, and the switch means nothing there.
+  const showTalk = studioTalk || (!lockedModeLabel && mode === 'code');
   const [attachments, setAttachments] = useState<ImageAttachment[]>([]);
   const [isFocused, setIsFocused] = useState(false);
   const [modesExpanded, setModesExpanded] = useState(false);
@@ -639,7 +644,7 @@ export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSuppor
             onPaste={handlePaste}
             onFocus={() => { setIsFocused(true); onFocusInput?.(); }}
             onBlur={() => setIsFocused(false)}
-            placeholder={disabled ? t('input.placeholder.disabled') : showTalk && talk ? tt('input.placeholder.talk', "Let's talk it through — I'll read, not change anything") : t(PLACEHOLDER_KEYS[mode])}
+            placeholder={disabled ? t('input.placeholder.disabled') : studioTalk && talk ? tt('dash.studio.talk.placeholder', "Let's talk it through — I can update the plan, but I won't make anything") : showTalk && talk ? tt('input.placeholder.talk', "Let's talk it through — I'll read, not change anything") : t(PLACEHOLDER_KEYS[mode])}
             disabled={disabled}
             rows={1}
             style={{
@@ -740,7 +745,7 @@ export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSuppor
             </button>
             </>)}
 
-            {/* Talk | Build — Code mode only, never in a room. */}
+            {/* Talk | Build — Code mode, and the Creative Studio. */}
             {showTalk && (
               <div
                 role="radiogroup"
@@ -752,8 +757,8 @@ export function InputArea({ onSend, onCancel, isStreaming, disabled, modelSuppor
                 }}
               >
                 {([
-                  { on: true, label: tt('input.talk', 'Talk'), hint: tt('input.talk_hint', 'Talk it through — Ava reads and searches, but changes nothing') },
-                  { on: false, label: tt('input.build', 'Build'), hint: tt('input.build_hint', 'Build — Ava is free to edit files and run commands') },
+                  { on: true, label: tt('input.talk', 'Talk'), hint: studioTalk ? tt('dash.studio.talk.hint', 'Talk it through — Ava looks, researches and updates the plan, but makes and changes nothing') : tt('input.talk_hint', 'Talk it through — Ava reads and searches, but changes nothing') },
+                  { on: false, label: tt('input.build', 'Build'), hint: studioTalk ? tt('dash.studio.build.hint', 'Build — Ava is free to make and change things') : tt('input.build_hint', 'Build — Ava is free to edit files and run commands') },
                 ] as const).map((opt) => {
                   const selected = talk === opt.on;
                   return (

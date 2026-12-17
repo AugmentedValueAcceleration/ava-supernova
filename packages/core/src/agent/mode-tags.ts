@@ -44,7 +44,9 @@ export type AvaModeId =
   | 'social:talking'
   // Code mode with the Talk switch on — reading, searching and the web stay,
   // nothing that changes the project runs. Verbal planning (1 Nov 2026).
-  | 'work:talking';
+  | 'work:talking'
+  // The Creative Studio with its own Talk switch on (17 Dec 2026).
+  | 'design:talking';
 
 export interface ModeTag {
   /** Canonical mode id — the key used by MODE_ALLOWED_TOOLS, personas and the dataset. */
@@ -79,6 +81,7 @@ export const MODE_TAGS: readonly ModeTag[] = [
   { mode: 'desktop', tag: '[Desktop Automation Mode]' },
   { mode: 'health', tag: '[Health Room]' },
   { mode: 'design', tag: '[Design Studio]' },
+  { mode: 'design:talking', tag: '[Design Studio: Talk]' },
   { mode: 'social', tag: '[Social Studio]' },
   { mode: 'news', tag: '[Newsroom]' },
   // The two desks. Untagged until 2026-09-18, so both fell through to code

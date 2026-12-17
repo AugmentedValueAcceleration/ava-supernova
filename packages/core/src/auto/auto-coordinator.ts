@@ -1008,12 +1008,12 @@ Should these tasks be executed as a plan? Output yes or no.`;
    * categories. Falling back to the coordinator agent ensures injections
    * still queue when no run is in flight.
    */
-  inject(message: string): void {
+  inject(message: string, talk?: boolean): void {
     if (this.activeAgent) {
-      this.activeAgent.inject(message);
+      this.activeAgent.inject(message, talk);
       return;
     }
-    this.coordinatorAgent.inject(message);
+    this.coordinatorAgent.inject(message, talk);
   }
 
   /** Manual context compression (delegates to coordinator agent) */

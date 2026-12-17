@@ -3224,9 +3224,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     options?: { displayText?: string; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string; talk?: boolean },
   ): Promise<void> {
     this.log(`handleUserMessage called: text="${text.slice(0, 40)}", mode=${mode}`);
-    // The Talk switch only means something in Code mode — every other mode
-    // already decides for itself whether it builds.
-    const talk = mode === 'code' && options?.talk === true;
+    // The Talk switch lives in Code mode and in the Creative Studio — every
+    // other mode already decides for itself whether it builds.
+    const talk = (mode === 'code' || mode === 'design') && options?.talk === true;
 
     // Guard against empty / whitespace-only sends.
     //
@@ -3311,7 +3311,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       const runner = this.autoCoordinator || this.agent;
       if (runner) {
         this.log(`handleUserMessage: injecting interjection — "${text.slice(0, 80)}"`);
-        runner.inject(text);
+        // The studio's switch counts mid-build too: from her next step.
+        runner.inject(text, mode === 'design' && this.activeLane === 'design' ? talk : undefined);
         echo();
       }
       return;
@@ -3836,7 +3837,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       // team — the work team carries a Builder.
       const conductorMode = talk ? 'plan' : (modeMap[mode] || 'work');
 
-      if (this.conductor && this.conductor.needsOrchestration(text, conductorMode)) {
+      // No team for a studio conversation: those personas plan code.
+      if (!(talk && mode === 'design') && this.conductor && this.conductor.needsOrchestration(text, conductorMode)) {
         // Depth detection happens inside orchestrate() based on the user
         // message — light by default (saves ~3-5K tokens per skipped
         // persona), full when the user asks for "comprehensive review",
@@ -4386,7 +4388,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // she only knew it if she looked it up, which is how one brand's colours
         // landed on another's logo. Unreadable kits fail soft: she is told nothing.
         const kitSummary = await kitForProject(this.projectRoot).then(brandKitSummary).catch(() => undefined);
-        prefixed = getDesignStudioPrefix(text || 'Help me design an icon.', kitSummary, this.activeDesignRoom, this.activeDesignPanel, projectContext);
+        prefixed = getDesignStudioPrefix(text || 'Help me design an icon.', kitSummary, this.activeDesignRoom, this.activeDesignPanel, projectContext, talk);
         break;
       }
       default:

@@ -186,10 +186,10 @@ export function parseScoringResponse(response: string): CandidateScore | null {
  * `[Project: name]` carries a variable, so it is matched by its prefix.
  */
 export const CONTEXT_TAGS: readonly string[] = [
-  '[Work Mode]', '[Plan Mode]', '[Chat Mode]', '[Teach Mode]', '[Write Mode]',
+  '[Work Mode]', '[Work Mode: Talk]', '[Plan Mode]', '[Chat Mode]', '[Teach Mode]', '[Write Mode]',
   '[Brainstorm Mode]', '[Brainstorm Room]', '[Security Audit Mode]', '[Desktop Automation Mode]',
   '[Newsroom]', '[Social Studio]', '[Pantry]', '[Gym]', '[Classroom]', '[Health Room]',
-  '[Design Studio]', '[Memory Brief]', '[Platform Docs]', '[Project Brain]',
+  '[Design Studio]', '[Design Studio: Talk]', '[Memory Brief]', '[Platform Docs]', '[Project Brain]',
 ];
 
 /** True when the text OPENS with one of our own context tags. */

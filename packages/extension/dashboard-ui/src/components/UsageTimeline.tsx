@@ -50,7 +50,7 @@ export function roomLabel(id: string): string {
 }
 
 const MODE_EN: Record<string, string> = {
-  'work:talking': 'Code (Talk)', health: 'Health Room', design: 'Design Studio', social: 'Posts', news: 'Newsroom',
+  'work:talking': 'Code (Talk)', health: 'Health Room', design: 'Design Studio', 'design:talking': 'Design Studio (Talk)', social: 'Posts', news: 'Newsroom',
   pantry: 'Pantry', gym: 'Gym', classroom: 'Classroom', background: 'Background', earlier: 'Before daily records',
 };
 export function modeLabel(id: string): string {

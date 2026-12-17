@@ -96,7 +96,7 @@ function stripModePrefix(content: string): string {
   const prefixes = [
     '[Work Mode]', '[Work Mode: Talk]', '[Plan Mode]', '[Chat Mode]', '[Brainstorm Mode]', '[Brainstorm Room]',
     '[Write Mode]', '[Teach Mode]', '[Security Audit Mode]',
-    '[Desktop Automation Mode]', '[Health Room]', '[Design Studio]',
+    '[Desktop Automation Mode]', '[Health Room]', '[Design Studio]', '[Design Studio: Talk]',
     '[Social Studio]', '[Newsroom]', '[Pantry]', '[Gym]', '[Classroom]',
     // Legacy spellings — historical transcripts only.
     '[Security Mode]', '[Learning Room]',

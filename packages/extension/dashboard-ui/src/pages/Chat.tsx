@@ -1,3 +1,4 @@
+import { studioTalkOn } from '../lib/studio-talk';
 import { useReducer, useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
 import type {
   ExtToDashboardMessage,
@@ -1188,7 +1189,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     // In the health room every turn is health-scoped — force the mode so the
     // briefing always applies, and tag the lane so the host runs it on the
     // separate health thread.
-    post({ type: 'send_message', text, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : mode, attachments, surface: lane, courseId, ...(lane === 'design' ? { designRoom, designPanel } : {}), ...(talk && lane === 'main' ? { talk: true } : {}) });
+    post({ type: 'send_message', text, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : mode, attachments, surface: lane, courseId, ...(lane === 'design' ? { designRoom, designPanel } : {}), ...(talk && (lane === 'main' || lane === 'design') ? { talk: true } : {}) });
   }, [lane, courseId, designRoom, designPanel]);
 
   // The design room's own controls speak to Ava through the chat, as him: the
@@ -1199,7 +1200,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     if (lane !== 'design') return;
     const onSay = (e: Event) => {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text?.trim();
-      if (text) handleSend(text, 'design' as AvaMode);
+      if (text) handleSend(text, 'design' as AvaMode, undefined, studioTalkOn());
     };
     window.addEventListener('ava-design-say', onSay);
     return () => window.removeEventListener('ava-design-say', onSay);
@@ -1260,9 +1261,9 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     if (lastUserMsg?.content) {
       // Remove the error message first so it doesn't accumulate
       dispatch({ type: 'remove_last_error' });
-      post({ type: 'send_message', text: lastUserMsg.content, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId });
+      post({ type: 'send_message', text: lastUserMsg.content, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(lane === 'design' && studioTalkOn() ? { talk: true } : {}) });
     } else {
-      post({ type: 'send_message', text: t('app.continue'), mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId });
+      post({ type: 'send_message', text: t('app.continue'), mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(lane === 'design' && studioTalkOn() ? { talk: true } : {}) });
     }
   }, [state.messages, lane, courseId]);
 
@@ -1583,6 +1584,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
             })()}
             onAddKey={() => onNavigate?.('settings')}
             prefill={pendingPrefill}
+            studioTalk={lane === 'design'}
             lockedModeLabel={lane === 'health' ? t('health.room.mode_label') : lane === 'learning' ? t('learning.room.mode_label') : lane === 'brainstorm' ? t('brainstorm.room.mode_label') : lane === 'design' ? 'Design' : undefined}
             onFocusInput={onComposerFocus}
             suppressAutoFocus={suppressAutoFocus}

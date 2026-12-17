@@ -107,7 +107,7 @@ export function classifyTask(
   // judging the picture. Every turn carries the room's long prefix, whose words
   // used to trip the image-generation check below and send the whole thing to
   // that fleet's lightest seat. Each fleet names its design model instead.
-  if (text.trimStart().startsWith('[Design Studio]')) {
+  if (/^\[Design Studio(: Talk)?\]/.test(text.trimStart())) {
     return { category: 'design', reason: 'Creative Studio turn' };
   }
 

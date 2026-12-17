@@ -940,6 +940,32 @@ export const CHANGING_TOOLS: Set<string> = new Set([
   'test_run', 'test_generate', 'doc_generate', 'verify_change', 'benchmark',
 ]);
 
+/**
+ * What the Creative Studio keeps with its Talk switch on (17 Dec 2026): looking,
+ * researching, and putting a brief, a kit or a pack plan on its card, which the
+ * person agrees. Nothing that makes, changes, saves, installs or spends.
+ *
+ * A list of what STAYS, unlike CHANGING_TOOLS: a studio tool added later is off
+ * in Talk until someone puts it here.
+ */
+export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
+  'design_propose_model_brief', 'design_propose_image_brief', 'design_propose_kit',
+  'design_find_shape', 'design_look_at_art', 'design_live_look', 'design_live_setup_check',
+  'design_api_lookup', 'design_read_docs', 'design_fonts',
+  'design_brand_kit', 'design_folder', // only the actions below
+  'browse_library', 'web_search', 'ask_user', 'get_datetime',
+  'memory_save', 'memory_recall', 'memory_update', 'journal_write',
+]);
+
+/** Tools that both look and change: the actions Talk lets through. */
+export const DESIGN_TALK_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  design_brand_kit: new Set(['list', 'read', 'read_project']),
+  design_folder: new Set(['list', 'look', 'plan']),
+};
+
+/** Blender's own tools that read, search its manual, or move the view. */
+const BLENDER_LOOKS = /^blender_live_(get|search|jump_to)_/;
+
 /** A room's allowlist, read-only — for tests and for anything that needs to
  *  SAY what a room offers rather than guess it. Null for an unscoped mode. */
 export function modeAllowedTools(mode: string): ReadonlySet<string> | null {
@@ -954,8 +980,18 @@ export function isTalkingMode(mode: string | null | undefined): boolean {
 /** A mode's allowlist, with a talking variant resolved from its base room. */
 function allowedToolsForMode(mode: string): Set<string> | undefined {
   if (!isTalkingMode(mode)) return MODE_ALLOWED_TOOLS[mode];
-  const base = MODE_ALLOWED_TOOLS[mode.slice(0, -TALKING_MODE_SUFFIX.length)];
-  return base ? talkingToolsFor(base) : undefined;
+  const room = mode.slice(0, -TALKING_MODE_SUFFIX.length);
+  const base = MODE_ALLOWED_TOOLS[room];
+  if (!base) return undefined;
+  const kept = talkingToolsFor(base);
+  return room === 'design' ? new Set([...kept].filter((t) => DESIGN_TALK_TOOLS.has(t))) : kept;
+}
+
+/** What she is told when a tool is off because the switch is on Talk. */
+function talkRefusal(tool: string, mode: string): string {
+  return mode === 'design:talking'
+    ? `"${tool}" is off: the studio's Talk switch is on, so nothing is made or changed. Talk it through instead; a brief or plan can go on its card for them to agree. They flip the switch to Build when they want it made.`
+    : `Tool "${tool}" is off: the Talk switch is on, so this turn is conversation only. Describe the change instead; the user flips the switch to Build when they want it made.`;
 }
 
 export function toolPassesModeGate(name: string, modeAllowed: Set<string>, mode?: string | null, args?: Record<string, unknown>): boolean {
@@ -965,8 +1001,14 @@ export function toolPassesModeGate(name: string, modeAllowed: Set<string>, mode?
   if (isUserMcpTool(name)) return mcpToolInMode(name, mode, args);
   // Tools a connected program brings (Blender Live's blender_live_*) are only
   // known at run time; they belong to the room that has Live's own tools.
-  if (name?.startsWith('blender_live_')) return modeAllowed.has('design_live_step');
+  const studioTalk = mode === 'design:talking';
+  if (name?.startsWith('blender_live_')) return studioTalk ? BLENDER_LOOKS.test(name) : modeAllowed.has('design_live_step');
+  if (studioTalk && args && DESIGN_TALK_ACTIONS[name] && args.action !== undefined) {
+    return DESIGN_TALK_ACTIONS[name].has(String(args.action));
+  }
   if (modeAllowed.has(name) || ALWAYS_ALLOWED_TOOLS.has(name)) return true;
+  // A tool nobody has sorted yet stays off in the studio's Talk.
+  if (studioTalk) return false;
   return !MODE_CLASSIFIED_TOOLS.has(name) && !DESKTOP_ONLY_TOOLS.has(name);
 }
 
@@ -1130,6 +1172,10 @@ export class Agent {
   private readonly toolRegistry: ToolRegistry;
   private readonly toolContext: ToolExecutionContext;
   private readonly pendingInterjections: string[] = [];
+  /** Where the Talk switch stood on the latest message sent mid-run; null = as the run began. */
+  private talkSwitch: boolean | null = null;
+  /** The room this run belongs to, without a :talking suffix. */
+  private runRoom = 'work';
 
   // Graceful-pause flag — set by requestPause(), checked at each loop
   // boundary. A "pause" finishes the current step then exits cleanly, unlike
@@ -1405,8 +1451,11 @@ export class Agent {
    * Inject a user message mid-run. The message will be appended to the
    * conversation between the current and next agent iteration, allowing
    * the user to steer, add context, or redirect without cancelling.
+   *
+   * `talk` is the Talk switch as that message was sent. It counts from that
+   * moment: a change she hasn't started yet is refused, not run.
    */
-  inject(message: string): void {
+  inject(message: string, talk?: boolean): void {
     // Guard against empty or whitespace-only injections.
     //
     // Without this, any caller that accidentally passes an empty string
@@ -1424,6 +1473,7 @@ export class Agent {
       return;
     }
     this.pendingInterjections.push(message);
+    if (talk !== undefined) this.talkSwitch = talk;
   }
 
   /**
@@ -1451,6 +1501,7 @@ export class Agent {
       logger.debug(`[agent] clearPendingInterjections — dropped ${this.pendingInterjections.length} queued message(s)`);
       this.pendingInterjections.length = 0;
     }
+    this.talkSwitch = null;
   }
 
   /**
@@ -1884,6 +1935,9 @@ export class Agent {
 
     // Detect mode early — needed for tool filtering downstream.
     const detectedMode = this.detectModeForSurface(messages);
+    // A switch left over from an earlier run says nothing about this one. With
+    // a message still queued it was sent for this run, so it stands.
+    if (this.pendingInterjections.length === 0) this.talkSwitch = null;
 
     // Knowledge-pack auto-activation removed in v0.59.2. The 12 builtin
     // domain packs (marketing, finance, devops, etc.) added ~750-1000
@@ -1939,64 +1993,75 @@ export class Agent {
     //
     // Desktop tools stay out on both branches. That was the one restriction
     // the old fallback did apply, and it is load-bearing.
-    const effectiveMode = detectedMode ?? 'work';
-    // `social:talking` is the social room with the making taken away. Resolve
-    // the base room first, then subtract — so a talking variant can never
-    // drift from the room it belongs to, and a tool added to `social` is
-    // available for discussion on the same day it is added for work.
-    const talkingMode = effectiveMode.endsWith(TALKING_MODE_SUFFIX);
-    const baseMode = talkingMode
-      ? effectiveMode.slice(0, -TALKING_MODE_SUFFIX.length)
-      : effectiveMode;
-    const baseAllowed: Set<string> | null = MODE_ALLOWED_TOOLS[baseMode] ?? null;
-    const modeAllowed: Set<string> | null = baseAllowed && talkingMode
-      ? talkingToolsFor(baseAllowed)
-      : baseAllowed;
-    if (talkingMode) {
-      logger.debug(`[agent] ${baseMode} in talking mode — ${PRODUCING_TOOLS.size} producing tool(s) withheld`);
-    }
-    // Keyed on the MODE, not on whether a tag was present. Keying it on tag
-    // presence works today only because code mode is the untagged one — the
-    // moment a `[Work Mode]` tag exists, that spelling would silently flip
-    // the gate to enforce and the whole staged rollout would vanish.
-    // Every other mode has been enforcing for months and continues to.
-    const applyModeGate = modeAllowed !== null
-      && (baseMode !== 'work' || WORK_TOOL_GATE === 'enforce' || talkingMode);
+    // Worked out by a function because the Talk switch can move mid-run: a
+    // message sent while she works carries where it stands (inject()).
+    const lean = isLeanWindow(this.model.contextWindow);
+    const gateFor = (effectiveMode: string) => {
+      const talkingMode = isTalkingMode(effectiveMode);
+      const baseMode = talkingMode ? effectiveMode.slice(0, -TALKING_MODE_SUFFIX.length) : effectiveMode;
+      // `social:talking` is the social room with the making taken away: the
+      // base room first, then subtract, so a talking variant can never drift
+      // from the room it belongs to. The studio's keeps a named list instead.
+      const modeAllowed: Set<string> | null = allowedToolsForMode(effectiveMode) ?? null;
+      if (talkingMode) logger.debug(`[agent] ${baseMode} in talking mode — making and changing withheld`);
+      // Keyed on the MODE, not on whether a tag was present. Keying it on tag
+      // presence works today only because code mode is the untagged one — the
+      // moment a `[Work Mode]` tag exists, that spelling would silently flip
+      // the gate to enforce and the whole staged rollout would vanish.
+      // Every other mode has been enforcing for months and continues to.
+      const applyModeGate = modeAllowed !== null
+        && (baseMode !== 'work' || WORK_TOOL_GATE === 'enforce' || talkingMode);
 
-    let filteredSchemas: ToolSchema[];
-    if (modeAllowed && applyModeGate) {
-      // effectiveMode, not baseMode: a connected server's tools are told Talk
-      // (work:talking) from Code (permissions.ts mcpToolInMode).
-      filteredSchemas = allSchemas.filter(s => toolPassesModeGate(s.function.name, modeAllowed, effectiveMode));
-    } else {
-      filteredSchemas = allSchemas.filter(s => !DESKTOP_ONLY_TOOLS.has(s.function.name));
-    }
-
-    if (modeAllowed && !applyModeGate) {
-      const withheld = allSchemas.filter(s =>
-        !modeAllowed.has(s.function.name)
-        && !ALWAYS_ALLOWED_TOOLS.has(s.function.name)
-        && !DESKTOP_ONLY_TOOLS.has(s.function.name)).length;
-      logger.info(`[agent] work-gate(log-only): would withhold ${withheld} of ${allSchemas.length} schemas; shipping all`);
-    }
-
-    // A local-sized Ava (plan 2026-12-08-local-models, part 3): below a 64K
-    // window the full Ava (~24K tokens of rules and tools) leaves almost no
-    // room for the work, so the model gets the core tools and the short rules.
-    // Decided here, per run, so every surface and every model switch gets it.
-    if (isLeanWindow(this.model.contextWindow)) {
-      const before = filteredSchemas.length;
-      // A room keeps its own tools; the main chat keeps its hand-offs to them.
-      filteredSchemas = filteredSchemas.filter(s => keepInLean(s.function.name, baseMode));
-      if (messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
-        messages = [{ ...messages[0], content: toLeanSystemPrompt(messages[0].content) }, ...messages.slice(1)];
+      let filteredSchemas: ToolSchema[];
+      if (modeAllowed && applyModeGate) {
+        // effectiveMode, not baseMode: a connected server's tools are told Talk
+        // (work:talking) from Code (permissions.ts mcpToolInMode).
+        filteredSchemas = allSchemas.filter(s => toolPassesModeGate(s.function.name, modeAllowed, effectiveMode));
+      } else {
+        filteredSchemas = allSchemas.filter(s => !DESKTOP_ONLY_TOOLS.has(s.function.name));
       }
-      logger.info(`[agent] lean set for a ${this.model.contextWindow}-token window: ${filteredSchemas.length} of ${before} tools, short rules`);
+
+      if (modeAllowed && !applyModeGate) {
+        const withheld = allSchemas.filter(s =>
+          !modeAllowed.has(s.function.name)
+          && !ALWAYS_ALLOWED_TOOLS.has(s.function.name)
+          && !DESKTOP_ONLY_TOOLS.has(s.function.name)).length;
+        logger.info(`[agent] work-gate(log-only): would withhold ${withheld} of ${allSchemas.length} schemas; shipping all`);
+      }
+
+      // A local-sized Ava (plan 2026-12-08-local-models, part 3): below a 64K
+      // window the full Ava (~24K tokens of rules and tools) leaves almost no
+      // room for the work, so the model gets the core tools and the short rules.
+      // Decided here, per run, so every surface and every model switch gets it.
+      if (lean) {
+        const before = filteredSchemas.length;
+        // A room keeps its own tools; the main chat keeps its hand-offs to them.
+        filteredSchemas = filteredSchemas.filter(s => keepInLean(s.function.name, baseMode));
+        logger.info(`[agent] lean set for a ${this.model.contextWindow}-token window: ${filteredSchemas.length} of ${before} tools, short rules`);
+      }
+
+      // Tools always available when the model supports them. Intent shapes
+      // the response style via the nudge below, not via schema removal.
+      const toolSchemas: ToolSchema[] = useNativeTools ? filteredSchemas : [];
+      return { effectiveMode, modeAllowed, applyModeGate, toolSchemas };
+    };
+    if (lean && messages[0]?.role === 'system' && typeof messages[0].content === 'string') {
+      messages = [{ ...messages[0], content: toLeanSystemPrompt(messages[0].content) }, ...messages.slice(1)];
     }
 
-    // Tools always available when the model supports them. Intent shapes
-    // the response style via the nudge below, not via schema removal.
-    const toolSchemas: ToolSchema[] = useNativeTools ? filteredSchemas : [];
+    const startMode: string = detectedMode ?? 'work';
+    const room = isTalkingMode(startMode) ? startMode.slice(0, -TALKING_MODE_SUFFIX.length) : startMode;
+    this.runRoom = room;
+    let { effectiveMode, modeAllowed, applyModeGate, toolSchemas } = gateFor(startMode);
+    let toldMode = effectiveMode;
+    /** Bring the gate in line with the switch, if it moved since. */
+    const followTalkSwitch = (): void => {
+      if (this.talkSwitch === null) return;
+      const now = this.talkSwitch ? `${room}${TALKING_MODE_SUFFIX}` : room;
+      if (now === effectiveMode) return;
+      ({ effectiveMode, modeAllowed, applyModeGate, toolSchemas } = gateFor(now));
+      logger.info(`[agent] Talk switch moved mid-run: now ${now}`);
+    };
 
     if (userIntent === 'conversational') {
       // Brief, generic guidance. Not framed as a command so the model
@@ -2180,6 +2245,16 @@ export class Agent {
           },
         ];
         onEvent({ type: 'interjection', content: interjection });
+      }
+      followTalkSwitch();
+      if (toldMode !== effectiveMode) {
+        toldMode = effectiveMode;
+        messages = [...messages, {
+          role: 'user' as const,
+          content: isTalkingMode(effectiveMode)
+            ? '[The switch is now on Talk: this is conversation only from here. Stop making or changing anything, say where the work stands, and answer them. They flip it back to Build when they want you to carry on.]'
+            : '[The switch is now on Build: you are free to make and change things again.]',
+        }];
       }
 
       // Graceful pause — the user typed "wait"/"pause" mid-run. We're at a
@@ -2929,12 +3004,15 @@ export class Agent {
       // log-only stage the set is computed but the schemas all ship, and
       // blocking here would do precisely what the paragraph above forbids:
       // offer a tool and then refuse the call.
+      // The switch may have moved while she was writing this very reply.
+      followTalkSwitch();
       if (modeAllowed) {
+        const allowedNow = modeAllowed;
         const argsOf = (tc: ToolCall): Record<string, unknown> | undefined => {
-          if (!isUserMcpTool(tc.function.name)) return undefined;
+          if (!isUserMcpTool(tc.function.name) && !DESIGN_TALK_ACTIONS[tc.function.name]) return undefined;
           try { return JSON.parse(tc.function.arguments || '{}'); } catch { return {}; }
         };
-        const callAllowed = (tc: ToolCall) => toolPassesModeGate(tc.function.name, modeAllowed, effectiveMode, argsOf(tc));
+        const callAllowed = (tc: ToolCall) => toolPassesModeGate(tc.function.name, allowedNow, effectiveMode, argsOf(tc));
         const blocked = assistantMessage.tool_calls.filter((tc: ToolCall) => !callAllowed(tc));
         if (blocked.length > 0 && !applyModeGate) {
           // The evidence worth having. The static count says what is in play;
@@ -2978,8 +3056,8 @@ export class Agent {
           for (const tc of blocked) {
             messages.push({
               role: 'tool' as const,
-              content: effectiveMode === 'work:talking'
-                ? `Tool "${tc.function.name}" is off: the Talk switch is on, so this turn is conversation only. Describe the change instead; the user flips the switch to Build when they want it made.`
+              content: isTalkingMode(effectiveMode)
+                ? talkRefusal(tc.function.name, effectiveMode)
                 : modeCanEditFiles(effectiveMode)
                 ? `Tool "${tc.function.name}" belongs to a different mode. Call switch_mode to reach it, then carry on.`
                 : `Tool "${tc.function.name}" is not available in ${effectiveMode} mode. This mode is read-only — use work mode (>>) to make changes.`,
@@ -3528,6 +3606,13 @@ export class Agent {
     args: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<{ output: string; success: boolean; metadata?: Record<string, unknown> }> {
+    // Every call goes through here, so this is where a switch moved to Talk
+    // stops the ones still waiting their turn in the same reply.
+    if (this.talkSwitch === true) {
+      const mode = `${this.runRoom}${TALKING_MODE_SUFFIX}`;
+      const allowed = allowedToolsForMode(mode);
+      if (allowed && !toolPassesModeGate(toolName, allowed, mode, args)) return { output: talkRefusal(toolName, mode), success: false };
+    }
     const traj = getTrajectory();
     const prevTools = traj?.toolsSoFar ? [...traj.toolsSoFar] : [];
 

@@ -81,6 +81,7 @@ export type ConversationSurface = 'main' | 'design' | 'health' | 'learning' | 's
  *  is the main chat. */
 const ROOM_TAGS: Array<[string, ConversationSurface]> = [
   ['[Design Studio]', 'design'],
+  ['[Design Studio: Talk]', 'design'],
   ['[Health Room]', 'health'],
   ['[Learning Room]', 'learning'],
   ['[Brainstorm Room]', 'brainstorm'],

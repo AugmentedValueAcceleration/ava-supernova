@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { post } from '../App';
+import { studioTalkOn } from '../lib/studio-talk';
 import { tt } from '../i18n';
 import { useBlenderLive, setBlenderLive, blenderRoomName, blenderLiveLine } from '../lib/blender-live';
 import type { DesignModelSummary } from '../types/messages';
@@ -94,7 +95,7 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
       // Said only once it has happened: their Blender may be holding the file.
       if (e.data?.type === 'model_replaced') {
         setUnsaved(null); setOption(null);
-        sayToAva(e.data.picked ? `I pick "${e.data.picked}".` : `I've gone back to step ${e.data.step}. Carry on from there.`);
+        sayToAva(e.data.picked ? `I pick "${e.data.picked}".` : `I've gone back to step ${e.data.step}.${studioTalkOn() ? '' : ' Carry on from there.'}`);
       }
       if (e.data?.type === 'model_unsaved_in_blender') setUnsaved(e.data.slug);
     };
@@ -132,7 +133,7 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
   const goBack = (number: number) => {
     if (tool !== 'gimp') { post({ type: 'restore_model_step', slug: active!.slug, number }); return; }
     post({ type: 'restore_image_step', slug: active!.slug, number });
-    sayToAva(`I've gone back to step ${number}. Carry on from there.`);
+    sayToAva(`I've gone back to step ${number}.${studioTalkOn() ? '' : ' Carry on from there.'}`);
   };
   const pickOption = (index: number) => post({ type: 'pick_model_option', slug: active!.slug, set: active!.options!.set!, index });
   // 3D versions: on the stage until one is chosen, then on a strip below the model.
@@ -533,7 +534,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
   const brief = model.brief;
   useEffect(() => {
     if (brief?.status === 'agreed' && pendingAgree.delete(model.slug)) {
-      sayToAva(`I've agreed the brief for "${model.name}" — go ahead and start.`);
+      sayToAva(`I've agreed the brief for "${model.name}"${studioTalkOn() ? '.' : ' — go ahead and start.'}`);
     }
   }, [brief?.status, model.slug, model.name]);
   const [editing, setEditing] = useState(false);
