@@ -28,9 +28,10 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
   // of the model (every step Ava makes) carries on with the same one.
   const [clips, setClips] = useState<string[]>([]);
   const [clip, setClip] = useState('');
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [looping, setLooping] = useState(true);
-  const want = useRef({ clip: '', playing: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, looping: true });
+  // Nothing moves until they press play: a short clip looping by itself is hard to look at.
+  const want = useRef({ clip: '', playing: false, looping: true });
   const player = useRef<Player | null>(null);
   const barRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
@@ -150,7 +151,7 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
             seek: (part) => {
               if (!action) return;
               want.current.playing = false; setPlaying(false);
-              action.enabled = true; action.paused = true;
+              action.enabled = true; action.play(); action.paused = true;
               action.time = part * action.getClip().duration;
               mixer.update(0);
             },
@@ -163,6 +164,8 @@ export function ModelViewer({ src, poster, alt, fill = false }: { src: string; p
             if (timeRef.current) timeRef.current.textContent = `${action.time.toFixed(2)} / ${all.toFixed(2)} s`;
           };
           pick(want.current.clip);
+          // Not playing: stand as it was built, not on the clip's first frame (the first frame of Close is open).
+          if (!want.current.playing) mixer.stopAllAction();
           setPlaying(want.current.playing);
           setClips(gltf.animations.map((a) => a.name));
         }
