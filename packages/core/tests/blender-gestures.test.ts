@@ -186,4 +186,62 @@ bpy.context.scene.frame_set(13); d = knee('l'); print('SIDEKNEE', d.z, -d.y, d.x
     expect(sideUp, r.output.match(/SIDEKNEE .*/)![0]).toBeGreaterThan(0.05);
     expect(sideOut, r.output.match(/SIDEKNEE .*/)![0]).toBeGreaterThan(-0.02);
   }, 600_000);
+
+  it('measures a move against what it should do: a real wave passes, a limp one misses with numbers', async () => {
+    await ready('Checker', 'Unreal 5.9');
+    const r = await run('Checker', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_gesture('wave')
+ava_gesture('clap')
+ava_move('Limp', [(0, {}), (0.5, {'hand_r': {'swing': 10, 'out': 15}}), (1.0, {})], life=False)
+good = ava_check_move('Wave', hand_r='by the head, side to side')
+bad = ava_check_move('Limp', hand_r='by the head, side to side')
+both = ava_check_move('Clap', hands='together')
+print('RESULT', good['ok'], bad['ok'], len(bad['misses']), both['ok'])
+try:
+    ava_check_move('Wave', hand_r='flapping')
+except ValueError as e:
+    print('REFUSED', e)`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toMatch(/RESULT True False 2 True/);
+    expect(r.output).toMatch(/AVA_CHECK: "Limp" is NOT doing what it should \(2 of 2 miss\): hand_r by the head: MISSES, highest [\d.]+ m below the head joint/);
+    expect(r.output).toMatch(/AVA_CHECK: "Wave" does what it should/);      // the gesture checked itself
+    expect(r.output).toMatch(/REFUSED ava_check_move: hand_r has no "flapping"\. It takes: above head, by the head/);
+  }, 900_000);
+
+  it('names what a body cannot do: a knee bending backwards, an elbow past straight; clean moves raise nothing', async () => {
+    await ready('Joints', 'Unreal 5.9');
+    const r = await run('Joints', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+import math
+from mathutils import Vector, Quaternion
+from bpy_extras import anim_utils
+ava_gesture('wave'); ava_gesture('bow'); ava_walk(); ava_jump()
+# The knee's target held behind the leg through a kick (as it was before 18 Dec).
+act = ava_move('Bad Kick', [(0, {}), (0.5, {'foot_r': {'up': 0.6, 'forward': 0.5}}), (1.0, {})], life=False)
+for c in anim_utils.action_get_channelbag_for_slot(act, act.slots[0]).fcurves:
+    if c.data_path == 'pose.bones["CTRL_knee_r"].location':
+        for k in c.keyframe_points:
+            k.co.y = k.handle_left.y = k.handle_right.y = 0.0
+        c.update()
+# A forearm keyed past straight on its own bone, as a hand-written script can.
+B = rig.data.bones; pb = rig.pose.bones
+act2 = ava_move('Bad Arm', [(0, {}), (0.5, {'hand_r': {'swing': 30}}), (1.0, {})], life=False)
+k0 = (B['lowerarm_r'].head_local - B['upperarm_r'].head_local).normalized().cross(Vector((0, -1, 0))).normalized()
+q = Quaternion((B['TGT_lower_arm_r'].matrix_local.to_3x3().inverted() @ k0).normalized(), math.radians(-70))
+rig.animation_data.action = act2; rig.animation_data.action_slot = act2.slots[0]
+p = pb['TGT_lower_arm_r']; p.rotation_mode = 'QUATERNION'
+for f, qq in ((1, Quaternion()), (16, q), (31, Quaternion())):
+    p.rotation_quaternion = qq; p.keyframe_insert('rotation_quaternion', frame=f, group='TGT_lower_arm_r')
+ava_show_motion('Bad Kick'); ava_show_motion('Bad Arm')`);
+    expect(r.success, r.output).toBe(true);
+    const flags = r.output.split('\n').filter((l) => /knee bends backwards|elbow bends the wrong way|hand goes inside the body/.test(l));
+    expect(flags.some((l) => /"Bad Kick": The right knee bends backwards/.test(l)), flags.join('\n')).toBe(true);
+    expect(flags.some((l) => /"Bad Arm": The right elbow bends the wrong way/.test(l)), flags.join('\n')).toBe(true);
+    expect(flags.filter((l) => !/"Bad (Kick|Arm)"/.test(l)), 'a clean move was flagged').toEqual([]);
+  }, 900_000);
 });

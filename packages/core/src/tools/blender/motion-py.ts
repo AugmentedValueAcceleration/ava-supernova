@@ -557,6 +557,88 @@ def _avm_feet(clip, rigs, tracks, frames, loop, said):
         if slid:
             said.append('A foot slides while it is on the ground: ' + '; '.join(slid[:4]) + '.')
 
+def _avm_limbs(r):
+    """A character Ava fitted or adopted: the bones the joint checks read. For
+    each arm, the way its elbow bends, in the upper arm's own frame (a forearm
+    folds toward the front of a hanging arm), so a twisted upper arm carries it
+    along. None for any other rig."""
+    from mathutils import Vector
+    if 'ava_skeleton' not in r:
+        return None
+    try:
+        R = _avc_info(r)['roles']
+    except Exception:
+        return None
+    B = r.data.bones; has = lambda *n: all(x and x in B for x in n)
+    front = Vector((0, -1, 0))
+    out = {'arms': [], 'legs': [], 'roles': R, 'along': {}}
+    for S in 'LR':
+        a, b, c = R.get(f'upper_arm.{S}'), R.get(f'lower_arm.{S}'), R.get(f'hand.{S}')
+        if has(a, b, c):
+            k = (B[b].head_local - B[a].head_local).normalized().cross(front)
+            if k.length > 0.2:
+                out['arms'].append((S, a, b, c, B[a].matrix_local.to_3x3().inverted() @ k.normalized()))
+                out['along'][b] = B[b].matrix_local.to_3x3().inverted() @ (B[c].head_local - B[b].head_local)
+        t, k, f = R.get(f'thigh.{S}'), R.get(f'calf.{S}'), R.get(f'foot.{S}')
+        if has(t, k, f):
+            out['legs'].append((S, t, k, f))
+            out['along'][k] = B[k].matrix_local.to_3x3().inverted() @ (B[f].head_local - B[k].head_local)
+    return out
+
+def _avm_joints(rigs, tracks, limbs, axes, frames, wrong):
+    """What a body cannot do, on a character: a knee bending backwards (or a
+    thigh turned round to fake it, judged against the hips), an elbow bending
+    past straight the wrong way (judged against its upper arm), a hand passing
+    inside the body. The mesh is one part, so it never passes through itself
+    for the parts check; these are read from its bones."""
+    import numpy as np
+    side = {'L': 'left', 'R': 'right'}
+    for r in rigs:
+        L = limbs.get(r.name)
+        if not L:
+            continue
+        T = {b: np.array(v)[:, 0] for b, v in tracks[r.name].items()}      # bone heads, frame by frame
+        # The shin and the forearm as their own bones carry them (the knee-to-ankle
+        # and elbow-to-wrist line at rest, turned with the bone): the foot and the
+        # hand are pinned to their controls, so the wrist alone misses a turned
+        # forearm, and an Unreal bone's tail does not point at the next joint.
+        V = {b: np.array(axes[r.name][('v', b)]) for b in L['along']}
+        R = L['roles']; said = []
+        def bent(u, f):
+            c = np.einsum('ij,ij->i', u, f) / (np.linalg.norm(u, axis=1) * np.linalg.norm(f, axis=1) + 1e-9)
+            return np.degrees(np.arccos(np.clip(c, -1, 1)))
+        def first(bad, deg):
+            i = int(np.argmax(bad)); worst = int(np.argmax(np.where(bad, deg, -1)))
+            return f'from frame {frames[i]} (worst {deg[worst]:.0f} degrees at frame {frames[worst]})'
+        if all(R.get(f'thigh.{S}') in T for S in 'LR'):
+            Lp = T[R['thigh.L']] - T[R['thigh.R']]; Lp /= np.linalg.norm(Lp, axis=1, keepdims=True) + 1e-9
+            for S, t, k, f in L['legs']:
+                u, v = T[k] - T[t], V[k]; n = np.cross(u, v); deg = bent(u, v)
+                bad = (deg > 15) & (np.einsum('ij,ij->i', n, Lp) / (np.linalg.norm(n, axis=1) + 1e-9) < -0.3)
+                if bad.any():
+                    said.append(f'The {side[S]} knee bends backwards {first(bad, deg)}: a knee only bends forward. Its target (CTRL_knee_{S.lower()}) is behind the leg there, or the thigh is turned round')
+        for S, a, b, c, _ in L['arms']:
+            u, v = T[b] - T[a], V[b]; n = np.cross(u, v); deg = bent(u, v)
+            K = np.array(axes[r.name][('k', a)])
+            bad = (deg > 12) & (np.einsum('ij,ij->i', n, K) / (np.linalg.norm(n, axis=1) + 1e-9) < -0.3)
+            if bad.any():
+                said.append(f'The {side[S]} elbow bends the wrong way {first(bad, deg)}: the forearm goes past straight, backwards')
+        top = R.get('neck') or R.get('head'); hips = R.get('hips')
+        if top in T and hips in T and all(R.get(f'upper_arm.{S}') in T for S in 'LR'):
+            wide = float(np.linalg.norm(T[R['upper_arm.L']][0] - T[R['upper_arm.R']][0]))
+            p0, p1 = T[hips], T[top]; d = p1 - p0
+            for S in 'LR':
+                h = R.get(f'hand.{S}')
+                if h not in T:
+                    continue
+                w = np.clip(np.einsum('ij,ij->i', T[h] - p0, d) / (np.einsum('ij,ij->i', d, d) + 1e-9), 0, 1)
+                gap = np.linalg.norm(T[h] - (p0 + w[:, None] * d), axis=1)
+                inside = gap < 0.3 * wide
+                if inside.any():
+                    i = int(np.argmax(inside))
+                    said.append(f'The {side[S]} hand goes inside the body at frame {frames[i]} ({_avm_m(float(gap.min()))} from its middle)')
+        wrong.extend(said)
+
 def _avm_look_over(stage, clip, shown, until):
     """Play a clip through and measure it. Returns (what moved, what looks wrong)."""
     import re
@@ -586,6 +668,10 @@ def _avm_look_over(stage, clip, shown, until):
         return f'"{name}": there is no solid part to watch.', wrong
     rigs = [w['thing'] for w in clip['who'] if getattr(w['thing'], 'type', '') == 'ARMATURE']
     tracks = {r.name: {b.name: [] for b in r.pose.bones} for r in rigs}
+    limbs = {r.name: _avm_limbs(r) for r in rigs}
+    axes = {r.name: {('k', a): [] for _, a, _, _, _ in (limbs[r.name] or {}).get('arms', [])} for r in rigs}
+    for r in rigs:
+        axes[r.name].update({('v', b): [] for b in (limbs[r.name] or {}).get('along', {})})
     check = set(_avm_frames(clip, 13))
     began = time.time(); i = 0
     while i < len(frames):
@@ -598,6 +684,10 @@ def _avm_look_over(stage, clip, shown, until):
             ev = r.evaluated_get(deps)
             for b in ev.pose.bones:
                 tracks[r.name][b.name].append((tuple(ev.matrix_world @ b.head), tuple(ev.matrix_world @ b.tail)))
+            for _, a, _, _, k in (limbs[r.name] or {}).get('arms', []):
+                axes[r.name][('k', a)].append(tuple(ev.matrix_world.to_3x3() @ ev.pose.bones[a].matrix.to_3x3() @ k))
+            for b, w in (limbs[r.name] or {}).get('along', {}).items():
+                axes[r.name][('v', b)].append(tuple(ev.matrix_world.to_3x3() @ ev.pose.bones[b].matrix.to_3x3() @ w))
         i += 1
         if i == 3 and len(frames) > 6:      # a heavy model: fewer frames, and the last one still
             left = max(1.0, (until - time.time()) * 0.6)
@@ -691,6 +781,7 @@ def _avm_look_over(stage, clip, shown, until):
         if lows[n][k] < ground - max(size * 0.01, 0.0005):
             wrong.append(f'{n} goes {_avm_m(float(-lows[n][k]))} through the floor at frame {frames[k]}.')
     _avm_feet(clip, rigs, tracks, frames, loop, wrong)
+    _avm_joints(rigs, tracks, limbs, axes, frames, wrong)
     if len(parts) > 1:
         at = [(f, k) for k, f in enumerate(frames) if f in check]
         hits, late, open_ones = _avm_crossings([p for p in parts if p.ok], moving, at, size, until)

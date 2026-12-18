@@ -613,7 +613,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR, '
       'ava_skeleton': ava_skeleton, 'ava_rig_character': ava_rig_character, 'ava_use_rigged': ava_use_rigged, 'ava_show_joints': ava_show_joints, 'ava_move_joint': ava_move_joint,
       'ava_skin': ava_skin, 'ava_check_bend': ava_check_bend, 'SKELETONS_DIR': SKELETONS_DIR,
       'ava_move': ava_move, 'ava_walk': ava_walk, 'ava_run': ava_run, 'ava_idle': ava_idle, 'ava_jump': ava_jump, 'ava_fall': ava_fall,
-      'ava_swing': ava_swing, 'ava_hit': ava_hit, 'ava_bring_clip': ava_bring_clip, 'ava_gesture': ava_gesture, 'ava_gestures': ava_gestures, 'ava_hands': ava_hands}
+      'ava_swing': ava_swing, 'ava_hit': ava_hit, 'ava_bring_clip': ava_bring_clip, 'ava_gesture': ava_gesture, 'ava_gestures': ava_gestures, 'ava_hands': ava_hands, 'ava_check_move': ava_check_move}
 _LOOK = os.path.join(ASSET_DIR, '.look')
 _RANGE = _ava_range()
 try:

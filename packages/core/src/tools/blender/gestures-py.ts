@@ -212,6 +212,22 @@ _AVG_KINDS = {
     'facepalm': ('a hand to the face, head dropping', 1),
 }
 
+# What each one must do, measured on the character after it is made (ava_check_move).
+# Nod, shake, look_around and shrug are turns, which these terms do not measure.
+_AVG_EXPECT = {
+    'wave': {'hand_r': 'by the head, side to side'},
+    'point': {'hand_r': 'in front'},
+    'beckon': {'hand_r': 'in front'},
+    'thumbs_up': {'hand_r': 'in front'},
+    'salute': {'hand_r': 'near the face'},
+    'bow': {'head': 'lower, forward'},
+    'clap': {'hands': 'together'},
+    'cheer': {'hand_r': 'above head', 'hand_l': 'above head'},
+    'think': {'hand_r': 'near the face'},
+    'hands_on_hips': {'hand_r': 'near the hip', 'hand_l': 'near the hip'},
+    'facepalm': {'hand_r': 'near the face'},
+}
+
 def _avg_kind(kind):
     k = str(kind).lower().replace(' ', '_').replace('-', '_')
     k = {'thumbsup': 'thumbs_up', 'head_shake': 'shake', 'no': 'shake', 'yes': 'nod', 'come_here': 'beckon'}.get(k, k)
@@ -238,8 +254,14 @@ def ava_gesture(kind, hand='right', times=None, size=1.0, speed=1.0, name=None, 
     if hand in ('left', 'l'):
         keys = [(t, _avg_mirror(p)) for t, p in keys]
     title = name or k.replace('_', ' ').title()
-    return ava_move(title, keys, loop=False, replace=replace,
-                    about=dict(kind='gesture', gesture=k, hand=hand, times=n, size=size, speed=speed))
+    act = ava_move(title, keys, loop=False, replace=replace,
+                   about=dict(kind='gesture', gesture=k, hand=hand, times=n, size=size, speed=speed))
+    want = dict(_AVG_EXPECT.get(k, {}))
+    if hand in ('left', 'l'):
+        want = {{'hand_r': 'hand_l', 'hand_l': 'hand_r'}.get(p, p): t for p, t in want.items()}
+    if want:
+        ava_check_move(title, **want)
+    return act
 
 def ava_gestures(kind=None):
     """The ready-made gestures: {name: what it is}. With a kind, its key poses
