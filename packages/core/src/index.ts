@@ -669,6 +669,8 @@ export type { OutsideCheck, OutsideChange } from './tools/blender/outside-change
 export { readModelOptions, pickModelOption } from './tools/blender/options.js';
 export type { ModelOption, ModelOptions } from './tools/blender/options.js';
 export { addModelReference, MODEL_ART_TYPES } from './tools/blender/references.js';
+export { readFoundPictures, removeFoundPicture, findPictures, FOUND_DIR, MAX_FOUND } from './tools/blender/found-pictures.js';
+export type { FoundPicture } from './tools/blender/found-pictures.js';
 export { UnsavedInBlenderError } from './tools/blender/live-file.js';
 export { touchLibraryEntry } from './tools/blender/build-model.js';
 export { refreshLibraryClips, readGlbClips, clipsLine, type LibraryClip } from './creative/library-clips.js';

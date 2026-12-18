@@ -63,6 +63,9 @@ def ava_bring_in(file, as_guide=False):
             rel = same[0]; path = os.path.join(home, *rel.split('/'))
     if not _ava_inside(home, path) or not os.path.isfile(path):
         raise ValueError(f'ava_bring_in: there is no "{file}" in their art. It has: {", ".join(have) or "nothing yet"}')
+    # A picture Ava found is for looking: only to build against, never in the model itself.
+    if os.path.relpath(path, home).replace(os.sep, '/').startswith('found/') and not as_guide:
+        raise ValueError(f'ava_bring_in: "{file}" is a picture you found, for looking only. Use it with as_guide=True to build against; it goes into the model only if they add it themselves with Add your art.')
     ext = os.path.splitext(path)[1].lower()
     if ext in _AVA_PICTURES:
         img = bpy.data.images.load(path, check_existing=True)

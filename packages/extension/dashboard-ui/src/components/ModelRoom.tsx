@@ -611,6 +611,42 @@ function sayToAva(text: string) {
 
 const pendingAgree = new Set<string>();
 
+/** Pictures Ava found: what she is aiming at, credited. He opens the source, or takes one off. */
+function FoundPictures({ model }: { model: DesignModelSummary }) {
+  const found = model.found ?? [];
+  if (!found.length) return null;
+  return (
+    <div className="mt-1">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.found_title', 'Pictures Ava found')}</p>
+      <p className="mt-0.5 text-[10.5px] text-[var(--text-muted)] leading-snug">{tt('dash.studio.model.found_hint', 'What she is working from. Take off any that are wrong — your own art comes first.')}</p>
+      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+        {found.map((p) => (
+          <div key={p.file} className="group relative rounded-md border border-[var(--border-card)] overflow-hidden bg-[var(--bg-input)]">
+            <button
+              onClick={() => p.page && post({ type: 'open_url', url: p.page })}
+              title={`${p.title}\n${p.author} · ${p.licence} · ${p.source}`}
+              className="block w-full aspect-square"
+            >
+              <img src={p.url} alt={p.title} className="h-full w-full object-cover" />
+            </button>
+            <button
+              onClick={() => post({ type: 'remove_found_picture', slug: model.slug, file: p.file })}
+              aria-label={tt('dash.studio.model.found_remove', 'Take this picture off')}
+              title={tt('dash.studio.model.found_remove', 'Take this picture off')}
+              className="absolute right-1 top-1 hidden group-hover:flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[11px] text-white hover:bg-black/90"
+            >
+              ×
+            </button>
+            <p className="truncate px-1 py-0.5 text-[9.5px] text-[var(--text-muted)]" title={`${p.author} · ${p.licence}`}>
+              {p.licence === 'unknown' ? tt('dash.studio.model.found_look_only', 'Licence unknown — look only') : p.licence}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; agreeType: 'agree_model_brief' | 'agree_image_brief'; saveType: 'save_model_brief' | 'save_image_brief' }) {
   const brief = model.brief;
   useEffect(() => {
@@ -628,6 +664,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
       <div className="min-h-0 rounded-xl border border-[var(--border-card)] p-4 flex flex-col gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.brief', 'The brief')}</p>
         <p className="text-[12px] text-[var(--text-secondary)]">{tt('dash.studio.model.brief_none', 'Ava hasn’t proposed a brief for this model yet.')}</p>
+        <div className="min-h-0 overflow-y-auto"><FoundPictures model={model} /></div>
       </div>
     );
   }
@@ -715,6 +752,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
             <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">{brief.reasoning}</p>
           </div>
         )}
+        {!editing && <FoundPictures model={model} />}
       </div>
 
       <div className="shrink-0 border-t border-[var(--border-card)] px-4 py-2.5 flex flex-wrap items-center gap-2">

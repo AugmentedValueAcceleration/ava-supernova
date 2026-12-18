@@ -144,6 +144,12 @@ async function fromRecord(dir: string, roomName: string): Promise<PieceFacts> {
     if (b.made !== 'generated' && b.made !== 'composed' && b.made !== 'uploaded') facts.unknown = true;
     L.push(`Brought in: ${b.original ?? b.file} — ${how}.`);
   }
+  // Pictures Ava found to look at: credited, and said plainly not to be in the work.
+  const removedFound = new Set(ev.filter((e) => e.event === 'found_removed').map((e) => e.file));
+  const found = ev.filter((e) => e.event === 'found_reference' && !removedFound.has(e.file));
+  if (found.length) {
+    L.push(`Reference pictures Ava found and looked at, not used in the work: ${found.map((e) => `"${e.file}" (${e.author ?? 'author unknown'}, ${e.licence ?? 'licence unknown'}, ${e.source ?? 'source unknown'}${e.page ? `, ${e.page}` : ''})`).join('; ')}.`);
+  }
   const placed = [...new Set(inIt.flatMap((e) => [...(e.placed as string[] ?? []), ...(e.imagesUsed as string[] ?? [])]))];
   if (placed.length) L.push(`Pictures placed into the work: ${placed.join(', ')}.`);
   const logos = [...new Set(inIt.flatMap((e) => e.kitLogos as string[] ?? []))];

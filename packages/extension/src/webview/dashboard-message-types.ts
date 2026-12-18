@@ -1517,6 +1517,8 @@ export interface DesignModelSummary {
   options?: null | { set?: string; question: string; picked?: number; items: Array<{ label: string; note?: string; url: string; glb_url?: string; triangles?: number }> };
   /** Their own art, for Ava to use or test against. */
   references?: string[];
+  /** Blender: pictures Ava found, with their credits. For looking, never in the model. */
+  found?: Array<{ file: string; title: string; source: string; page: string; author: string; licence: string; url: string }>;
   /** GIMP work: the finished files. */
   finals?: Array<{ file: string; url: string }>;
   /** GIMP work: the separate designs, and the one they chose. */
@@ -2368,6 +2370,7 @@ export type DashboardToExtMessage =
   | { type: 'clear_gimp_path' }
   | { type: 'agree_model_brief'; slug: string }
   | { type: 'save_model_brief'; slug: string; fields: Record<string, string> }
+  | { type: 'remove_found_picture'; slug: string; file: string }
   // Storage manager — bulk-delete local creative assets by id (the webview
   // computes which items a "clear this type / older than N days" action covers).
   | { type: 'prune_creative'; ids: string[] }

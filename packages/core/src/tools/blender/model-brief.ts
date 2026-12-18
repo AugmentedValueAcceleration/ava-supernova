@@ -26,6 +26,7 @@ import { briefStore, type BriefRecord } from '../brief-store.js';
 import { readModelHistory, type ModelStep } from './model-history.js';
 import { readModelOptions, type ModelOptions } from './options.js';
 import { listModelReferences } from './references.js';
+import { readFoundPictures, type FoundPicture } from './found-pictures.js';
 import { getTextContent, type Message } from '../../core/types.js';
 import { isMetaPrefix } from '../../agent/context-continuity.js';
 import { personsWords } from '../making-record.js';
@@ -144,6 +145,8 @@ export interface ModelSummary {
   options: ModelOptions | null;
   /** Their own art, in references/. */
   references: string[];
+  /** Pictures Ava found, in references/found/, with their credits. */
+  found: FoundPicture[];
 }
 
 /** Every model folder — including ones with a brief and nothing built yet. */
@@ -162,6 +165,7 @@ export async function listModels(): Promise<ModelSummary[]> {
     out.push({
       slug: e.name, name: brief?.name || e.name, brief, built, updatedAt, history,
       options: await readModelOptions(e.name, history), references: await listModelReferences(e.name),
+      found: await readFoundPictures(e.name),
     });
   }
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

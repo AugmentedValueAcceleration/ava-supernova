@@ -888,9 +888,10 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       if (!activeModel) return `${roster} Nothing is on the stage: they are starting something new here. Ask what they want to make; a new piece needs a NEW name, because the same name continues the old work.`;
       const b = activeModel.brief;
       const head = `${view === 'gimp' ? 'Work' : 'Model'} on the stage: "${activeModel.name}"${activeModel.brief?.kind ? ` (a ${activeModel.brief.kind})` : ''} (${activeModel.built ? 'made' : 'not made yet'})`;
-      if (!b) return `${roster} ${head} · no brief yet`;
+      if (!b) return `${roster} ${head} · no brief yet${activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : ''}`;
       const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}`;
-      const art = activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '';
+      const art = (activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '')
+        + (activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : '');
       const opt = activeModel.options;
       const waiting = !opt ? '' : opt.picked === undefined
         ? ` · OPTIONS ON THE STAGE waiting for their pick: ${opt.question} (${opt.items.map((o) => `"${o.label}"`).join(', ')})`

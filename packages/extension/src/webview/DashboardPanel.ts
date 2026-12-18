@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
+  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -2563,6 +2563,11 @@ export class DashboardPanel {
         await this.loadModels();
         break;
 
+      case 'remove_found_picture':
+        await removeFoundPicture(msg.slug, msg.file);
+        await this.loadModels();
+        break;
+
       case 'save_model_brief':
         await saveModelBriefEdits(msg.slug, msg.fields);
         await this.loadModels();
@@ -3817,6 +3822,8 @@ export class DashboardPanel {
               fields: briefFieldsFor(m.brief).map(([key, label]) => ({ key, label, value: m.brief![key] ?? '' })),
             } : null,
             references: m.references,
+            // Pictures Ava found: credited, for looking (brief plan, Phase 2).
+            found: m.found.map((p) => ({ ...p, url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, 'references', 'found', p.file), p.at) })),
             options: m.options ? {
               set: m.options.set, question: m.options.question, picked: m.options.picked,
               items: m.options.options.map((o) => ({

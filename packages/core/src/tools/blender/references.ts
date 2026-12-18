@@ -14,6 +14,7 @@ import { appendMaking, beforeChange, libraryOrigin } from '../making-record.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { findBlender, blenderMissingMessage } from './find-blender.js';
 import { lookAtArt } from './looks.js';
+import { readFoundPictures, FOUND_DIR } from './found-pictures.js';
 
 /** What the file dialog offers. */
 export const ART_PICTURES = ['png', 'jpg', 'jpeg', 'webp'];
@@ -121,7 +122,8 @@ export class DesignLookAtArtTool implements Tool {
     name: 'design_look_at_art',
     description:
       'SEE what they added to a 3D model with "Add your art": a picture as it is, or a model (.glb, .fbx, .obj) from six sides with its real size, triangles and parts. ' +
-      'Do this before you use it or say anything about it. Without `file` you get the list. Use it in the build with ava_bring_in().',
+      'Do this before you use it or say anything about it. Without `file` you get the list. Use it in the build with ava_bring_in(). ' +
+      'Pictures you found with design_find_references are here too, as "found/<file>", to look at again.',
     parameters: {
       type: 'object',
       properties: {
@@ -137,17 +139,19 @@ export class DesignLookAtArtTool implements Tool {
     const slug = modelSlug(name);
     const dir = join(modelsDir(), slug);
     if (!slug || !existsSync(dir)) return { success: false, output: `There is no model called "${name}".` };
-    const have = await listModelReferences(slug);
+    const theirs = await listModelReferences(slug);
+    const found = (await readFoundPictures(slug)).map((p) => `${FOUND_DIR}/${p.file}`);
+    const have = [...theirs, ...found];
     if (!have.length) return { success: true, output: `They haven't added any art to "${name}" yet. They can, with "Add your art" in the room.` };
     const asked = String(args.file ?? '').trim().replace(/\\/g, '/').replace(/^references\//, '');
     const file = asked ? have.find((f) => f.toLowerCase() === asked.toLowerCase()) ?? have.find((f) => basename(f).toLowerCase() === asked.toLowerCase()) : have.length === 1 ? have[0] : undefined;
     if (!file) {
-      return { success: !asked, output: `${asked ? `There is no "${asked}" in their art. ` : ''}Their art for "${name}": ${have.join(', ')}. Ask for one with \`file\`.` };
+      return { success: !asked, output: `${asked ? `There is no "${asked}" in their art. ` : ''}Their art for "${name}": ${theirs.join(', ') || 'none yet'}.${found.length ? ` Pictures you found: ${found.join(', ')}.` : ''} Ask for one with \`file\`.` };
     }
     const path = join(dir, 'references', file);
     const mime = MIME[extname(file).slice(1).toLowerCase()];
     if (mime && (await stat(path)).size <= SEND_AS_IS) {
-      return { success: true, output: `Their art: ${file}. Say what you see in it that matters for this model.`, metadata: { base64_image: (await readFile(path)).toString('base64'), mime_type: mime } };
+      return { success: true, output: `${file.startsWith(`${FOUND_DIR}/`) ? 'A picture you found' : 'Their art'}: ${file}. Say what you see in it that matters for this model.`, metadata: { base64_image: (await readFile(path)).toString('base64'), mime_type: mime } };
     }
     const blender = await findBlender();
     if (!blender) return { success: false, output: `${file} can't be shown. ${blenderMissingMessage()}` };
