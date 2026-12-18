@@ -30,6 +30,7 @@ import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type 
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
+import { clipGate, clipGateRefusal } from './clip-briefs.js';
 import { dropMadeFiles, readModelHistory, recordModelStep, type ModelStep } from './model-history.js';
 import { copyWithTimes, filesIn, keepIfNotAStep } from './before-run.js';
 import { checkBlenderScript } from './script-check.js';
@@ -298,6 +299,7 @@ export class DesignModelOptionsTool implements Tool {
     started();
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
     const kit = await roomKit(context);
+    const gate = await clipGate(slug);
     const made: Draft['made'] = [];
     const failed: string[] = [];
     for (const o of asked) {
@@ -319,7 +321,7 @@ export class DesignModelOptionsTool implements Tool {
       for (const f of await filesIn(join(dir, 'references'))) await copyWithTimes(join(dir, 'references', f), join(home, 'references', f));
       await writeFile(join(home, 'script.py'), o.script, 'utf-8');
 
-      const run = await runModelScript({ exe, assetDir: home, slug, continuing, fbx: false, targets: [], kit, sheet: false, timeoutMs: timeoutS * 1000, signal: context.signal });
+      const run = await runModelScript({ exe, assetDir: home, slug, continuing, fbx: false, targets: [], kit, sheet: false, timeoutMs: timeoutS * 1000, signal: context.signal, clipGate: gate });
       if (run.end === 'stopped') {
         await rm(draft, { recursive: true, force: true });
         return { success: false, output: `Stopped. Nothing went on the stage, and "${name}" is as it was.` };
@@ -327,6 +329,7 @@ export class DesignModelOptionsTool implements Tool {
       const printed = scriptOutput(run.stdout);
       const why = run.end === 'timeout' ? `it was still running after ${timeoutS}s`
         : run.end !== 'finished' ? `Blender closed without finishing:\n${(run.stderr || run.stdout).split(/\r?\n/).slice(-12).join('\n')}`
+        : run.result.error === 'clip-brief-needed' ? `it changed ${(run.result.clips_unbriefed ?? []).map((n) => `"${n}"`).join(', ')}. ${await clipGateRefusal(slug, run.result.clips_unbriefed ?? [])}`
         : !run.result.ok ? (run.result.error ?? '').trim()
         : !run.result.files.includes(`${slug}.glb`) || !run.result.triangles ? 'there is nothing to see in it' : null;
       if (why !== null || run.end !== 'finished') {

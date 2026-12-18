@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
+  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, agreeClipBrief, saveClipBriefEdits, CLIP_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -2563,6 +2563,16 @@ export class DashboardPanel {
         await this.loadModels();
         break;
 
+      case 'agree_clip_brief':
+        await agreeClipBrief(msg.slug, msg.clip);
+        await this.loadModels();
+        break;
+
+      case 'save_clip_brief':
+        await saveClipBriefEdits(msg.slug, msg.clip, msg.fields);
+        await this.loadModels();
+        break;
+
       case 'remove_found_picture':
         await removeFoundPicture(msg.slug, msg.file);
         await this.loadModels();
@@ -3823,6 +3833,11 @@ export class DashboardPanel {
             } : null,
             references: m.references,
             // Pictures Ava found: credited, for looking (brief plan, Phase 2).
+            // A character's animations, each with its own brief (brief plan, Phase 3).
+            clips: m.clips.map((c) => ({
+              clip: c.clip, status: c.status, edited_by_person: !!c.editedByPerson, picture_from: c.pictureFrom, made: !!c.madeAt, reasoning: c.reasoning,
+              fields: CLIP_FIELDS.map(([key, label]) => ({ key, label, value: c[key] ?? '' })),
+            })),
             found: m.found.map((p) => ({ ...p, url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, 'references', 'found', p.file), p.at) })),
             options: m.options ? {
               set: m.options.set, question: m.options.question, picked: m.options.picked,

@@ -620,6 +620,12 @@ try:
     _tuned = _ava_by_hand(_LOOK) if JOB['continue'] else {}
 except Exception:
     _tuned = {}
+# A character's clips are made only to an agreed clip brief: what each was before her script.
+_GATE = JOB.get('clipGate')
+try:
+    _clips_before = _ava_clip_prints()
+except Exception:
+    _clips_before = None
 try:
     with open(script_path, encoding='utf-8') as f:
         _src = f.read()
@@ -631,6 +637,18 @@ except BaseException as e:   # SystemExit included: the saved model must stay as
     result['error'] = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-12:])
     emit()
     sys.exit(0)
+
+try:
+    result['clips_changed'] = _ava_clips_changed(_clips_before) if _clips_before is not None else []
+except Exception:
+    result['clips_changed'] = []
+if _GATE is not None:
+    _unbriefed = _ava_clips_unbriefed(result['clips_changed'], _GATE.get('agreed') or [])
+    if _unbriefed:
+        result['error'] = 'clip-brief-needed'
+        result['clips_unbriefed'] = _unbriefed
+        emit()
+        sys.exit(0)
 
 # ── Save, export, measure ────────────────────────────────────────────────────
 # The tool kept a copy of the model from before this run and puts it back if

@@ -46,6 +46,7 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_model_options', category: 'media', description: 'Build two to four versions of a 3D model side by side, for you to turn around and choose between.', risk: 'write' },
   { name: 'design_open_in_blender', category: 'media', description: 'Open a model Ava made in your own Blender, in its window, to look at it or change it by hand.', risk: 'write' },
   { name: 'design_get_skeleton', category: 'media', description: 'Bring a game skeleton for characters from your own Unreal (its mannequin, exported once and kept) or a file from your own game.', risk: 'write' },
+  { name: 'design_propose_clip_brief', category: 'media', description: 'Propose the brief for one animation of a character — built around what you want to see in the move — to agree on its own, without re-agreeing the character.', risk: 'safe' },
   { name: 'design_find_references', category: 'media', description: 'Find real reference pictures for a 3D model — free, with each picture\'s source, author and licence — shown on the card as Pictures Ava found.', risk: 'safe' },
   { name: 'design_look_at_art', category: 'media', description: 'Look at the pictures and models you added to a 3D model with Add your art.', risk: 'safe' },
   { name: 'design_propose_image_brief', category: 'media', description: 'Propose the brief for an image or set — what it is, where it is used, style, exact sizes, palette — to agree before anything is made.', risk: 'safe' },

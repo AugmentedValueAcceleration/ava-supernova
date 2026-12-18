@@ -115,6 +115,24 @@ def _ava_clip_print(clip):
 def _ava_clip_prints():
     return {c['name']: _ava_clip_print(c) for c in _ava_clips() if c['who'] and _ava_curves(c['action'])}
 
+def _ava_clip_key(n):
+    import re
+    return re.sub(r'[^a-z0-9]+', '', str(n).lower())
+
+def _ava_clips_changed(before):
+    """The clips a step made or changed: new, or not as they were before it. A
+    clip brought in from their own file (ava_bring_clip) is theirs, not made."""
+    carried = {_ava_clip_key(n) for n in globals().get('_AVA_CARRIED', ())}
+    return sorted(n for n, p in _ava_clip_prints().items()
+                  if p != before.get(n) and not n.startswith('~') and _ava_clip_key(n) not in carried)
+
+def _ava_clips_unbriefed(changed, agreed):
+    """Of those, the ones with no agreed clip brief (a character's clips only).
+    A version made beside an agreed clip to compare ("Swing Heavy" beside
+    "Swing") is covered by that clip's brief."""
+    ok = [_ava_clip_key(n) for n in agreed if _ava_clip_key(n)]
+    return [n for n in changed if not any(_ava_clip_key(n).startswith(k) for k in ok)]
+
 def _ava_motion_notes(look_dir):
     """What was known last time: every clip as it was ('now'), as Ava last saw it ('shown'), as its video has it ('videos')."""
     import json

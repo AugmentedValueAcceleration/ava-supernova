@@ -437,6 +437,8 @@ def ava_bring_clip(clip, name=None, replace=False, keep=None):
             sc.frame_set(int(made[-1].frame_range[0]))
     print('AVA_CLIP: ' + '; '.join(said) + '. Each control is keyed only where its own movement needs it, so it can be tuned by hand in Blender; '
           'motion capture keeps more keys than a clip made pose to pose. keep= (metres) trades closeness for fewer keys. The file itself stays in their clips folder')
+    # Theirs, brought in: not a clip she made (the clip-brief check leaves it be until she changes it).
+    globals().setdefault('_AVA_CARRIED', set()).update(a.name for a in made)
     return made[0] if len(made) == 1 else made
 
 _AVB_MIDDLE = ('lower_arm.L', 'lower_arm.R', 'calf.L', 'calf.R')

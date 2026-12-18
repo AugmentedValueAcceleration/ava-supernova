@@ -21,6 +21,8 @@ export interface RunnerResult {
   engines?: string[]; looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];
   /** Every clip in the exported file, and what each new or changed one does, measured. */
   clips?: string[]; motion?: string[];
+  /** The clips this step made or changed, and those with no agreed clip brief (a character's). */
+  clips_changed?: string[]; clips_unbriefed?: string[];
 }
 
 export interface ModelRun {
@@ -37,6 +39,8 @@ export interface ModelRun {
   sheet: boolean;
   timeoutMs: number;
   signal?: AbortSignal;
+  /** A character: the clips with an agreed clip brief. A step changing any other is not saved. */
+  clipGate?: { agreed: string[] } | null;
 }
 
 export type ModelRunEnd =
@@ -50,7 +54,7 @@ export async function runModelScript(job: ModelRun): Promise<ModelRunEnd & { std
   await writeFile(runner, BLENDER_RUNNER_PY, 'utf-8');
   await writeFile(file, JSON.stringify({
     assetDir: job.assetDir, modelsDir: modelsDir(), skeletonsDir: skeletonsDir(), name: job.slug, continue: job.continuing,
-    fbx: job.fbx, targets: job.targets, kit: job.kit, sheet: job.sheet,
+    fbx: job.fbx, targets: job.targets, kit: job.kit, sheet: job.sheet, clipGate: job.clipGate ?? null,
   }), 'utf-8');
   const args = [
     '-b', ...(job.continuing ? [join(job.assetDir, `${job.slug}.blend`)] : []),

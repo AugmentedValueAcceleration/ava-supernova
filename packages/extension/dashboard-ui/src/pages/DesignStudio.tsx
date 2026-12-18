@@ -891,7 +891,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       if (!b) return `${roster} ${head} · no brief yet${activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : ''}`;
       const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}`;
       const art = (activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '')
-        + (activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : '');
+        + (activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : '')
+        + (activeModel.clips?.length ? ` · ANIMATIONS, each with its own clip brief: ${activeModel.clips.map((c) => `"${c.clip}" (${c.status === 'agreed' ? `AGREED${c.made ? ', made' : ''}` : 'waiting for their agreement'}${c.edited_by_person ? ', THEY EDITED IT, work from their version' : ''}: ${c.fields.map((f) => `${f.label}: ${f.value}`).join('; ')})`).join(' · ')}` : '');
       const opt = activeModel.options;
       const waiting = !opt ? '' : opt.picked === undefined
         ? ` · OPTIONS ON THE STAGE waiting for their pick: ${opt.question} (${opt.items.map((o) => `"${o.label}"`).join(', ')})`

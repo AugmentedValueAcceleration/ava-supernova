@@ -37,6 +37,7 @@ import { putLibraryEntry, updateLibraryIndex } from '../../creative/library-inde
 import { syncAnimationCards } from '../../creative/library-clips.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
+import { clipGate, clipGateRefusal, markClipsMade } from './clip-briefs.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { recordModelStep, restoreModelStep, readModelHistory } from './model-history.js';
@@ -295,6 +296,7 @@ export class DesignBuildModelTool implements Tool {
       exe: blender.path, assetDir, slug, continuing,
       fbx: args.fbx === true || existsSync(join(assetDir, `${slug}.fbx`)), targets: modelTargets(brief.target),
       kit: await roomKit(context), sheet: true, timeoutMs: timeoutS * 1000, signal: context.signal,
+      clipGate: await clipGate(slug),
     });
     const { reachedSaving } = run;
     if (run.end === 'stopped') return { success: false, output: `Stopped before Blender finished. ${await notSaved(!reachedSaving)}` };
@@ -319,6 +321,13 @@ export class DesignBuildModelTool implements Tool {
         output: `They saved "${name}" in their own Blender while this step was running, so this step was NOT saved over their work. Run it again: it will start from what they saved.`,
       };
     }
+    if (result.error === 'clip-brief-needed') {
+      return {
+        success: false,
+        output: `${await notSaved(true)} This step changed ${(result.clips_unbriefed ?? []).map((n) => `"${n}"`).join(', ')}. ` +
+          await clipGateRefusal(slug, result.clips_unbriefed ?? []),
+      };
+    }
     if (!result.ok) {
       const kept = await notSaved(!reachedSaving);
       return {
@@ -333,6 +342,7 @@ export class DesignBuildModelTool implements Tool {
     }
 
     await before.worked().catch(() => {});
+    await markClipsMade(slug, result.clips_changed ?? []).catch(() => {});
 
     let libraryProblem: string | null = null;
     await upsertLibraryEntry({

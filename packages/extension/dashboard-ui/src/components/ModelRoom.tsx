@@ -372,6 +372,12 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
               >
                 {tt('dash.studio.model.kind_character_button', 'A character')}
               </button>
+              <button
+                onClick={() => sayToAva('I\u2019d like to make an animation for one of my characters.')}
+                className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+              >
+                {tt('dash.studio.model.kind_animation_button', 'An animation')}
+              </button>
             </div>
           )}
         </div>
@@ -611,6 +617,124 @@ function sayToAva(text: string) {
 
 const pendingAgree = new Set<string>();
 
+const pendingClipAgree = new Set<string>();
+const CLIP_LABEL: Record<string, [string, string]> = {
+  picture: ['dash.studio.model.field.picture', 'What you want to see'],
+  feel: ['dash.studio.model.clip_field.feel', 'The feel'],
+  loops: ['dash.studio.model.clip_field.loops', 'Loops or once'],
+  travel: ['dash.studio.model.clip_field.travel', 'On the spot or moving'],
+  reference: ['dash.studio.model.clip_field.reference', 'Reference'],
+};
+const clipLabel = (f: { key: string; label: string }) => (CLIP_LABEL[f.key] ? tt(CLIP_LABEL[f.key][0], CLIP_LABEL[f.key][1]) : f.label);
+type ClipSummary = NonNullable<DesignModelSummary['clips']>[number];
+
+/** A character's animations: each its own brief, his picture first, agreed on its own. */
+function ClipBriefs({ model }: { model: DesignModelSummary }) {
+  const clips = model.clips ?? [];
+  return (
+    <div className="mt-1">
+      <div className="flex items-center gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.clips_title', 'Animations')}</p>
+        <button
+          onClick={() => sayToAva(`I'd like a new animation for "${model.name}".`)}
+          className="ml-auto rounded-md border border-[var(--border)] px-2 py-0.5 text-[10.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"
+        >
+          {tt('dash.studio.model.clip_new', 'New animation')}
+        </button>
+      </div>
+      {clips.length === 0 ? (
+        <p className="mt-1 text-[11px] text-[var(--text-muted)] leading-snug">{tt('dash.studio.model.clips_none', 'No animations yet. Ask Ava for one — she’ll ask what you want to see first.')}</p>
+      ) : (
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          {clips.map((c) => <ClipBriefRow key={c.clip + c.status + c.fields.map((f) => f.value).join('|')} model={model} clip={c} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClipBriefRow({ model, clip }: { model: DesignModelSummary; clip: ClipSummary }) {
+  const id = `${model.slug}/${clip.clip}`;
+  useEffect(() => {
+    if (clip.status === 'agreed' && pendingClipAgree.delete(id)) {
+      sayToAva(`I've agreed the brief for the "${clip.clip}" animation${studioTalkOn() ? '.' : ' — go ahead and make it.'}`);
+    }
+  }, [clip.status, id, clip.clip]);
+  const [open, setOpen] = useState(clip.status !== 'agreed');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(clip.fields.map((f) => [f.key, f.value])));
+  const agreed = clip.status === 'agreed';
+  const save = () => {
+    const changed = clip.fields.filter((f) => (draft[f.key] ?? '').trim() !== f.value).map((f) => clipLabel(f).toLowerCase());
+    post({ type: 'save_clip_brief', slug: model.slug, clip: clip.clip, fields: draft });
+    setEditing(false);
+    if (changed.length) sayToAva(`I've edited the brief for the "${clip.clip}" animation — I changed ${changed.join(', ')}. Have a look at my version.`);
+  };
+  const chip = agreed && clip.made
+    ? { text: tt('dash.studio.model.clip_made', 'Made'), style: { background: 'rgba(96,165,250,0.14)', color: '#60a5fa' } }
+    : agreed
+    ? { text: tt('dash.studio.model.agreed', 'Agreed'), style: { background: 'rgba(52,211,153,0.12)', color: '#34d399' } }
+    : { text: tt('dash.studio.model.proposed', 'Waiting for you'), style: { background: 'rgba(240,162,75,0.14)', color: '#f0a24b' } };
+  return (
+    <div className="rounded-lg border border-[var(--border-card)]">
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left">
+        <span className="text-[10px] text-[var(--text-muted)]">{open ? '\u25BE' : '\u25B8'}</span>
+        <span className="text-[12px] text-[var(--text-primary)]">{clip.clip}</span>
+        <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium" style={chip.style}>{chip.text}</span>
+      </button>
+      {open && (
+        <div className="border-t border-[var(--border-card)] px-2.5 py-2 flex flex-col gap-2">
+          {clip.fields.map((f) => (
+            <div key={f.key} className={f.key === 'picture' ? 'rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-2 py-1.5' : ''}>
+              <div className="flex items-center gap-2">
+                <p className="text-[10.5px] text-[var(--text-muted)]">{clipLabel(f)}</p>
+                {f.key === 'picture' && <span className="ml-auto text-[10px] text-[var(--text-muted)]">{tt('dash.studio.model.your_words', 'Your words')}</span>}
+              </div>
+              {editing ? (
+                <textarea
+                  value={draft[f.key] ?? ''}
+                  onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                  rows={Math.min(4, Math.max(1, Math.ceil((draft[f.key]?.length ?? 0) / 42)))}
+                  className="mt-0.5 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-input)] px-2 py-1 text-[12px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]/50"
+                />
+              ) : (
+                <p className="text-[12px] text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">{f.value || '—'}</p>
+              )}
+            </div>
+          ))}
+          {clip.reasoning && !editing && (
+            <div className="rounded-md bg-[var(--bg-input)] px-2 py-1.5">
+              <p className="text-[10.5px] text-[var(--text-muted)]">{tt('dash.studio.model.reasoning', 'Ava’s reasoning')}</p>
+              <p className="text-[11.5px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">{clip.reasoning}</p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {editing ? (
+              <>
+                <button onClick={save} className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition">{tt('dash.studio.model.save', 'Save changes')}</button>
+                <button onClick={() => setEditing(false)} className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] transition">{tt('dash.studio.model.cancel', 'Cancel')}</button>
+              </>
+            ) : (
+              <>
+                {!agreed && (
+                  <button
+                    onClick={() => { pendingClipAgree.add(id); post({ type: 'agree_clip_brief', slug: model.slug, clip: clip.clip }); }}
+                    className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+                  >
+                    {tt('dash.studio.model.clip_agree', 'Agree this animation')}
+                  </button>
+                )}
+                <button onClick={() => setEditing(true)} className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] transition">{tt('dash.studio.model.edit', 'Edit')}</button>
+                {clip.edited_by_person && !agreed && <span className="text-[10.5px] text-[var(--text-muted)]">{tt('dash.studio.model.edited_hint', 'You edited this — agree it when it’s right.')}</span>}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Pictures Ava found: what she is aiming at, credited. He opens the source, or takes one off. */
 function FoundPictures({ model }: { model: DesignModelSummary }) {
   const found = model.found ?? [];
@@ -752,6 +876,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
             <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">{brief.reasoning}</p>
           </div>
         )}
+        {!editing && modelBrief && brief.kind === 'character' && <ClipBriefs model={model} />}
         {!editing && <FoundPictures model={model} />}
       </div>
 

@@ -45,6 +45,7 @@ export interface MakingFont {
 export type MakingEventName =
   | 'record_started' | 'brief_proposed' | 'brief_edited' | 'brief_agreed'
   | 'step' | 'outside_change' | 'restored' | 'copied_from' | 'version_kept' | 'version_deleted'
+  | 'clip_brief_proposed' | 'clip_brief_edited' | 'clip_brief_agreed'
   | 'brought_in' | 'found_reference' | 'found_removed' | 'options_shown' | 'option_picked' | 'main_chosen' | 'marked_final' | 'final_removed';
 
 export interface MakingEvent {

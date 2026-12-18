@@ -591,6 +591,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'design_propose_model_brief', 'design_build_model', 'design_duplicate_model', 'design_model_options', 'design_look_at_art',
     // Real reference pictures, with their credits (brief plan, Phase 2, 18 Dec 2026).
     'design_find_references',
+    // A brief per animation clip, agreed on its own (brief plan, Phase 3).
+    'design_propose_clip_brief',
     // Characters: a game skeleton from their own Unreal or game (Blender animation plan, Phase 3, 17 Dec 2026).
     'design_get_skeleton',
     // Opens the model's .blend in their own Blender window (his ask, 17 Dec 2026).
@@ -955,7 +957,7 @@ export const CHANGING_TOOLS: Set<string> = new Set([
  * in Talk until someone puts it here.
  */
 export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
-  'design_propose_model_brief', 'design_propose_image_brief', 'design_propose_kit',
+  'design_propose_model_brief', 'design_propose_clip_brief', 'design_propose_image_brief', 'design_propose_kit',
   'design_find_shape', 'design_look_at_art', 'design_find_references', 'design_live_look', 'design_live_setup_check', 'design_open_in_blender',
   'design_api_lookup', 'design_read_docs', 'design_fonts',
   'design_brand_kit', 'design_folder', // only the actions below

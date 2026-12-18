@@ -193,11 +193,14 @@ def _avc_import(path):
     Returns (rig, meshes, everything it added, the body's points)."""
     from mathutils import Matrix
     before = set(bpy.data.objects)
+    acts = set(bpy.data.actions)
     low = path.lower()
     if low.endswith('.fbx'):
         bpy.ops.import_scene.fbx(filepath=path)
     else:
         bpy.ops.import_scene.gltf(filepath=path)
+    # A take that came inside the skeleton file is not a clip she made (the clip-brief check).
+    globals().setdefault('_AVA_CARRIED', set()).update(a.name for a in bpy.data.actions if a not in acts)
     came = [o for o in bpy.data.objects if o not in before]
     rigs = [o for o in came if o.type == 'ARMATURE']
     if not rigs:

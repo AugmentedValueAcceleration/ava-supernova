@@ -49,6 +49,7 @@ import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { modelsDir, modelSlug, skeletonsDir } from './paths.js';
 import { readModelBrief } from './model-brief.js';
+import { clipGate, clipGateRefusal, markClipsMade, unbriefedClips } from './clip-briefs.js';
 import { checkBlenderScript, upsertLibraryEntry } from './build-model.js';
 import { recordModelStep } from './model-history.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
@@ -263,8 +264,22 @@ _lc.cache["step.py"] = (len(_ava_src), None, _ava_src.splitlines(True), "step.py
 _ava_mark("Before Ava")
 _ava_was = _ava_range()
 try:
+    _ava_clips_was = _ava_clip_prints()
+except Exception:
+    _ava_clips_was = None
+try:
     exec(compile(_ava_src, "step.py", "exec"), globals())
 finally:
+    # The clips HER steps changed, kept until design_live_save: a character's
+    # are saved only once each has an agreed clip brief. Their own hand edits are not hers.
+    if _ava_clips_was is not None:
+        try:
+            _ava_ch = _ava_clips_changed(_ava_clips_was)
+            _ava_t = bpy.app.driver_namespace.setdefault("ava_clips_touched", [])
+            _ava_t.extend(n for n in _ava_ch if n not in _ava_t)
+            print("@@AVA_CLIPS@@" + json.dumps(_ava_ch))
+        except Exception:
+            pass
     if KIT_LOGOS_USED:
         _used = bpy.app.driver_namespace.setdefault("ava_kit_logos", [])
         _used.extend(x for x in KIT_LOGOS_USED if x not in _used)
@@ -337,11 +352,19 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     const picture = await liveLook(conn, model.dir);
     const image = picture ? { data: picture, mimeType: 'image/png' } : undefined;
     const asked = run.ok && WANTS_PICTURES.test(script) ? await this.lookCloser(conn, model.dir, context.signal) : { images: [], lines: [] };
-    const said = [run.stdout && `What the script printed:\n${run.stdout.slice(-4000)}`].filter(Boolean).join('\n');
+    const clipsLine = /^@@AVA_CLIPS@@(.*)$/m.exec(run.stdout ?? '');
+    const changedClips: string[] = (() => { try { return clipsLine ? JSON.parse(clipsLine[1]) as string[] : []; } catch { return []; } })();
+    const stdout = (run.stdout ?? '').replace(/^@@AVA_CLIPS@@.*$\n?/m, '').trim();
+    const gate = await clipGate(model.slug);
+    const unbriefed = gate ? unbriefedClips(changedClips, gate.agreed) : [];
+    const gateLine = unbriefed.length
+      ? `\n\nNOT SAVEABLE YET: this step changed ${unbriefed.map((n) => `"${n}"`).join(', ')}, and design_live_save will refuse until ${unbriefed.length === 1 ? 'it has' : 'each has'} an agreed clip brief. ${await clipGateRefusal(model.slug, unbriefed)}`
+      : '';
+    const said = [stdout && `What the script printed:\n${stdout.slice(-4000)}`].filter(Boolean).join('\n');
     if (!run.ok) {
       return {
         success: false,
-        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (one Ctrl+Z in Blender undoes this step and nothing of theirs). Nothing was saved.\n\n${run.message.slice(-4000)}${oldAnimationCode(run.message) ? `\n\n${oldAnimationCode(run.message)}` : ''}${said ? `\n\n${said}` : ''}`,
+        output: `The step stopped with an error in their Blender — anything it did before the error is still in the scene (one Ctrl+Z in Blender undoes this step and nothing of theirs). Nothing was saved.\n\n${run.message.slice(-4000)}${oldAnimationCode(run.message) ? `\n\n${oldAnimationCode(run.message)}` : ''}${said ? `\n\n${said}` : ''}${gateLine}`,
         metadata: image ? { base64_image: image.data, mime_type: image.mimeType } : undefined,
       };
     }
@@ -349,7 +372,7 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     return {
       success: true,
       output: `Step done in their Blender${typeof args.description === 'string' ? ` (${args.description})` : ''}.${result}${said ? `\n${said}` : ''}\n${asked.lines.map((l) => `${l}\n`).join('')}` +
-        (image ? 'Here is the 3D view now — check it against the brief before you say anything about it.' : 'No picture could be taken of the 3D view (is a 3D viewport open?). Read the scene with blender_live_get_objects_summary instead.'),
+        (image ? 'Here is the 3D view now — check it against the brief before you say anything about it.' : 'No picture could be taken of the 3D view (is a 3D viewport open?). Read the scene with blender_live_get_objects_summary instead.') + gateLine,
       metadata: pictureMetadata([...(image ? [image.data] : []), ...asked.images]),
     };
   }
@@ -410,12 +433,20 @@ export class DesignLiveSaveTool implements Tool {
     const brief = await readModelBrief(model.slug);
     // The same export and checks as Headless, from the same Python. The .blend is
     // saved last, so their Blender doesn't show unsaved changes afterwards.
-    const saved = await runPy(conn, `import bpy, os
+    const gate = await clipGate(model.slug);
+    const saved = await runPy(conn, `import bpy, os, json, re
 target = ${py(model.blend)}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(target)):
     raise RuntimeError("The file open in Blender isn't the model any more. Open it again with design_live_open_model.")
 if bpy.data.version[:2] > bpy.app.version[:2] and not ${model.olderOk ? 'True' : 'False'}:
     raise RuntimeError("This step was saved in Blender %d.%d, and this is %d.%d: saving here could lose what the newer one added, for good. Nothing was saved. Tell them. If they say to go on, open it again with design_live_open_model and older_blender_ok." % (*bpy.data.version[:2], *bpy.app.version[:2]))
+_ava_touched = list(bpy.app.driver_namespace.get("ava_clips_touched", []))
+_ava_gate = ${gate ? py(JSON.stringify(gate.agreed)) : 'None'}
+if _ava_gate is not None:
+    _ava_ok = [k for k in (re.sub(r'[^a-z0-9]+', '', n.lower()) for n in json.loads(_ava_gate)) if k]
+    _ava_bad = [n for n in _ava_touched if not any(re.sub(r'[^a-z0-9]+', '', n.lower()).startswith(k) for k in _ava_ok)]
+    if _ava_bad:
+        raise RuntimeError("AVA_CLIP_GATE:" + json.dumps(_ava_bad))
 ${SAVE_LIB()}
 _ava_own_files(${py(model.dir)}, ${py(modelsDir())})
 result = ava_finish(${py(model.dir)}, ${py(model.slug)}, ${args.fbx === true || existsSync(fbx) ? 'True' : 'False'}, ${JSON.stringify(modelTargets(brief?.target))})
@@ -429,8 +460,19 @@ ${MARK_FILE_PY}
 result["version"] = bpy.app.version_string
 result["exe"] = bpy.app.binary_path
 result["kit_logos"] = bpy.app.driver_namespace.pop("ava_kit_logos", [])
+result["clips_touched"] = _ava_touched
+bpy.app.driver_namespace["ava_clips_touched"] = []
 `, context.signal);
-    if (!saved.ok) return { success: false, output: `Saving didn't finish: ${saved.message.slice(-3000)}` };
+    if (!saved.ok) {
+      const gated = /AVA_CLIP_GATE:(\[.*?\])/.exec(saved.message);
+      if (gated) {
+        let names: string[] = [];
+        try { names = JSON.parse(gated[1]) as string[]; } catch { /* named below anyway */ }
+        return { success: false, output: `Nothing was saved. Your steps changed ${names.map((n) => `"${n}"`).join(', ')}. ${await clipGateRefusal(model.slug, names)} Then save again: the scene in their Blender is as your steps left it.` };
+      }
+      return { success: false, output: `Saving didn't finish: ${saved.message.slice(-3000)}` };
+    }
+    await markClipsMade(model.slug, Array.isArray(saved.result?.clips_touched) ? (saved.result!.clips_touched as unknown[]).map(String) : []).catch(() => {});
     // The preview and the sheet, exactly as Headless takes them, in a Blender of
     // our own from the file just saved. If that can't run: Blender's own
     // thumbnail render (the add-on writes it in its temp folder and reports the
