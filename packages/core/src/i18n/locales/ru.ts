@@ -5031,6 +5031,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Убрать эту картинку",
   'dash.studio.model.found_look_only': "Лицензия неизвестна — только для просмотра",
   'dash.studio.model.clips_title': "Анимации",
+  'dash.studio.model.clips_wip': "В разработке: анимация персонажей активно дорабатывается.",
   'dash.studio.model.clip_new': "Новая анимация",
   'dash.studio.model.clips_none': "Анимаций пока нет. Попросите Ava сделать одну — сначала она спросит, что вы хотите увидеть.",
   'dash.studio.model.clip_made': "Готово",

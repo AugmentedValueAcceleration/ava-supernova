@@ -5003,6 +5003,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Quitar esta imagen",
   'dash.studio.model.found_look_only': "Licencia desconocida: solo para mirar",
   'dash.studio.model.clips_title': "Animaciones",
+  'dash.studio.model.clips_wip': "En desarrollo: la animación de personajes se está ajustando activamente.",
   'dash.studio.model.clip_new': "Nueva animación",
   'dash.studio.model.clips_none': "Aún no hay animaciones. Pídele una a Ava: primero te preguntará qué quieres ver.",
   'dash.studio.model.clip_made': "Hecha",

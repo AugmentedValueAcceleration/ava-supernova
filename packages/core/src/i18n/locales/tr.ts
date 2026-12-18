@@ -5031,6 +5031,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Bu görseli kaldır",
   'dash.studio.model.found_look_only': "Lisans bilinmiyor — yalnızca bakmak için",
   'dash.studio.model.clips_title': "Animasyonlar",
+  'dash.studio.model.clips_wip': "Geliştiriliyor: karakter animasyonu aktif olarak iyileştiriliyor.",
   'dash.studio.model.clip_new': "Yeni animasyon",
   'dash.studio.model.clips_none': "Henüz animasyon yok. Ava'dan bir tane iste — önce ne görmek istediğini soracak.",
   'dash.studio.model.clip_made': "Yapıldı",

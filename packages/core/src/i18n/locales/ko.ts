@@ -5031,6 +5031,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "이 이미지 빼기",
   'dash.studio.model.found_look_only': "라이선스 알 수 없음 — 참고용",
   'dash.studio.model.clips_title': "애니메이션",
+  'dash.studio.model.clips_wip': "작업 중: 캐릭터 애니메이션은 현재 적극적으로 다듬고 있습니다.",
   'dash.studio.model.clip_new': "새 애니메이션",
   'dash.studio.model.clips_none': "아직 애니메이션이 없습니다. Ava에게 요청하면 먼저 무엇을 보고 싶은지 묻습니다.",
   'dash.studio.model.clip_made': "완성",

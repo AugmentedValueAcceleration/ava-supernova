@@ -5031,6 +5031,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Gỡ ảnh này",
   'dash.studio.model.found_look_only': "Không rõ giấy phép — chỉ để xem",
   'dash.studio.model.clips_title': "Hoạt ảnh",
+  'dash.studio.model.clips_wip': "Đang phát triển: hoạt ảnh nhân vật đang được tinh chỉnh tích cực.",
   'dash.studio.model.clip_new': "Hoạt ảnh mới",
   'dash.studio.model.clips_none': "Chưa có hoạt ảnh nào. Hãy nhờ Ava làm một cái — cô ấy sẽ hỏi bạn muốn thấy gì trước.",
   'dash.studio.model.clip_made': "Đã làm",

@@ -5033,6 +5033,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "この画像を外す",
   'dash.studio.model.found_look_only': "ライセンス不明 — 参照のみ",
   'dash.studio.model.clips_title': "アニメーション",
+  'dash.studio.model.clips_wip': "開発中：キャラクターアニメーションは現在積極的に調整中です。",
   'dash.studio.model.clip_new': "新しいアニメーション",
   'dash.studio.model.clips_none': "まだアニメーションはありません。Avaに頼むと、まず何を見たいかを聞きます。",
   'dash.studio.model.clip_made': "作成済み",

@@ -5031,6 +5031,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "यह तस्वीर हटाएँ",
   'dash.studio.model.found_look_only': "लाइसेंस अज्ञात — केवल देखने के लिए",
   'dash.studio.model.clips_title': "एनिमेशन",
+  'dash.studio.model.clips_wip': "प्रगति पर: कैरेक्टर एनिमेशन को सक्रिय रूप से बेहतर बनाया जा रहा है।",
   'dash.studio.model.clip_new': "नया एनिमेशन",
   'dash.studio.model.clips_none': "अभी कोई एनिमेशन नहीं। Ava से एक माँगें — वह पहले पूछेगी कि आप क्या देखना चाहते हैं।",
   'dash.studio.model.clip_made': "बन गया",

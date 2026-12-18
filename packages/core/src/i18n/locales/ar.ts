@@ -5031,6 +5031,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "إزالة هذه الصورة",
   'dash.studio.model.found_look_only': "الترخيص غير معروف — للاطلاع فقط",
   'dash.studio.model.clips_title': "الرسوم المتحركة",
+  'dash.studio.model.clips_wip': "قيد التطوير: يجري ضبط تحريك الشخصيات وتحسينه باستمرار.",
   'dash.studio.model.clip_new': "رسم متحرك جديد",
   'dash.studio.model.clips_none': "لا توجد رسوم متحركة بعد. اطلب واحدًا من Ava — ستسألك أولًا عمّا تريد أن تراه.",
   'dash.studio.model.clip_made': "تم",

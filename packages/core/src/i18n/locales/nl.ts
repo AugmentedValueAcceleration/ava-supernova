@@ -5031,6 +5031,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Deze afbeelding weghalen",
   'dash.studio.model.found_look_only': "Licentie onbekend — alleen om te bekijken",
   'dash.studio.model.clips_title': "Animaties",
+  'dash.studio.model.clips_wip': "In ontwikkeling: karakteranimatie wordt actief bijgeschaafd.",
   'dash.studio.model.clip_new': "Nieuwe animatie",
   'dash.studio.model.clips_none': "Nog geen animaties. Vraag Ava om er een — ze vraagt eerst wat je wilt zien.",
   'dash.studio.model.clip_made': "Gemaakt",

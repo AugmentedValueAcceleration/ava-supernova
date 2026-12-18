@@ -5011,6 +5011,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Usuń ten obraz",
   'dash.studio.model.found_look_only': "Licencja nieznana — tylko do podglądu",
   'dash.studio.model.clips_title': "Animacje",
+  'dash.studio.model.clips_wip': "W trakcie prac: animacja postaci jest aktywnie dopracowywana.",
   'dash.studio.model.clip_new': "Nowa animacja",
   'dash.studio.model.clips_none': "Nie ma jeszcze animacji. Poproś Avę o jedną — najpierw zapyta, co chcesz zobaczyć.",
   'dash.studio.model.clip_made': "Gotowa",

@@ -5349,6 +5349,7 @@ export const enStrings = {
   'dash.studio.model.found_remove': "Take this picture off",
   'dash.studio.model.found_look_only': "Licence unknown — look only",
   'dash.studio.model.clips_title': "Animations",
+  'dash.studio.model.clips_wip': "Work in progress: character animation is being actively tuned.",
   'dash.studio.model.clip_new': "New animation",
   'dash.studio.model.clips_none': "No animations yet. Ask Ava for one — she’ll ask what you want to see first.",
   'dash.studio.model.clip_made': "Made",

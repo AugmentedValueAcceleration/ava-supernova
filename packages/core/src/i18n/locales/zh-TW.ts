@@ -5032,6 +5032,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "移除這張圖片",
   'dash.studio.model.found_look_only': "授權不明——僅供參考",
   'dash.studio.model.clips_title': "動畫",
+  'dash.studio.model.clips_wip': "開發中：角色動畫正在積極調校。",
   'dash.studio.model.clip_new': "新動畫",
   'dash.studio.model.clips_none': "還沒有動畫。請 Ava 做一個——她會先問你想看到什麼。",
   'dash.studio.model.clip_made': "已製作",

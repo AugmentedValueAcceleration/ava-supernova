@@ -5011,6 +5011,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Прибрати це зображення",
   'dash.studio.model.found_look_only': "Ліцензія невідома — лише для перегляду",
   'dash.studio.model.clips_title': "Анімації",
+  'dash.studio.model.clips_wip': "У розробці: анімацію персонажів активно доопрацьовують.",
   'dash.studio.model.clip_new': "Нова анімація",
   'dash.studio.model.clips_none': "Анімацій ще немає. Попросіть Аву зробити одну — спершу вона спитає, що ви хочете побачити.",
   'dash.studio.model.clip_made': "Готово",

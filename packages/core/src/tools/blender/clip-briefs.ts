@@ -247,7 +247,8 @@ export class DesignProposeClipBriefTool implements Tool {
     return {
       success: true,
       output: `The brief for "${clip}" is on "${name}"'s card${old?.status === 'agreed' ? ' — it changed, so it needs agreeing again' : ''}. The character's own brief is untouched. ` +
-        'Talk them through how it serves what they described. They agree it on the card; a step that changes this clip is not saved until they do.',
+        'Talk them through how it serves what they described. They agree it on the card; a step that changes this clip is not saved until they do. ' +
+        'If you have not said it yet in this conversation, tell them now, plainly and once: character animation is a work in progress, still being actively developed and tuned, so this move may need a few rounds.',
       metadata: { model: slug, clip },
     };
   }

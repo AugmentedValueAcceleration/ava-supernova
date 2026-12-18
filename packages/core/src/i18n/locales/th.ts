@@ -5031,6 +5031,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "เอาภาพนี้ออก",
   'dash.studio.model.found_look_only': "ไม่ทราบสัญญาอนุญาต — ดูได้อย่างเดียว",
   'dash.studio.model.clips_title': "แอนิเมชัน",
+  'dash.studio.model.clips_wip': "อยู่ระหว่างพัฒนา: แอนิเมชันตัวละครกำลังถูกปรับแต่งอย่างต่อเนื่อง",
   'dash.studio.model.clip_new': "แอนิเมชันใหม่",
   'dash.studio.model.clips_none': "ยังไม่มีแอนิเมชัน ขอจาก Ava ได้เลย — เธอจะถามก่อนว่าคุณอยากเห็นอะไร",
   'dash.studio.model.clip_made': "ทำแล้ว",

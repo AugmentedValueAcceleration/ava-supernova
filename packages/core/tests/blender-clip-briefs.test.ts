@@ -59,6 +59,7 @@ describe('clip briefs', () => {
     const r = await propose('Hero', 'Spin Kick', 'her leg whips round at head height … lands soft like a cat', chat(SAID));
     expect(r.success).toBe(true);
     expect((await readModelBrief('hero'))!.status).toBe('agreed');
+    expect(r.output).toMatch(/character animation is a work in progress, still being actively developed and tuned/);   // said, not left to her to remember
     const [c] = await readClipBriefs('hero');
     expect(c).toMatchObject({ clip: 'Spin Kick', status: 'proposed', pictureFrom: 'chat', feel: 'the feel' });
     const m = (await listModels()).find((x) => x.slug === 'hero')!;

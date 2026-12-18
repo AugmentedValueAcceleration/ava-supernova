@@ -5011,6 +5011,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "移除这张图片",
   'dash.studio.model.found_look_only': "许可未知——仅供参考",
   'dash.studio.model.clips_title': "动画",
+  'dash.studio.model.clips_wip': "开发中：角色动画正在积极调校。",
   'dash.studio.model.clip_new': "新动画",
   'dash.studio.model.clips_none': "还没有动画。请 Ava 做一个——她会先问你想看到什么。",
   'dash.studio.model.clip_made': "已制作",

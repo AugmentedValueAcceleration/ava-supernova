@@ -642,6 +642,7 @@ function ClipBriefs({ model }: { model: DesignModelSummary }) {
           {tt('dash.studio.model.clip_new', 'New animation')}
         </button>
       </div>
+      <p className="mt-0.5 text-[10.5px] italic text-[var(--text-muted)] leading-snug">{tt('dash.studio.model.clips_wip', 'Work in progress: character animation is being actively tuned.')}</p>
       {clips.length === 0 ? (
         <p className="mt-1 text-[11px] text-[var(--text-muted)] leading-snug">{tt('dash.studio.model.clips_none', 'No animations yet. Ask Ava for one — she’ll ask what you want to see first.')}</p>
       ) : (

@@ -5029,6 +5029,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.found_remove': "Lepas gambar ini",
   'dash.studio.model.found_look_only': "Lisensi tidak diketahui — hanya untuk dilihat",
   'dash.studio.model.clips_title': "Animasi",
+  'dash.studio.model.clips_wip': "Masih dikembangkan: animasi karakter sedang aktif disempurnakan.",
   'dash.studio.model.clip_new': "Animasi baru",
   'dash.studio.model.clips_none': "Belum ada animasi. Minta satu ke Ava — dia akan bertanya dulu apa yang ingin Anda lihat.",
   'dash.studio.model.clip_made': "Sudah dibuat",
