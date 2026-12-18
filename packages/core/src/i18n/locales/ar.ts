@@ -975,6 +975,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'يثبّت Kimi درجة حرارته بنفسه، لذا لا يُطبَّق إلا الحد الأقصى للرموز.',
   'dash.profiles.fixed.deepseek': 'يتجاهل DeepSeek درجة الحرارة أثناء التفكير، وAva تشغّله مع التفكير.',
   'dash.profiles.fixed.kimi': 'لا يقبل Kimi إلا درجة حرارته الثابتة (1.0)؛ وأي قيمة أخرى تسبب خطأ.',
+  'dash.profiles.fixed.mistral': 'يفكّر Mistral 5 دائمًا، وأثناء ذلك لا يقبل إلا درجة الحرارة 1.0؛ وأي قيمة أخرى تسبب خطأ.',
   'dash.profiles.fixed.minimax': 'يثبّت MiniMax درجة الحرارة عند 1؛ ولا أثر لأي قيمة تُرسل.',
   'dash.profiles.fixed.xiaomi': 'يتجاهل MiMo درجة الحرارة أثناء التفكير، وAva تشغّله مع التفكير.',
   'dash.settings.advanced_hint': 'معظم المستخدمين لا يحتاجون لتغيير هذه الإعدادات.',

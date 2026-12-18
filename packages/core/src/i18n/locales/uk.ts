@@ -866,6 +866,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi сам фіксує температуру, тому діє лише максимум токенів.',
   'dash.profiles.fixed.deepseek': 'DeepSeek ігнорує температуру під час міркувань, а Ava запускає його з міркуваннями.',
   'dash.profiles.fixed.kimi': 'Kimi приймає лише власну фіксовану температуру (1.0); будь-яке інше значення — помилка.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 завжди міркує й при цьому приймає лише температуру 1.0; будь-яке інше значення — помилка.',
   'dash.profiles.fixed.minimax': 'MiniMax фіксує температуру на 1; надіслане значення ні на що не впливає.',
   'dash.profiles.fixed.xiaomi': 'MiMo ігнорує температуру під час міркувань, а Ava запускає його з міркуваннями.',
   'dash.settings.advanced_hint': 'Більшості користувачів не потрібно це змінювати.',

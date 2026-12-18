@@ -1478,6 +1478,7 @@ export const enStrings = {
   'dash.profiles.fleet_note.longxiang': 'Kimi fixes its own temperature, so only the max tokens apply.',
   'dash.profiles.fixed.deepseek': 'DeepSeek ignores temperature while thinking, and Ava runs it thinking.',
   'dash.profiles.fixed.kimi': 'Kimi only accepts its own fixed temperature (1.0); any other value is an error.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 always reasons, and while it does it only accepts temperature 1.0; any other value is an error.',
   'dash.profiles.fixed.minimax': 'MiniMax fixes temperature at 1; any value sent has no effect.',
   'dash.profiles.fixed.xiaomi': 'MiMo ignores temperature while thinking, and Ava runs it thinking.',
   'dash.settings.advanced_hint': "Most users don't need to change these.",

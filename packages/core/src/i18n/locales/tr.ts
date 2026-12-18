@@ -925,6 +925,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi sıcaklığını kendisi sabitler, bu yüzden yalnızca maks. token uygulanır.',
   'dash.profiles.fixed.deepseek': 'DeepSeek düşünürken sıcaklığı yok sayar ve Ava onu düşünme modunda çalıştırır.',
   'dash.profiles.fixed.kimi': 'Kimi yalnızca kendi sabit sıcaklığını (1.0) kabul eder; başka her değer hata verir.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 her zaman akıl yürütür ve bu sırada yalnızca 1.0 sıcaklığını kabul eder; başka her değer hata verir.',
   'dash.profiles.fixed.minimax': 'MiniMax sıcaklığı 1’de sabitler; gönderilen değerin etkisi olmaz.',
   'dash.profiles.fixed.xiaomi': 'MiMo düşünürken sıcaklığı yok sayar ve Ava onu düşünme modunda çalıştırır.',
   'dash.settings.advanced_hint': 'Çoğu kullanıcının bunları değiştirmesine gerek yoktur.',

@@ -925,6 +925,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi는 온도를 스스로 고정하므로 최대 토큰만 적용됩니다.',
   'dash.profiles.fixed.deepseek': 'DeepSeek은 생각하는 동안 온도를 무시하며, Ava는 생각 모드로 사용합니다.',
   'dash.profiles.fixed.kimi': 'Kimi는 자체 고정 온도(1.0)만 받으며, 다른 값은 오류가 납니다.',
+  'dash.profiles.fixed.mistral': 'Mistral 5는 항상 추론하며, 그동안에는 온도 1.0만 받고 다른 값은 오류가 납니다.',
   'dash.profiles.fixed.minimax': 'MiniMax는 온도를 1로 고정하므로 보낸 값은 효과가 없습니다.',
   'dash.profiles.fixed.xiaomi': 'MiMo는 생각하는 동안 온도를 무시하며, Ava는 생각 모드로 사용합니다.',
   'dash.settings.advanced_hint': '대부분의 사용자는 이 설정을 변경할 필요가 없습니다.',

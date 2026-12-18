@@ -925,6 +925,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi अपना तापमान खुद तय रखता है, इसलिए सिर्फ़ अधिकतम टोकन लागू होते हैं।',
   'dash.profiles.fixed.deepseek': 'DeepSeek सोचते समय तापमान को अनदेखा करता है, और Ava उसे सोचने के मोड में चलाती है।',
   'dash.profiles.fixed.kimi': 'Kimi सिर्फ़ अपना तय तापमान (1.0) स्वीकार करता है; कोई और मान त्रुटि देता है।',
+  'dash.profiles.fixed.mistral': 'Mistral 5 हमेशा सोचता है, और सोचते समय सिर्फ़ तापमान 1.0 स्वीकार करता है; कोई और मान त्रुटि देता है।',
   'dash.profiles.fixed.minimax': 'MiniMax तापमान 1 पर तय रखता है; भेजे गए किसी भी मान का असर नहीं होता।',
   'dash.profiles.fixed.xiaomi': 'MiMo सोचते समय तापमान को अनदेखा करता है, और Ava उसे सोचने के मोड में चलाती है।',
   'dash.settings.advanced_hint': 'अधिकतर उपयोगकर्ताओं को इन्हें बदलने की ज़रूरत नहीं।',

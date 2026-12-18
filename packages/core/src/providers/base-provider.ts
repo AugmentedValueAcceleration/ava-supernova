@@ -100,11 +100,20 @@ export abstract class BaseProvider implements Provider {
    * transport methods instead and never reach here.
    */
   protected transformRequest(request: ChatCompletionRequest): Record<string, unknown> {
+    // A model whose temperature is fixed never receives one while it thinks,
+    // whoever is calling. Kimi and Mistral 5 Flash/Nano REJECT anything but
+    // 1.0 (a 400), and a dozen internal callers (memory, fresh eyes, the
+    // Unreal handoff) send their own low temperature. Enforced here, on every
+    // path, not per caller. A caller that switched thinking OFF keeps its
+    // temperature: DeepSeek and MiMo honour it then, and the gates rely on 0.
+    // (Mistral 5 cannot switch thinking off; its provider drops it regardless.)
+    const t = this.listModels().find((m) => m.id === request.model)?.temperature;
+    const temperatureFixed = !!t && 'fixed' in t && request.enable_thinking !== false;
     return shapeOpenAICompatBody({
       provider: this.name,
       model: request.model,
       messages: request.messages as unknown as Record<string, unknown>[],
-      temperature: request.temperature,
+      temperature: temperatureFixed ? undefined : request.temperature,
       max_tokens: request.max_tokens,
       top_p: request.top_p,
       stop: request.stop,

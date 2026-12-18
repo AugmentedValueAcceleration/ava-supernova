@@ -34,6 +34,12 @@ const MODEL_ALIASES: Record<string, string> = {
   'deepseek': 'deepseek-flash',
   'deepseek pro': 'deepseek-flash',
   'deepseek flash': 'deepseek-flash',
+  // Mistral 5 (preview, single models). Listed BEFORE 'mistral' so the
+  // longer name wins the match.
+  'mistral 5 flash': 'mistral-5-flash',
+  'mistral flash': 'mistral-5-flash',
+  'mistral 5 nano': 'mistral-5-nano',
+  'mistral nano': 'mistral-5-nano',
   // Mistral — "use mistral" gives the flagship, Large 4 (6 Oct 2026), which
   // replaces Medium 3.5 and Large 3 (both deprecated 31 Oct 2026).
   'mistral': 'mistral-large-4',

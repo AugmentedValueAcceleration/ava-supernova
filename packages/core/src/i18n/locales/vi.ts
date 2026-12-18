@@ -975,6 +975,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi tự cố định nhiệt độ, nên chỉ token tối đa được áp dụng.',
   'dash.profiles.fixed.deepseek': 'DeepSeek bỏ qua nhiệt độ khi suy nghĩ, và Ava chạy nó ở chế độ suy nghĩ.',
   'dash.profiles.fixed.kimi': 'Kimi chỉ chấp nhận nhiệt độ cố định của riêng nó (1.0); mọi giá trị khác đều báo lỗi.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 luôn suy luận, và khi đó chỉ chấp nhận nhiệt độ 1.0; mọi giá trị khác đều báo lỗi.',
   'dash.profiles.fixed.minimax': 'MiniMax cố định nhiệt độ ở 1; mọi giá trị gửi đi đều không có tác dụng.',
   'dash.profiles.fixed.xiaomi': 'MiMo bỏ qua nhiệt độ khi suy nghĩ, và Ava chạy nó ở chế độ suy nghĩ.',
   'dash.settings.advanced_hint': 'Hầu hết người dùng không cần thay đổi những cài đặt này.',

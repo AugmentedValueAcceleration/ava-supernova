@@ -926,6 +926,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi 自己固定溫度，所以只有最大 token 數生效。',
   'dash.profiles.fixed.deepseek': 'DeepSeek 思考時會忽略溫度，而 Ava 以思考模式執行它。',
   'dash.profiles.fixed.kimi': 'Kimi 只接受它自己固定的溫度（1.0），其他任何值都會出錯。',
+  'dash.profiles.fixed.mistral': 'Mistral 5 一律會推理，推理時只接受溫度 1.0，其他任何值都會出錯。',
   'dash.profiles.fixed.minimax': 'MiniMax 將溫度固定為 1，傳送任何值都無效。',
   'dash.profiles.fixed.xiaomi': 'MiMo 思考時會忽略溫度，而 Ava 以思考模式執行它。',
   'dash.settings.advanced_hint': '大多數使用者不需要更改這些設定。',

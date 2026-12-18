@@ -114,8 +114,10 @@ export const PROVIDERS: ProviderFact[] = [
     kind: 'byok',
     notes: 'Bring your own Mistral key and pick any of these directly. Mistral retires Medium 3.5 and Large 3 on 30 April 2027 — Large 4 replaces both.',
     models: [
-      { id: 'mistral-large-4', displayName: 'Mistral Large 4 (flagship, public preview)', inputPricePerM: 0.70, outputPricePerM: 2.10, contextWindow: 1_048_576, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
+      { id: 'mistral-large-4', displayName: 'Mistral Large 4 (flagship)', inputPricePerM: 0.70, outputPricePerM: 2.10, contextWindow: 1_048_576, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
       { id: 'mistral-small-4', displayName: 'Mistral Small 4', inputPricePerM: 0.15, outputPricePerM: 0.60, contextWindow: 262_000, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
+      { id: 'mistral-5-flash', displayName: 'Mistral 5 Flash (preview) — agentic and coding work', inputPricePerM: 0.21, outputPricePerM: 0.60, contextWindow: 1_048_576, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
+      { id: 'mistral-5-nano', displayName: 'Mistral 5 Nano (preview) — fast, high-volume work', inputPricePerM: 0.105, outputPricePerM: 0.30, contextWindow: 1_048_576, capabilities: ['tools', 'vision', 'thinking', 'streaming'] },
       // Codestral + Devstral 2 retired 2026-07-23 — superseded by Mistral Small 4.
     ],
   },

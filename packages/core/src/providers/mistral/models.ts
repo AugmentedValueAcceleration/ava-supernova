@@ -1,7 +1,9 @@
 import type { ModelDefinition } from '../../core/types.js';
 
+const MISTRAL_5_TEMPERATURE = 'Mistral 5 always reasons, and while it does it only accepts temperature 1.0; any other value is an error.';
+
 export const MISTRAL_MODELS: ModelDefinition[] = [
-  // Mistral Large 4 (6 Oct 2026, public preview) — 1.05T MoE, 52B active, 1M
+  // Mistral Large 4 (6 Oct 2026; generally available, v26.10, per Mistral's docs 18 Dec 2026) — 1.05T MoE, 52B active, 1M
   // context, hybrid instruct + reasoning, native image input, tools. Mistral's
   // named replacement for both Medium 3.5 and Large 3 (each deprecated 31 Oct
   // 2026, switched off 30 Apr 2027). Aurora's lead seat from 2 Nov 2026.
@@ -39,6 +41,41 @@ export const MISTRAL_MODELS: ModelDefinition[] = [
     supportsVision: true,
     desktopCapable: true,
     pricing: { inputPerMillion: 0.15, outputPerMillion: 0.60 },
+  },
+  // Mistral 5 Flash and Nano (17 Dec 2026, PUBLIC PREVIEW, v5.0): open-weight
+  // MoE built with NVIDIA, 1M context (the API reports 1,048,576), images and
+  // tools. Flash 422B / 24B active, for agentic and coding work; Nano 95B /
+  // 6.7B active, for high-volume, latency- and cost-sensitive work. Single
+  // models only while in preview, NOT in Aurora (his call, 18 Dec 2026).
+  // Measured live 18 Dec: both always reason (reasoning_effort low/high/max;
+  // "none" is rejected), and while reasoning any temperature but 1.0 is a 400,
+  // so the provider never sends one. Content comes back as thinking + text
+  // blocks, flattened by the provider. Output cap mirrors Large 4's.
+  {
+    id: 'mistral-5-flash',
+    name: 'Mistral 5 Flash (Preview)',
+    provider: 'mistral',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    supportsToolCalls: true,
+    supportsStreaming: true,
+    temperature: { fixed: MISTRAL_5_TEMPERATURE },
+    supportsThinking: true,
+    supportsVision: true,
+    pricing: { inputPerMillion: 0.21, outputPerMillion: 0.60 },
+  },
+  {
+    id: 'mistral-5-nano',
+    name: 'Mistral 5 Nano (Preview)',
+    provider: 'mistral',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    supportsToolCalls: true,
+    supportsStreaming: true,
+    temperature: { fixed: MISTRAL_5_TEMPERATURE },
+    supportsThinking: true,
+    supportsVision: true,
+    pricing: { inputPerMillion: 0.105, outputPerMillion: 0.30 },
   },
   // DEPRECATED by Mistral 31 Oct 2026, switched off 30 Apr 2027 (replacement:
   // Large 4). Out of Aurora and out of the picker; still works for anyone who chose it.

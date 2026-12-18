@@ -1220,6 +1220,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi fija su propia temperatura, así que solo se aplican los tokens máximos.',
   'dash.profiles.fixed.deepseek': 'DeepSeek ignora la temperatura mientras razona, y Ava lo usa razonando.',
   'dash.profiles.fixed.kimi': 'Kimi solo acepta su propia temperatura fija (1.0); cualquier otro valor da error.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 siempre razona y, mientras lo hace, solo acepta la temperatura 1.0; cualquier otro valor da error.',
   'dash.profiles.fixed.minimax': 'MiniMax fija la temperatura en 1; cualquier valor enviado no tiene efecto.',
   'dash.profiles.fixed.xiaomi': 'MiMo ignora la temperatura mientras razona, y Ava lo usa razonando.',
   'dash.settings.advanced_hint': 'La mayoría de usuarios no necesitan cambiar esto.',

@@ -117,6 +117,9 @@ const PROVIDER_USD_RATES: Record<string, Record<string, ProviderRate>> = {
     // Was $0.10/$0.30 against a real $0.15/$0.60 — Aurora's high-volume
     // workhorse, under-reported on both figures. Corrected 2026-08-16.
     'mistral-small-4':    { inputPerMillion: 0.15, outputPerMillion: 0.60 },
+    // Mistral 5 (17 Dec 2026, public preview), from Mistral's docs 18 Dec.
+    'mistral-5-flash':    { inputPerMillion: 0.21, outputPerMillion: 0.60 },
+    'mistral-5-nano':     { inputPerMillion: 0.105, outputPerMillion: 0.30 },
   },
   // An anthropic block of six models sat here until 2026-08-16. Anthropic
   // was removed across every surface on 13 August and no catalogue defines

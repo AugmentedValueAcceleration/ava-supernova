@@ -925,6 +925,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi は温度を自分で固定するため、最大トークン数だけが適用されます。',
   'dash.profiles.fixed.deepseek': 'DeepSeek は思考中に温度を無視し、Ava は思考ありで使います。',
   'dash.profiles.fixed.kimi': 'Kimi は固定の温度（1.0）しか受け付けず、それ以外の値はエラーになります。',
+  'dash.profiles.fixed.mistral': 'Mistral 5 は常に推論し、その間は温度 1.0 しか受け付けず、それ以外の値はエラーになります。',
   'dash.profiles.fixed.minimax': 'MiniMax は温度を 1 に固定しており、送った値は効きません。',
   'dash.profiles.fixed.xiaomi': 'MiMo は思考中に温度を無視し、Ava は思考ありで使います。',
   'dash.settings.advanced_hint': 'ほとんどのユーザーは変更する必要はありません。',

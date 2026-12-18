@@ -1007,6 +1007,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi menetapkan suhunya sendiri, jadi hanya token maks. yang berlaku.',
   'dash.profiles.fixed.deepseek': 'DeepSeek mengabaikan suhu saat berpikir, dan Ava menjalankannya dalam mode berpikir.',
   'dash.profiles.fixed.kimi': 'Kimi hanya menerima suhu tetapnya sendiri (1.0); nilai lain menghasilkan galat.',
+  'dash.profiles.fixed.mistral': 'Mistral 5 selalu bernalar, dan selama itu hanya menerima suhu 1.0; nilai lain menghasilkan galat.',
   'dash.profiles.fixed.minimax': 'MiniMax menetapkan suhu di 1; nilai yang dikirim tidak berpengaruh.',
   'dash.profiles.fixed.xiaomi': 'MiMo mengabaikan suhu saat berpikir, dan Ava menjalankannya dalam mode berpikir.',
   'dash.settings.advanced_hint': 'Sebagian besar pengguna tidak perlu mengubah ini.',

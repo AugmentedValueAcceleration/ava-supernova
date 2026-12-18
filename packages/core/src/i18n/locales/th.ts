@@ -975,6 +975,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.profiles.fleet_note.longxiang': 'Kimi กำหนดอุณหภูมิของตัวเองไว้ตายตัว จึงมีผลแค่โทเค็นสูงสุด',
   'dash.profiles.fixed.deepseek': 'DeepSeek ไม่สนใจอุณหภูมิขณะคิด และ Ava ใช้งานแบบคิดก่อนตอบ',
   'dash.profiles.fixed.kimi': 'Kimi รับเฉพาะอุณหภูมิตายตัวของตัวเอง (1.0) ค่าอื่นจะเกิดข้อผิดพลาด',
+  'dash.profiles.fixed.mistral': 'Mistral 5 ใช้การให้เหตุผลเสมอ และระหว่างนั้นรับเฉพาะอุณหภูมิ 1.0 ค่าอื่นจะเกิดข้อผิดพลาด',
   'dash.profiles.fixed.minimax': 'MiniMax กำหนดอุณหภูมิไว้ที่ 1 ค่าที่ส่งไปจะไม่มีผล',
   'dash.profiles.fixed.xiaomi': 'MiMo ไม่สนใจอุณหภูมิขณะคิด และ Ava ใช้งานแบบคิดก่อนตอบ',
   'dash.settings.advanced_hint': 'ผู้ใช้ส่วนใหญ่ไม่จำเป็นต้องเปลี่ยนค่าเหล่านี้',
