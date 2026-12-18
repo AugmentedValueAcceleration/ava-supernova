@@ -164,6 +164,45 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
     wasBusy.current = busy;
   }, [busy, room]);
 
+  // Changes made straight in Blender (his call, 18 Dec 2026): checked when the
+  // room loads and on Refresh. The check saves each changed model as a step and
+  // remakes its Library cards. Not while Ava works: she is changing the files.
+  const [outside, setOutside] = useState<{ running: boolean; slug?: string; said?: string; bad?: boolean; asked?: boolean }>({ running: false });
+  const checkWanted = useRef(tool === 'blender');
+  const checkNow = (asked: boolean) => {
+    setOutside({ running: true, asked });
+    post({ type: 'check_outside_changes' });
+  };
+  useEffect(() => {
+    if (checkWanted.current && !busy) { checkWanted.current = false; checkNow(false); }
+  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tool !== 'blender') return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type !== 'outside_check') return;
+      if (e.data.state === 'running') { setOutside((o) => ({ ...o, running: true, slug: e.data.slug })); return; }
+      const changed = (e.data.changed ?? []) as Array<{ name: string; ok: boolean; error?: string }>;
+      const failed = changed.find((c) => !c.ok);
+      const done = changed.filter((c) => c.ok).map((c) => `“${c.name}”`);
+      setOutside((o) => {
+        const said = e.data.error ? String(e.data.error)
+          : failed ? tt('dash.studio.refresh_failed', 'Couldn’t pick up the changes to “{name}”: {error}').replace('{name}', failed.name).replace('{error}', failed.error ?? '')
+          : done.length ? tt('dash.studio.refresh_done', 'Picked up the changes made in Blender to {names}.').replace('{names}', done.join(', '))
+          : o.asked ? tt('dash.studio.refresh_none', 'No changes made outside the room.') : undefined;
+        return { running: false, said, bad: !!(e.data.error || failed) };
+      });
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [tool]);
+  // A passing note goes by itself; a problem stays until the next check.
+  useEffect(() => {
+    if (!outside.said || outside.bad) return;
+    const t = setTimeout(() => setOutside((o) => (o.running ? o : { running: false })), 8000);
+    return () => clearTimeout(t);
+  }, [outside.said, outside.bad]);
+  const outsideName = outside.slug ? models?.find((m) => m.slug === outside.slug)?.name ?? outside.slug : null;
+
   return (
     <div className="flex-1 min-h-0 px-6 py-5 flex flex-col overflow-hidden">
       <div className="mb-3 flex items-start gap-3">
@@ -190,7 +229,31 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
               )}
             </p>
           )}
+          {tool === 'blender' && (outside.running || outside.said) && (
+            <p className={`mt-1 flex items-center gap-1.5 text-[11.5px] ${outside.bad ? 'text-red-400' : 'text-[var(--text-secondary)]'}`} role="status" aria-live="polite">
+              {outside.running && <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />}
+              {outside.running
+                ? (outsideName
+                  ? tt('dash.studio.refresh_updating', 'Picking up the changes to “{name}”…').replace('{name}', outsideName)
+                  : tt('dash.studio.refresh_checking', 'Checking for changes made in Blender…'))
+                : outside.said}
+            </p>
+          )}
         </div>
+        {tool === 'blender' && (
+          <button
+            onClick={() => checkNow(true)}
+            disabled={outside.running || busy || live.busy}
+            title={busy ? tt('dash.studio.refresh_busy', 'Ava is working. Refresh when she has finished.') : tt('dash.studio.refresh_tip', 'Check for changes made straight in Blender, and bring them into the room and the Library')}
+            aria-label={tt('dash.studio.refresh', 'Refresh')}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={outside.running ? 'animate-spin' : undefined}>
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+            </svg>
+            {tt('dash.studio.refresh', 'Refresh')}
+          </button>
+        )}
         {tool === 'blender' && (
           <div className="shrink-0 inline-flex rounded-lg border border-[var(--border)] p-0.5 text-xs" role="radiogroup" aria-label={tt('dash.studio.live.how', 'How Ava works in Blender')}>
             {([false, true] as const).map((on) => (

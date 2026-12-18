@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
+  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -2542,6 +2542,19 @@ export class DashboardPanel {
       case 'list_models':
         await this.loadModels();
         break;
+
+      case 'check_outside_changes': {
+        // Changes made straight in Blender: picked up when the room loads, and on
+        // its Refresh button. The models Ava is working on are left alone.
+        this.post({ type: 'outside_check', state: 'running' });
+        const r = await checkOutsideChanges({
+          skip: msg.skip ?? [],
+          onStart: (slug) => this.post({ type: 'outside_check', state: 'running', slug }),
+        }).catch((err) => ({ checked: 0, changed: [], error: err instanceof Error ? err.message : String(err) }));
+        if (r.changed.length) { await this.loadModels(); await this.loadLocalCreative(); }
+        this.post({ type: 'outside_check', state: 'done', changed: r.changed, error: r.error });
+        break;
+      }
 
       case 'agree_model_brief':
         // His button — the only way a brief becomes agreed (core enforces it:

@@ -1771,6 +1771,8 @@ export type ExtToDashboardMessage =
   | { type: 'model_replaced'; slug: string; picked?: string; step?: number }
   /** It wasn't, because it is open in their Blender with unsaved work. */
   | { type: 'model_unsaved_in_blender'; slug: string }
+  /** The check for changes made straight in Blender: running (slug = the one being picked up), then done. */
+  | { type: 'outside_check'; state: 'running' | 'done'; slug?: string; changed?: Array<{ slug: string; name: string; ok: boolean; step?: number; error?: string }>; error?: string }
   | { type: 'brand_kit_library'; requestId: string; choices: unknown[] }
   | { type: 'brand_kit_fonts'; requestId: string; installed: string[] | null; google: string[] }
   | { type: 'brand_kit_font_installed'; requestId: string; ok: boolean; message: string }
@@ -2315,6 +2317,8 @@ export type DashboardToExtMessage =
   | { type: 'choose_blender_path' }
   | { type: 'clear_blender_path' }
   | { type: 'list_models' }
+  /** Pick up changes made to models straight in Blender. skip: models Ava is working on. */
+  | { type: 'check_outside_changes'; skip?: string[] }
   // The GIMP (Headless) room — the same card, on its own folder.
   | { type: 'list_image_work' }
   | { type: 'agree_image_brief'; slug: string }
