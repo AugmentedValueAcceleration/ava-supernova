@@ -1598,10 +1598,14 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0, carry=None):
     for n in names:
         dst.pose.bones[n].rotation_mode = 'QUATERNION'
     sc = bpy.context.scene
-    trip = []                       # the character itself going somewhere: root motion
+    trip = []                       # the character itself going somewhere, or turning: root motion
+    def rel(M):                     # where it is now against where the clip starts, in the file's units
+        R0 = trip[0].to_quaternion()
+        t = R0.inverted() @ (M.translation - trip[0].translation) * scale
+        return Matrix.Translation(t) @ (R0.inverted() @ M.to_quaternion()).to_matrix().to_4x4()
     for f in frames:
         sc.frame_set(int(f))
-        trip.append(src.matrix_world.translation.copy())
+        trip.append(src.matrix_world.copy())
         pose = {}
         for n in names:
             sb = src.pose.bones.get(n)
@@ -1609,7 +1613,7 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0, carry=None):
                 pose[n] = rest[n].copy(); continue
             m = sb.matrix.copy(); m.translation = m.translation * scale; pose[n] = m
         if carry:               # the whole skeleton goes with its root
-            go = Matrix.Translation((trip[-1] - trip[0]) * scale)
+            go = rel(trip[-1])
             for n in names:
                 pose[n] = go @ pose[n]
         for n in names:
@@ -1625,12 +1629,20 @@ def _avc_bake(src, dst, names, frames, name, scale=1.0, carry=None):
             for what in ('location', 'rotation_quaternion', 'scale'):
                 pb.keyframe_insert(what, frame=f - frames[0] + 1, group=n)
     # In Unreal the rig object is the root bone, so travel goes on it, from
-    # where the clip starts, in the file's units.
-    if not carry and max((v - trip[0]).length for v in trip) > 1e-5:
+    # where the clip starts, in the file's units. So does the body's turn (18
+    # Dec 2026), frame by frame in angles that carry on past a half turn.
+    went = max((v.translation - trip[0].translation).length for v in trip) > 1e-5
+    spun = max(trip[0].to_quaternion().rotation_difference(v.to_quaternion()).angle for v in trip) > 1e-4
+    if not carry and (went or spun):
+        dst.rotation_mode = 'XYZ'; e = None
         for f, v in zip(frames, trip):
-            dst.location = (v - trip[0]) * scale
+            r = rel(v); dst.location = r.translation
             dst.keyframe_insert('location', frame=f - frames[0] + 1, group='root')
-        dst.location = (0, 0, 0)
+            if spun:
+                e = r.to_euler('XYZ', e) if e else r.to_euler('XYZ')
+                dst.rotation_euler = e
+                dst.keyframe_insert('rotation_euler', frame=f - frames[0] + 1, group='root')
+        dst.location = (0, 0, 0); dst.rotation_euler = (0, 0, 0)
     ad.action = None
     for n in names:                 # back at rest: the file's resting skeleton is read from here
         dst.pose.bones[n].matrix_basis.identity()

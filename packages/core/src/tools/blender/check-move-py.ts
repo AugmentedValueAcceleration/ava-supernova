@@ -20,6 +20,7 @@ _AVK_TERMS = {
     'hips': ('lower', 'higher', 'forward', 'back', 'side to side', 'up and down', 'forward and back', 'still'),
     'head': ('lower', 'higher', 'forward', 'back', 'side to side', 'up and down', 'forward and back', 'still'),
     'hands': ('together', 'apart'),
+    'body': ('turns', 'spins', 'faces back', 'still'),
 }
 
 def _avk_swings(x, least):
@@ -38,7 +39,7 @@ def ava_check_move(clip, **parts):
       ava_check_move("Wave", hand_r="by the head, side to side")
       ava_check_move("Kick", foot_r="off the ground, in front", hips="still")
       ava_check_move("Clap", hands="together")
-    Parts: hand_l, hand_r, foot_l, foot_r, hips, head, hands (the two together).
+    Parts: hand_l, hand_r, foot_l, foot_r, hips, head, hands (the two together), body (the whole character's turn).
     Terms (somewhere in the clip, unless it says all through):
       hand: above head (the wrist over the head joint, fingertips over the top),
         by the head (up beside it), above shoulder, low (below the hips),
@@ -48,12 +49,15 @@ def ava_check_move(clip, **parts):
       hips / head: lower, higher, forward, back (than at rest);
       any part: side to side, up and down, forward and back (it goes and comes
         back at least twice), still (all through);
-      hands: together (the wrists meet), apart.
+      hands: together (the wrists meet), apart;
+      body: turns (a quarter turn or more), spins (most of a full turn, 300 degrees or more),
+        faces back (ends turned round, 150 degrees or more), still (no turn).
     Measured on the character's own bones, in its own front, left and up,
     scaled to its height. Prints AVA_CHECK with each term, pass or miss, and
     the numbers; returns {'ok': True/False, 'misses': [...]}. A miss means the
     poses are not doing what was asked: change those poses, make the clip
     again and check again, until every term passes. Then look at it."""
+    import math
     import numpy as np
     rig = _ava_rig()
     if rig is None or 'ava_skeleton' not in rig:
@@ -68,7 +72,7 @@ def ava_check_move(clip, **parts):
     for part, terms in parts.items():
         kind = part[:-2] if part[-2:] in ('_l', '_r') and part[:-2] in ('hand', 'foot') else part
         if kind not in _AVK_TERMS or (kind in ('hand', 'foot')) != (part[-2:] in ('_l', '_r')):
-            raise ValueError(f'ava_check_move: "{part}" is not a part. Parts: hand_l, hand_r, foot_l, foot_r, hips, head, hands')
+            raise ValueError(f'ava_check_move: "{part}" is not a part. Parts: hand_l, hand_r, foot_l, foot_r, hips, head, hands, body')
         got = [t.strip().lower() for t in (terms.split(',') if isinstance(terms, str) else terms) if t.strip()]
         bad = [t for t in got if t not in _AVK_TERMS[kind]]
         if bad:
@@ -85,11 +89,13 @@ def ava_check_move(clip, **parts):
     ad = rig.animation_data or rig.animation_data_create()
     was = (ad.action, ad.action_slot); now = sc.frame_current
     a, b = int(act.frame_range[0]), int(act.frame_range[1]); fps = sc.render.fps / sc.render.fps_base
-    P = {k: [] for k in bones}
+    P = {k: [] for k in bones}; yaw = []
     try:
         ad.action = act; ad.action_slot = act.slots[0]
         for f in range(a, b + 1):
             sc.frame_set(f)
+            fwd = rig.matrix_world.to_3x3() @ __import__('mathutils').Vector((0, -1, 0))
+            yaw.append(math.atan2(fwd.x, -fwd.y))
             for k, n in bones.items():
                 P[k].append(tuple(pb[n].head))
     finally:
@@ -106,7 +112,21 @@ def ava_check_move(clip, **parts):
     def swing(part, term, x, axis):
         span = float(x.max() - x.min()); n = _avk_swings(list(x), 0.02 * s)
         put(part, term, span >= 0.08 * s and n >= 2, f'goes {m(span)} {axis}, turning back {n} time{"s" if n != 1 else ""} (needs {m(0.08 * s)} and twice)')
+    turned = np.degrees(np.unwrap(np.array(yaw))); turned -= turned[0]
     for part, terms in asked.items():
+        if part == 'body':
+            most = float(np.abs(turned).max()); i = int(np.abs(turned).argmax()); end = float(turned[-1])
+            for t in terms:
+                if t == 'turns':
+                    put(part, t, most >= 80, f'turns at most {most:.0f} degrees, at {at(i)} (needs 80)')
+                elif t == 'spins':
+                    put(part, t, most >= 300, f'turns at most {most:.0f} degrees, at {at(i)} (needs 300)')
+                elif t == 'faces back':
+                    back = abs((end + 180) % 360 - 180)
+                    put(part, t, back >= 150, f'ends turned {back:.0f} degrees from where it started (needs 150)')
+                else:
+                    put(part, t, most <= 5, f'turns at most {most:.0f} degrees (still allows 5)')
+            continue
         if part == 'hands':
             d = np.linalg.norm(P['hand_l'] - P['hand_r'], axis=1); i, j = int(d.argmin()), int(d.argmax())
             for t in terms:
@@ -180,5 +200,5 @@ def ava_check_move(clip, **parts):
 
 export const CHECK_MOVE_SHORT =
   'CHECK EVERY MOVE against what it should do, then fix it until it passes: ava_check_move("Wave", hand_r="by the head, side to side"), ava_check_move("Kick", foot_r="off the ground, in front"), ava_check_move("Clap", hands="together"). ' +
-  'Terms: hand above head / by the head / above shoulder / low / in front / behind / out to the side / across the body / near the hip, face or chest; foot off the ground / on the ground / in front / behind / out to the side; hips or head lower / higher / forward / back; any part side to side / up and down / forward and back / still; hands together / apart. ' +
+  'A spin is the body\'s turn, so check it: ava_check_move("Spin Kick", body="spins", foot_r="off the ground, out to the side"). Terms: body turns / spins / faces back / still; hand above head / by the head / above shoulder / low / in front / behind / out to the side / across the body / near the hip, face or chest; foot off the ground / on the ground / in front / behind / out to the side; hips or head lower / higher / forward / back; any part side to side / up and down / forward and back / still; hands together / apart. ' +
   'A miss names the numbers: change those poses, make it again, check again. Only then look at it. The ready-made gestures check themselves.';

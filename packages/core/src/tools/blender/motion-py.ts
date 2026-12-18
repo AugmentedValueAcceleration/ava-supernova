@@ -89,6 +89,10 @@ def _ava_clips():
 
 def _ava_is_loop(clip):
     import re
+    # A clip ava_move made says whether it loops: its name is not asked again
+    # (a Spin Kick is done once, 18 Dec 2026).
+    if clip['action'] is not None and clip['action'].get('ava_move'):
+        return bool(clip['action'].use_cyclic)
     words = re.findall(r'[a-z]+', re.sub(r'([a-z])([A-Z])', r'\1 \2', clip['name']).lower())
     return bool(getattr(clip['action'], 'use_cyclic', False)) or any(w == l or w == l + 's' or w == l + 'ing' for w in words for l in _AVA_LOOPS)
 

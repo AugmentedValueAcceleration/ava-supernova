@@ -153,13 +153,14 @@ _AVP_WORDS = {
     'head': ('nod', 'tilt', 'turn'),
     'hand': ('swing', 'out', 'elbow', 'forward', 'up', 'bend', 'tilt', 'palm', 'curl', 'spread', 'index', 'thumb', 'shrug'),
     'foot': ('forward', 'up', 'out', 'heel', 'toe', 'turn'),
+    'body': ('turn',),
 }
 
 def _avp_check(pose, where):
     for part, v in pose.items():
         kind = part[:-2] if part[-2:] in ('_l', '_r') else part
         if kind not in _AVP_WORDS or (part[-2:] in ('_l', '_r')) != (kind in ('hand', 'foot')):
-            raise ValueError(f'{where}: "{part}" is not a part a pose sets. Parts: hips, chest, head, hand_l, hand_r, foot_l, foot_r')
+            raise ValueError(f'{where}: "{part}" is not a part a pose sets. Parts: body, hips, chest, head, hand_l, hand_r, foot_l, foot_r')
         if not isinstance(v, dict):
             raise ValueError(f'{where}: {part} takes words, e.g. {{"{_AVP_WORDS[kind][0]}": ...}}')
         bad = [w for w in v if w not in _AVP_WORDS[kind]]
@@ -444,14 +445,21 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
         curl is a SHARE, not degrees: 1 a fist, 0 as it rests, -1 flat open; index / thumb: that finger's own curl (a point: curl 1, index -0.3);
         spread (fingers fanned, degrees, ~10-15); shrug (the shoulder raised, degrees, ~15)
       foot_l / foot_r: forward, up, out (metres); heel (lifted, on the ball), toe (toes up, on the heel), turn (toes out)
+      body: turn (degrees, the whole character toward their left; - toward their right; any amount: 360
+        is a full spin, 540 one and a half). Everything turns with it, so the other parts are still the
+        body's own: a foot out to the side is out to the side of the turned body. A pose that leaves the
+        turn out keeps the last one: a body that has spun does not turn back on its own. It goes on the
+        character itself, so it reaches Unreal as root motion, like travel.
     even: [(part, from_seconds, to_seconds)]: moves at one speed there (a planted
-    foot). loop: ends where it starts and plays round. travel: metres the whole
+    foot). loop: ends where it starts and plays round (when not said, from the name:
+    idle, walk, spin...; a name that is done once, a Spin Kick, does not loop). travel: metres the whole
     character moves forward over the clip (root motion in Unreal); 0 stays on
     the spot. A clip tuned by hand is not written over: replace=True only when
     they said so. life (on unless a starter turns it off): a hand a pose leaves
     out hangs relaxed beside the body instead of in the rig's A-pose, and the
     wrist, fingers and head trail the move by a few frames and settle."""
     import json
+    import math
     rig = _ava_rig()
     if rig is None or 'ava_skeleton' not in rig:
         raise ValueError('ava_move: there is no fitted character here. ava_rig_character() first')
@@ -472,13 +480,31 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
         sc.render.fps = 30
     fps = sc.render.fps / sc.render.fps_base
     if loop is None:
-        loop = _ava_is_loop({'name': name, 'action': None})
-    if loop and json.dumps(keys[0][1], sort_keys=True) != json.dumps(keys[-1][1], sort_keys=True):
+        # A loop word in the name, unless the name says it is done once: a Spin
+        # Kick is a kick, not a turntable (18 Dec 2026).
+        import re
+        once = ('kick', 'punch', 'strike', 'attack', 'jump', 'hit', 'throw', 'slash', 'chop', 'dodge', 'land', 'stab', 'block', 'grab', 'cast')
+        loop = _ava_is_loop({'name': name, 'action': None}) and not any(w.startswith(o) for w in re.findall(r'[a-z]+', name.lower()) for o in once)
+    # The whole body's turn (his call, 18 Dec 2026): a spinning kick could not be
+    # made. The hips' twist turned the hips alone, every foot and hand stayed
+    # placed in the way it first faced, and a turn stored as a rotation goes the
+    # short way round, so a spin could not be keyed at all. It is the character
+    # itself turning, in degrees on its own up axis: any amount, and the parts
+    # ride on it. Left out, a pose keeps the turn before it.
+    turns, t_was = [], 0.0
+    for _, p in keys:
+        t_was = float(p.get('body', {}).get('turn', t_was)); turns.append(t_was)
+    spins = any(abs(t) > 1e-6 for t in turns)
+    same = lambda p: json.dumps({k: v for k, v in p.items() if k != 'body'}, sort_keys=True)   # a spin goes round and on
+    if loop and same(keys[0][1]) != same(keys[-1][1]):
         raise ValueError(f'ava_move: "{name}" loops, so its last pose must be its first')
     kept = {p.name: p.matrix_basis.copy() for p in rig.pose.bones}
     ad = rig.animation_data_create()
     was = (ad.action, ad.action_slot) if ad.action and ad.action != old else None
     base = rig.location.copy()
+    if spins and rig.rotation_mode not in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
+        rig.rotation_mode = 'XYZ'          # turns in degrees past half a circle need angles, not a rotation
+    facing = rig.rotation_euler.copy()
     if old is not None:
         for s in list(old.slots):
             old.slots.remove(s)
@@ -504,6 +530,11 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
                 rig.location = base + __import__('mathutils').Vector((0, -float(travel) * (f - frames[0]) / max(1, frames[-1] - frames[0]), 0))
                 rig.keyframe_insert('location', index=1, frame=f, group='Travel')
             rig.location = base
+        if spins:
+            for f, t in zip(frames, turns):
+                rig.rotation_euler = facing.copy(); rig.rotation_euler[2] = facing[2] + math.radians(t)
+                rig.keyframe_insert('rotation_euler', index=2, frame=f, group='Turn')
+            rig.rotation_euler = facing
     finally:
         for p in rig.pose.bones:
             p.matrix_basis = kept.get(p.name, p.matrix_basis)
@@ -518,12 +549,12 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
         n = c.group.name if c.group else ''
         for k in c.keyframe_points:
             k.handle_left_type = k.handle_right_type = 'AUTO_CLAMPED'
-            k.interpolation = 'LINEAR' if n == 'Travel' or any(fa - 0.5 <= k.co.x < fb - 0.5 for fa, fb in flat.get(n, ())) else 'BEZIER'
+            k.interpolation = 'LINEAR' if n == 'Travel' or (n == 'Turn' and loop) or any(fa - 0.5 <= k.co.x < fb - 0.5 for fa, fb in flat.get(n, ())) else 'BEZIER'
         if flat.get(n):
             _avp_meet(c, loop)
         if loop:
             m = c.modifiers.new('CYCLES')
-            if n == 'Travel':
+            if n in ('Travel', 'Turn'):        # round again from where it got to
                 m.mode_before = m.mode_after = 'REPEAT_OFFSET'
         c.update()
     if life:
@@ -538,7 +569,8 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
     act['ava_print'] = _ava_clip_now(act)
     long = (frames[-1] - frames[0]) / fps
     said = [f'"{name}", {long:.2f} s at {fps:g} frames a second, {len(keys)} poses' + (', loops' if loop else '') +
-            (f', moves {float(travel):.2f} m forward (root motion)' if travel else ', on the spot')]
+            (f', moves {float(travel):.2f} m forward (root motion)' if travel else ', on the spot') +
+            (f', the body turns {max(turns) - min(turns):g} degrees in all' if spins else '')]
     if life:
         said.append('a hand left out hangs relaxed; the wrists, fingers and head trail the move by a few frames and settle')
     if max(drops) > 0.01:
@@ -584,8 +616,9 @@ def _avp_cards(studio, clips, shown, asset_dir, prints, out):
                 import numpy as np
                 stage = stage or _AvmStage()
                 # On a card it stands where it started: a clip that travels would
-                # be framed for the whole journey. The clip keeps its travel.
-                held = [k for k in _ava_curves(c['action']) if k.data_path == 'location' and not k.mute]
+                # be framed for the whole journey, and faces the front however it
+                # turns. The clip keeps its travel and its turn.
+                held = [k for k in _ava_curves(c['action']) if k.data_path in ('location', 'rotation_euler') and not k.mute]
                 for k in held:
                     k.mute = True
                 try:
@@ -907,6 +940,6 @@ export const MOVES_SHORT =
   'ava_walk(), ava_run(), ava_idle(), ava_jump(), ava_fall() (in the air, a loop), ava_swing(hand="right", weight=1), ava_hit(side="front"). Each takes its own words to tune it: ' +
   'ava_walk(speed=1.1, steps=100, bounce=0.03, swing=15, lean=2, lift=0.1), ava_swing(weight=1.6) for heavier (longer wind-up and recovery), ava_jump(height=0.4); travel=True on walk and run moves the character forward (root motion in Unreal); otherwise on the spot. ' +
   'Your own clip, pose to pose: ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}}), (1.2, {})]); parts: hips (up, forward, left m; lean, side, twist deg), chest (lean, side, twist), head (nod, tilt, turn), ' +
-  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m; the hand itself: bend (wrist toward the palm, deg), tilt (toward the thumb, deg), palm (degrees the forearm turns the palm to the front: 80-90 faces it square on), curl (a share: 1 fist, -1 open flat), spread (fingers fanned, deg)), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg). A part a pose leaves out is at rest, except a hand, which hangs relaxed (a game move starts and ends from standing, not the rig\'s A-pose; "hand_l": {} gives the A-pose if it is really wanted); the wrists, fingers and head trail the move by a few frames and settle on their own (overlap), so key the big move and let them follow. A gesture lives in the forearm and hand: a wave is the palm to the front, the forearm up, rocking side to side from the elbow with the wrist loose, the body answering it. ' +
+  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m; the hand itself: bend (wrist toward the palm, deg), tilt (toward the thumb, deg), palm (degrees the forearm turns the palm to the front: 80-90 faces it square on), curl (a share: 1 fist, -1 open flat), spread (fingers fanned, deg)), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg), body (turn: the WHOLE character, degrees toward their left, any amount: 360 a full spin; the other parts ride on it, so a foot out to the side is out to the turned body\'s side; left out, a pose keeps the last turn; reaches Unreal as root motion). The hips\' twist turns the hips alone: a spin, a spinning kick or a turn to face another way is the body\'s turn. A part a pose leaves out is at rest, except a hand, which hangs relaxed (a game move starts and ends from standing, not the rig\'s A-pose; "hand_l": {} gives the A-pose if it is really wanted); the wrists, fingers and head trail the move by a few frames and settle on their own (overlap), so key the big move and let them follow. A gesture lives in the forearm and hand: a wave is the palm to the front, the forearm up, rocking side to side from the elbow with the wrist loose, the body answering it. ' +
   'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal. ' +
   'A clip MADE ELSEWHERE (Kimodo or any animation exported from their Unreal, motion capture, another program), once in their clips folder (design_get_skeleton clip=): ava_bring_clip("<file name>", name="Wave") puts it on this character, driving the same controls, thinned to the fewest keys that stay within ~1% of their height of it (keep= in metres to change that), root motion kept; same skeleton: every bone by name; another: matched by role, and it names the bones with no partner. Then it is tuned like any clip.';
