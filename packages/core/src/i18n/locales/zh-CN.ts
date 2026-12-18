@@ -5020,6 +5020,8 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "循环还是一次",
   'dash.studio.model.clip_field.travel': "原地还是移动",
   'dash.studio.model.clip_field.reference': "参考",
+  'dash.studio.model.clip_made_on': "在 {who} 上制作（替身）",
+  'dash.studio.model.stand_in_note': "在角色的身体做好之前，由 Unreal 的 {who} 担任替身。动画属于该角色，之后会转到角色身上。",
   'dash.studio.model.field.picture': "您想看到什么",
   'dash.studio.model.field.what': "它是什么",
   'dash.studio.model.field.character_what': "角色是谁",

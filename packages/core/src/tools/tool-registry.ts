@@ -101,6 +101,7 @@ import { DesignModelOptionsTool } from './blender/options.js';
 import { DesignLookAtArtTool } from './blender/references.js';
 import { DesignFindReferencesTool } from './blender/found-pictures.js';
 import { DesignProposeClipBriefTool } from './blender/clip-briefs.js';
+import { DesignStandInTool } from './blender/stand-in.js';
 import { DesignBuildModelTool, DesignRestoreModelTool, DesignDuplicateModelTool } from './blender/build-model.js';
 import { DesignGetSkeletonTool } from './blender/skeletons.js';
 import { DesignOpenInBlenderTool } from './blender/open-model.js';
@@ -209,7 +210,7 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   design_generate_image: 'media', design_generate_voice: 'media',
   design_brand_kit: 'media', design_save: 'media',
   // 3D in Blender — free and local, but it runs a script and writes files.
-  design_build_model: 'media', design_duplicate_model: 'media', design_model_options: 'media', design_look_at_art: 'media', design_find_references: 'media', design_propose_clip_brief: 'media', design_propose_model_brief: 'media',
+  design_build_model: 'media', design_duplicate_model: 'media', design_model_options: 'media', design_look_at_art: 'media', design_find_references: 'media', design_propose_clip_brief: 'media', design_stand_in: 'media', design_propose_model_brief: 'media',
   // 2D in GIMP — the same.
   design_fonts: 'media', design_install_font: 'media', design_restore_image: 'media',
   design_build_image: 'media', design_duplicate_image: 'media', design_propose_image_brief: 'media', design_show_options: 'media', design_mark_final: 'media', design_propose_kit: 'media', design_save_to_kit: 'media',
@@ -521,6 +522,7 @@ export class ToolRegistry {
       new DesignLookAtArtTool(),
       new DesignFindReferencesTool(),
       new DesignProposeClipBriefTool(),
+      new DesignStandInTool(),
       new DesignProposeImageBriefTool(),
       new DesignBuildImageTool(),
       new DesignDuplicateImageTool(),

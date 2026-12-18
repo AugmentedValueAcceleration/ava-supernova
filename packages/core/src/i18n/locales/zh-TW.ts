@@ -5041,6 +5041,8 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "循環還是一次",
   'dash.studio.model.clip_field.travel': "原地還是移動",
   'dash.studio.model.clip_field.reference': "參考",
+  'dash.studio.model.clip_made_on': "在 {who} 上製作（替身）",
+  'dash.studio.model.stand_in_note': "在角色的身體做好之前，由 Unreal 的 {who} 擔任替身。動畫屬於該角色，之後會轉到角色身上。",
   'dash.studio.model.field.picture': "您想看到什麼",
   'dash.studio.model.field.what': "它是什麼",
   'dash.studio.model.field.character_what': "角色是誰",

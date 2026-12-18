@@ -1518,7 +1518,7 @@ export interface DesignModelSummary {
   /** Their own art, for Ava to use or test against. */
   references?: string[];
   /** A character's animations, each with its own brief. */
-  clips?: Array<{ clip: string; status: 'proposed' | 'agreed'; edited_by_person: boolean; picture_from: 'chat' | 'card'; made: boolean; reasoning: string; fields: Array<{ key: string; label: string; value: string }> }>;
+  clips?: Array<{ clip: string; status: 'proposed' | 'agreed'; edited_by_person: boolean; picture_from: 'chat' | 'card'; made: boolean; made_on?: string; reasoning: string; fields: Array<{ key: string; label: string; value: string }> }>;
   /** Blender: pictures Ava found, with their credits. For looking, never in the model. */
   found?: Array<{ file: string; title: string; source: string; page: string; author: string; licence: string; url: string }>;
   /** GIMP work: the finished files. */
@@ -1536,6 +1536,9 @@ export interface DesignModelSummary {
     kind?: 'prop' | 'character';
     /** Where his picture came from: his own words in chat, or typed on the card. */
     picture_from?: 'chat' | 'card';
+    /** A stand-in: the character (slug) Unreal's mannequin is standing in for. */
+    stand_in_for?: string;
+    mannequin?: 'quinn' | 'manny';
     fields: Array<{ key: string; label: string; value: string }>;
   };
 }

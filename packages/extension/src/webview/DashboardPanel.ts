@@ -3829,13 +3829,15 @@ export class DashboardPanel {
               reasoning: m.brief.reasoning,
               kind: m.brief.kind,
               picture_from: m.brief.pictureFrom,
+              stand_in_for: m.brief.standInFor,
+              mannequin: m.brief.mannequin,
               fields: briefFieldsFor(m.brief).map(([key, label]) => ({ key, label, value: m.brief![key] ?? '' })),
             } : null,
             references: m.references,
             // Pictures Ava found: credited, for looking (brief plan, Phase 2).
             // A character's animations, each with its own brief (brief plan, Phase 3).
             clips: m.clips.map((c) => ({
-              clip: c.clip, status: c.status, edited_by_person: !!c.editedByPerson, picture_from: c.pictureFrom, made: !!c.madeAt, reasoning: c.reasoning,
+              clip: c.clip, status: c.status, edited_by_person: !!c.editedByPerson, picture_from: c.pictureFrom, made: !!c.madeAt, made_on: c.madeOn, reasoning: c.reasoning,
               fields: CLIP_FIELDS.map(([key, label]) => ({ key, label, value: c[key] ?? '' })),
             })),
             found: m.found.map((p) => ({ ...p, url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, 'references', 'found', p.file), p.at) })),

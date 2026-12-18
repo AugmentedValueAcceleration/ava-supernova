@@ -5040,6 +5040,8 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "लूप या एक बार",
   'dash.studio.model.clip_field.travel': "एक जगह पर या चलते हुए",
   'dash.studio.model.clip_field.reference': "संदर्भ",
+  'dash.studio.model.clip_made_on': "{who} पर बना (स्टैंड-इन)",
+  'dash.studio.model.stand_in_note': "जब तक किरदार का शरीर नहीं बनता, Unreal का {who} उसकी जगह काम करता है। एनिमेशन किरदार के हैं और बाद में उस पर ले जाए जाएँगे।",
   'dash.studio.model.field.picture': "आप क्या देखना चाहते हैं",
   'dash.studio.model.field.what': "यह क्या है",
   'dash.studio.model.field.character_what': "यह कौन है",

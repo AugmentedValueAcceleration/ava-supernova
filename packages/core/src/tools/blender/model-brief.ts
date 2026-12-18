@@ -62,6 +62,9 @@ export interface ModelBrief extends ModelBriefFields, BriefRecord {
   kind?: ModelKind;
   /** Where "what you want to see" came from: quoted from the chat, or typed by them on the card. */
   pictureFrom?: 'chat' | 'card';
+  /** A stand-in: Unreal's mannequin, animated for this character (its slug) until its body is built. */
+  standInFor?: string;
+  mannequin?: 'quinn' | 'manny';
 }
 
 type Field = [keyof ModelBriefFields, string, string];
@@ -122,6 +125,8 @@ const store = briefStore<ModelBrief>(modelsDir, () => ALL_KEYS, 'blender');
 
 export const briefPath = store.path;
 export const readModelBrief = store.read;
+/** Written by the tools only: a stand-in takes its character's agreed brief. */
+export const writeModelBrief = store.write;
 
 /** His button on the card. The ONLY way a brief becomes agreed. */
 export const agreeModelBrief = store.agree;
@@ -169,7 +174,8 @@ export async function listModels(): Promise<ModelSummary[]> {
       slug: e.name, name: brief?.name || e.name, brief, built, updatedAt, history,
       options: await readModelOptions(e.name, history), references: await listModelReferences(e.name),
       found: await readFoundPictures(e.name),
-      clips: await readClipBriefs(e.name),
+      // A stand-in's clips are its character's: one list, shown on both.
+      clips: await readClipBriefs(brief?.standInFor || e.name),
     });
   }
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

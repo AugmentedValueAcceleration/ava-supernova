@@ -5036,6 +5036,8 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "En boucle ou une fois",
   'dash.studio.model.clip_field.travel': "Sur place ou en mouvement",
   'dash.studio.model.clip_field.reference': "Référence",
+  'dash.studio.model.clip_made_on': "Réalisée sur {who} (doublure)",
+  'dash.studio.model.stand_in_note': "{who} d’Unreal sert de doublure jusqu’à ce que le corps du personnage soit construit. Ses animations appartiennent au personnage et lui seront transférées ensuite.",
   'dash.studio.model.field.picture': "Ce que vous voulez voir",
   'dash.studio.model.field.what': "Ce que c’est",
   'dash.studio.model.field.character_what': "Qui c’est",

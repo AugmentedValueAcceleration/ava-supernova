@@ -342,7 +342,7 @@ export class DesignBuildModelTool implements Tool {
     }
 
     await before.worked().catch(() => {});
-    await markClipsMade(slug, result.clips_changed ?? []).catch(() => {});
+    await markClipsMade(slug, [...(result.clips_changed ?? []), ...(result.clips_carried ?? [])]).catch(() => {});
 
     let libraryProblem: string | null = null;
     await upsertLibraryEntry({

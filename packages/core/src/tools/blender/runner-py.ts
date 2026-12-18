@@ -642,6 +642,7 @@ try:
     result['clips_changed'] = _ava_clips_changed(_clips_before) if _clips_before is not None else []
 except Exception:
     result['clips_changed'] = []
+result['clips_carried'] = sorted(globals().get('_AVA_CARRIED', ()))
 if _GATE is not None:
     _unbriefed = _ava_clips_unbriefed(result['clips_changed'], _GATE.get('agreed') or [])
     if _unbriefed:

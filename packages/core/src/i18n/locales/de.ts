@@ -5020,6 +5020,8 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Schleife oder einmal",
   'dash.studio.model.clip_field.travel': "Auf der Stelle oder in Bewegung",
   'dash.studio.model.clip_field.reference': "Referenz",
+  'dash.studio.model.clip_made_on': "Auf {who} erstellt (Platzhalter)",
+  'dash.studio.model.stand_in_note': "Unreals {who} springt ein, bis der Körper der Figur gebaut ist. Die Animationen gehören der Figur und werden später auf sie übertragen.",
   'dash.studio.model.field.picture': "Was du sehen möchtest",
   'dash.studio.model.field.what': "Was es ist",
   'dash.studio.model.field.character_what': "Wer die Figur ist",

@@ -5040,6 +5040,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Döngü mü, bir kez mi",
   'dash.studio.model.clip_field.travel': "Yerinde mi, hareketli mi",
   'dash.studio.model.clip_field.reference': "Referans",
+  'dash.studio.model.clip_made_on': "{who} üzerinde yapıldı (yedek)",
+  'dash.studio.model.stand_in_note': "Karakterin bedeni yapılana kadar Unreal'ın {who} karakteri yerine geçiyor. Animasyonlar karaktere ait ve sonra ona aktarılacak.",
   'dash.studio.model.field.picture': "Ne görmek istiyorsun",
   'dash.studio.model.field.what': "Ne olduğu",
   'dash.studio.model.field.character_what': "Kim olduğu",

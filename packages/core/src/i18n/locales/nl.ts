@@ -5040,6 +5040,8 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Herhalend of één keer",
   'dash.studio.model.clip_field.travel': "Op de plek of in beweging",
   'dash.studio.model.clip_field.reference': "Referentie",
+  'dash.studio.model.clip_made_on': "Gemaakt op {who} (stand-in)",
+  'dash.studio.model.stand_in_note': "Unreals {who} staat in tot het lichaam van het personage gebouwd is. De animaties horen bij het personage en gaan later naar het personage over.",
   'dash.studio.model.field.picture': "Wat je wilt zien",
   'dash.studio.model.field.what': "Wat het is",
   'dash.studio.model.field.character_what': "Wie het is",

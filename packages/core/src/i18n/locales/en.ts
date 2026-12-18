@@ -5358,6 +5358,8 @@ export const enStrings = {
   'dash.studio.model.clip_field.loops': "Loops or once",
   'dash.studio.model.clip_field.travel': "On the spot or moving",
   'dash.studio.model.clip_field.reference': "Reference",
+  'dash.studio.model.clip_made_on': "Made on {who} (stand-in)",
+  'dash.studio.model.stand_in_note': "Unreal’s {who} is standing in until the character’s body is built. Its animations belong to the character, and come across to it later.",
   'dash.studio.model.field.picture': "What you want to see",
   'dash.studio.model.field.what': "What it is",
   'dash.studio.model.field.character_what': "Who they are",

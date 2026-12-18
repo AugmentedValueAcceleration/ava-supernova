@@ -40,6 +40,8 @@ export interface ClipBrief extends ClipBriefFields {
   editedByPerson?: boolean;
   /** The last time a step that changed this clip was saved. */
   madeAt?: string;
+  /** Made on a stand-in ("Quinn"), not yet on the character itself. */
+  madeOn?: string;
 }
 
 type Field = [keyof ClipBriefFields, string, string];
@@ -56,6 +58,13 @@ const KEYS = CLIP_FIELDS.map(([k]) => k);
 export const clipKey = (name: string) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 const file = (slug: string) => join(modelsDir(), slug, 'clip-briefs.json');
+
+/** Whose clip briefs these are: a stand-in's belong to its character. */
+export async function clipOwner(slug: string): Promise<{ slug: string; standIn: string | null }> {
+  const b = await readModelBrief(slug);
+  const of = b?.standInFor && modelSlug(b.standInFor) === b.standInFor ? b.standInFor : null;
+  return of ? { slug: of, standIn: b!.mannequin === 'manny' ? 'Manny' : 'Quinn' } : { slug, standIn: null };
+}
 
 export async function readClipBriefs(slug: string): Promise<ClipBrief[]> {
   try {
@@ -78,7 +87,8 @@ async function change(slug: string, clip: string, fn: (b: ClipBrief) => boolean)
 }
 
 /** His button on the clip's card. The ONLY way a clip brief becomes agreed. */
-export async function agreeClipBrief(slug: string, clip: string): Promise<ClipBrief | null> {
+export async function agreeClipBrief(at: string, clip: string): Promise<ClipBrief | null> {
+  const slug = (await clipOwner(at)).slug;
   let did = false;
   const b = await change(slug, clip, (c) => { c.status = 'agreed'; c.agreedAt = new Date().toISOString(); did = true; return true; });
   if (b && did) {
@@ -90,7 +100,8 @@ export async function agreeClipBrief(slug: string, clip: string): Promise<ClipBr
 }
 
 /** His edits on the clip's card. Kept agreed only if nothing moved. */
-export async function saveClipBriefEdits(slug: string, clip: string, fields: Partial<Record<keyof ClipBriefFields, string>>): Promise<ClipBrief | null> {
+export async function saveClipBriefEdits(at: string, clip: string, fields: Partial<Record<keyof ClipBriefFields, string>>): Promise<ClipBrief | null> {
+  const slug = (await clipOwner(at)).slug;
   const changed: Record<string, { from: string; to: string }> = {};
   const b = await change(slug, clip, (c) => {
     for (const k of KEYS) {
@@ -111,13 +122,18 @@ export async function saveClipBriefEdits(slug: string, clip: string, fields: Par
 }
 
 /** After a saved step: the clips it changed that have a brief are made. */
-export async function markClipsMade(slug: string, names: string[]): Promise<void> {
+export async function markClipsMade(where: string, names: string[]): Promise<void> {
   if (!names.length) return;
+  const { slug, standIn } = await clipOwner(where);
   const keys = new Set(names.map(clipKey));
   const clips = await readClipBriefs(slug);
   const at = new Date().toISOString();
   let any = false;
-  for (const c of clips) if (keys.has(clipKey(c.clip))) { c.madeAt = at; any = true; }
+  for (const c of clips) {
+    if (!keys.has(clipKey(c.clip))) continue;
+    c.madeAt = at; any = true;
+    if (standIn) c.madeOn = standIn; else delete c.madeOn;   // on the character itself now
+  }
   if (any) await writeClipBriefs(slug, clips);
 }
 
@@ -125,7 +141,8 @@ export async function markClipsMade(slug: string, names: string[]): Promise<void
  * For a character: the clips with an agreed brief, which the run lets her
  * change. Null for anything else (a prop's moving parts are in its own brief).
  */
-export async function clipGate(slug: string): Promise<{ agreed: string[] } | null> {
+export async function clipGate(where: string): Promise<{ agreed: string[] } | null> {
+  const slug = (await clipOwner(where)).slug;
   const brief = await readModelBrief(slug);
   if (brief?.kind !== 'character') return null;
   return { agreed: (await readClipBriefs(slug)).filter((c) => c.status === 'agreed').map((c) => c.clip) };
@@ -138,8 +155,8 @@ export function unbriefedClips(changed: string[], agreed: string[]): string[] {
 }
 
 /** What she is told when a step changed clips with no agreed brief. */
-export async function clipGateRefusal(slug: string, names: string[]): Promise<string> {
-  const briefs = await readClipBriefs(slug);
+export async function clipGateRefusal(where: string, names: string[]): Promise<string> {
+  const briefs = await readClipBriefs((await clipOwner(where)).slug);
   const waiting = names.filter((n) => briefs.some((c) => clipKey(c.clip) === clipKey(n)));
   const none = names.filter((n) => !waiting.includes(n));
   return [
@@ -183,11 +200,13 @@ export class DesignProposeClipBriefTool implements Tool {
 
   async execute(args: Record<string, unknown>, context?: ToolExecutionContext): Promise<ToolResult> {
     const str = (k: string) => (typeof args[k] === 'string' ? (args[k] as string).trim() : '');
-    const name = str('name');
-    const slug = modelSlug(name);
+    let name = str('name');
     const clip = str('clip').slice(0, 60);
-    if (!slug || !clip) return { success: false, output: 'Missing `name` (the character) or `clip` (the animation\'s name).' };
+    if (!modelSlug(name) || !clip) return { success: false, output: 'Missing `name` (the character) or `clip` (the animation\'s name).' };
+    // Named by its stand-in: the brief is still the character's.
+    const slug = (await clipOwner(modelSlug(name))).slug;
     const brief = await readModelBrief(slug);
+    if (brief && slug !== modelSlug(name)) name = brief.name;
     if (!brief) return { success: false, output: `There is no model called "${name}" with a brief. A character's own brief comes first (design_propose_model_brief).` };
     if (brief.kind !== 'character') {
       return {

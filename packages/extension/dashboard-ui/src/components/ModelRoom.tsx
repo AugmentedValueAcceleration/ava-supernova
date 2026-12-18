@@ -671,7 +671,7 @@ function ClipBriefRow({ model, clip }: { model: DesignModelSummary; clip: ClipSu
     if (changed.length) sayToAva(`I've edited the brief for the "${clip.clip}" animation — I changed ${changed.join(', ')}. Have a look at my version.`);
   };
   const chip = agreed && clip.made
-    ? { text: tt('dash.studio.model.clip_made', 'Made'), style: { background: 'rgba(96,165,250,0.14)', color: '#60a5fa' } }
+    ? { text: clip.made_on ? tt('dash.studio.model.clip_made_on', 'Made on {who} (stand-in)').replace('{who}', clip.made_on) : tt('dash.studio.model.clip_made', 'Made'), style: { background: 'rgba(96,165,250,0.14)', color: '#60a5fa' } }
     : agreed
     ? { text: tt('dash.studio.model.agreed', 'Agreed'), style: { background: 'rgba(52,211,153,0.12)', color: '#34d399' } }
     : { text: tt('dash.studio.model.proposed', 'Waiting for you'), style: { background: 'rgba(240,162,75,0.14)', color: '#f0a24b' } };
@@ -844,6 +844,11 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2.5">
+        {modelBrief && brief.stand_in_for && (
+          <p className="rounded-lg bg-sky-400/10 px-3 py-1.5 text-[11.5px] text-[var(--text-secondary)] leading-snug">
+            {tt('dash.studio.model.stand_in_note', 'Unreal’s {who} is standing in until the character’s body is built. Its animations belong to the character, and come across to it later.').replace('{who}', brief.mannequin === 'manny' ? 'Manny' : 'Quinn')}
+          </p>
+        )}
         {picture && (
           <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3 py-2">
             <div className="flex items-center gap-2">

@@ -593,6 +593,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'design_find_references',
     // A brief per animation clip, agreed on its own (brief plan, Phase 3).
     'design_propose_clip_brief',
+    // Unreal's mannequin stands in until the character's body exists (Phase 3b, his idea).
+    'design_stand_in',
     // Characters: a game skeleton from their own Unreal or game (Blender animation plan, Phase 3, 17 Dec 2026).
     'design_get_skeleton',
     // Opens the model's .blend in their own Blender window (his ask, 17 Dec 2026).

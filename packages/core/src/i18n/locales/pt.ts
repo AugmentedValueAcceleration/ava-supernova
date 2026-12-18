@@ -5038,6 +5038,8 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Em loop ou uma vez",
   'dash.studio.model.clip_field.travel': "No lugar ou em movimento",
   'dash.studio.model.clip_field.reference': "Referência",
+  'dash.studio.model.clip_made_on': "Feita em {who} (substituto)",
+  'dash.studio.model.stand_in_note': "O {who} do Unreal serve de substituto até o corpo da personagem estar construído. As animações pertencem à personagem e passam para ela mais tarde.",
   'dash.studio.model.field.picture': "O que você quer ver",
   'dash.studio.model.field.what': "O que é",
   'dash.studio.model.field.character_what': "Quem é",

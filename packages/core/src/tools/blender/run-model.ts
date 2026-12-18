@@ -23,6 +23,8 @@ export interface RunnerResult {
   clips?: string[]; motion?: string[];
   /** The clips this step made or changed, and those with no agreed clip brief (a character's). */
   clips_changed?: string[]; clips_unbriefed?: string[];
+  /** Clips brought in this step (theirs, or from a stand-in): on the character now. */
+  clips_carried?: string[];
 }
 
 export interface ModelRun {
