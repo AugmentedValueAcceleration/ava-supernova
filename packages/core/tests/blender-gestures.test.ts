@@ -162,10 +162,28 @@ a = bpy.data.actions['Kick']; rig.animation_data.action = a; rig.animation_data.
 pb = rig.pose.bones; W = rig.matrix_world
 bpy.context.scene.frame_set(1); rest = (W @ pb['pelvis'].head).z
 bpy.context.scene.frame_set(13)
-print('KICK', (W @ pb['pelvis'].head).z - rest, (W @ pb['foot_r'].head).z, (pb['foot_r'].head - pb['thigh_r'].head).length)`);
+print('KICK', (W @ pb['pelvis'].head).z - rest, (W @ pb['foot_r'].head).z, (pb['foot_r'].head - pb['thigh_r'].head).length)
+# The knee bends forward, as a knee can: above and in front of the hip-to-foot line
+# (its target used to stay at rest, behind a kicked leg, and bent it backwards).
+from mathutils import Vector
+def knee(s):
+    h, k, f = W @ pb['thigh_' + s].head, W @ pb['calf_' + s].head, W @ pb['foot_' + s].head
+    return k - (h + f) / 2
+d = knee('r'); print('KNEE', d.z, -d.y)
+ava_move('Side', [(0, {}), (0.4, {'foot_l': {'up': 0.5, 'out': 0.5, 'turn': 30}}), (0.8, {})], life=False)
+a = bpy.data.actions['Side']; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+bpy.context.scene.frame_set(13); d = knee('l'); print('SIDEKNEE', d.z, -d.y, d.x)`);
     expect(r.success, r.output).toBe(true);
     const [lift, footZ] = /KICK (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
     expect(lift).toBeGreaterThan(0.3);                                  // the body went up, as asked
     expect(footZ).toBeGreaterThan(0.6);                                 // and the kicking foot is high
+    const [kneeUp, kneeFront] = /KNEE (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
+    expect(kneeUp).toBeGreaterThan(0.1);                                // the knee above the hip-to-foot line
+    expect(kneeFront).toBeGreaterThan(0);                               // and in front of it: bent forward
+    // A side kick with the toes turned out: the knee still above the line, and
+    // turned out with the foot rather than in across the body.
+    const [sideUp, , sideOut] = /SIDEKNEE (\S+) (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
+    expect(sideUp, r.output.match(/SIDEKNEE .*/)![0]).toBeGreaterThan(0.05);
+    expect(sideOut, r.output.match(/SIDEKNEE .*/)![0]).toBeGreaterThan(-0.02);
   }, 600_000);
 });

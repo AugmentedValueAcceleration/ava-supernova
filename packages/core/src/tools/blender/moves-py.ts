@@ -222,6 +222,23 @@ def _avp_apply(rig, K, pose):
         world('CTRL_foot_' + s, about(B['CTRL_foot_' + s].matrix_local, pivot, R,
                                       F * g(ft, 'forward') + U * g(ft, 'up') + L * sign * g(ft, 'out')))
     bpy.context.view_layer.update()
+    # The knees follow the legs: each knee target turns as the hip-to-ankle
+    # line turned from rest, and with the foot's own turn, so a knee always
+    # bends forward. Left where it rests, a foot kicked forward and up put the
+    # target behind the leg and bent the knee backwards (measured 18 Dec 2026).
+    # The elbows keep theirs: from behind the hip they drop the elbow
+    # naturally in every arm pose measured (wave, reach, overhead, across).
+    for s, S, sign in _AVP_SIDES:
+        kn, th, fc = 'CTRL_knee_' + s, 'MCH_thigh_' + s, 'CTRL_foot_' + s
+        if kn not in pb or 'MCH_calf_' + s not in B:
+            continue
+        hip, ank = pb[th].head.copy(), pb[fc].head.copy()
+        R3 = (B[fc].head_local - B[th].head_local).rotation_difference(ank - hip).to_matrix()
+        if g('foot_' + s, 'turn'):
+            R3 = Matrix.Rotation(math.radians(sign * g('foot_' + s, 'turn')), 3, (hip - ank).normalized()) @ R3
+        d = B[kn].head_local - B['MCH_calf_' + s].head_local
+        world(kn, Matrix.Translation((hip + ank) / 2 + R3 @ d) @ B[kn].matrix_local.to_3x3().to_4x4())
+    bpy.context.view_layer.update()
     # The wrists straight: each hand turns as its forearm did, once the elbow
     # has settled (the hand's turn does not move the arm).
     for s in 'lr':
