@@ -5041,6 +5041,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "In loop o una volta",
   'dash.studio.model.clip_field.travel': "Sul posto o in movimento",
   'dash.studio.model.clip_field.reference': "Riferimento",
+  'dash.studio.model.clip_field.beats': "Momenti chiave (tempi indicativi)",
   'dash.studio.model.clip_made_on': "Fatta su {who} (controfigura)",
   'dash.studio.model.stand_in_note': "{who} di Unreal fa da controfigura finché il corpo del personaggio non è pronto. Le animazioni appartengono al personaggio e passeranno a lui più avanti.",
   'dash.studio.model.field.picture': "Cosa vuoi vedere",

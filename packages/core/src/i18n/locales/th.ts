@@ -5041,6 +5041,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "วนซ้ำหรือครั้งเดียว",
   'dash.studio.model.clip_field.travel': "อยู่กับที่หรือเคลื่อนที่",
   'dash.studio.model.clip_field.reference': "อ้างอิง",
+  'dash.studio.model.clip_field.beats': "จังหวะสำคัญ (เวลาโดยประมาณ)",
   'dash.studio.model.clip_made_on': "ทำบน {who} (ตัวแทน)",
   'dash.studio.model.stand_in_note': "{who} ของ Unreal ทำหน้าที่ตัวแทนจนกว่าร่างของตัวละครจะสร้างเสร็จ แอนิเมชันเป็นของตัวละครและจะย้ายไปทีหลัง",
   'dash.studio.model.field.picture': "สิ่งที่คุณอยากเห็น",

@@ -26,6 +26,7 @@ import type { ToolExecutionContext } from '../src/tools/types.js';
 
 const chat = (...said: string[]) => ({ sharedState: { recallTranscript: said.map((content) => ({ role: 'user', content })) } }) as unknown as ToolExecutionContext;
 const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, `the ${k}`]));
+const BEATS = [{ at: 0.2, what: 'crouch', checks: { hips: 'lower' } }, { at: 0.75, what: 'leg out at head height', checks: { foot_r: 'off the ground' } }];
 const SAID = 'a big spinning kick, she leaps and her leg whips round at head height, then lands soft like a cat';
 
 let dir = '';
@@ -40,7 +41,7 @@ beforeAll(async () => {
 afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
 
 const propose = (name: string, clip: string, picture: string, context?: ToolExecutionContext) =>
-  new DesignProposeClipBriefTool().execute({ name, clip, ...fill(CLIP_FIELDS), picture, reasoning: 'why' }, context);
+  new DesignProposeClipBriefTool().execute({ name, clip, ...fill(CLIP_FIELDS), picture, beats: BEATS, reasoning: 'why' }, context);
 
 describe('clip briefs', () => {
   it('belong to characters only', async () => {

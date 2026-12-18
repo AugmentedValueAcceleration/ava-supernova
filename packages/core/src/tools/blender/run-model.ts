@@ -23,6 +23,8 @@ export interface RunnerResult {
   clips?: string[]; motion?: string[];
   /** The clips this step made or changed, and those with no agreed clip brief (a character's). */
   clips_changed?: string[]; clips_unbriefed?: string[];
+  /** Each changed clip measured against its agreed beats (brief plan, Phase 4). */
+  beats?: Array<{ clip: string; brief: string; ok: boolean; measured: number; missed: number; lines: string[] }>;
   /** Clips brought in this step (theirs, or from a stand-in): on the character now. */
   clips_carried?: string[];
 }
@@ -42,7 +44,7 @@ export interface ModelRun {
   timeoutMs: number;
   signal?: AbortSignal;
   /** A character: the clips with an agreed clip brief. A step changing any other is not saved. */
-  clipGate?: { agreed: string[] } | null;
+  clipGate?: { agreed: string[]; beats?: Record<string, unknown> } | null;
 }
 
 export type ModelRunEnd =

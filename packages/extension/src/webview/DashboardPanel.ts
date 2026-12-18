@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, agreeClipBrief, saveClipBriefEdits, CLIP_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
+  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, agreeClipBrief, saveClipBriefEdits, clipCardFields, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -3838,7 +3838,7 @@ export class DashboardPanel {
             // A character's animations, each with its own brief (brief plan, Phase 3).
             clips: m.clips.map((c) => ({
               clip: c.clip, status: c.status, edited_by_person: !!c.editedByPerson, picture_from: c.pictureFrom, made: !!c.madeAt, made_on: c.madeOn, reasoning: c.reasoning,
-              fields: CLIP_FIELDS.map(([key, label]) => ({ key, label, value: c[key] ?? '' })),
+              fields: clipCardFields(c),   // its beats too, edited as lines (brief plan, Phase 4)
             })),
             found: m.found.map((p) => ({ ...p, url: uri(path.join(AVA_HOME, 'creative', 'blender', m.slug, 'references', 'found', p.file), p.at) })),
             options: m.options ? {

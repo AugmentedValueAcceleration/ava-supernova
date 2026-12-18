@@ -624,6 +624,7 @@ const CLIP_LABEL: Record<string, [string, string]> = {
   loops: ['dash.studio.model.clip_field.loops', 'Loops or once'],
   travel: ['dash.studio.model.clip_field.travel', 'On the spot or moving'],
   reference: ['dash.studio.model.clip_field.reference', 'Reference'],
+  beats: ['dash.studio.model.clip_field.beats', 'Beats (rough timing)'],
 };
 const clipLabel = (f: { key: string; label: string }) => (CLIP_LABEL[f.key] ? tt(CLIP_LABEL[f.key][0], CLIP_LABEL[f.key][1]) : f.label);
 type ClipSummary = NonNullable<DesignModelSummary['clips']>[number];
@@ -695,7 +696,7 @@ function ClipBriefRow({ model, clip }: { model: DesignModelSummary; clip: ClipSu
                 <textarea
                   value={draft[f.key] ?? ''}
                   onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                  rows={Math.min(4, Math.max(1, Math.ceil((draft[f.key]?.length ?? 0) / 42)))}
+                  rows={f.key === 'beats' ? Math.min(8, Math.max(3, (draft[f.key] ?? '').split('\n').length + 1)) : Math.min(4, Math.max(1, Math.ceil((draft[f.key]?.length ?? 0) / 42)))}
                   className="mt-0.5 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-input)] px-2 py-1 text-[12px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]/50"
                 />
               ) : (

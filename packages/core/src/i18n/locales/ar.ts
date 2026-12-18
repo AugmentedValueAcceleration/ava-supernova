@@ -5041,6 +5041,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "متكرر أم مرة واحدة",
   'dash.studio.model.clip_field.travel': "في المكان أم متحرك",
   'dash.studio.model.clip_field.reference': "مرجع",
+  'dash.studio.model.clip_field.beats': "اللحظات الرئيسية (توقيت تقريبي)",
   'dash.studio.model.clip_made_on': "صُنع على {who} (بديل)",
   'dash.studio.model.stand_in_note': "يقوم {who} من Unreal مقام الشخصية حتى يُبنى جسمها. الرسوم المتحركة تخص الشخصية وستُنقل إليها لاحقًا.",
   'dash.studio.model.field.picture': "ما تريد رؤيته",

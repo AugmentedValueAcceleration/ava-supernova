@@ -30,7 +30,7 @@ import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type 
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
-import { clipGate, clipGateRefusal } from './clip-briefs.js';
+import { clipGate, clipGateRefusal, beatsReport } from './clip-briefs.js';
 import { dropMadeFiles, readModelHistory, recordModelStep, type ModelStep } from './model-history.js';
 import { copyWithTimes, filesIn, keepIfNotAStep } from './before-run.js';
 import { checkBlenderScript } from './script-check.js';
@@ -351,6 +351,7 @@ export class DesignModelOptionsTool implements Tool {
           `${r.triangles} triangles, ${fmtSize(r.size_m)}, ${r.seconds ?? '?'}s.`,
           ...(r.warnings?.length ? [`Warnings: ${r.warnings.join(' ')}`] : []), ...modelCheckLines({ checks: r.checks, motion: r.motion }),
           ...(printed ? [`It printed:\n${printed.slice(-800)}`] : []),
+          ...(beatsReport(r.beats) ? [beatsReport(r.beats)] : []),
         ],
       });
     }

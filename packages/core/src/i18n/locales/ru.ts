@@ -5041,6 +5041,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Цикл или один раз",
   'dash.studio.model.clip_field.travel': "На месте или в движении",
   'dash.studio.model.clip_field.reference': "Референс",
+  'dash.studio.model.clip_field.beats': "Ключевые моменты (примерное время)",
   'dash.studio.model.clip_made_on': "Сделано на {who} (дублёр)",
   'dash.studio.model.stand_in_note': "{who} из Unreal работает дублёром, пока тело персонажа не построено. Анимации принадлежат персонажу и позже перейдут на него.",
   'dash.studio.model.field.picture': "Что вы хотите увидеть",

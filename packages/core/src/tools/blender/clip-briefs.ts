@@ -20,6 +20,7 @@ import type { FunctionSchema } from '../../providers/types.js';
 import { appendMaking, avaContext, beforeChange } from '../making-record.js';
 import { modelsDir, modelSlug } from './paths.js';
 import { readModelBrief, quotesThem } from './model-brief.js';
+import { MOVE_TERMS, MOVE_PARTS, partKind } from './check-move-py.js';
 
 export interface ClipBriefFields {
   /** Theirs: what they want to see, quoted from the chat or typed on the card. */
@@ -42,6 +43,63 @@ export interface ClipBrief extends ClipBriefFields {
   madeAt?: string;
   /** Made on a stand-in ("Quinn"), not yet on the character itself. */
   madeOn?: string;
+  /** The moments the move is made of, with rough timing (brief plan, Phase 4). */
+  beats?: Beat[];
+}
+
+/** One moment of a move: when, in words, and what can be measured then. */
+export interface Beat {
+  at: number;
+  what: string;
+  /** Part to terms, in the move check's words: { foot_r: "off the ground, out to the side" }. */
+  checks: Record<string, string>;
+  /** What they wrote on the card that is not in those words: kept, shown, not measured. */
+  unread?: string;
+}
+
+/** Check a beat's part and terms; the first thing wrong, said plainly, or null. */
+export function beatCheckProblem(part: string, terms: string): string | null {
+  if (!(MOVE_PARTS as readonly string[]).includes(part)) return `"${part}" is not a part a beat can check. Parts: ${MOVE_PARTS.join(', ')}`;
+  const allowed = MOVE_TERMS[partKind(part)];
+  const bad = terms.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).find((t) => !allowed.includes(t));
+  return bad ? `${part} has no "${bad}". It takes: ${allowed.join(', ')}` : null;
+}
+
+const checksText = (c: Record<string, string>) => Object.entries(c).map(([p, t]) => `${p}: ${t}`).join('; ');
+
+/** One line per beat, as the card shows it and he edits it: "0.20 s — crouch — hips: lower". */
+export function beatsText(beats: Beat[] | undefined): string {
+  return (beats ?? []).map((b) => [`${b.at.toFixed(2)} s`, b.what, [checksText(b.checks), b.unread].filter(Boolean).join('; ')].filter(Boolean).join(' — ')).join('\n');
+}
+
+/** His card text back into beats. A check not in the move check's words is kept as he wrote it, unmeasured. */
+export function parseBeats(text: string): Beat[] {
+  const out: Beat[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^(\d+(?:[.,]\d+)?)\s*(?:s|sec|secs|seconds)?\b\s*(?:[—–|-]\s*)?(.*)$/i.exec(line);
+    if (!m) { out.push({ at: out.length ? out[out.length - 1].at : 0, what: line, checks: {}, unread: undefined }); continue; }
+    const at = Number(m[1].replace(',', '.'));
+    const pieces = m[2].split(/\s+[—–|]\s+|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+    const checks: Record<string, string> = {}; const unread: string[] = []; const words: string[] = [];
+    for (const piece of pieces) {
+      const parts = piece.split(';').map((p) => p.trim()).filter(Boolean);
+      const looks = parts.length && parts.every((p) => /^[a-z_]+\s*:/i.test(p));
+      if (!looks) { words.push(piece); continue; }
+      for (const p of parts) {
+        const [part, ...rest] = p.split(':'); const terms = rest.join(':').trim().toLowerCase(); const key = part.trim().toLowerCase();
+        if (beatCheckProblem(key, terms)) unread.push(p); else checks[key] = checks[key] ? `${checks[key]}, ${terms}` : terms;
+      }
+    }
+    out.push({ at, what: words.join(' — '), checks, ...(unread.length ? { unread: unread.join('; ') } : {}) });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** The card's rows for a clip: its fields, then its beats (edited as one block of lines). */
+export function clipCardFields(c: ClipBrief): Array<{ key: string; label: string; value: string }> {
+  return [...CLIP_FIELDS.map(([key, label]) => ({ key, label, value: c[key] ?? '' })), { key: 'beats', label: 'Beats (rough timing)', value: beatsText(c.beats) }];
 }
 
 type Field = [keyof ClipBriefFields, string, string];
@@ -100,13 +158,17 @@ export async function agreeClipBrief(at: string, clip: string): Promise<ClipBrie
 }
 
 /** His edits on the clip's card. Kept agreed only if nothing moved. */
-export async function saveClipBriefEdits(at: string, clip: string, fields: Partial<Record<keyof ClipBriefFields, string>>): Promise<ClipBrief | null> {
+export async function saveClipBriefEdits(at: string, clip: string, fields: Partial<Record<keyof ClipBriefFields | 'beats', string>>): Promise<ClipBrief | null> {
   const slug = (await clipOwner(at)).slug;
   const changed: Record<string, { from: string; to: string }> = {};
   const b = await change(slug, clip, (c) => {
     for (const k of KEYS) {
       const v = typeof fields[k] === 'string' ? fields[k]!.trim() : undefined;
       if (v !== undefined && v !== (c[k] ?? '')) { changed[k] = { from: c[k] ?? '', to: v }; c[k] = v; }
+    }
+    if (typeof fields.beats === 'string') {
+      const was = beatsText(c.beats); const next = parseBeats(fields.beats);
+      if (beatsText(next) !== was && fields.beats.trim() !== was.trim()) { changed.beats = { from: was, to: beatsText(next) }; c.beats = next; }
     }
     if (!Object.keys(changed).length) return false;
     if (changed.picture) c.pictureFrom = 'card';
@@ -141,11 +203,33 @@ export async function markClipsMade(where: string, names: string[]): Promise<voi
  * For a character: the clips with an agreed brief, which the run lets her
  * change. Null for anything else (a prop's moving parts are in its own brief).
  */
-export async function clipGate(where: string): Promise<{ agreed: string[] } | null> {
+export async function clipGate(where: string): Promise<{ agreed: string[]; beats: Record<string, Beat[]> } | null> {
   const slug = (await clipOwner(where)).slug;
   const brief = await readModelBrief(slug);
   if (brief?.kind !== 'character') return null;
-  return { agreed: (await readClipBriefs(slug)).filter((c) => c.status === 'agreed').map((c) => c.clip) };
+  const agreed = (await readClipBriefs(slug)).filter((c) => c.status === 'agreed');
+  // The agreed beats travel with the run: core measures them after every build that changes the clip.
+  const beats = Object.fromEntries(agreed.filter((c) => c.beats?.some((b) => Object.keys(b.checks).length)).map((c) => [c.clip, c.beats!]));
+  return { agreed: agreed.map((c) => c.clip), beats };
+}
+
+/** What she is told after a build, clip by clip, measured against its agreed beats. */
+export function beatsReport(beats: Array<{ clip: string; brief: string; ok: boolean; measured: number; missed: number; lines: string[] }> | undefined): string {
+  if (!beats?.length) return '';
+  const out = beats.map((b) => {
+    const whose = b.brief !== b.clip ? ` (to the "${b.brief}" brief)` : '';
+    if (b.ok) return `"${b.clip}"${whose} hits all ${b.measured} agreed beats.`;
+    return `"${b.clip}"${whose} MISSES ${b.missed || '?'} of its ${b.measured} agreed beats:\n${b.lines.map((l) => `  ${l}`).join('\n')}`;
+  });
+  const missed = beats.some((b) => !b.ok);
+  return `MEASURED AGAINST THE AGREED BEATS (core does this after every build that changes a clip):\n${out.join('\n')}` +
+    (missed ? '\nFIX THE MISSES BEFORE YOU SHOW THEM: change the poses at those beats (or the timing), make it again, and it is measured again. If a beat cannot be hit as agreed, say so plainly and why, and propose a change to the brief.' : '');
+}
+
+/** The brief a changed clip is made to: its own, or the one a version of it sits beside (the gate's rule). */
+export function briefForClip(name: string, briefs: string[]): string | null {
+  const k = clipKey(name);
+  return briefs.filter((b) => clipKey(b) && k.startsWith(clipKey(b))).sort((a, b) => clipKey(b).length - clipKey(a).length)[0] ?? null;
 }
 
 /** The same rule as the run's (motion-py _ava_clips_unbriefed): a version beside an agreed clip is covered by it. */
@@ -168,7 +252,9 @@ export async function clipGateRefusal(where: string, names: string[]): Promise<s
 
 export function formatClipBrief(c: ClipBrief): string {
   return [`Clip "${c.clip}" (${c.status === 'agreed' ? 'AGREED' : 'waiting for their agreement'}${c.editedByPerson ? ', THEY EDITED IT' : ''})`,
-    ...CLIP_FIELDS.map(([k, label]) => k === 'picture' ? `  What they want to see (THEIR words): ${c.picture || 'not given yet'}` : `  ${label}: ${c[k] || '—'}`)].join('\n');
+    ...CLIP_FIELDS.map(([k, label]) => k === 'picture' ? `  What they want to see (THEIR words): ${c.picture || 'not given yet'}` : `  ${label}: ${c[k] || '—'}`),
+    c.beats?.length ? `  Beats (rough timing, measured after every build):\n${beatsText(c.beats).split('\n').map((l) => `    ${l}`).join('\n')}` : '  Beats: none yet (propose them)',
+    ...(c.beats ?? []).filter((b) => b.unread).map((b) => `  NOT MEASURABLE as they wrote it at ${b.at.toFixed(2)} s: "${b.unread}" — offer the nearest check words`)].join('\n');
 }
 
 // ── design_propose_clip_brief ────────────────────────────────────────────────
@@ -192,9 +278,24 @@ export class DesignProposeClipBriefTool implements Tool {
         name: { type: 'string', description: 'The character\'s name, as its brief has it.' },
         clip: { type: 'string', description: 'The clip\'s name, exactly as your script will name it, e.g. "Jumping Roundhouse".' },
         ...Object.fromEntries(CLIP_FIELDS.map(([k, label, hint]) => [k, { type: 'string', description: `${label} — ${hint}.` }])),
+        beats: {
+          type: 'array',
+          description: 'The moments the move is made of, in order, with ROUGH timing in seconds from the clip\'s start, from their picture: e.g. crouch 0.2, jump and spin 0.5, leg out at head height 0.75, land facing forward 1.2. ' +
+            'Each with what can be measured then, in the move check\'s words (part: terms), e.g. {"hips": "lower"} or {"foot_r": "off the ground, out to the side", "body": "turns"}. Core measures every beat after every build of this clip. ' +
+            `Parts: ${MOVE_PARTS.join(', ')}. Terms: ${Object.entries(MOVE_TERMS).map(([k, v]) => `${k}: ${v.join(' / ')}`).join('; ')}. A beat may have no checks (said, not measured), but at least one must have some.`,
+          items: {
+            type: 'object',
+            properties: {
+              at: { type: 'number', description: 'Seconds from the clip\'s start.' },
+              what: { type: 'string', description: 'The moment, in plain words.' },
+              checks: { type: 'object', description: 'Part to terms, e.g. {"foot_r": "off the ground, in front"}.', additionalProperties: { type: 'string' } },
+            },
+            required: ['at', 'what'],
+          },
+        },
         reasoning: { type: 'string', description: 'Why: what you found, what you weighed, and how it serves their picture.' },
       },
-      required: ['name', 'clip', 'picture', 'reasoning'],
+      required: ['name', 'clip', 'picture', 'beats', 'reasoning'],
     },
   };
 
@@ -231,12 +332,29 @@ export class DesignProposeClipBriefTool implements Tool {
     const missing = CLIP_FIELDS.filter(([k]) => !str(k)).map(([, label]) => label);
     if (!str('reasoning')) missing.push('your reasoning');
     if (missing.length) return { success: false, output: `The clip brief is missing: ${missing.join(', ')}.` };
+    const rawBeats = Array.isArray(args.beats) ? args.beats as Array<Record<string, unknown>> : [];
+    if (rawBeats.length < 2) return { success: false, output: 'The clip brief needs its beats: at least two moments, with rough timing, from their picture (e.g. crouch 0.2 s, kick 0.75 s, land 1.2 s), each with what can be measured then.' };
+    const beats: Beat[] = [];
+    for (const b of rawBeats) {
+      const at = Number(b.at);
+      if (!Number.isFinite(at) || at < 0) return { success: false, output: `A beat's "at" is seconds from the clip's start, 0 or more: ${JSON.stringify(b.at)}.` };
+      const checks: Record<string, string> = {};
+      for (const [part, terms] of Object.entries((b.checks && typeof b.checks === 'object' ? b.checks : {}) as Record<string, unknown>)) {
+        const t = (Array.isArray(terms) ? terms.join(', ') : String(terms ?? '')).trim().toLowerCase();
+        const problem = beatCheckProblem(part, t);
+        if (problem) return { success: false, output: `The beat at ${at} s: ${problem}.` };
+        checks[part] = t;
+      }
+      beats.push({ at, what: String(b.what ?? '').trim(), checks });
+    }
+    beats.sort((a, b) => a.at - b.at);
+    if (!beats.some((b) => Object.keys(b.checks).length)) return { success: false, output: 'None of the beats can be measured: give at least one its checks, in the move check\'s words (e.g. {"foot_r": "off the ground"}).' };
 
     const clips = await readClipBriefs(slug);
     const old = clips.find((c) => clipKey(c.clip) === clipKey(clip));
     const next: ClipBrief = {
       clip, ...(Object.fromEntries(KEYS.map((k) => [k, str(k)])) as unknown as ClipBriefFields),
-      pictureFrom: 'chat', reasoning: str('reasoning'), status: 'proposed', proposedAt: new Date().toISOString(),
+      pictureFrom: 'chat', reasoning: str('reasoning'), status: 'proposed', proposedAt: new Date().toISOString(), beats,
       ...(old?.madeAt ? { madeAt: old.madeAt } : {}),
     };
     await writeClipBriefs(slug, [...clips.filter((c) => c !== old), next]);
@@ -247,7 +365,8 @@ export class DesignProposeClipBriefTool implements Tool {
     return {
       success: true,
       output: `The brief for "${clip}" is on "${name}"'s card${old?.status === 'agreed' ? ' — it changed, so it needs agreeing again' : ''}. The character's own brief is untouched. ` +
-        'Talk them through how it serves what they described. They agree it on the card; a step that changes this clip is not saved until they do. ' +
+        'Talk them through how it serves what they described, beat by beat. They agree it on the card (and can change the beats there); a step that changes this clip is not saved until they do. ' +
+        'Once it is made, every build of it is measured against these beats, and a miss comes back to you with the numbers: fix it before you show them. ' +
         'If you have not said it yet in this conversation, tell them now, plainly and once: character animation is a work in progress, still being actively developed and tuned, so this move may need a few rounds.',
       metadata: { model: slug, clip },
     };

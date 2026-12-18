@@ -671,7 +671,7 @@ export type { ModelOption, ModelOptions } from './tools/blender/options.js';
 export { addModelReference, MODEL_ART_TYPES } from './tools/blender/references.js';
 export { readFoundPictures, removeFoundPicture, findPictures, FOUND_DIR, MAX_FOUND } from './tools/blender/found-pictures.js';
 export type { FoundPicture } from './tools/blender/found-pictures.js';
-export { readClipBriefs, agreeClipBrief, saveClipBriefEdits, CLIP_FIELDS } from './tools/blender/clip-briefs.js';
+export { readClipBriefs, agreeClipBrief, saveClipBriefEdits, CLIP_FIELDS, clipCardFields } from './tools/blender/clip-briefs.js';
 export type { ClipBrief, ClipBriefFields } from './tools/blender/clip-briefs.js';
 export { UnsavedInBlenderError } from './tools/blender/live-file.js';
 export { touchLibraryEntry } from './tools/blender/build-model.js';

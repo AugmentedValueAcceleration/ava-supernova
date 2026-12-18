@@ -650,6 +650,21 @@ if _GATE is not None:
         result['clips_unbriefed'] = _unbriefed
         emit()
         sys.exit(0)
+    # Every clip this run changed, measured against the beats its brief agreed
+    # (brief plan, Phase 4): core does it, she does not have to remember.
+    _beats = _GATE.get('beats') or {}
+    if _beats:
+        result['beats'] = []
+        for _n in result['clips_changed']:
+            _k = _ava_clip_key(_n)
+            _owner = max((b for b in _beats if _ava_clip_key(b) and _k.startswith(_ava_clip_key(b))), key=lambda b: len(_ava_clip_key(b)), default=None)
+            if _owner is None:
+                continue
+            try:
+                _got = _avk_beats(_n, _beats[_owner])
+                result['beats'].append({'clip': _n, 'brief': _owner, 'ok': _got['ok'], 'measured': _got.get('measured', 0), 'missed': _got.get('missed', 0), 'lines': _got['lines']})
+            except Exception as _e:
+                result['beats'].append({'clip': _n, 'brief': _owner, 'ok': False, 'measured': 0, 'missed': 0, 'lines': [f'could not be measured: {_e}']})
 
 # ── Save, export, measure ────────────────────────────────────────────────────
 # The tool kept a copy of the model from before this run and puts it back if

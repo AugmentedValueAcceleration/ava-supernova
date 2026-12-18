@@ -5039,6 +5039,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Berulang atau sekali",
   'dash.studio.model.clip_field.travel': "Di tempat atau bergerak",
   'dash.studio.model.clip_field.reference': "Referensi",
+  'dash.studio.model.clip_field.beats': "Momen kunci (perkiraan waktu)",
   'dash.studio.model.clip_made_on': "Dibuat di {who} (pengganti)",
   'dash.studio.model.stand_in_note': "{who} dari Unreal menjadi pengganti sampai tubuh karakter selesai dibuat. Animasinya milik karakter dan nanti dipindahkan ke sana.",
   'dash.studio.model.field.picture': "Yang ingin Anda lihat",

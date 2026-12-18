@@ -50,7 +50,7 @@ import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { modelsDir, modelSlug, skeletonsDir } from './paths.js';
 import { readModelBrief } from './model-brief.js';
-import { clipGate, clipGateRefusal, markClipsMade, unbriefedClips } from './clip-briefs.js';
+import { clipGate, clipGateRefusal, markClipsMade, unbriefedClips, beatsReport } from './clip-briefs.js';
 import { checkBlenderScript, upsertLibraryEntry } from './build-model.js';
 import { recordModelStep } from './model-history.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
@@ -279,6 +279,21 @@ finally:
             _ava_t = bpy.app.driver_namespace.setdefault("ava_clips_touched", [])
             _ava_t.extend(n for n in _ava_ch if n not in _ava_t)
             print("@@AVA_CLIPS@@" + json.dumps(_ava_ch))
+            # Each clip this step changed, measured against its agreed beats (Phase 4).
+            _ava_bt = (globals().get("JOB") or {}).get("beats") or {}
+            if _ava_bt and _ava_ch:
+                _ava_rep = []
+                for _n in _ava_ch:
+                    _k = _ava_clip_key(_n)
+                    _o = max((b for b in _ava_bt if _ava_clip_key(b) and _k.startswith(_ava_clip_key(b))), key=lambda b: len(_ava_clip_key(b)), default=None)
+                    if _o is None:
+                        continue
+                    try:
+                        _g = _avk_beats(_n, _ava_bt[_o])
+                        _ava_rep.append({"clip": _n, "brief": _o, "ok": _g["ok"], "measured": _g.get("measured", 0), "missed": _g.get("missed", 0), "lines": _g["lines"]})
+                    except Exception as _e:
+                        _ava_rep.append({"clip": _n, "brief": _o, "ok": False, "measured": 0, "missed": 0, "lines": ["could not be measured: %s" % _e]})
+                print("@@AVA_BEATS@@" + json.dumps(_ava_rep))
         except Exception:
             pass
     if KIT_LOGOS_USED:
@@ -340,10 +355,11 @@ export class DesignLiveStepTool implements Tool {
 
     // The same helpers and brand kit as Headless: KIT, ava_unwrap(), ava_bake().
     const kit = await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()).catch(() => null);
+    const gate = await clipGate(model.slug);
     const prelude = `import bpy, os, json, math
 ASSET_DIR = ${py(model.dir)}
 SKELETONS_DIR = ${py(skeletonsDir())}
-JOB = json.loads(${py(JSON.stringify({ kit: kit ?? null }))})
+JOB = json.loads(${py(JSON.stringify({ kit: kit ?? null, beats: gate?.beats ?? {} }))})
 ${STEP_LIB()}
 if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcase(os.path.abspath(${py(model.blend)})):
     raise RuntimeError("The file open in Blender isn't the model any more (they may have opened another). Open it again with design_live_open_model.")
@@ -355,8 +371,9 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     const asked = run.ok && WANTS_PICTURES.test(script) ? await this.lookCloser(conn, model.dir, context.signal) : { images: [], lines: [] };
     const clipsLine = /^@@AVA_CLIPS@@(.*)$/m.exec(run.stdout ?? '');
     const changedClips: string[] = (() => { try { return clipsLine ? JSON.parse(clipsLine[1]) as string[] : []; } catch { return []; } })();
-    const stdout = (run.stdout ?? '').replace(/^@@AVA_CLIPS@@.*$\n?/m, '').trim();
-    const gate = await clipGate(model.slug);
+    const beatsLine = /^@@AVA_BEATS@@(.*)$/m.exec(run.stdout ?? '');
+    const measured = (() => { try { return beatsLine ? beatsReport(JSON.parse(beatsLine[1])) : ''; } catch { return ''; } })();
+    const stdout = (run.stdout ?? '').replace(/^@@AVA_CLIPS@@.*$\n?/m, '').replace(/^@@AVA_BEATS@@.*$\n?/m, '').trim();
     const unbriefed = gate ? unbriefedClips(changedClips, gate.agreed) : [];
     const gateLine = unbriefed.length
       ? `\n\nNOT SAVEABLE YET: this step changed ${unbriefed.map((n) => `"${n}"`).join(', ')}, and design_live_save will refuse until ${unbriefed.length === 1 ? 'it has' : 'each has'} an agreed clip brief. ${await clipGateRefusal(model.slug, unbriefed)}`
@@ -373,7 +390,7 @@ if os.path.normcase(os.path.abspath(bpy.data.filepath or "")) != os.path.normcas
     return {
       success: true,
       output: `Step done in their Blender${typeof args.description === 'string' ? ` (${args.description})` : ''}.${result}${said ? `\n${said}` : ''}\n${asked.lines.map((l) => `${l}\n`).join('')}` +
-        (image ? 'Here is the 3D view now — check it against the brief before you say anything about it.' : 'No picture could be taken of the 3D view (is a 3D viewport open?). Read the scene with blender_live_get_objects_summary instead.') + gateLine,
+        (image ? 'Here is the 3D view now — check it against the brief before you say anything about it.' : 'No picture could be taken of the 3D view (is a 3D viewport open?). Read the scene with blender_live_get_objects_summary instead.') + gateLine + (measured ? `\n\n${measured}` : ''),
       metadata: pictureMetadata([...(image ? [image.data] : []), ...asked.images]),
     };
   }

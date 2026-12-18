@@ -5013,6 +5013,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "En bucle o una vez",
   'dash.studio.model.clip_field.travel': "En el sitio o desplazándose",
   'dash.studio.model.clip_field.reference': "Referencia",
+  'dash.studio.model.clip_field.beats': "Momentos clave (tiempos aproximados)",
   'dash.studio.model.clip_made_on': "Hecha en {who} (sustituto)",
   'dash.studio.model.stand_in_note': "{who} de Unreal hace de sustituto hasta que se construya el cuerpo del personaje. Sus animaciones son del personaje y pasarán a él más adelante.",
   'dash.studio.model.field.picture': "Lo que quieres ver",

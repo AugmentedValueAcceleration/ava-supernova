@@ -5041,6 +5041,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "Lặp lại hay một lần",
   'dash.studio.model.clip_field.travel': "Tại chỗ hay di chuyển",
   'dash.studio.model.clip_field.reference': "Tham khảo",
+  'dash.studio.model.clip_field.beats': "Nhịp chính (thời điểm ước chừng)",
   'dash.studio.model.clip_made_on': "Làm trên {who} (đóng thế)",
   'dash.studio.model.stand_in_note': "{who} của Unreal đóng thế cho đến khi cơ thể nhân vật được dựng xong. Các hoạt ảnh thuộc về nhân vật và sẽ được chuyển sang sau.",
   'dash.studio.model.field.picture': "Bạn muốn thấy gì",

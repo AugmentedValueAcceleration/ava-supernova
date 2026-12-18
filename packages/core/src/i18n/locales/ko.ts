@@ -5041,6 +5041,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "반복 또는 한 번",
   'dash.studio.model.clip_field.travel': "제자리 또는 이동",
   'dash.studio.model.clip_field.reference': "참고 자료",
+  'dash.studio.model.clip_field.beats': "비트 (대략적인 타이밍)",
   'dash.studio.model.clip_made_on': "{who}에서 제작 (대역)",
   'dash.studio.model.stand_in_note': "캐릭터의 몸이 만들어질 때까지 Unreal의 {who}가 대역을 맡습니다. 애니메이션은 캐릭터의 것이며 나중에 옮겨집니다.",
   'dash.studio.model.field.picture': "보고 싶은 것",

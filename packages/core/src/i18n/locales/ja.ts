@@ -5043,6 +5043,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.clip_field.loops': "ループか1回か",
   'dash.studio.model.clip_field.travel': "その場か移動か",
   'dash.studio.model.clip_field.reference': "参考",
+  'dash.studio.model.clip_field.beats': "ビート（おおよそのタイミング）",
   'dash.studio.model.clip_made_on': "{who}で作成（代役）",
   'dash.studio.model.stand_in_note': "キャラクターの体ができるまで、Unrealの{who}が代役を務めます。アニメーションはキャラクターのもので、あとで移します。",
   'dash.studio.model.field.picture': "見たいもの",

@@ -54,7 +54,7 @@ describe.skipIf(!blender)('a stand-in for a character with no body yet', () => {
     await brief('Ava Base', 'character', CHARACTER_FIELDS, 'Unreal Engine 5.9'); await agreeModelBrief('ava-base');
     await brief('Godot Hero', 'character', CHARACTER_FIELDS, 'Godot 4'); await agreeModelBrief('godot-hero');
     await brief('Crate', 'prop', PROP_FIELDS, 'Unreal 5.9'); await agreeModelBrief('crate');
-    await new DesignProposeClipBriefTool().execute({ name: 'Ava Base', clip: 'Wave', ...fill(CLIP_FIELDS), reasoning: 'r' });
+    await new DesignProposeClipBriefTool().execute({ name: 'Ava Base', clip: 'Wave', ...fill(CLIP_FIELDS), beats: [{ at: 0, what: 'start' }, { at: 0.3, what: 'up', checks: { hips: 'still' } }], reasoning: 'r' });
     await agreeClipBrief('ava-base', 'Wave');
   }, 240_000);
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
@@ -93,7 +93,7 @@ describe.skipIf(!blender)('a stand-in for a character with no body yet', () => {
     expect(await readClipBriefs('ava-base-stand-in')).toEqual([]);
 
     // Proposed by the stand-in's name, it is still the character's.
-    await new DesignProposeClipBriefTool().execute({ name: 'Ava Base (stand-in)', clip: 'Jab', ...fill(CLIP_FIELDS), reasoning: 'r' });
+    await new DesignProposeClipBriefTool().execute({ name: 'Ava Base (stand-in)', clip: 'Jab', ...fill(CLIP_FIELDS), beats: [{ at: 0, what: 'start' }, { at: 0.3, what: 'up', checks: { hips: 'still' } }], reasoning: 'r' });
     expect((await readClipBriefs('ava-base')).map((c) => c.clip)).toEqual(['Wave', 'Jab']);
     await agreeClipBrief('ava-base-stand-in', 'Jab');
     expect((await readClipBriefs('ava-base')).find((c) => c.clip === 'Jab')!.status).toBe('agreed');

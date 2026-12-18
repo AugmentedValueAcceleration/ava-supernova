@@ -37,7 +37,7 @@ import { putLibraryEntry, updateLibraryIndex } from '../../creative/library-inde
 import { syncAnimationCards } from '../../creative/library-clips.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { readModelBrief, formatModelBrief } from './model-brief.js';
-import { clipGate, clipGateRefusal, markClipsMade } from './clip-briefs.js';
+import { clipGate, clipGateRefusal, markClipsMade, beatsReport } from './clip-briefs.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { recordModelStep, restoreModelStep, readModelHistory } from './model-history.js';
@@ -381,6 +381,8 @@ export class DesignBuildModelTool implements Tool {
     if (libraryProblem) lines.push(`The model is saved, but its Library card could not be updated: ${libraryProblem} Tell them.`);
     if (before.interrupted) lines.push(`An earlier run was cut off when the app closed. The model from before it is kept as versions/${before.interrupted}.`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
+    const measured = beatsReport(result.beats);
+    if (measured) lines.push(measured);
 
     const seen = await lookPictures(assetDir, result.looks ?? [], result.files.includes('preview.png'));
     lines.push(`The agreed brief:
