@@ -3772,7 +3772,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.cc.auto_approve_cat': '本次會話期間自動批准此工具類別',
   'dash.cc.permission': '權限',
   'dash.cc.try': '嘗試',
-  'dash.cc.early_access': '抢先體驗',
+  'dash.cc.early_access': '搶先體驗',
   'dash.chat.rename_conv': '重新命名對話',
   'dash.chat.delete_conv': '刪除對話',
   'dash.chat.reference_with': '參考依據',
