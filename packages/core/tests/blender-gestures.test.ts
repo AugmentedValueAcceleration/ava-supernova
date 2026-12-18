@@ -119,6 +119,38 @@ print('ONFACE', ((W @ pb['hand_r'].head) - (W @ pb['head'].head)).length)`);
     expect(bad.output).toMatch(/ava_gesture: no "moonwalk"\. There are: wave, point, beckon/);
   }, 900_000);
 
+  it('gives a clip hands without touching the rest of it (Kimodo clips come with frozen fingers)', async () => {
+    await ready('Hander', 'Unreal 5.9');
+    const r = await run('Hander', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_gesture('point')
+import math
+pb = rig.pose.bones; W = rig.matrix_world
+def look(f):
+    a = bpy.data.actions['Point']; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+    bpy.context.scene.frame_set(f)
+    return (W @ pb['hand_r'].head).copy(), (W @ pb['pelvis'].head).copy(), math.degrees(pb['index_02_r'].matrix_basis.to_quaternion().angle), math.degrees(pb['middle_02_l'].matrix_basis.to_quaternion().angle)
+before = look(25)
+ava_hands('Point', [(0, {'hand_l': {}}), (0.6, {'hand_l': {'curl': 1}}), (1.0, {'hand_l': {'curl': 1}}), (1.4, {'hand_l': {}})])
+after = look(25)
+print('HANDS', (after[0] - before[0]).length, (after[1] - before[1]).length, before[2], after[2], before[3], after[3])`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toMatch(/AVA_HANDS: "Point": the left hand, 4 keys from 0\.00 to 1\.40 s; the rest of the clip is as it was/);
+    const [handMoved, hipsMoved, idxBefore, idxAfter, leftBefore, leftAfter] = /HANDS (\S+) (\S+) (\S+) (\S+) (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
+    expect(handMoved).toBeLessThan(1e-4);                               // the arm is the clip's own
+    expect(hipsMoved).toBeLessThan(1e-4);
+    expect(Math.abs(idxAfter - idxBefore)).toBeLessThan(0.01);          // the right hand, never named, keeps its fingers
+    expect(leftBefore).toBeLessThan(1);
+    expect(leftAfter).toBeGreaterThan(60);                              // the left hand now a fist
+    const bad = await run('Hander', `ava_hands('Point', [(0, {'hand_l': {'palm': 80}})])`);
+    expect(bad.success).toBe(false);
+    expect(bad.output).toMatch(/ava_hands: hand_l has no "palm"\. It takes: curl, spread, index, thumb/);
+    const none = await run('Hander', `ava_hands('Moonwalk', [(0, {'hand_l': {'curl': 1}})])`);
+    expect(none.output).toMatch(/ava_hands: there is no clip "Moonwalk"\. Clips here: .*Point/);
+  }, 600_000);
+
   it('a flying kick stays in the air: a foot off the ground never drags the hips down to it', async () => {
     await ready('Kicker', 'Unreal 5.9');
     const r = await run('Kicker', `${BODY_PY}

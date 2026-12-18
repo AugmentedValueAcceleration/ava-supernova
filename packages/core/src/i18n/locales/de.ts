@@ -3455,7 +3455,6 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.article.differ': 'Wo sie sich unterscheiden',
   'dash.article.not_covering': 'Nicht abgedeckt',
   'dash.article.unverified': 'Was wir nicht verifizieren konnten',
-  'dash.nav.early_access': 'Früher Zugang',
   'news.breaking': 'Eilmeldung',
   'dash.settings.section.export_import': 'Export & Import',
   'dash.portability.deselect_all': 'Alle abwählen',

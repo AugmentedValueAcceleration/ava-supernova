@@ -250,10 +250,129 @@ def ava_gestures(kind=None):
     rig = _ava_rig()
     K = _avp_body(rig) if rig is not None and 'ava_skeleton' in rig else None
     return _avg_place(K, _avg_keys(k, _AVG_KINDS[k][1], 1.0, 1.0))
+
+# ── Hands on a clip that has none (18 Dec) ──────────────────────────────────
+# Kimodo makes the body on a 30-joint skeleton with little hand detail, so its
+# clips come with frozen fingers (his find, in Unreal). This keys the fingers
+# alone onto any clip: the body stays exactly as it came.
+
+_AVG_HAND_WORDS = ('curl', 'spread', 'index', 'thumb')
+
+def ava_hands(clip, keys, life=True, replace=False):
+    """The fingers of a clip, keyed onto it; nothing else in it changes:
+      ava_hands("Cast", [(0, {"hand_r": {"curl": 0.3}, "hand_l": {"curl": 1}}),
+                         (0.4, {"hand_r": {"curl": -1, "spread": 15}, "hand_l": {"curl": 1}}),
+                         (1.2, {"hand_r": {"curl": 0.3}, "hand_l": {"curl": 1}})])
+    keys: (seconds from the clip's start, {hand_r / hand_l: words}). Words: curl
+    (a SHARE: 1 a fist, a grip on a staff; 0 as it rests; -1 flat open), spread
+    (fanned, degrees, ~10-15), index and thumb (that finger's own curl). A hand
+    named in any key gets new fingers for the whole clip; in a key that leaves it
+    out it rests (repeat it to hold). A hand never named keeps the clip's own.
+    The wrist and arm stay the clip's: change those with ava_move."""
+    import json, math
+    from mathutils import Matrix
+    from bpy_extras import anim_utils
+    rig = _ava_rig()
+    if rig is None or 'ava_skeleton' not in rig:
+        raise ValueError('ava_hands: there is no fitted character here. ava_rig_character() first')
+    act = bpy.data.actions.get(clip)
+    if act is None or not _ava_curves(act):
+        have = [a.name for a in bpy.data.actions if _ava_curves(a)]
+        raise ValueError(f'ava_hands: there is no clip "{clip}". Clips here: ' + (', '.join(have) or 'none'))
+    if not replace and (not act.get('ava_print') or act['ava_print'] != _ava_clip_now(act)):
+        raise ValueError(f'ava_hands: "{clip}" is not as Ava left it: they tuned it by hand. ava_hands rewrites only its fingers; replace=True if they said to')
+    if not keys:
+        raise ValueError('ava_hands: give at least one key, as (seconds, {"hand_r": {"curl": 1}})')
+    sides = []
+    for t, pose in keys:
+        for part, words in pose.items():
+            if part not in ('hand_l', 'hand_r'):
+                raise ValueError(f'ava_hands: "{part}" is not a hand. Keys take hand_l and hand_r; the body stays the clip\'s (ava_move changes it)')
+            bad = [w for w in words if w not in _AVG_HAND_WORDS]
+            if bad:
+                raise ValueError(f'ava_hands: {part} has no "{bad[0]}". It takes: ' + ', '.join(_AVG_HAND_WORDS) + ' (the wrist and arm stay the clip\'s)')
+            if part[-1] not in sides:
+                sides.append(part[-1])
+    if not sides:
+        raise ValueError('ava_hands: no hand is named in the keys')
+    sc = bpy.context.scene; fps = sc.render.fps / sc.render.fps_base
+    a, b = int(act.frame_range[0]), int(act.frame_range[1])
+    times = [float(t) for t, _ in keys]
+    if times[0] < 0 or any(y <= x for x, y in zip(times, times[1:])):
+        raise ValueError('ava_hands: the times must start at 0 or later and go up')
+    if a + round(times[-1] * fps) > b:
+        raise ValueError(f'ava_hands: "{clip}" is {(b - a) / fps:.2f} s long; a key at {times[-1]:.2f} s is past its end')
+    keys = [(t, dict(p)) for t, p in keys]
+    loop = bool(act.use_cyclic)
+    if loop and a + round(times[-1] * fps) < b:
+        keys.append(((b - a) / fps, keys[0][1]))      # a loop meets itself: its fingers too
+    K = _avp_body(rig); pb = rig.pose.bones; B = rig.data.bones
+    slot = act.slots[0]; bag = anim_utils.action_get_channelbag_for_slot(act, slot)
+    bones = {s: [n for ch in K[s].get('fingers', {}).values() for n in ch] for s in sides}
+    if not any(bones.values()):
+        raise ValueError('ava_hands: this character has no finger bones')
+    mine = {n for s in sides for n in bones[s]}
+    for c in list(bag.fcurves):
+        if any(c.data_path.startswith(f'pose.bones["{n}"].') for n in mine):
+            bag.fcurves.remove(c)
+    ad = rig.animation_data
+    was = (ad.action, ad.action_slot)
+    kept = {n: (pb[n].rotation_mode, pb[n].matrix_basis.copy()) for n in mine}
+    frames = []
+    try:
+        ad.action = act; ad.action_slot = slot
+        last = {}
+        for t, pose in keys:
+            f = a + round(float(t) * fps)
+            f = max(f, frames[-1] + 1) if frames else f
+            frames.append(f)
+            for s in sides:
+                turns = _avp_finger_turns(rig, K, s, pose.get('hand_' + s, {}))
+                for n in bones[s]:
+                    r = B[n].matrix_local.to_3x3()
+                    q = (r.inverted() @ turns.get(n, Matrix.Identity(3)) @ r).to_quaternion()
+                    if n in last and last[n].dot(q) < 0:
+                        q.negate()
+                    last[n] = q.copy()
+                    pb[n].rotation_mode = 'QUATERNION'
+                    pb[n].location = (0, 0, 0)
+                    pb[n].rotation_quaternion = q
+                    pb[n].keyframe_insert('rotation_quaternion', frame=f, group=n)
+    finally:
+        ad.action, ad.action_slot = was
+        for n, (mode, m) in kept.items():
+            pb[n].rotation_mode = mode; pb[n].matrix_basis = m
+    step = max(1, round(fps / 15))
+    for c in bag.fcurves:
+        if not any(c.data_path.startswith(f'pose.bones["{n}"].') for n in mine):
+            continue
+        kp = c.keyframe_points
+        for k in kp:
+            k.interpolation = 'BEZIER'
+            k.handle_left_type = k.handle_right_type = 'AUTO_CLAMPED'
+        if life and len(kp) >= 3:
+            # The fingers trail the hand a few frames and settle, as in ava_move.
+            end = kp[-1].co.x
+            for k in list(kp)[1:-1]:
+                by = min(3 * step / 2, end - 1 - k.co.x)
+                if by > 0:
+                    k.co.x += by; k.handle_left.x += by; k.handle_right.x += by
+            for k in kp:
+                k.handle_left_type = k.handle_right_type = 'AUTO'
+        if loop and not c.modifiers:
+            c.modifiers.new('CYCLES')
+        c.update()
+    act['ava_hands'] = json.dumps(keys)
+    act['ava_print'] = _ava_clip_now(act)
+    who = ' and '.join({'r': 'the right hand', 'l': 'the left hand'}[s] for s in sides)
+    print(f'AVA_HANDS: "{clip}": {who}, {len(keys)} keys from {times[0]:.2f} to {(frames[-1] - a) / fps:.2f} s; the rest of the clip is as it was' +
+          ('; the fingers trail the move by a few frames and settle' if life else ''))
+    return act
 `;
 
 /** For the build tools' descriptions. */
 export const GESTURES_SHORT =
   'GESTURES, ready made (never build these from angles): ava_gesture("wave" | "point" | "beckon" | "nod" | "shake" | "shrug" | "thumbs_up" | "salute" | "bow" | "clap" | "cheer" | "think" | "look_around" | "hands_on_hips" | "facepalm", hand="right", times=None, size=1.0, speed=1.0, name=None). ' +
   'Their words carry the feeling: "a big excited wave" is size=1.4, speed=1.3; "a small shy wave" size=0.6, speed=0.8. ' +
-  'A move that is not on the list: start from the nearest one\'s poses (ava_gestures("wave") gives them) inside ava_move(). Big full-body moves (a flying kick, a vault, a dance) come out best generated from real motion (Kimodo in their Unreal) and brought in with ava_bring_clip(), not keyed from angles.';
+  'A move that is not on the list: start from the nearest one\'s poses (ava_gestures("wave") gives them) inside ava_move(). Big full-body moves (a flying kick, a vault, a dance) come out best generated from real motion (Kimodo in their Unreal) and brought in with ava_bring_clip(), not keyed from angles. ' +
+  'HANDS on any clip, the body untouched: ava_hands("Cast", [(0, {"hand_r": {"curl": 0.3}}), (0.4, {"hand_r": {"curl": -1, "spread": 15}}), (1.2, {"hand_r": {"curl": 0.3}})]); words curl (1 fist or a grip, -1 flat open), spread, index, thumb. Kimodo\'s clips come with frozen fingers: give them hands this way.';

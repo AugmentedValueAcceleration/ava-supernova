@@ -261,27 +261,45 @@ def _avp_apply(rig, K, pose):
             m = pb[n].matrix.copy()
             pb[n].matrix = Matrix.Translation(m.translation) @ (W @ m.to_3x3().normalized()).to_4x4()
             bpy.context.view_layer.update()
-        curl, spread = g(hp, 'curl'), g(hp, 'spread')
-        own = {w: g(hp, w) for w in ('index', 'thumb') if w in pose.get(hp, {})}
-        if curl or spread or own:
-            fr, ar, pr = k['f'], k['across'], k['palm']       # rest frame: finger bones turn from their own rest
-            fan = {'index': 1.0, 'middle': 0.0, 'ring': -0.8, 'pinky': -1.6, 'little': -1.6}
-            for w, chain in k['fingers'].items():
-                c = own[w] if w in own else curl
-                for i, b in enumerate(chain):
-                    d = (B[b].tail_local - B[b].head_local).normalized()
-                    if d.cross(pr).length < 0.3 or d.cross(ar).length < 0.3:
-                        d = fr                    # a finger bone not along the finger (a stub): the hand's own way
-                    R3 = Matrix.Identity(3)
-                    if c:
-                        # A fist bends the joints about 80, 95 and 70 degrees; open (-1) about 15 back.
-                        most = (80.0, 95.0, 70.0)[min(i, 2)] if c > 0 else 15.0
-                        amount = c * most * (0.5 if w == 'thumb' else 1.0)
-                        R3 = Matrix.Rotation(math.radians(amount), 3, d.cross(pr).normalized()) @ R3
-                    if spread and i == 0 and w in fan:
-                        R3 = Matrix.Rotation(math.radians(spread * fan[w] / 1.6), 3, d.cross(ar).normalized()) @ R3
-                    local(b, R3)
+        turns = _avp_finger_turns(rig, K, s, pose.get(hp, {}))
+        for b, R3 in turns.items():
+            local(b, R3)
+        if turns:
             bpy.context.view_layer.update()
+
+def _avp_finger_turns(rig, K, s, words):
+    """{finger bone: its turn from rest} for one hand's curl, spread, index and
+    thumb words, in the rig's frame (the hand's own rest frame): a finger bends
+    the same within the hand wherever the arm is. Nothing asked, nothing."""
+    import math
+    from mathutils import Matrix
+    k = K[s]; B = rig.data.bones
+    if 'f' not in k:
+        return {}
+    g = lambda w: float(words.get(w, 0.0))
+    curl, spread = g('curl'), g('spread')
+    own = {w: g(w) for w in ('index', 'thumb') if w in words}
+    if not (curl or spread or own):
+        return {}
+    fr, ar, pr = k['f'], k['across'], k['palm']       # rest frame: finger bones turn from their own rest
+    fan = {'index': 1.0, 'middle': 0.0, 'ring': -0.8, 'pinky': -1.6, 'little': -1.6}
+    out = {}
+    for w, chain in k['fingers'].items():
+        c = own[w] if w in own else curl
+        for i, b in enumerate(chain):
+            d = (B[b].tail_local - B[b].head_local).normalized()
+            if d.cross(pr).length < 0.3 or d.cross(ar).length < 0.3:
+                d = fr                    # a finger bone not along the finger (a stub): the hand's own way
+            R3 = Matrix.Identity(3)
+            if c:
+                # A fist bends the joints about 80, 95 and 70 degrees; open (-1) about 15 back.
+                most = (80.0, 95.0, 70.0)[min(i, 2)] if c > 0 else 15.0
+                amount = c * most * (0.5 if w == 'thumb' else 1.0)
+                R3 = Matrix.Rotation(math.radians(amount), 3, d.cross(pr).normalized()) @ R3
+            if spread and i == 0 and w in fan:
+                R3 = Matrix.Rotation(math.radians(spread * fan[w] / 1.6), 3, d.cross(ar).normalized()) @ R3
+            out[b] = R3
+    return out
 
 def _avp_legs(rig, K):
     """How far each leg is stretched, as a share of its length (1 = straight)."""

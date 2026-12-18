@@ -140,6 +140,28 @@ ava_bring_clip('A_Maker_Walk', name='Walk')`);
     // Its Library card says where it came from.
     const cards = JSON.parse(await readFile(join(dir, 'blender', 'taker', 'anims', 'cards.json'), 'utf-8')) as { cards: Array<{ name: string; from?: string }> };
     expect(cards.cards.find((c) => c.name === 'Walk')?.from).toBe('A_Maker_Walk.fbx');
+    // A clip from elsewhere (Kimodo's) comes with frozen fingers: hands go on
+    // it alone, its own finger keys replaced, the body as it came, and its loop
+    // still meeting itself.
+    const hands = await run('Taker', `import math
+rig = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; pb = rig.pose.bones
+a = bpy.data.actions['Walk']; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+def at(f):
+    bpy.context.scene.frame_set(f)
+    return (rig.matrix_world @ pb['pelvis'].head).copy(), math.degrees(pb['middle_02_r'].matrix_basis.to_quaternion().angle)
+hips0, _ = at(13)
+ava_hands('Walk', [(0, {'hand_r': {}}), (0.3, {'hand_r': {'curl': 1}}), (0.6, {'hand_r': {}})])
+a = bpy.data.actions['Walk']; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+hips1, fist = at(13)
+first = [math.degrees(pb[n].matrix_basis.to_quaternion().angle) for n in ('middle_02_r',) for _ in [bpy.context.scene.frame_set(int(a.frame_range[0]))]][0]
+last = [math.degrees(pb[n].matrix_basis.to_quaternion().angle) for n in ('middle_02_r',) for _ in [bpy.context.scene.frame_set(int(a.frame_range[1]))]][0]
+print('BROUGHT_HANDS', (hips1 - hips0).length, fist, abs(first - last))`);
+    expect(hands.success, hands.output).toBe(true);
+    expect(hands.output).toMatch(/AVA_HANDS: "Walk": the right hand, 4 keys/);   // the loop's closing key added
+    const [hipsMoved, fist, seam] = /BROUGHT_HANDS (\S+) (\S+) (\S+)/.exec(hands.output)!.slice(1).map(Number);
+    expect(hipsMoved).toBeLessThan(1e-4);
+    expect(fist).toBeGreaterThan(60);
+    expect(seam).toBeLessThan(0.5);
   }, 900_000);
 
   it('on a skeleton with other names: matched by role, the bones with no partner named, and it still moves as the clip did', async () => {
