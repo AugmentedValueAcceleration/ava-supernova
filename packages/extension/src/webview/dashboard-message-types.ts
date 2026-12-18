@@ -1528,6 +1528,10 @@ export interface DesignModelSummary {
     status: 'proposed' | 'agreed';
     edited_by_person?: boolean;
     reasoning: string;
+    /** Blender briefs: what is being made. Older briefs have none. */
+    kind?: 'prop' | 'character';
+    /** Where his picture came from: his own words in chat, or typed on the card. */
+    picture_from?: 'chat' | 'card';
     fields: Array<{ key: string; label: string; value: string }>;
   };
 }

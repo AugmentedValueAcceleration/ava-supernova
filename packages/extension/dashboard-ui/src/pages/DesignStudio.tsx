@@ -887,7 +887,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       const roster = roomRoster(roomWork);
       if (!activeModel) return `${roster} Nothing is on the stage: they are starting something new here. Ask what they want to make; a new piece needs a NEW name, because the same name continues the old work.`;
       const b = activeModel.brief;
-      const head = `${view === 'gimp' ? 'Work' : 'Model'} on the stage: "${activeModel.name}" (${activeModel.built ? 'made' : 'not made yet'})`;
+      const head = `${view === 'gimp' ? 'Work' : 'Model'} on the stage: "${activeModel.name}"${activeModel.brief?.kind ? ` (a ${activeModel.brief.kind})` : ''} (${activeModel.built ? 'made' : 'not made yet'})`;
       if (!b) return `${roster} ${head} · no brief yet`;
       const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}`;
       const art = activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '';

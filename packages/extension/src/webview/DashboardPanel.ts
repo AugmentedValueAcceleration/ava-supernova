@@ -49,7 +49,7 @@ import {
   // Design Studio 3D — open a model in Blender from the Library.
   blenderFor, olderBlenderWarning, blenderMissingMessage, setBlenderPath, blenderStatus, BLENDER_DOWNLOAD_URL,
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
-  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, BRIEF_FIELDS, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
+  listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
   listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
@@ -3812,7 +3812,9 @@ export class DashboardPanel {
               status: m.brief.status,
               edited_by_person: m.brief.editedByPerson,
               reasoning: m.brief.reasoning,
-              fields: BRIEF_FIELDS.map(([key, label]) => ({ key, label, value: m.brief![key] })),
+              kind: m.brief.kind,
+              picture_from: m.brief.pictureFrom,
+              fields: briefFieldsFor(m.brief).map(([key, label]) => ({ key, label, value: m.brief![key] ?? '' })),
             } : null,
             references: m.references,
             options: m.options ? {

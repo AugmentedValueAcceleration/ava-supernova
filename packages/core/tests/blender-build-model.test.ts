@@ -71,7 +71,7 @@ describe.skipIf(!blender)('in Blender', () => {
     expect(none.success).toBe(false);
     expect(none.output).toContain('has no brief yet');
 
-    const missing = await new DesignProposeModelBriefTool().execute({ name: 'Test Crate', what: 'a crate', reasoning: 'x' });
+    const missing = await new DesignProposeModelBriefTool().execute({ name: 'Test Crate', picture: 'a crate', what: 'a crate', reasoning: 'x' });
     expect(missing.success).toBe(false);
     expect(missing.output).toContain('Real dimensions');
 

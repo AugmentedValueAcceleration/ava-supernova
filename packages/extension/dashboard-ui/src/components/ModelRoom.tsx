@@ -29,7 +29,7 @@ const ROOMS = {
     titleKey: 'dash.studio.model.title', title: 'Blender (Headless)',
     subtitleKey: 'dash.studio.model.subtitle', subtitle: 'Built in Blender on your computer — free. The brief comes first: Ava researches it, you agree it, then you build it together.',
     openKey: 'library.model.open_in_blender', open: 'Open in Blender',
-    emptySub: 'She\u2019ll research real references and measurements, then put a brief here for you to question and agree before anything is built.',
+    emptySub: 'Pick what you\u2019re making, then tell Ava what you want to see. She researches the rest and puts a brief here for you to question and agree before anything is built.',
   },
   gimp: {
     list: 'list_image_work', listed: 'image_work_listed', agree: 'agree_image_brief', save: 'save_image_brief',
@@ -356,6 +356,24 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
           <p className="max-w-[440px] text-[12px] text-[var(--text-muted)] leading-relaxed">
             {tt(`dash.studio.${tool}.empty_sub`, room.emptySub)}
           </p>
+          {tool === 'blender' && (
+            // The kind comes first, then his picture: she asks what he wants to
+            // see and waits for it before she researches anything.
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <button
+                onClick={() => sayToAva('I\u2019d like to make a prop or object.')}
+                className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+              >
+                {tt('dash.studio.model.kind_prop_button', 'A prop or object')}
+              </button>
+              <button
+                onClick={() => sayToAva('I\u2019d like to make a character.')}
+                className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+              >
+                {tt('dash.studio.model.kind_character_button', 'A character')}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex-1 min-h-0 grid gap-4 overflow-hidden" style={{ gridTemplateColumns: 'minmax(280px, 380px) 1fr' }}>
@@ -615,8 +633,23 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
   }
 
   const agreed = brief.status === 'agreed';
+  // A Blender brief: his picture at the top, in his words; everything below is
+  // Ava's research and proposal. GIMP briefs keep their plain list.
+  const modelBrief = saveType === 'save_model_brief';
+  const picture = modelBrief ? brief.fields.find((f) => f.key === 'picture') : undefined;
+  const rest = picture ? brief.fields.filter((f) => f.key !== 'picture') : brief.fields;
+  const labelOf = (f: { key: string; label: string }) => !modelBrief ? f.label
+    : tt(`dash.studio.model.field.${brief.kind === 'character' && (f.key === 'what' || f.key === 'movement') ? `character_${f.key}` : !brief.kind && f.key === 'movement' ? 'movement_any' : f.key}`, f.label);
+  const fieldInput = (key: string) => (
+    <textarea
+      value={draft[key] ?? ''}
+      onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+      rows={Math.min(4, Math.max(1, Math.ceil((draft[key]?.length ?? 0) / 42)))}
+      className="mt-0.5 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-input)] px-2 py-1 text-[12px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]/50"
+    />
+  );
   const save = () => {
-    const changed = (brief?.fields ?? []).filter((f) => (draft[f.key] ?? '').trim() !== f.value).map((f) => f.label.toLowerCase());
+    const changed = (brief?.fields ?? []).filter((f) => (draft[f.key] ?? '').trim() !== f.value).map((f) => labelOf(f).toLowerCase());
     post({ type: saveType, slug: model.slug, fields: draft });
     setEditing(false);
     if (changed.length) sayToAva(`I've edited the brief for "${model.name}" — I changed ${changed.join(', ')}. Have a look at my version.`);
@@ -634,6 +667,11 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
     <div className="min-h-0 rounded-xl border border-[var(--border-card)] flex flex-col overflow-hidden">
       <div className="shrink-0 flex items-center gap-2 border-b border-[var(--border-card)] px-4 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.brief', 'The brief')}</p>
+        {modelBrief && brief.kind && (
+          <span className="rounded-full border border-[var(--border-card)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+            {brief.kind === 'character' ? tt('dash.studio.model.kind_character', 'Character') : tt('dash.studio.model.kind_prop', 'Prop')}
+          </span>
+        )}
         <span
           className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
           style={agreed
@@ -645,17 +683,28 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2.5">
-        {brief.fields.map((f) => (
+        {picture && (
+          <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3 py-2">
+            <div className="flex items-center gap-2">
+              <p className="text-[10.5px] font-medium text-[var(--text-secondary)]">{labelOf(picture)}</p>
+              <span className="ml-auto text-[10px] text-[var(--text-muted)]">
+                {picture.value ? tt('dash.studio.model.your_words', 'Your words') : tt('dash.studio.model.picture_missing', 'Not given yet')}
+              </span>
+            </div>
+            {editing ? fieldInput(picture.key) : (
+              <p className="text-[12px] text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
+                {picture.value || tt('dash.studio.model.picture_missing_hint', 'Tell Ava what you want to see — in your own words.')}
+              </p>
+            )}
+          </div>
+        )}
+        {picture && (
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.proposal', 'Ava\u2019s research and proposal')}</p>
+        )}
+        {rest.map((f) => (
           <div key={f.key}>
-            <p className="text-[10.5px] text-[var(--text-muted)]">{f.label}</p>
-            {editing ? (
-              <textarea
-                value={draft[f.key] ?? ''}
-                onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                rows={Math.min(4, Math.max(1, Math.ceil((draft[f.key]?.length ?? 0) / 42)))}
-                className="mt-0.5 w-full resize-y rounded-md border border-[var(--border-card)] bg-[var(--bg-input)] px-2 py-1 text-[12px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]/50"
-              />
-            ) : (
+            <p className="text-[10.5px] text-[var(--text-muted)]">{labelOf(f)}</p>
+            {editing ? fieldInput(f.key) : (
               <p className="text-[12px] text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">{f.value || '—'}</p>
             )}
           </div>

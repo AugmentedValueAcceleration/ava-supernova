@@ -691,8 +691,8 @@ export { findBlender, setBlenderPath, blenderStatus, blenderMissingMessage, BLEN
 export { blenderFor, olderBlenderWarning } from './tools/blender/blender-for-file.js';
 export type { BlenderInstall } from './tools/blender/find-blender.js';
 export { modelsDir, modelSlug } from './tools/blender/paths.js';
-export { readModelBrief, agreeModelBrief, saveModelBriefEdits, listModels, formatModelBrief, BRIEF_FIELDS } from './tools/blender/model-brief.js';
-export type { ModelBrief, ModelBriefFields, ModelSummary } from './tools/blender/model-brief.js';
+export { readModelBrief, agreeModelBrief, saveModelBriefEdits, listModels, formatModelBrief, BRIEF_FIELDS, briefFieldsFor, MODEL_KINDS, PROP_FIELDS, CHARACTER_FIELDS } from './tools/blender/model-brief.js';
+export type { ModelBrief, ModelBriefFields, ModelSummary, ModelKind } from './tools/blender/model-brief.js';
 
 // Design Studio 2D — GIMP (Headless).
 export { findGimp, setGimpPath, gimpStatus, gimpMissingMessage, findSandboxedGimp, GIMP_DOWNLOAD_URL } from './tools/gimp/find-gimp.js';

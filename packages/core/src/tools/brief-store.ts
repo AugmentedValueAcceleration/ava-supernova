@@ -67,7 +67,8 @@ export function briefStore<B extends BriefRecord>(root: () => string, fieldKeys:
     const changed: Record<string, { from: unknown; to: string }> = {};
     for (const k of fieldKeys()) {
       const v = typeof fields[k] === 'string' ? fields[k]!.trim() : undefined;
-      if (v !== undefined && v !== record[k]) { changed[k] = { from: record[k], to: v }; record[k] = v; }
+      // A field it never had reads as empty.
+      if (v !== undefined && v !== ((record[k] as string | undefined) ?? '')) { changed[k] = { from: record[k], to: v }; record[k] = v; }
     }
     if (Object.keys(changed).length) {
       brief.editedByPerson = true;
