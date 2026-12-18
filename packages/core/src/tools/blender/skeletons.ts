@@ -160,7 +160,7 @@ export async function clipsHere(): Promise<string[]> {
 /** The skeletons they have: [{ file, kind, from }]. */
 export async function skeletonsHere(): Promise<Array<{ file: string; kind?: string; from?: string }>> {
   const dir = skeletonsDir();
-  let names: string[] = [];
+  let names: string[];
   try { names = await readdir(dir); } catch { return []; }
   const out = [];
   for (const n of names.filter((x) => FILE_TYPES.includes(extname(x).toLowerCase()))) {
