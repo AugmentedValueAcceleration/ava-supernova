@@ -41,7 +41,16 @@ export async function lookPictures(assetDir: string, looks: Look[], preview: boo
   };
   if (preview) await add(join(assetDir, 'preview.png'), 'the preview');
   for (const l of looks) await add(join(assetDir, LOOK_DIR, l.file), l.label);
-  return { images, said: said.length ? `You are looking at, in order: ${said.join('; ')}.` : null };
+  if (!said.length) return { images, said: null };
+  // The blind check (his call, 18 Dec 2026): she passed a karate chop as a wave
+  // and a spell as a wave, because she checked her numbers, not the look.
+  const moving = said.some((l) => l.startsWith('the clip '));
+  return {
+    images,
+    said: `You are looking at, in order: ${said.join('; ')}.` + (moving
+      ? ' For each clip, FIRST say in one line what the character is doing, as someone who never read the brief would put it ("raises an arm and chops down"), THEN compare that with what was asked. If that line is not the move asked for, it is wrong, whatever the numbers say: fix it before anything else.'
+      : ''),
+  };
 }
 
 /** Pictures as tool metadata. */

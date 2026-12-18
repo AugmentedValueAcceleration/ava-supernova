@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { projectUsesKimodo } from '../src/mcp/unreal-context.js';
+import { projectUsesKimodo, KIMODO_KNOWLEDGE } from '../src/mcp/unreal-context.js';
 
 const dirs: string[] = [];
 function project(plugins: unknown[] | null): string {
@@ -34,5 +34,15 @@ describe('which projects get the Kimodo guide', () => {
     const later = new Date(Date.now() + 5000);
     utimesSync(join(dir, 'Game.uproject'), later, later);
     expect(projectUsesKimodo(dir)).toBe(true);
+  });
+});
+
+// 18 Dec: in Unreal's panel her Kimodo clips came out wrong (a spell "that looked
+// disabled") and she judged them by the numbers. She now has NVIDIA's own rules
+// for a description, and says what she sees before comparing it with the brief.
+describe('how she writes for Kimodo and checks what it made', () => {
+  it("NVIDIA's description rules, and the blind check", () => {
+    for (const s of ['"A person…"', 'One behaviour, two at most', 'Up to 10 seconds', 'nearest to what it knows', 'change ONE thing',
+      'FIRST say in one line what the character is doing', 'it is wrong, whatever the numbers say']) expect(KIMODO_KNOWLEDGE).toContain(s);
   });
 });

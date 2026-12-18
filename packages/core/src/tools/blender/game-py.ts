@@ -27,6 +27,7 @@ import { BLENDER_RIG_PY } from './rig-py.js';
 import { BLENDER_CHARACTER_PY } from './character-py.js';
 import { BLENDER_MOVES_PY } from './moves-py.js';
 import { BLENDER_BRING_PY } from './bring-py.js';
+import { BLENDER_GESTURES_PY } from './gestures-py.js';
 
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
 export const ENGINE_DIRS = ['unreal', 'unity', 'godot', 'print'] as const;
@@ -718,4 +719,5 @@ ${BLENDER_RIG_PY}
 ${BLENDER_CHARACTER_PY}
 ${BLENDER_MOVES_PY}
 ${BLENDER_BRING_PY}
+${BLENDER_GESTURES_PY}
 `;

@@ -172,7 +172,7 @@ print('FIST', math.degrees(pb['middle_02_r'].matrix_basis.to_quaternion().angle)
     expect(bad.success).toBe(false);
     expect(bad.output).toMatch(/"arm_l" is not a part a pose sets\. Parts: hips, chest, head, hand_l, hand_r, foot_l, foot_r/);
     const word = await run('Tuner', 'ava_move("Bad", [(0, {"hand_l": {"wink": 1}}), (1, {})])');
-    expect(word.output).toMatch(/hand_l has no "wink"\. It takes: swing, out, elbow, forward, up, bend, tilt, palm, curl, spread/);
+    expect(word.output).toMatch(/hand_l has no "wink"\. It takes: swing, out, elbow, forward, up, bend, tilt, palm, curl, spread, index, thumb, shrug/);
   }, 900_000);
 
   it('walks forward for root motion: the travel is on the root in the file for Unreal, and the feet stay planted in the world', async () => {

@@ -1,0 +1,139 @@
+/**
+ * Blender animation plan, Phase 5 (18 Dec 2026): the ready-made gestures. Each
+ * is measured where it must read: a wave's hand up by the head, a clap's hands
+ * meeting in front, a point's hand out in front at shoulder height, the left
+ * hand a mirror of the right. And a flying kick keeps the body in the air (it
+ * used to drag the hips down to the feet). Always in a scratch folder.
+ */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFile } from 'node:child_process';
+import { DesignBuildModelTool } from '../src/tools/blender/build-model.js';
+import { DesignGetSkeletonTool } from '../src/tools/blender/skeletons.js';
+import { findBlender } from '../src/tools/blender/find-blender.js';
+import { DesignProposeModelBriefTool, agreeModelBrief, BRIEF_FIELDS } from '../src/tools/blender/model-brief.js';
+import { UE5_BONES } from '../src/tools/blender/skeleton-facts.js';
+import { BODY_PY, SKELETON_PY } from './blender-test-body.js';
+
+const blender = await findBlender();
+
+/** Over a clip: the highest the hand goes against the head, the nearest the hands come, the most forward a hand reaches. */
+const SPAN_PY = String.raw`
+def span(rig, name):
+    act = bpy.data.actions[name]; ad = rig.animation_data
+    ad.action = act; ad.action_slot = act.slots[0]
+    a, b = int(act.frame_range[0]), int(act.frame_range[1])
+    pb = rig.pose.bones; sc = bpy.context.scene; W = rig.matrix_world
+    top = {'l': -9.0, 'r': -9.0}; low = {'l': 9.0, 'r': 9.0}; front = {'l': 9.0, 'r': 9.0}; near = 9.0; at = {}
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        h = {s: W @ pb['hand_' + s].head for s in 'lr'}
+        head = (W @ pb['head'].head).z
+        for s in 'lr':
+            top[s] = max(top[s], h[s].z - head); low[s] = min(low[s], h[s].z - head)
+            if h[s].y < front[s]:
+                front[s] = h[s].y; at[s] = h[s].z
+        near = min(near, (h['l'] - h['r']).length)
+    sc.frame_set(a)
+    chest = (W @ pb['spine_05'].head).z
+    print('SPAN', name, top['l'], top['r'], front['l'], front['r'], near, at['r'] - chest, low['r'])
+`;
+
+const span = (out: string, name: string) => {
+  const m = new RegExp(`SPAN ${name} (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+) (\\S+)`).exec(out);
+  if (!m) throw new Error(`no SPAN for ${name}:\n${out}`);
+  const [topL, topR, frontL, frontR, near, pointHeight, lowR] = m.slice(1).map(Number);
+  return { topL, topR, frontL, frontR, near, pointHeight, lowR };
+};
+
+describe.skipIf(!blender)('ready-made gestures, in Blender', () => {
+  let dir: string;
+  const run = (name: string, script: string, more = {}) => new DesignBuildModelTool().execute({ name, script, ...more }, { cwd: '.' } as never);
+  const ready = async (name: string, target: string) => {
+    await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target, reasoning: 'r' });
+    await agreeModelBrief(name.toLowerCase());
+    return join(dir, 'blender', name.toLowerCase());
+  };
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'ava-gestures-'));
+    process.env.AVA_CREATIVE_DIR = dir;
+    const made = join(dir, 'made'); await mkdir(made, { recursive: true });
+    await writeFile(join(made, 'skeleton.py'), SKELETON_PY, 'utf-8');
+    await writeFile(join(made, 'bones.json'), JSON.stringify(UE5_BONES), 'utf-8');
+    await new Promise<void>((ok, bad) => execFile(blender!.path, ['-b', '--factory-startup', '--python', join(made, 'skeleton.py'), '--', join(made, 'TestSkeleton.fbx'), join(made, 'bones.json')],
+      { timeout: 120_000 }, (err, out) => (err || !String(out).includes('MADE') ? bad(err ?? new Error(String(out))) : ok())));
+    const got = await new DesignGetSkeletonTool().execute({ file: join(made, 'TestSkeleton.fbx') }, {} as never);
+    if (!got.success) throw new Error(got.output);
+  }, 180_000);
+  afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
+
+  it('waves, points and claps where they read, either hand, and refuses a gesture it does not have', async () => {
+    const d = await ready('Gesturer', 'Unreal 5.9');
+    const r = await run('Gesturer', `${BODY_PY}
+${SPAN_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_gesture('wave')
+ava_gesture('wave', hand='left', name='Wave Left')
+ava_gesture('point')
+ava_gesture('clap')
+ava_gesture('thumbsup')
+print('KINDS', len(ava_gestures()), len(ava_gestures('come here')))
+for n in ('Wave', 'Wave Left', 'Point', 'Clap'):
+    span(rig, n)
+# Hands that touch the body land on it: on the hip, at the face.
+pb = rig.pose.bones; W = rig.matrix_world
+def held(clip, at):
+    a = bpy.data.actions[clip]; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+    bpy.context.scene.frame_set(at)
+ava_gesture('hands_on_hips'); held('Hands On Hips', 25)
+print('ONHIP', ((W @ pb['hand_r'].head) - (W @ pb['thigh_r'].head)).length, ((W @ pb['hand_l'].head) - (W @ pb['thigh_l'].head)).length)
+ava_gesture('facepalm'); held('Facepalm', 22)
+print('ONFACE', ((W @ pb['hand_r'].head) - (W @ pb['head'].head)).length)`);
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toMatch(/AVA_MOVE: "Wave"/);
+    for (const clip of ['Wave', 'Wave_Left', 'Point', 'Clap', 'Thumbs_Up']) expect(existsSync(join(d, 'unreal', `A_Gesturer_${clip}.fbx`)), `${clip}\n${r.output}`).toBe(true);
+    expect(r.output).toMatch(/KINDS 15 \d+/);
+    const wave = span(r.output, 'Wave');
+    expect(wave.topR).toBeGreaterThan(-0.15);                           // the waving hand up by the head
+    expect(wave.topL).toBeLessThan(-0.6);                               // the other hangs by the hip
+    const left = span(r.output, 'Wave Left');
+    expect(left.topL).toBeGreaterThan(-0.15);                           // the mirror: the left hand waves
+    expect(left.topR).toBeLessThan(-0.6);
+    const point = span(r.output, 'Point');
+    expect(point.frontR).toBeLessThan(point.frontL - 0.35);             // the hand well out in front
+    expect(Math.abs(point.pointHeight)).toBeLessThan(0.15);             // at shoulder height
+    const clap = span(r.output, 'Clap');
+    expect(clap.near).toBeLessThan(0.17);                               // the palms meet (wrist to wrist ~0.14 on Manny)
+    const [hipR, hipL] = /ONHIP (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
+    expect(hipR).toBeLessThan(0.2); expect(hipL).toBeLessThan(0.2);     // each hand at its hip
+    const face = Number(/ONFACE (\S+)/.exec(r.output)![1]);
+    expect(face).toBeLessThan(0.2);                                     // the hand at the face
+    expect(clap.frontR).toBeLessThan(clap.frontL + 0.05);
+    const bad = await run('Gesturer', 'ava_gesture("moonwalk")');
+    expect(bad.success).toBe(false);
+    expect(bad.output).toMatch(/ava_gesture: no "moonwalk"\. There are: wave, point, beckon/);
+  }, 900_000);
+
+  it('a flying kick stays in the air: a foot off the ground never drags the hips down to it', async () => {
+    await ready('Kicker', 'Unreal 5.9');
+    const r = await run('Kicker', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_move('Kick', [(0, {}), (0.4, {'hips': {'up': 0.35}, 'foot_r': {'up': 0.9, 'forward': 0.7}, 'foot_l': {'up': 0.25}}), (0.8, {})], life=False)
+a = bpy.data.actions['Kick']; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+pb = rig.pose.bones; W = rig.matrix_world
+bpy.context.scene.frame_set(1); rest = (W @ pb['pelvis'].head).z
+bpy.context.scene.frame_set(13)
+print('KICK', (W @ pb['pelvis'].head).z - rest, (W @ pb['foot_r'].head).z, (pb['foot_r'].head - pb['thigh_r'].head).length)`);
+    expect(r.success, r.output).toBe(true);
+    const [lift, footZ] = /KICK (\S+) (\S+)/.exec(r.output)!.slice(1).map(Number);
+    expect(lift).toBeGreaterThan(0.3);                                  // the body went up, as asked
+    expect(footZ).toBeGreaterThan(0.6);                                 // and the kicking foot is high
+  }, 600_000);
+});

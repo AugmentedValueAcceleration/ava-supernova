@@ -144,13 +144,14 @@ def _avp_managed(K):
     poles = [n for n in ('CTRL_elbow_l', 'CTRL_elbow_r', 'CTRL_knee_l', 'CTRL_knee_r', 'TGT_lower_arm_l', 'TGT_lower_arm_r', 'TGT_calf_l', 'TGT_calf_r')
              if n in K['rig'].pose.bones]
     fingers = [n for s in 'lr' for ch in K[s].get('fingers', {}).values() for n in ch]
+    fingers += [K['roles'][f'shoulder.{S}'] for S in 'LR' if f'shoulder.{S}' in K['roles']]
     return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes + poles + fingers
 
 _AVP_WORDS = {
     'hips': ('up', 'forward', 'left', 'lean', 'side', 'twist'),
     'chest': ('lean', 'side', 'twist'),
     'head': ('nod', 'tilt', 'turn'),
-    'hand': ('swing', 'out', 'elbow', 'forward', 'up', 'bend', 'tilt', 'palm', 'curl', 'spread'),
+    'hand': ('swing', 'out', 'elbow', 'forward', 'up', 'bend', 'tilt', 'palm', 'curl', 'spread', 'index', 'thumb', 'shrug'),
     'foot': ('forward', 'up', 'out', 'heel', 'toe', 'turn'),
 }
 
@@ -191,6 +192,9 @@ def _avp_apply(rig, K, pose):
         for b in K['spine']:
             local(b, R)
     local('CTRL_head', _avp_rot(g('head', 'nod'), g('head', 'tilt'), g('head', 'turn')))
+    for s, S, sign in _AVP_SIDES:            # the shoulder raised (a shrug): the arm rides on it
+        if g('hand_' + s, 'shrug') and f'shoulder.{S}' in K['roles']:
+            local(K['roles'][f'shoulder.{S}'], Matrix.Rotation(math.radians(sign * g('hand_' + s, 'shrug')), 3, F))
     bpy.context.view_layer.update()
     top = K['spine'][-1] if K['spine'] else K['roles']['hips']
     chest = pb[top].matrix.to_3x3() @ B[top].matrix_local.to_3x3().inverted()
@@ -258,19 +262,21 @@ def _avp_apply(rig, K, pose):
             pb[n].matrix = Matrix.Translation(m.translation) @ (W @ m.to_3x3().normalized()).to_4x4()
             bpy.context.view_layer.update()
         curl, spread = g(hp, 'curl'), g(hp, 'spread')
-        if curl or spread:
+        own = {w: g(hp, w) for w in ('index', 'thumb') if w in pose.get(hp, {})}
+        if curl or spread or own:
             fr, ar, pr = k['f'], k['across'], k['palm']       # rest frame: finger bones turn from their own rest
             fan = {'index': 1.0, 'middle': 0.0, 'ring': -0.8, 'pinky': -1.6, 'little': -1.6}
             for w, chain in k['fingers'].items():
+                c = own[w] if w in own else curl
                 for i, b in enumerate(chain):
                     d = (B[b].tail_local - B[b].head_local).normalized()
                     if d.cross(pr).length < 0.3 or d.cross(ar).length < 0.3:
                         d = fr                    # a finger bone not along the finger (a stub): the hand's own way
                     R3 = Matrix.Identity(3)
-                    if curl:
+                    if c:
                         # A fist bends the joints about 80, 95 and 70 degrees; open (-1) about 15 back.
-                        most = (80.0, 95.0, 70.0)[min(i, 2)] if curl > 0 else 15.0
-                        amount = curl * most * (0.5 if w == 'thumb' else 1.0)
+                        most = (80.0, 95.0, 70.0)[min(i, 2)] if c > 0 else 15.0
+                        amount = c * most * (0.5 if w == 'thumb' else 1.0)
                         R3 = Matrix.Rotation(math.radians(amount), 3, d.cross(pr).normalized()) @ R3
                     if spread and i == 0 and w in fan:
                         R3 = Matrix.Rotation(math.radians(spread * fan[w] / 1.6), 3, d.cross(ar).normalized()) @ R3
@@ -288,20 +294,37 @@ def _avp_need(rig, K, pose, most=0.985):
     import math
     _avp_apply(rig, K, pose)
     pb = rig.pose.bones; drop = 0.0
-    for s in 'lr':
+    for s in _avp_grounded(pose):
         hip = pb['MCH_thigh_' + s].head; foot = pb['CTRL_foot_' + s].head
         flat = math.hypot(hip.x - foot.x, hip.y - foot.y); want = most * K[s]['leg']
         if flat < want:
             drop = max(drop, hip.z - foot.z - math.sqrt(want * want - flat * flat))
     return drop
 
+def _avp_grounded(pose):
+    """The legs whose foot is on the ground in this pose (raised less than 2 cm)."""
+    return [s for s in 'lr' if float(pose.get('foot_' + s, {}).get('up', 0.0)) < 0.02]
+
 def _avp_reach(rig, K, pose, most=0.985):
-    """Lower the hips until neither leg is straighter than most (a straight leg
-    in IK snaps). Returns how far, in metres."""
+    """Lower the hips until no leg on the ground is straighter than most (a
+    straight leg in IK snaps). A foot in the air never pulls the body down (a
+    flying kick dragged the hips to the feet, 18 Dec 2026): it is drawn in
+    toward the hip instead, just short of straight. Returns how far the hips
+    came down, in metres."""
     drop = _avp_need(rig, K, pose, most)
     if drop > 1e-4:
         pose.setdefault('hips', {})['up'] = float(pose.get('hips', {}).get('up', 0.0)) - drop
         _avp_apply(rig, K, pose)
+    pb = rig.pose.bones; B = rig.data.bones
+    for s in 'lr':
+        if s in _avp_grounded(pose):
+            continue
+        hip = pb['MCH_thigh_' + s].head.copy(); n = 'CTRL_foot_' + s
+        foot = pb[n].head.copy(); far = (foot - hip).length; want = most * K[s]['leg']
+        if far > want:
+            m = pb[n].matrix.copy(); m.translation = hip + (foot - hip) * (want / far)
+            pb[n].matrix = m
+    bpy.context.view_layer.update()
     return drop
 
 def _avp_key(rig, K, frame, last):
@@ -383,7 +406,8 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
       hand_l / hand_r: swing (forward, about the shoulder), out (away from the body), elbow (degrees bent; 0 straight), forward, up (metres);
         the hand itself, in DEGREES: bend (wrist toward the palm; - back; ~30 is a lot), tilt (toward the thumb; - toward the little finger; ~20),
         palm (the forearm turns the palm toward the front; 80-90 faces it square to the front; - toward the back);
-        curl is a SHARE, not degrees: 1 a fist, 0 as it rests, -1 flat open; spread (fingers fanned, degrees, ~10-15)
+        curl is a SHARE, not degrees: 1 a fist, 0 as it rests, -1 flat open; index / thumb: that finger's own curl (a point: curl 1, index -0.3);
+        spread (fingers fanned, degrees, ~10-15); shrug (the shoulder raised, degrees, ~15)
       foot_l / foot_r: forward, up, out (metres); heel (lifted, on the ball), toe (toes up, on the heel), turn (toes out)
     even: [(part, from_seconds, to_seconds)]: moves at one speed there (a planted
     foot). loop: ends where it starts and plays round. travel: metres the whole

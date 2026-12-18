@@ -113,7 +113,7 @@ const kimodoSeen = new Map<string, { mtime: number; on: boolean }>();
 
 /**
  * Has the open project switched the Kimodo plugin on (its .uproject's
- * Plugins)? The Kimodo guide is ~300 words, so it goes only to projects that
+ * Plugins)? The Kimodo guide is long (~1,000 words), so it goes only to projects that
  * use it. Cached by the .uproject's modified time, so it's read fresh each
  * turn, cheaply. Unreadable → no.
  */
@@ -199,7 +199,7 @@ ${UNREAL_SHARED}`;
  * one-call create/verify/preflight); the preview's pip failure is fixed, only
  * omegaconf is still missing. Read from the 5.9.0 catalogue (139 toolsets).
  */
-const KIMODO_KNOWLEDGE = `
+export const KIMODO_KNOWLEDGE = `
 ### Animation with Kimodo (this project has it on)
 Kimodo turns a description into character animation, on their own computer, through Epic's AnimGenOffline plugin.
 
@@ -220,7 +220,15 @@ AnimGenOffline gives you the whole job as tools (they open Sequencer themselves;
 - **Step by step**, AnimGenOffline.AnimGenOfflineScriptingSubsystem in Epic's order: OpenOrCreateLevelSequence → AddCharacter or AddCharacterFromFavorite (ListCharacterFavorites; it returns the section every other tool takes) → DescribeSection, SetPoseGeneratorProperties, SetAnimDescription (one description) or SetAnimDescriptionKeys (switching at frames) → SetMovementSource, then SetCharacterPath (Sequencer movement) or AddTargetLocationKeys (generated movement) → poses with AddTargetPoseKeys / AddEffectorTargetKeys → GenerateAnimationsAsync, whose report has a motion summary → GetTargetErrors / GetPathErrors / GetGeneratedMotionSummary for the numbers → ExportAnimation (unsaved unless asked).
 - Kimodo's own settings and model: Kimodo.KimodoScriptingSubsystem (GetSettings, SetSettings, GetModelStatus, LoadModel, UnloadModel). It never returns or takes the Hugging Face token.
 - Characters: Epic tests Kimodo's retargeting onto the mannequins AnimGenOffline ships (UE5 Manny and Quinn, UEFN, UE4 Mannequin) and Kimodo's SOMA; leave the retargeters automatic unless they ask. Never assemble a character from a bare mesh and section: AddCharacter sets up the spline, transform track and rig.
-- **Check it with numbers and a look**: the motion summary and errors say whether the result did what was asked; capture the viewport to see it. Say plainly what you see.
+- **Writing the description** (NVIDIA's own guidance for Kimodo):
+  - Start with "A person…", the way its training data reads ("A person walks forward"). A style goes on the person: "An old person…", "An angry person…".
+  - One behaviour, two at most. A longer act is several descriptions in a row (SetAnimDescriptionKeys), each complete on its own ("A person walking carrying an object comes to a stop", never "Then the person stops"). The next one starts by blending out of the last, so give it time.
+  - Medium detail: "A person walks." is too vague, and a line per body part is more than it can follow.
+  - Up to 10 seconds per description. The clip's length is the section's duration, not words like "for a long time".
+  - It knows walking and running, gestures, everyday actions, handling common objects, video-game combat and dance, in the styles tired, angry, happy, sad, scared, drunk, injured, stealthy, old and childlike. Anything else comes out badly. A move outside that (a spell, a special attack) is described as the body movement nearest to what it knows: not "casts a fireball" but "A person thrusts the right palm forward hard, like a punch, then holds it". A prop is "holding a staff in the left hand", but Kimodo moves the body only: the staff itself is attached in Unreal.
+  - Keep target poses and effector keys few (under 20 per kind) and never fighting the words.
+  - Between tries, change ONE thing (a word, the duration, a target) and say what. Rewriting the whole description each time gives a new clip each time, and nothing is learned.
+- **Check it: say what you see before what was asked.** Capture the viewport at the key moments (the start, the peak of the action, the end). FIRST say in one line what the character is doing, as someone who never read the brief would put it ("he jabs forward", "she stumbles", "his arm flails"). THEN compare it with what was asked, and with the motion summary and errors. If that one line is not the move asked for, it is wrong, whatever the numbers say: say so plainly and fix that before anything else.
 - **If a result looks wrong** (posture, feet, drifting): check what you set (description, movement source, path speed, the character) and fix that. Don't build retargeters, rigs or work-arounds unless they ask: the setup Epic built and tests is the baseline, and a fault that remains with it is worth reporting to Epic. Say which it looks like and let them decide.
 - If these toolsets aren't listed (the 5.9 preview had none), the same job is in Sequencer's toolbar: the AnimGenOffline menu (Create Level Sequence, Add Character, Generate Anims, Export Anims) and the Generate button. Tell them which to press.
 - **To tune one in Blender** (the Design Studio's Blender room): once it is an AnimSequence (ExportAnimation), write it out as .fbx with Python (unreal.AssetExportTask, an FbxExportOption, Exporter.run_asset_export_task) into their clips folder, os.path.expanduser('~/.ava/creative/clips'). The Blender room puts it on their character with ava_bring_clip, thinned to keys they can tune, and its file for Unreal comes back on the same skeleton.
