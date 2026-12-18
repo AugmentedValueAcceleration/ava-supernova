@@ -1163,6 +1163,19 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A room's chat slides up with its messages made fresh, scrolled to the top:
+  // open it at the latest message, and again once the slide has finished
+  // growing it (his ask, 18 Dec 2026: it opened at the top every time).
+  useEffect(() => {
+    if (hideMessages) return;
+    const down = () => { const el = messagesScrollRef.current; if (el) el.scrollTop = el.scrollHeight; };
+    const frame = requestAnimationFrame(down);
+    const early = window.setTimeout(down, 160);
+    const late = window.setTimeout(down, 360);
+    setAtBottom(true);
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(early); window.clearTimeout(late); };
+  }, [hideMessages]);
+
   // Auto-scroll
   useEffect(() => {
     if (!isActive || state.messages.length === 0) return;

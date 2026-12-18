@@ -72,7 +72,58 @@ def _avp_body(rig):
     K['waist'] = float(np.abs(band[:, 0]).max()) if len(band) else 0.12 * H
     K['ground'] = ground
     K['arm_deg'] = float(info.get('arm_deg') or 45.0)
+    for s, S, sign in _AVP_SIDES:
+        K[s].update(_avp_hand_frame(rig, R[f'hand.{S}'], K[s], sign))
     return K
+
+_AVP_FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky', 'little')
+
+def _avp_hand_frame(rig, hand, k, sign):
+    """The hand at rest, in the rig: which way the fingers point, which way is
+    the thumb side (across the knuckles), which way the palm faces, and the
+    finger bones, each chain from the knuckle out."""
+    from mathutils import Vector
+    B = rig.data.bones; h = B[hand]
+    chains = {}
+    def walk(b, depth):
+        for c in b.children:
+            w = next((f for f in _AVP_FINGERS if f in c.name.lower()), None)
+            if w and not c.name.startswith(_AVC_TOOLS):
+                chains.setdefault(w, []).append(c.name)
+            walk(c, depth + 1)
+    walk(h, 0)
+    for w in chains:                                  # knuckle out: by distance from the wrist
+        chains[w].sort(key=lambda n: (B[n].head_local - h.head_local).length)
+        # A metacarpal (Unreal 5's *_metacarpal) is part of the palm, not the finger.
+        chains[w] = [n for n in chains[w] if 'metacarpal' not in n.lower()] or chains[w]
+    base = lambda w: B[chains[w][0]].head_local if chains.get(w) else None
+    mid = base('middle') or base('index') or base('ring')
+    f = ((mid - h.head_local) if mid is not None else (k['hand'] - k['elbow'])).normalized()
+    a, b = base('index'), base('pinky') or base('little') or base('ring')
+    across = (a - b) if a is not None and b is not None else (h.matrix_local.to_3x3() @ Vector((1, 0, 0)))
+    across = across - f * across.dot(f)
+    if across.length < 1e-3 * max(k['fore'], 1e-3):
+        # Knuckles all at one point (a rig with stub fingers): the hand bone's own
+        # axis that lies most across the hand.
+        m = h.matrix_local.to_3x3()
+        across = max((m @ Vector(v) for v in ((1, 0, 0), (0, 0, 1), (0, 1, 0))), key=lambda v: (v - f * v.dot(f)).length)
+        across = across - f * across.dot(f)
+    across = across.normalized()
+    palm = f.cross(across).normalized()
+    # Which side is the palm: the way the resting fingers curl, else the side the thumb sits.
+    tip = None
+    for w in ('middle', 'index', 'ring'):
+        if chains.get(w):
+            tip = B[chains[w][-1]].tail_local - B[chains[w][0]].head_local; break
+    side = 0.0
+    if tip is not None:
+        side = (tip - f * tip.dot(f)).dot(palm)
+    if abs(side) < 1e-4 and chains.get('thumb'):
+        side = (B[chains['thumb'][-1]].tail_local - h.head_local).dot(palm)
+    if side < 0:
+        palm = -palm
+    return {'f': f, 'across': across, 'palm': palm, 'fingers': chains}
+
 
 def _avp_hang(K, s):
     """The 'out' (degrees) that brings an arm down from the A-pose to hang beside
@@ -92,13 +143,14 @@ def _avp_managed(K):
     # a clip brought in moves them, and one made after it must not inherit them.
     poles = [n for n in ('CTRL_elbow_l', 'CTRL_elbow_r', 'CTRL_knee_l', 'CTRL_knee_r', 'TGT_lower_arm_l', 'TGT_lower_arm_r', 'TGT_calf_l', 'TGT_calf_r')
              if n in K['rig'].pose.bones]
-    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes + poles
+    fingers = [n for s in 'lr' for ch in K[s].get('fingers', {}).values() for n in ch]
+    return ['CTRL_hips', 'CTRL_head', 'CTRL_hand_l', 'CTRL_hand_r', 'CTRL_foot_l', 'CTRL_foot_r'] + K['spine'] + toes + poles + fingers
 
 _AVP_WORDS = {
     'hips': ('up', 'forward', 'left', 'lean', 'side', 'twist'),
     'chest': ('lean', 'side', 'twist'),
     'head': ('nod', 'tilt', 'turn'),
-    'hand': ('swing', 'out', 'elbow', 'forward', 'up'),
+    'hand': ('swing', 'out', 'elbow', 'forward', 'up', 'bend', 'tilt', 'palm', 'curl', 'spread'),
     'foot': ('forward', 'up', 'out', 'heel', 'toe', 'turn'),
 }
 
@@ -173,6 +225,57 @@ def _avp_apply(rig, K, pose):
         R = pb[fa].matrix.to_3x3() @ B[fa].matrix_local.to_3x3().inverted()
         world(n, Matrix.Translation(pb[n].head.copy()) @ (R @ B[n].matrix_local.to_3x3()).to_4x4())
     bpy.context.view_layer.update()
+    # The wrist, the palm and the fingers, in the hand's own frame as it is now.
+    for s, S, sign in _AVP_SIDES:
+        k = K[s]; hp = 'hand_' + s
+        if 'f' not in k:
+            continue
+        fa = 'MCH_lower_arm_' + s; n = 'CTRL_hand_' + s
+        Rf = pb[fa].matrix.to_3x3() @ B[fa].matrix_local.to_3x3().inverted()
+        f, across, palm = Rf @ k['f'], Rf @ k['across'], Rf @ k['palm']
+        if g(hp, 'palm'):
+            # The forearm turns the palm: toward the front (+), or up when the
+            # forearm itself points forward. The forearm's own bone turns with it.
+            axis = (pb[fa].tail - pb[fa].head).normalized()
+            toward = F if abs(axis.dot(F)) < 0.8 else U
+            way = 1.0 if axis.cross(palm).dot(toward) > 0 else -1.0
+            P = Matrix.Rotation(math.radians(way * g(hp, 'palm')), 3, axis)
+            tw = 'TGT_lower_arm_' + s
+            if tw in pb:
+                m = pb[tw].matrix.copy()
+                pb[tw].matrix = Matrix.Translation(m.translation) @ (P @ m.to_3x3().normalized()).to_4x4()
+            m = pb[n].matrix.copy()
+            pb[n].matrix = Matrix.Translation(m.translation) @ (P @ m.to_3x3().normalized()).to_4x4()
+            f, across, palm = P @ f, P @ across, P @ palm
+            bpy.context.view_layer.update()
+        W = Matrix.Identity(3)
+        if g(hp, 'bend'):                 # toward the palm (+), back (-)
+            W = Matrix.Rotation(math.radians(g(hp, 'bend')), 3, f.cross(palm).normalized()) @ W
+        if g(hp, 'tilt'):                 # toward the thumb (+), toward the little finger (-)
+            W = Matrix.Rotation(math.radians(g(hp, 'tilt')), 3, f.cross(across).normalized()) @ W
+        if g(hp, 'bend') or g(hp, 'tilt'):
+            m = pb[n].matrix.copy()
+            pb[n].matrix = Matrix.Translation(m.translation) @ (W @ m.to_3x3().normalized()).to_4x4()
+            bpy.context.view_layer.update()
+        curl, spread = g(hp, 'curl'), g(hp, 'spread')
+        if curl or spread:
+            fr, ar, pr = k['f'], k['across'], k['palm']       # rest frame: finger bones turn from their own rest
+            fan = {'index': 1.0, 'middle': 0.0, 'ring': -0.8, 'pinky': -1.6, 'little': -1.6}
+            for w, chain in k['fingers'].items():
+                for i, b in enumerate(chain):
+                    d = (B[b].tail_local - B[b].head_local).normalized()
+                    if d.cross(pr).length < 0.3 or d.cross(ar).length < 0.3:
+                        d = fr                    # a finger bone not along the finger (a stub): the hand's own way
+                    R3 = Matrix.Identity(3)
+                    if curl:
+                        # A fist bends the joints about 80, 95 and 70 degrees; open (-1) about 15 back.
+                        most = (80.0, 95.0, 70.0)[min(i, 2)] if curl > 0 else 15.0
+                        amount = curl * most * (0.5 if w == 'thumb' else 1.0)
+                        R3 = Matrix.Rotation(math.radians(amount), 3, d.cross(pr).normalized()) @ R3
+                    if spread and i == 0 and w in fan:
+                        R3 = Matrix.Rotation(math.radians(spread * fan[w] / 1.6), 3, d.cross(ar).normalized()) @ R3
+                    local(b, R3)
+            bpy.context.view_layer.update()
 
 def _avp_legs(rig, K):
     """How far each leg is stretched, as a share of its length (1 = straight)."""
@@ -241,7 +344,34 @@ def _avp_meet(c, loop):
             k.handle_right_type = 'FREE'
             k.handle_right = (k.co.x + after[2] / 3, k.co.y + before[1] * after[2] / 3)
 
-def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=None):
+# How many frames a part trails the move it rides on (overlap), and whether
+# its curve may pass its mark a little and settle back.
+_AVP_DRAG = (('CTRL_hand_', 'rotation', 2), ('TGT_lower_arm_', 'rotation', 1), ('CTRL_head', 'rotation', 2))
+
+def _avp_drag(bag, K, fps):
+    """Overlap: the wrist, the forearm's turn, the fingers and the head arrive a
+    few frames after the move that carries them, and overshoot a touch before
+    settling, as loose parts do. The first and last keys stay where they are."""
+    fingers = {n for s in 'lr' for ch in K[s].get('fingers', {}).values() for n in ch}
+    step = max(1, round(fps / 15))                    # 2 frames at 30 a second
+    for c in bag.fcurves:
+        n = c.group.name if c.group else ''
+        lag = next((d for pre, what, d in _AVP_DRAG if n.startswith(pre) and what in c.data_path), 0)
+        if n in fingers:
+            lag = 3
+        kp = c.keyframe_points
+        if not lag or len(kp) < 3:
+            continue
+        end = kp[-1].co.x
+        for k in list(kp)[1:-1]:
+            by = min(lag * step / 2, end - 1 - k.co.x)
+            if by > 0:
+                k.co.x += by; k.handle_left.x += by; k.handle_right.x += by
+        for k in kp:
+            k.handle_left_type = k.handle_right_type = 'AUTO'
+        c.update()
+
+def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=None, life=True):
     """A clip for the character, pose to pose:
       ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}, "chest": {"side": -4}}),
                         (0.7, {"hand_r": {"swing": 20, "out": 70, "elbow": 100}}), (1.2, {})])
@@ -250,13 +380,17 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
       hips: up, forward, left (metres); lean, side, twist (degrees)
       chest: lean (forward), side (top toward their left), twist (front toward their left), shared along the spine
       head: nod (down), tilt (toward their left), turn (toward their left)
-      hand_l / hand_r: swing (forward, about the shoulder), out (away from the body), elbow (degrees bent; 0 straight), forward, up (metres)
+      hand_l / hand_r: swing (forward, about the shoulder), out (away from the body), elbow (degrees bent; 0 straight), forward, up (metres);
+        the hand itself: bend (wrist toward the palm; - back), tilt (toward the thumb; - toward the little finger),
+        palm (the forearm turns the palm toward the front; - toward the back), curl (fingers: 1 a fist, -1 flat open), spread (fingers fanned, degrees)
       foot_l / foot_r: forward, up, out (metres); heel (lifted, on the ball), toe (toes up, on the heel), turn (toes out)
     even: [(part, from_seconds, to_seconds)]: moves at one speed there (a planted
     foot). loop: ends where it starts and plays round. travel: metres the whole
     character moves forward over the clip (root motion in Unreal); 0 stays on
     the spot. A clip tuned by hand is not written over: replace=True only when
-    they said so."""
+    they said so. life (on unless a starter turns it off): a hand a pose leaves
+    out hangs relaxed beside the body instead of in the rig's A-pose, and the
+    wrist, fingers and head trail the move by a few frames and settle."""
     import json
     rig = _ava_rig()
     if rig is None or 'ava_skeleton' not in rig:
@@ -300,6 +434,9 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
     try:
         for f, (_, pose) in zip(frames, keys):
             pose = json.loads(json.dumps(pose))
+            if life:
+                for s in 'lr':
+                    pose.setdefault('hand_' + s, {'out': _avp_hang(K, s), 'elbow': max(K[s]['elbow0'], 15.0)})
             drops.append(_avp_reach(rig, K, pose))
             _avp_key(rig, K, f, last)
         if travel:
@@ -329,6 +466,8 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
             if n == 'Travel':
                 m.mode_before = m.mode_after = 'REPEAT_OFFSET'
         c.update()
+    if life:
+        _avp_drag(bag, K, fps)
     act.use_frame_range = True
     act.frame_start, act.frame_end = frames[0], frames[-1]
     act['ava_move'] = json.dumps({'keys': keys, 'loop': bool(loop), 'even': even or [], 'travel': float(travel), 'about': about or {}})
@@ -340,6 +479,8 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
     long = (frames[-1] - frames[0]) / fps
     said = [f'"{name}", {long:.2f} s at {fps:g} frames a second, {len(keys)} poses' + (', loops' if loop else '') +
             (f', moves {float(travel):.2f} m forward (root motion)' if travel else ', on the spot')]
+    if life:
+        said.append('a hand left out hangs relaxed; the wrists, fingers and head trail the move by a few frames and settle')
     if max(drops) > 0.01:
         said.append(f'the hips came down up to {max(drops) * 100:.1f} cm so no leg goes straight (a straight leg snaps)')
     print('AVA_MOVE: ' + '; '.join(said))
@@ -541,7 +682,7 @@ def ava_walk(name='Walk', speed=None, steps=110, bounce=None, sway=None, twist=5
     lift = 0.07 * K['H'] if lift is None else float(lift)
     keys, even, T, S = _avp_cycle(K, 'walk', speed, float(steps), bounce, sway, twist, dip, lean, swing, elbow, lift, 0.6, 50.0, 15.0, 0.0)
     about = dict(kind='walk', speed=speed, steps=steps, bounce=bounce, sway=sway, twist=twist, dip=dip, lean=lean, swing=swing, elbow=elbow, lift=lift)
-    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about)
+    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about, life=False)
     steps = 120.0 / T
     print(f'AVA_WALK: a step every {T / 2:.2f} s ({steps:.0f} a minute; people ~117, Epic\'s walk 133), {speed:.2f} m/s, a stride of {S:.2f} m; '
           f'hips {bounce * 100:.1f} cm up and down (people ~5 cm), {sway * 100:.1f} cm side to side; arms {swing:g} degrees each way. '
@@ -558,7 +699,7 @@ def ava_run(name='Run', speed=None, steps=165, bounce=None, lean=9.0, swing=30.0
     lift = 0.16 * K['H'] if lift is None else float(lift)
     keys, even, T, S = _avp_cycle(K, 'run', speed, float(steps), bounce, 0.01 * k, 6.0, 3.0, lean, swing, elbow, lift, 0.35, 50.0, 10.0, 10.0)
     about = dict(kind='run', speed=speed, steps=steps, bounce=bounce, lean=lean, swing=swing, elbow=elbow, lift=lift)
-    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about)
+    act = ava_move(name, keys, loop=True, even=even, travel=S if travel else 0.0, replace=replace, about=about, life=False)
     steps = 120.0 / T
     print(f'AVA_RUN: a step every {T / 2:.2f} s ({steps:.0f} a minute; runners ~165, Epic\'s run ~190), {speed:.2f} m/s, a stride of {S:.2f} m, '
           f'both feet off the ground {1 - 2 * 0.35:.0%} of the time; hips {bounce * 100:.1f} cm up and down; leaning {lean:g} degrees. The movement comes back with this step')
@@ -583,7 +724,7 @@ def ava_idle(name='Idle', seconds=4.0, breath=None, shift=None, replace=False):
                 'hand_r': {'out': hang['r'], 'elbow': 12 + 2 * b, 'swing': 1.5 * b}}
     s = float(seconds)
     keys = [(s * x, pose(x)) for x in (0.0, 0.25, 0.5, 0.75)] + [(s, pose(0.0))]
-    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='idle', seconds=s, breath=breath, shift=shift))
+    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='idle', seconds=s, breath=breath, shift=shift), life=False)
     print(f'AVA_IDLE: one breath every {s:g} s (people 3-5 s), the chest {breath:g} degrees, the weight {shift * 100:.1f} cm side to side. The movement comes back with this step')
     return act
 
@@ -617,7 +758,7 @@ def ava_jump(name='Jump', height=None, crouch=None, weight=1.0, replace=False):
         (t[7], {'hips': {'up': -0.09 * H * w, 'forward': 0.015 * H}, 'chest': {'lean': 16}, 'head': {'nod': -8}, **arms(25, 35, 10)}),
         (t[8], {**arms(0, 15)}),
     ]
-    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='jump', height=height, crouch=crouch, weight=w))
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='jump', height=height, crouch=crouch, weight=w), life=False)
     print(f'AVA_JUMP: {t[-1]:.2f} s: crouch {crouch * 100:.0f} cm by {t[1]:.2f} s, off the ground at {t[2]:.2f} s, the hips {height * 100:.0f} cm up at {t[4]:.2f} s '
           f'(in the air {air:.2f} s, as falling would take), landing at {t[6]:.2f} s and giving {0.09 * H * w * 100:.0f} cm. The movement comes back with this step')
     return act
@@ -637,7 +778,7 @@ def ava_fall(name='Fall', seconds=0.8, replace=False):
                 'hand_r': {'out': hang['r'] + 55 - 8 * a, 'swing': 10, 'elbow': 35}}
     s = float(seconds)
     keys = [(s * x, pose(x)) for x in (0.0, 0.25, 0.5, 0.75)] + [(s, pose(0.0))]
-    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='fall', seconds=s))
+    act = ava_move(name, keys, loop=True, replace=replace, about=dict(kind='fall', seconds=s), life=False)
     print(f'AVA_FALL: falling through the air, a {s:g} s loop: legs bent and apart, arms up and out. The movement comes back with this step')
     return act
 
@@ -671,7 +812,7 @@ def ava_swing(name='Swing', hand='right', weight=1.0, replace=False):
     ]
     back = round((t[4] + 0.5 * (t[5] - t[4])) * fps) / fps          # stepping back, half way home
     keys.insert(5, (back, {**_avp_mix(K, keys[4][1], keys[5][1], 0.5), **lifted}))
-    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='swing', hand=s, weight=w))
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='swing', hand=s, weight=w), life=False)
     print(f'AVA_SWING: {t[-1]:.2f} s with the {"right" if s == "r" else "left"} hand: wind-up to {t[2]:.2f} s, the strike lands at {t[3]:.2f} s, '
           f'follow-through to {t[4]:.2f} s, back to rest by {t[5]:.2f} s (weight {w:g}). The movement comes back with this step')
     return act
@@ -695,7 +836,7 @@ def ava_hit(name='Hit', side='front', strength=1.0, replace=False):
                 'hand_l': {'out': hang['l'] + 8, 'elbow': 25}, 'hand_r': {'out': hang['r'] + 8, 'elbow': 25}}),
         (0.75, rest),
     ]
-    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='hit', side=d, strength=k))
+    act = ava_move(name, keys, loop=False, replace=replace, about=dict(kind='hit', side=d, strength=k), life=False)
     print(f'AVA_HIT: hit from the {d}: thrown back at 0.07 s, a small overshoot at 0.28 s, standing again at 0.75 s (strength {k:g}). The movement comes back with this step')
     return act
 `;
@@ -706,6 +847,6 @@ export const MOVES_SHORT =
   'ava_walk(), ava_run(), ava_idle(), ava_jump(), ava_fall() (in the air, a loop), ava_swing(hand="right", weight=1), ava_hit(side="front"). Each takes its own words to tune it: ' +
   'ava_walk(speed=1.1, steps=100, bounce=0.03, swing=15, lean=2, lift=0.1), ava_swing(weight=1.6) for heavier (longer wind-up and recovery), ava_jump(height=0.4); travel=True on walk and run moves the character forward (root motion in Unreal); otherwise on the spot. ' +
   'Your own clip, pose to pose: ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}}), (1.2, {})]); parts: hips (up, forward, left m; lean, side, twist deg), chest (lean, side, twist), head (nod, tilt, turn), ' +
-  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg). A part a pose leaves out is at rest. ' +
+  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m; the hand itself: bend (wrist toward the palm), tilt (toward the thumb), palm (forearm turns the palm to the front), curl (1 fist, -1 open flat), spread (fingers fanned, deg)), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg). A part a pose leaves out is at rest, except a hand, which hangs relaxed; the wrists, fingers and head trail the move by a few frames and settle on their own (overlap), so key the big move and let them follow. A gesture lives in the forearm and hand: a wave is the palm to the front, the forearm up, rocking side to side from the elbow with the wrist loose, the body answering it. ' +
   'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal. ' +
   'A clip MADE ELSEWHERE (Kimodo or any animation exported from their Unreal, motion capture, another program), once in their clips folder (design_get_skeleton clip=): ava_bring_clip("<file name>", name="Wave") puts it on this character, driving the same controls, thinned to the fewest keys that stay within ~1% of their height of it (keep= in metres to change that), root motion kept; same skeleton: every bone by name; another: matched by role, and it names the bones with no partner. Then it is tuned like any clip.';

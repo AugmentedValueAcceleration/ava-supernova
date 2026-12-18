@@ -141,24 +141,38 @@ ava_walk()`);
     expect(again.success).toBe(false);
     expect(again.output).toMatch(/"Walk" is not as Ava left it: they tuned it by hand/);
     // Her own clip, pose to pose: the right hand comes up in a wave.
-    const wave = await run('Tuner', `ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 120, "elbow": 70}}), (0.8, {"hand_r": {"swing": 20, "out": 100, "elbow": 100}}), (1.2, {})])
+    const wave = await run('Tuner', `ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 120, "elbow": 70}}), (0.8, {"hand_r": {"swing": 20, "out": 100, "elbow": 100, "palm": 80, "curl": 1}}), (1.2, {})])
 rig = bpy.data.objects['Rig'] if 'Rig' in bpy.data.objects else [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 from bpy_extras import anim_utils
 a = bpy.data.actions['Walk']; c = next(c for c in anim_utils.action_get_channelbag_for_slot(a, a.slots[0]).fcurves if c.data_path.endswith('["CTRL_hips"].location') and c.array_index == 1)
 w = bpy.data.actions['Wave']; rig.animation_data.action = w; rig.animation_data.action_slot = w.slots[0]
 bpy.context.scene.frame_set(13)
-print('WAVE', rig.pose.bones['hand_r'].head.z, rig.pose.bones['head'].head.z, 'TUNED_KEPT', c.keyframe_points[2].co.y)`);
+print('WAVE', rig.pose.bones['hand_r'].head.z, rig.pose.bones['head'].head.z, 'TUNED_KEPT', c.keyframe_points[2].co.y)
+# The hand left out hangs by the body, nearer it than the rig's A-pose.
+print('HANG', abs(rig.pose.bones['hand_l'].head.x), abs(rig.data.bones['hand_l'].head_local.x))
+# At the fist (0.8 s, the fingers trailing a few frames), the finger joints are bent
+# (the test body's fingers are stubs, so the joints are measured, not the fingertip).
+import math
+pb = rig.pose.bones
+bpy.context.scene.frame_set(28)
+print('FIST', math.degrees(pb['middle_02_r'].matrix_basis.to_quaternion().angle), math.degrees(pb['middle_02_l'].matrix_basis.to_quaternion().angle))`);
     expect(wave.success, wave.output).toBe(true);
     expect(wave.output).toMatch(/AVA_MOVE: "Wave", 1\.20 s at 30 frames a second, 4 poses, on the spot/);
     const [hand, head] = /WAVE ([\d.e-]+) ([\d.e-]+)/.exec(wave.output)!.slice(1).map(Number);
     expect(hand).toBeGreaterThan(head - 0.15);                          // the hand up by the head
     expect(wave.output).toMatch(/TUNED_KEPT/);
+    expect(wave.output).toContain('a hand left out hangs relaxed');
+    const [hangX, restX] = /HANG ([\d.e-]+) ([\d.e-]+)/.exec(wave.output)!.slice(1).map(Number);
+    expect(hangX).toBeLessThan(restX - 0.05);
+    const [fist, other] = /FIST ([\d.e-]+) ([\d.e-]+)/.exec(wave.output)!.slice(1).map(Number);
+    expect(fist).toBeGreaterThan(60);                                   // a fist: ~95 degrees at the middle joint
+    expect(other).toBeLessThan(1);                                      // the other hand's fingers untouched
     expect(existsSync(join(d, 'unreal', 'A_Tuner_Wave.fbx')), wave.output).toBe(true);
     const bad = await run('Tuner', 'ava_move("Bad", [(0, {"arm_l": {"up": 1}}), (1, {})])');
     expect(bad.success).toBe(false);
     expect(bad.output).toMatch(/"arm_l" is not a part a pose sets\. Parts: hips, chest, head, hand_l, hand_r, foot_l, foot_r/);
-    const word = await run('Tuner', 'ava_move("Bad", [(0, {"hand_l": {"bend": 1}}), (1, {})])');
-    expect(word.output).toMatch(/hand_l has no "bend"\. It takes: swing, out, elbow, forward, up/);
+    const word = await run('Tuner', 'ava_move("Bad", [(0, {"hand_l": {"wink": 1}}), (1, {})])');
+    expect(word.output).toMatch(/hand_l has no "wink"\. It takes: swing, out, elbow, forward, up, bend, tilt, palm, curl, spread/);
   }, 900_000);
 
   it('walks forward for root motion: the travel is on the root in the file for Unreal, and the feet stay planted in the world', async () => {
