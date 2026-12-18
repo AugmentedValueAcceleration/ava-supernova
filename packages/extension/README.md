@@ -105,7 +105,7 @@ Every claim of completion — "it's fixed", "tests pass", "deployed" — is chec
 | **BYOK — DeepSeek** | DeepSeek V4.1 Flash *(MIT-licensed open-weight, 1M context, multimodal)* |
 | **BYOK — Moonshot** | Kimi K3.1 Pro *(1M context, native vision)*, K3.1 Pro Highspeed, K3 |
 | **BYOK — Zhipu** | GLM-5.4, GLM-5.3 Flash *(1M context, both read images and video — GLM-5.3 Flash is MIT-licensed open-weight)* |
-| **BYOK — Mistral** | Large 4 *(1M context, reads images)*, Small 4 |
+| **BYOK — Mistral** | Large 4 *(1M context, reads images)*, Small 4, Mistral 5 Flash and Nano *(preview, 1M context, read images)* |
 | **BYOK — MiniMax** | M4 *(1M context, reads images)*, M3.1 Flash |
 | **BYOK — Xiaomi** | MiMo V2.6-Pro, V2.6-Flash, V2.6-Pro UltraSpeed |
 | **BYOK — Tencent** | Hunyuan Hy4 and Hy4 Flash *(1M context, vision)* |

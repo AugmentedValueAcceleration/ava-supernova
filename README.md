@@ -114,7 +114,7 @@ Or pick any single model your keys reach:
 | **DeepSeek** | DeepSeek V4.1 Flash — MIT open-weight, 1M context |
 | **Moonshot** | Kimi K3.1 Pro (1M context, native vision), K3.1 Pro Highspeed, K3 |
 | **Zhipu** | GLM-5.4, GLM-5.3 Flash — 1M context, both read images |
-| **Mistral** | Large 4 (1M context), Small 4 |
+| **Mistral** | Large 4 (1M context), Small 4, Mistral 5 Flash and Nano (preview, 1M context) |
 | **MiniMax** | M4, M3.1 Flash — 1M context |
 | **Xiaomi** | MiMo V2.6-Pro, V2.6-Flash, V2.6-Pro UltraSpeed — 1M context, native multimodal |
 | **Tencent** | Hunyuan Hy4, Hy4 Flash — 1M context, vision |
