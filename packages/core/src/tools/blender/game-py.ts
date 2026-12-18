@@ -28,6 +28,7 @@ import { BLENDER_CHARACTER_PY } from './character-py.js';
 import { BLENDER_MOVES_PY } from './moves-py.js';
 import { BLENDER_BRING_PY } from './bring-py.js';
 import { BLENDER_GESTURES_PY } from './gestures-py.js';
+import { BLENDER_HOLD_PY } from './hold-py.js';
 import { BLENDER_CHECK_MOVE_PY } from './check-move-py.js';
 
 /** Folders made beside a model for where it is going. Ours: rewritten on every save. */
@@ -616,7 +617,11 @@ def _ava_engine_files(out_dir, engine, name):
 
     if _ava_rigged() and engine != 'print':
         if _avc_is_character(_ava_rig()):
-            return _avc_export(out_dir, title, engine)
+            files, said = _avc_export(out_dir, title, engine)
+            if engine == 'unreal' and files:
+                more, told = _avh_unreal(out_dir)
+                files += more; said += told
+            return files, said
         if engine == 'unreal':
             return _ava_unreal_rigged(out_dir, title)
 
@@ -721,5 +726,6 @@ ${BLENDER_CHARACTER_PY}
 ${BLENDER_MOVES_PY}
 ${BLENDER_BRING_PY}
 ${BLENDER_GESTURES_PY}
+${BLENDER_HOLD_PY}
 ${BLENDER_CHECK_MOVE_PY}
 `;

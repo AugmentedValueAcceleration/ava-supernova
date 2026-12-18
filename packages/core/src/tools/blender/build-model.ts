@@ -46,6 +46,7 @@ import { CLIPS_SHORT, oldAnimationCode } from './motion-py.js';
 import { CHARACTERS_SHORT } from './character-py.js';
 import { MOVES_SHORT } from './moves-py.js';
 import { GESTURES_SHORT } from './gestures-py.js';
+import { HOLD_SHORT } from './hold-py.js';
 import { CHECK_MOVE_SHORT } from './check-move-py.js';
 
 export { modelsDir, modelSlug } from './paths.js';
@@ -152,7 +153,7 @@ export class DesignBuildModelTool implements Tool {
       'GAME-READY, set once and made fresh at every save: ava_pivot("Door", "back bottom", separate=True) puts a part\'s turning point where it belongs, and separate=True gives a part that moves (lid, door, wheel) its own piece; ava_pivot() alone stands the whole model on the floor, centred. ' +
       'ava_collision("Crate", "box") (or "convex", "pieces", "sphere", "capsule", or a list of your own simple objects for something hollow). ava_lods() sets lighter versions at (0.5, 0.25, 0.1) of the detail. ' +
       'ava_bake_from("Detailed", "Light") bakes a very detailed version onto a light one with UVs. Check with ava_show(lod=2) and ava_show(collision=True). ' +
-      `${CLIPS_SHORT} ${CHARACTERS_SHORT} ${MOVES_SHORT} ${GESTURES_SHORT} ${CHECK_MOVE_SHORT} ` +
+      `${CLIPS_SHORT} ${CHARACTERS_SHORT} ${MOVES_SHORT} ${GESTURES_SHORT} ${HOLD_SHORT} ${CHECK_MOVE_SHORT} ` +
       'The brief\'s "Where it goes" decides the files: unreal/, unity/, godot/ or print/ (.stl and .3mf) beside the model, named the way that engine reads. ' +
       'THEIR ART: what they added with "Add your art" is in references/. ava_bring_in("photo.png") returns the picture for a texture; ava_bring_in("chair.glb") brings in a model (.glb, .fbx, .obj) and returns its objects; as_guide=True keeps it to build against and out of the finished model. See it first with design_look_at_art. ' +
       'HIDDEN objects (hidden in the view or from renders) stay in the .blend but are LEFT OUT of the export, so hide a shape that only cuts a hole; the report lists them. ' +
