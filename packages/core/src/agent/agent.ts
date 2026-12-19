@@ -161,7 +161,33 @@ const STALL_PREFIX_PATTERNS = [
   "let's ",
 ];
 
-function looksLikeContinuationStall(content: string): boolean {
+// Promises said in the present tense, anywhere in the message (19 Dec 2026).
+// The Classroom asked three times for a course and three times she closed on
+// "Library is clear — no Blender course in 74. Writing it now, two modules at
+// a time." / "Writing it. Modules 1–3 land now" and called nothing: none of
+// those START with a prefix above, so the turn ended on the promise.
+const PROMISE_VERBS = 'writing|building|adding|creating|drafting|generating|recording|filing|saving|sending|fixing|updating|applying|landing';
+const PRESENT_PROMISE_PATTERNS: RegExp[] = [
+  // "Writing it now", "Writing Modules 1–2 now", "adding the rest next"
+  new RegExp(`\\b(?:${PROMISE_VERBS})\\b[^.!?\\n]{0,60}?\\b(?:now|next)\\b`),
+  // "Now writing the first module"
+  new RegExp(`\\b(?:now|next)\\b[,:—–-]?\\s*(?:i'm\\s+)?(?:${PROMISE_VERBS})\\b`),
+  // "Modules 1–3 land now", "the plan goes in now"
+  /\b(?:lands?|goes|go|going)\s+(?:in\s+|up\s+|out\s+)?now\b/,
+];
+
+// Writing promised and nothing written: the verb names the tool family, so a
+// close that says "writing it" in a run with no write_/add_/revise_ call has
+// not kept it, with or without a "now".
+const UNKEPT_WRITE_PROMISE = /(?:^|[.!—–:;]\s*)(?:writing|adding)\s+(?:it|them|the\b|modules?\b|lessons?\b|the course\b)/;
+const WRITE_TOOL = /^(?:write_|add_|revise_|save_|update_|create_)/;
+
+/** Questions are offers, not promises: "Want me to write it now?" is a fair close. */
+function withoutQuestions(text: string): string {
+  return text.split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.trim().endsWith('?')).join(' ');
+}
+
+function looksLikeContinuationStall(content: string, toolNamesThisRun: readonly string[] = []): boolean {
   const trimmed = content.trim().toLowerCase();
   if (trimmed.length === 0) return false;
   // Long responses are probably genuine explanations, not stalls
@@ -170,6 +196,9 @@ function looksLikeContinuationStall(content: string): boolean {
   for (const prefix of STALL_PREFIX_PATTERNS) {
     if (trimmed.startsWith(prefix)) return true;
   }
+  const statements = withoutQuestions(trimmed);
+  if (PRESENT_PROMISE_PATTERNS.some((p) => p.test(statements))) return true;
+  if (UNKEPT_WRITE_PROMISE.test(statements) && !toolNamesThisRun.some((n) => WRITE_TOOL.test(n))) return true;
   return false;
 }
 
@@ -2839,7 +2868,8 @@ export class Agent {
           ? assistantMessage.content.trim()
           : '';
         const isEmptyClose = contentText.length === 0;
-        const isContinuationStall = !isEmptyClose && looksLikeContinuationStall(contentText);
+        const toolNamesThisRun = messages.flatMap((m) => (m.role === 'assistant' ? ((m as any).tool_calls ?? []) : []).map((c: { function?: { name?: string } }) => c.function?.name ?? ''));
+        const isContinuationStall = !isEmptyClose && looksLikeContinuationStall(contentText, toolNamesThisRun);
         // Count tool calls in this run so far (for drift detection)
         const runToolCallCount = messages.filter(m => m.role === 'assistant' && (m as any).tool_calls?.length > 0)
           .reduce((sum, m) => sum + ((m as any).tool_calls?.length ?? 0), 0);
