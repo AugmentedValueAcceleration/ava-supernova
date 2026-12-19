@@ -69,7 +69,8 @@
         "dash.unit.st": "st",
         "dash.unit.lb": "lb",
         "library.model.pause": "Pause",
-        "library.model.clip": "Animation"
+        "library.model.clip": "Animation",
+        "dash.studio.model.field.extras": "Extras"
       },
       "es": {
         "health.plans.n_cook": "{n} min",
@@ -105,7 +106,8 @@
         "dash.usage.tl.tokens_word": "tokens",
         "dash.usage.tl.tokens": "Tokens",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "dash.studio.model.field.extras": "Extras"
       },
       "fr": {
         "health.plans.n_cook": "{n} min",
@@ -173,7 +175,11 @@
         "library.model.clip": "Animation",
         "library.animations": "Animations",
         "library.animation_one": "1 animation",
-        "library.animation_many": "{n} animations"
+        "library.animation_many": "{n} animations",
+        "dash.studio.model.field.extras": "Extras",
+        "dash.studio.model.clips_title": "Animations",
+        "dash.studio.model.field.style": "Style",
+        "dash.studio.model.field.character_movement": "Animations"
       },
       "hi": {
         "learning.room.tab.ava": "Ava",
@@ -349,7 +355,8 @@
         "dash.usage.tl.by_model": "Model",
         "profile.area.training": "Training",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "dash.studio.model.kind_prop": "Prop"
       },
       "pl": {
         "learning.room.tab.ava": "Ava",
@@ -408,7 +415,8 @@
         "dash.usage.tl.tokens_word": "tokens",
         "dash.usage.tl.tokens": "Tokens",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "dash.studio.model.field.extras": "Extras"
       },
       "ru": {
         "learning.room.tab.ava": "Ava",

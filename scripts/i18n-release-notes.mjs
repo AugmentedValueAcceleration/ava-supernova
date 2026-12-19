@@ -72,6 +72,36 @@ const DO_NOT_TRANSLATE = [
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 631,
+    version: '0.146.0',
+    platform: 'extension',
+    toolCount: 114,
+    publishedAt: '2026-12-19 17:45:00+00',
+    title: "The brief starts with what you want to see, and every build is measured against it",
+    body: "**Your picture first.** In the Blender and GIMP rooms, the brief now starts with what you want to see, in your own words. Ava asks before she proposes anything, and your words sit at the top of the card, above her research and proposal. In Blender you choose what you are making first: a prop or a character, and each asks what it needs.\n\n**Pictures she finds.** Ava finds real pictures to work from (Wikimedia Commons and Openverse, free), in both rooms. They show on the card as \"Pictures Ava found\", each with its source, author and licence, and the × takes one off. They are for looking: nothing she finds goes into your work unless you add it yourself with Add your art.\n\n**Measured after every build.** A model's brief now holds its size (or a character's height) and its triangle budget, and every build is measured against them. In GIMP, every finished file is measured against the brief's exact sizes: pixel size, file type and a see-through background. When something misses, Ava is told the numbers and fixes it before she shows you.\n\n**Animations, each with its own brief.** Every animation of a character gets a brief of its own, agreed on its own, so a new move never puts the whole character back to waiting. It is broken into its moments with rough timing (\"Beats\"), which you can change on the card, and every build of the move is measured against them. If your character has no body yet, Ava makes its animations on Unreal's Quinn or Manny as a stand-in, asking before she fetches one from your Unreal. A staff or a sword can be held in the hand, each finger closed on it, with a file for Unreal to attach it to the hand. Every move is also checked for what a body cannot do, like a knee bending backwards; knees now bend the right way in a kick, and the whole body can turn, so a spinning kick can be made. Character animation is still a work in progress, and Ava says so when you ask for one.\n\n**Your own changes.** When you change a model in your own Blender, the room picks it up when it opens and with the new Refresh button.",
+    highlights: [
+      "In the Blender and GIMP rooms, the brief starts with what you want to see, in your own words, and Ava finds real pictures to work from, credited.",
+      "Every build is measured against the brief: a model's size and triangle budget, a finished image's pixel size, file type and transparency.",
+      "Each animation has its own brief and moments, measured after every build, and can be made on Quinn or Manny until your character has a body.",
+      "A staff or a sword held in the hand, each finger closed on it; your own changes in Blender picked up, with a Refresh button."
+    ],
+  },
+  {
+    migration: 632,
+    version: '0.91.0',
+    platform: 'ide',
+    toolCount: 114,
+    publishedAt: '2026-12-19 17:45:00+00',
+    title: "The brief starts with what you want to see, and every build is measured against it",
+    body: "**Your picture first.** In the Blender and GIMP rooms, the brief now starts with what you want to see, in your own words. Ava asks before she proposes anything, and your words sit at the top of the card, above her research and proposal. In Blender you choose what you are making first: a prop or a character, and each asks what it needs.\n\n**Pictures she finds.** Ava finds real pictures to work from (Wikimedia Commons and Openverse, free), in both rooms. They show on the card as \"Pictures Ava found\", each with its source, author and licence, and the × takes one off. They are for looking: nothing she finds goes into your work unless you add it yourself with Add your art.\n\n**Measured after every build.** A model's brief now holds its size (or a character's height) and its triangle budget, and every build is measured against them. In GIMP, every finished file is measured against the brief's exact sizes: pixel size, file type and a see-through background. When something misses, Ava is told the numbers and fixes it before she shows you.\n\n**Animations, each with its own brief.** Every animation of a character gets a brief of its own, agreed on its own, so a new move never puts the whole character back to waiting. It is broken into its moments with rough timing (\"Beats\"), which you can change on the card, and every build of the move is measured against them. If your character has no body yet, Ava makes its animations on Unreal's Quinn or Manny as a stand-in, asking before she fetches one from your Unreal. A staff or a sword can be held in the hand, each finger closed on it, with a file for Unreal to attach it to the hand. Every move is also checked for what a body cannot do, like a knee bending backwards; knees now bend the right way in a kick, and the whole body can turn, so a spinning kick can be made. Character animation is still a work in progress, and Ava says so when you ask for one.\n\n**Your own changes.** When you change a model in your own Blender, the room picks it up when it opens and with the new Refresh button.",
+    highlights: [
+      "In the Blender and GIMP rooms, the brief starts with what you want to see, in your own words, and Ava finds real pictures to work from, credited.",
+      "Every build is measured against the brief: a model's size and triangle budget, a finished image's pixel size, file type and transparency.",
+      "Each animation has its own brief and moments, measured after every build, and can be made on Quinn or Manny until your character has a body.",
+      "A staff or a sword held in the hand, each finger closed on it; your own changes in Blender picked up, with a Refresh button."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',
