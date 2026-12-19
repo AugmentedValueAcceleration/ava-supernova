@@ -47,7 +47,7 @@ export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
   ['what', 'What it is', 'e.g. "the stat icons for a sci-fi character screen"'],
   ['where', 'Where it is used', 'e.g. "the stat panel, on a dark teal UI, read at a glance"'],
   ['style', 'Style', 'the look — and why it suits where it lives'],
-  ['sizes', 'Exact sizes', 'pixel sizes and formats, e.g. "64×64 and 128×128 PNG, transparent"'],
+  ['sizes', 'Exact sizes', 'pixel sizes and formats, written like "64×64 and 128×128 PNG, transparent" (or "opaque"). Every finished file is measured against it'],
   ['set', 'The set', 'how many, and each item by name — or "just this one"'],
   ['palette', 'Palette', 'the colours, as hex, taken from what it sits beside'],
   ['references', 'References', 'what you found that shows how this kind of thing is done well'],
@@ -70,6 +70,66 @@ export async function saveImageBriefEdits(slug: string, fields: Record<string, s
   const brief = await store.saveEdits(slug, fields);
   if (brief && String(brief.picture ?? '') !== was) { brief.pictureFrom = 'card'; await store.write(slug, brief); }
   return brief;
+}
+
+// ── Measured after every build (brief plan, GIMP G3, 19 Dec 2026) ──────────
+
+const FORMATS = ['png', 'jpg', 'webp', 'avif', 'gif', 'ico', 'svg', 'pdf', 'psd'] as const;
+/** What can hold see-through pixels. */
+const CLEAR_FORMATS = new Set(['png', 'webp', 'avif', 'gif', 'ico', 'svg', 'psd']);
+
+export interface ImageMeasures { sizes: Array<[number, number]>; formats: string[]; transparent?: boolean }
+
+/** The brief's "Exact sizes", read: the pixel sizes, the file types, and whether the background is see-through. */
+export function parseImageSizes(text: string | undefined): ImageMeasures {
+  const low = String(text ?? '').toLowerCase();
+  const sizes: Array<[number, number]> = [];
+  for (const m of low.matchAll(/(\d{1,5})\s*(?:px\s*)?[×x*]\s*(\d{1,5})/g)) sizes.push([Number(m[1]), Number(m[2])]);
+  for (const m of low.matchAll(/(\d{1,5})\s*(?:px|pixels?)?\s*square/g)) sizes.push([Number(m[1]), Number(m[1])]);
+  const formats = FORMATS.filter((t) => new RegExp(`\\b${t === 'jpg' ? 'jpe?g' : t}\\b`).test(low));
+  const transparent = /\b(no|not|without)\s+transparen|\bopaque\b|solid background/.test(low) ? false
+    : /transparen|see-through|alpha/.test(low) ? true : undefined;
+  return { sizes, formats, ...(transparent === undefined ? {} : { transparent }) };
+}
+
+/** Why "Exact sizes" cannot be measured, said plainly; null when it can. */
+export function imageSizesProblem(text: string): string | null {
+  const m = parseImageSizes(text);
+  if (m.formats.length && (m.sizes.length || m.formats.every((f) => f === 'svg' || f === 'pdf'))) return null;
+  return `"Exact sizes" cannot be measured as written: it needs ${m.sizes.length ? '' : 'the pixel sizes (e.g. 64×64)'}${!m.sizes.length && !m.formats.length ? ' and ' : ''}${m.formats.length ? '' : 'the file type (PNG, JPG, WebP, SVG …)'}. Write it like "64×64 and 128×128 PNG, transparent".`;
+}
+
+/** A finished file as GIMP measured it after the run. */
+export interface FinalFacts { file: string; type: string; w?: number; h?: number; sizes?: Array<[number, number]>; sheet?: boolean; alpha?: boolean; clear_corners?: number; error?: string }
+
+/** What she is told after a build: each new final against the brief's exact sizes. Empty when there is nothing to measure. */
+export function imageSizesReport(brief: ImageBrief | null | undefined, facts: FinalFacts[] | undefined): string {
+  if (!brief || !facts?.length) return '';
+  const want = parseImageSizes(brief.sizes as string | undefined);
+  if (!want.sizes.length && !want.formats.length && want.transparent === undefined) return '';
+  const said = (w: number, h: number) => `${w}×${h}`;
+  let missed = 0;
+  const lines = facts.map((f) => {
+    if (f.error) return `${f.file}: could not be measured (${f.error}).`;
+    const bad: string[] = []; const good: string[] = [];
+    if (want.formats.length) (want.formats.includes(f.type) ? good : bad).push(want.formats.includes(f.type) ? f.type.toUpperCase() : `it is ${f.type.toUpperCase()}, the brief says ${want.formats.map((t) => t.toUpperCase()).join(' or ')}`);
+    const sizes = f.sizes ?? (f.w && f.h ? [[f.w, f.h] as [number, number]] : []);
+    if (want.sizes.length && sizes.length && f.type !== 'ico') {
+      const ok = sizes.every(([w, h]) => want.sizes.some(([a, b]) => a === w && b === h));
+      const what = `${f.sheet ? 'each cell ' : ''}${sizes.map(([w, h]) => said(w, h)).join(', ')}`;
+      (ok ? good : bad).push(ok ? what : `${what}, the brief says ${want.sizes.map(([w, h]) => said(w, h)).join(' or ')}`);
+    }
+    if (want.transparent === true) {
+      if (!CLEAR_FORMATS.has(f.type)) bad.push(`${f.type.toUpperCase()} cannot be see-through, and the brief asks for a transparent background`);
+      else if (f.alpha === false) bad.push('it has no transparency at all, and the brief asks for it');
+      else if (f.clear_corners !== undefined && f.clear_corners === 0) bad.push('its corners are solid, so the background is not see-through as the brief asks');
+      else if (f.clear_corners !== undefined) good.push('see-through background');
+    } else if (want.transparent === false && f.clear_corners) bad.push(`${f.clear_corners} of its corners are see-through, and the brief asks for a solid background`);
+    if (bad.length) missed++;
+    return `${f.file}: ${bad.length ? `MISSES — ${bad.join('; ')}${good.length ? ` (right: ${good.join(', ')})` : ''}` : `right — ${good.join(', ') || 'nothing to measure'}`}.`;
+  });
+  return `MEASURED AGAINST THE AGREED BRIEF'S EXACT SIZES (core does this for every new final):\n${lines.map((l) => `- ${l}`).join('\n')}` +
+    (missed ? '\nFIX THE MISSES BEFORE YOU SHOW THEM: make the final again at the agreed size, type or background; it is measured again. If the brief is what is wrong, say so plainly and why, and propose the change.' : '');
 }
 
 export const formatImageBrief = (b: ImageBrief) =>
@@ -436,6 +496,8 @@ export class DesignProposeImageBriefTool implements Tool {
     const missing = IMAGE_BRIEF_FIELDS.filter(([k]) => !str(k)).map(([, label]) => label);
     if (!str('reasoning')) missing.push('your reasoning');
     if (missing.length) return { success: false, output: `The brief is missing: ${missing.join(', ')}. A hole here is filled by guesswork when it is made.` };
+    const unmeasurable = imageSizesProblem(str('sizes'));
+    if (unmeasurable) return { success: false, output: `Nothing is proposed: ${unmeasurable}` };
 
     const wasAgreed = (await readImageBrief(slug))?.status === 'agreed';
     await store.propose(slug, {
@@ -448,7 +510,7 @@ export class DesignProposeImageBriefTool implements Tool {
     } as ImageBrief, context);
     return {
       success: true,
-      output: `Brief for "${name}" is on the card${wasAgreed ? ' — it changed, so it needs agreeing again before the next step' : ''}. Talk them through your reasoning and how it serves what they described, change it where they have a point. They agree it on the card; nothing is made until they do.`,
+      output: `Brief for "${name}" is on the card${wasAgreed ? ' — it changed, so it needs agreeing again before the next step' : ''}. Talk them through your reasoning and how it serves what they described, change it where they have a point. Every finished file is measured against "Exact sizes", and a miss comes back to you. They agree it on the card; nothing is made until they do.`,
       metadata: { work: slug },
     };
   }
@@ -552,7 +614,7 @@ async function upsertLibraryEntry(m: { slug: string; name: string; description?:
 interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string; seconds?: number;
   images: Array<{ name: string; width: number; height: number; layers: number }>;
-  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[];
+  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; finalFacts?: FinalFacts[];
   fonts?: Record<string, string[]>; placed?: string[]; kit_logos?: string[];
   /** The run's files were put in place (the work changed). */
   committed?: boolean;
@@ -793,6 +855,8 @@ export class DesignBuildImageTool implements Tool {
     if (baked) result.warnings = [...(result.warnings ?? []), `"${baked[1]}()" is deprecated in GIMP 3.2 and bakes the change into the pixels. Use the effect instead, so it stays editable: ava_filter(layer, "${DEPRECATED_AS_FILTER[baked[1]] ?? 'gimp:levels'}", ...).`];
     if (result.warnings?.length) lines.push(`CHECK THESE:\n${result.warnings.map((w) => `- ${w}`).join('\n')}`);
     if (printed) lines.push(`What the script printed:\n${printed}`);
+    const measured = imageSizesReport(brief, result.finalFacts);
+    if (measured) lines.push(measured);
 
     // What she sees: what she asked for with ava_show or ava_proof, else what
     // this run touched. preview.png stays the sheet for the Library and stage.

@@ -26,7 +26,7 @@ import { DesignSaveToKitTool } from '../src/tools/design-studio-tools.js';
 import { designRunRefusal, recordDesignRun, RUNS_WHEN_TOLD_TO_KEEP_GOING, toldToKeepGoing } from '../src/tools/design-checkin.js';
 import { DesignRestoreImageTool, chooseImageMain } from '../src/tools/gimp/build-image.js';
 
-const BRIEF = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+const BRIEF = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`]));
 const proposeBrief = (name: string) => new DesignProposeImageBriefTool().execute({ name, ...BRIEF, reasoning: 'because' });
 
 describe('the GIMP script check', () => {

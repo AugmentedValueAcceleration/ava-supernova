@@ -163,7 +163,7 @@ const gimp = await findGimp();
 
 describe('pictures she finds for a GIMP work', () => {
   it('are kept with the work, credited, on its card, apart from their art; either can take one off', async () => {
-    await new DesignProposeImageBriefTool().execute({ name: 'Rune Icon', ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`])), reasoning: 'r' });
+    await new DesignProposeImageBriefTool().execute({ name: 'Rune Icon', ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`])), reasoning: 'r' });
     // No room named: the work with this name is a GIMP one.
     const res = await new DesignFindReferencesTool().execute({ name: 'Rune Icon', query: 'rune icon', count: 2 }, { cwd: '.' });
     expect(res.success, res.output).toBe(true);

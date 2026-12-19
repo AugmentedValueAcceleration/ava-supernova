@@ -909,6 +909,48 @@ def ava_export(image, filename, size=None, quality=None, lossless=False, sizes=N
 
 _new_finals = []
 
+def _final_facts(rel):
+    """A finished file as it is on disk: its type, size and whether its corners
+    are see-through. A sprite sheet is measured by its cell. Never fails the run."""
+    out = {'file': rel, 'type': os.path.splitext(rel)[1].lower().lstrip('.').replace('jpeg', 'jpg')}
+    full = _where(rel)
+    try:
+        if not full:
+            out['error'] = 'not found'; return out
+        sheet = os.path.splitext(full)[0] + '.json'
+        if os.path.exists(sheet):
+            meta = json.load(open(sheet, encoding='utf-8')).get('meta', {})
+            out['sheet'] = True
+            out['w'], out['h'] = int(meta['cell']['w']), int(meta['cell']['h'])
+        if out['type'] == 'pdf':
+            return out
+        if out['type'] == 'svg':
+            head = re.search(r'<svg\b[^>]*>', open(full, encoding='utf-8').read())
+            wh = [re.search(r'\s%s="([\d.]+)' % k, head.group(0)) if head else None for k in ('width', 'height')]
+            if all(wh):
+                out['w'], out['h'] = round(float(wh[0].group(1))), round(float(wh[1].group(1)))
+            return out
+        img = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, _file(full))
+        try:
+            if out['type'] == 'ico':
+                out['sizes'] = sorted({(l.get_width(), l.get_height()) for l in img.get_layers()})
+                return out
+            if not out.get('sheet'):
+                out['w'], out['h'] = img.get_width(), img.get_height()
+            lay = img.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE) if len(img.get_layers()) > 1 else img.get_layers()[0]
+            out['alpha'] = bool(lay.has_alpha())
+            if out['alpha']:
+                W, H = img.get_width(), img.get_height()
+                corners = [(0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)]
+                out['clear_corners'] = sum(1 for x, y in corners if lay.get_pixel(x, y).get_rgba()[3] < 0.02)
+            else:
+                out['clear_corners'] = 0
+        finally:
+            img.delete()
+    except Exception as e:
+        out['error'] = str(e)[:200]
+    return out
+
 def ava_final(image, filename, size=None, quality=None, lossless=False, sizes=None):
     """Make a finished file: the real thing, not a test. It goes in final/, shows
     on the stage and in the Library, and is what brand kits offer. Use it when
@@ -1678,6 +1720,8 @@ try:
         with open(_staged('finals.json'), 'w', encoding='utf-8') as fh:
             json.dump(finals, fh, indent=2)
         result['newFinals'] = _new_finals
+        # Each new final as it really is, for the brief's exact sizes (plan G3).
+        result['finalFacts'] = [_final_facts(r) for r in _new_finals]
     # Preview: the finished files once there are any. Until then, the piece being
     # worked on: what this run touched, leaving out her tests, so the person can
     # always tell what the focus is. Every image at once told them nothing.

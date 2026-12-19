@@ -14,7 +14,7 @@ import type { ToolExecutionContext } from '../src/tools/types.js';
 
 const SAID = 'a glowing blue rune on dark stone, like it was carved and then lit from inside';
 const chat = (...said: string[]) => ({ sharedState: { recallTranscript: said.map((content) => ({ role: 'user', content })) } }) as unknown as ToolExecutionContext;
-const fill = (picture: string) => ({ ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`])), picture });
+const fill = (picture: string) => ({ ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`])), picture });
 const propose = (picture: string, ctx: ToolExecutionContext) => new DesignProposeImageBriefTool().execute({ name: 'Rune Icon', ...fill(picture), reasoning: 'r' }, ctx);
 
 let dir = '';

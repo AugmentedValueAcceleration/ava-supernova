@@ -119,7 +119,7 @@ describe('hand edits are a fact, not a guess', () => {
 
 describe('the brief', () => {
   it('her proposal names the AI model and their words; their edit and agreement are theirs', async () => {
-    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`]));
     await new DesignProposeImageBriefTool().execute({ name: 'Brief Record', ...brief, reasoning: 'because' }, ctx('icons for my stat bar'));
     await saveImageBriefEdits('brief-record', { style: 'flat, two colours' });
     await agreeImageBrief('brief-record');
@@ -146,7 +146,7 @@ describe('art they bring in', () => {
       { id: 'b', kind: 'image', absolutePath: join(pics, 'logo.png'), title: 'Logo', prompt: 'logo', origin: 'composed' },
       { id: 'c', kind: 'image', absolutePath: join(pics, 'old.png'), title: 'Old', prompt: 'old' },
     ]));
-    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`]));
     await new DesignProposeImageBriefTool().execute({ name: 'Brought In', ...brief, reasoning: 'because' }, ctx('x'));
     const { addImageReference } = await import('../src/tools/gimp/build-image.js');
     for (const f of ['gen.png', 'logo.png', 'old.png', 'mine.png']) expect((await addImageReference('brought-in', join(pics, f))).ok).toBe(true);
@@ -176,7 +176,7 @@ describe.skipIf(!gimp)('in GIMP', () => {
   };
 
   beforeAll(async () => {
-    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+    const brief = Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, k === 'sizes' ? '128×128 and 64×64 PNG' : `the ${k}`]));
     await new DesignProposeImageBriefTool().execute({ name: 'Record Icons', ...brief, reasoning: 'because' }, ctx('stat icons'));
     await agreeImageBrief('record-icons');
   }, 120_000); // real GIMP: room for a busy machine
