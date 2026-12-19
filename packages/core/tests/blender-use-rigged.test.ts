@@ -103,7 +103,7 @@ describe.skipIf(!blender)('a rigged character used as it is, in Blender', () => 
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
 
   it('gets Ava\'s controls and moves, and the file for Unreal is the same skeleton and body it came from', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Stand In', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Stand In', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('stand-in');
     const d = join(dir, 'blender', 'stand-in');
     const r = await run('Stand In', `ava_use_rigged('TestSkeleton')
@@ -140,7 +140,7 @@ ava_swing()`);
   }, 900_000);
 
   it('takes a character laid out as Unreal\'s own files are (centimetres, an empty at 0.01) at its true size', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Stand In Cm', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Stand In Cm', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('stand-in-cm');
     const r = await run('Stand In Cm', UNREAL_LAYOUT);
     expect(r.success, r.output).toBe(true);

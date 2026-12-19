@@ -15,7 +15,7 @@ import type { Look } from './looks.js';
 
 export interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string;
-  objects?: number; triangles?: number; size_m?: number[];
+  objects?: number; triangles?: number; size_m?: number[]; height_m?: number;
   preview?: 'hers' | 'auto'; preview_camera?: 'auto'; seconds?: number;
   fonts?: string[]; images_used?: string[]; kit_logos?: string[]; left_out?: string[];
   engines?: string[]; looks?: Look[]; parts?: Array<[string, number]>; checks?: string[];

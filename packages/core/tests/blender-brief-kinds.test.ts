@@ -23,7 +23,7 @@ const chat = (...said: string[]) => ({
 }) as unknown as ToolExecutionContext;
 
 const fill = (fields: typeof PROP_FIELDS, picture: string) =>
-  ({ ...Object.fromEntries(fields.map(([k]) => [k, `the ${k}`])), picture });
+  ({ ...Object.fromEntries(fields.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`])), picture });
 
 let dir = '';
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'ava-kinds-')); process.env.AVA_CREATIVE_DIR = dir; });

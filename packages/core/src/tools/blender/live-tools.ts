@@ -49,7 +49,7 @@ import { lookPictures, modelCheckLines, pictureMetadata, takeLooks, type Look } 
 import { KIT_PY } from '../../brand/kit-py.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
 import { modelsDir, modelSlug, skeletonsDir } from './paths.js';
-import { readModelBrief } from './model-brief.js';
+import { readModelBrief, measuresReport } from './model-brief.js';
 import { clipGate, clipGateRefusal, markClipsMade, unbriefedClips, beatsReport } from './clip-briefs.js';
 import { checkBlenderScript, upsertLibraryEntry } from './build-model.js';
 import { recordModelStep } from './model-history.js';
@@ -538,6 +538,11 @@ bpy.app.driver_namespace["ava_clips_touched"] = []
       triangles: Number(saved.result?.triangles) || 0, checks: [...list('checks'), ...(taken?.checks ?? [])], motion: taken?.motion,
       parts: Array.isArray(saved.result?.parts) ? saved.result.parts as Array<[string, number]> : [],
     }, brief?.budget);
+    const sized = measuresReport(brief, {
+      triangles: Number(saved.result?.triangles) || 0, sizeM: saved.result?.size_m as number[] | undefined,
+      heightM: typeof saved.result?.height_m === 'number' ? saved.result.height_m as number : undefined,
+    });
+    if (sized) checks.push(sized);
     return {
       success: true,
       output: `Saved "${model.name}"${step ? ` as step ${step.number}` : ''}: ${files.join(', ')}. ` +

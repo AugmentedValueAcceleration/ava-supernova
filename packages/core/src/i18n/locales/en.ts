@@ -5378,6 +5378,7 @@ export const enStrings = {
   'dash.studio.model.field.clothing': "Clothes and gear",
   'dash.studio.model.field.target': "Where it goes",
   'dash.studio.model.field.budget': "Detail budget",
+  'dash.studio.model.field.measures': "Measured after every build",
   'dash.studio.model.field.extras': "Extras",
   'dash.studio.model.field.purpose': "Purpose",
   'dash.studio.live.how': 'How Ava works in Blender',

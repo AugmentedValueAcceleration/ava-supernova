@@ -81,7 +81,7 @@ describe.skipIf(!blender)('in Blender', () => {
   const tool = new DesignBuildModelTool();
   const run = (args: Record<string, unknown>, signal?: AbortSignal) => tool.execute(args, { cwd: '.', signal } as never);
   const ready = async (name: string) => {
-    await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', reasoning: 'r' });
     await agreeModelBrief(name.toLowerCase().replace(/ /g, '-'));
     return join(dir, 'blender', name.toLowerCase().replace(/ /g, '-'));
   };

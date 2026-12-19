@@ -94,7 +94,7 @@ describe.skipIf(!blender)('a rigged character\'s files for Unity and Godot', () 
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
 
   it('writes Unity\'s .fbx files and Godot\'s .glb with the same skeleton, body and clips, and says they are untested', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Two Ways', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9, Unity and Godot', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Two Ways', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9, Unity and Godot', reasoning: 'r' });
     await agreeModelBrief('two-ways');
     const r = await new DesignBuildModelTool().execute({ name: 'Two Ways', script: `ava_use_rigged('TestSkeleton')
 ava_walk(travel=True)

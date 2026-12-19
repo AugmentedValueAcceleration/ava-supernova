@@ -36,7 +36,7 @@ import { modelsDir, metadataFile, modelSlug } from './paths.js';
 import { putLibraryEntry, updateLibraryIndex } from '../../creative/library-index.js';
 import { syncAnimationCards } from '../../creative/library-clips.js';
 import { kitForScripts } from '../../brand/brand-kits.js';
-import { readModelBrief, formatModelBrief } from './model-brief.js';
+import { readModelBrief, formatModelBrief, measuresReport } from './model-brief.js';
 import { clipGate, clipGateRefusal, markClipsMade, beatsReport } from './clip-briefs.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
@@ -383,6 +383,8 @@ export class DesignBuildModelTool implements Tool {
     if (printed) lines.push(`What the script printed:\n${printed}`);
     const measured = beatsReport(result.beats);
     if (measured) lines.push(measured);
+    const sized = measuresReport(brief, { triangles: result.triangles, sizeM: result.size_m, heightM: result.height_m });
+    if (sized) lines.push(sized);
 
     const seen = await lookPictures(assetDir, result.looks ?? [], result.files.includes('preview.png'));
     lines.push(`The agreed brief:

@@ -29,7 +29,7 @@ import { designRunRefusal, recordDesignRun } from '../design-checkin.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { modelsDir, modelSlug } from './paths.js';
-import { readModelBrief, formatModelBrief } from './model-brief.js';
+import { readModelBrief, formatModelBrief, measuresReport } from './model-brief.js';
 import { clipGate, clipGateRefusal, beatsReport } from './clip-briefs.js';
 import { dropMadeFiles, readModelHistory, recordModelStep, type ModelStep } from './model-history.js';
 import { copyWithTimes, filesIn, keepIfNotAStep } from './before-run.js';
@@ -352,6 +352,7 @@ export class DesignModelOptionsTool implements Tool {
           ...(r.warnings?.length ? [`Warnings: ${r.warnings.join(' ')}`] : []), ...modelCheckLines({ checks: r.checks, motion: r.motion }),
           ...(printed ? [`It printed:\n${printed.slice(-800)}`] : []),
           ...(beatsReport(r.beats) ? [beatsReport(r.beats)] : []),
+          ...[measuresReport(brief, { triangles: r.triangles, sizeM: r.size_m, heightM: r.height_m })].filter(Boolean),
         ],
       });
     }

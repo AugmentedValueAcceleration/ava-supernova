@@ -5058,6 +5058,7 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Roupas e equipamentos",
   'dash.studio.model.field.target': "Para onde vai",
   'dash.studio.model.field.budget': "Orçamento de detalhes",
+  'dash.studio.model.field.measures': "Medido após cada construção",
   'dash.studio.model.field.extras': "Extras",
   'dash.studio.model.field.purpose': "Finalidade",
   'dash.studio.live.how': 'Como a Ava trabalha no Blender',

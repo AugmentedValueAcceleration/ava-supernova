@@ -18,7 +18,7 @@ import { checkBlenderScript, modelSlug, DesignBuildModelTool, DesignDuplicateMod
 import { findBlender } from '../src/tools/blender/find-blender.js';
 import { DesignProposeModelBriefTool, agreeModelBrief, saveModelBriefEdits, readModelBrief, BRIEF_FIELDS, listModels } from '../src/tools/blender/model-brief.js';
 
-const BRIEF = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+const BRIEF = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
 const proposeBrief = (name: string) => new DesignProposeModelBriefTool().execute({ name, ...BRIEF, reasoning: 'because' });
 
 describe('the script check', () => {

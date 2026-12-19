@@ -177,7 +177,7 @@ describe('Live in the room (Phase 3)', () => {
     const live = useFake();
     await live.connect();
     const { DesignProposeModelBriefTool, agreeModelBrief, BRIEF_FIELDS } = await import('../src/tools/blender/model-brief.js');
-    const fields = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, `x ${k}`]));
+    const fields = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, `x ${k}`])); fields.measures = 'size 1 × 1 × 1 m; up to 1,000,000 triangles';
     await new DesignProposeModelBriefTool().execute({ name: 'Live Crate', ...fields, reasoning: 'r' }, { cwd: '.' });
     await agreeModelBrief('live-crate');
     live.openModel = { slug: 'live-crate', name: 'Live Crate', dir: '.', blend: 'x.blend' };

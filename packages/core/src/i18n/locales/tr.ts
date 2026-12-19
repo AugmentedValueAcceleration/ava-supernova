@@ -5060,6 +5060,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Kıyafet ve ekipman",
   'dash.studio.model.field.target': "Nereye gidecek",
   'dash.studio.model.field.budget': "Detay bütçesi",
+  'dash.studio.model.field.measures': "Her yapımdan sonra ölçülür",
   'dash.studio.model.field.extras': "Ekstralar",
   'dash.studio.model.field.purpose': "Amaç",
   'dash.studio.live.how': 'Ava\'nın Blender\'da nasıl çalıştığı',

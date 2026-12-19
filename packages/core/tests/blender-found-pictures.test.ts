@@ -138,7 +138,7 @@ describe('finding pictures', () => {
 const blender = await findBlender();
 describe.skipIf(!blender)('in Blender', () => {
   it('a found picture comes in only to build against', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Oak Barrel', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Oak Barrel', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', reasoning: 'r' });
     await agreeModelBrief('oak-barrel');
     await new DesignFindReferencesTool().execute({ name: 'Oak Barrel', query: 'hoops', count: 1 });
     const file = (await readFoundPictures('oak-barrel')).find((p) => p.file.endsWith('.png'))!.file;

@@ -5060,6 +5060,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "कपड़े और साज़-सामान",
   'dash.studio.model.field.target': "यह कहाँ जाएगा",
   'dash.studio.model.field.budget': "डिटेल बजट",
+  'dash.studio.model.field.measures': "हर बिल्ड के बाद मापा जाता है",
   'dash.studio.model.field.extras': "अतिरिक्त",
   'dash.studio.model.field.purpose': "उद्देश्य",
   'dash.studio.live.how': 'Ava, Blender में कैसे काम करती है',

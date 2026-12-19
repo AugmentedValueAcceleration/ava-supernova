@@ -239,7 +239,7 @@ describe.skipIf(!blender)('in Blender', () => {
     new DesignBuildModelTool().execute({ name: 'Record Crate', script, description: 'a crate' }, ctx(ask));
 
   beforeAll(async () => {
-    const brief = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+    const brief = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
     await new DesignProposeModelBriefTool().execute({ name: 'Record Crate', ...brief, reasoning: 'because' }, ctx('a supply crate'));
     await agreeModelBrief('record-crate');
   }, 120_000); // real Blender: room for a busy machine

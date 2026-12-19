@@ -5040,6 +5040,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Ubrania i wyposażenie",
   'dash.studio.model.field.target': "Dokąd trafi",
   'dash.studio.model.field.budget': "Budżet szczegółów",
+  'dash.studio.model.field.measures': "Mierzone po każdym budowaniu",
   'dash.studio.model.field.extras': "Dodatki",
   'dash.studio.model.field.purpose': "Cel",
   'dash.studio.live.how': 'Jak Ava pracuje w Blenderze',

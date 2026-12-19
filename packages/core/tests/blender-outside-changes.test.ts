@@ -55,7 +55,7 @@ describe.skipIf(!blender)('changes made straight in Blender', () => {
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
 
   it('picks up a clip changed in Blender: a step, a fresh card, the record, and their file left as it is', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Waver', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Waver', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('waver');
     const d = join(dir, 'blender', 'waver');
     const r = await new DesignBuildModelTool().execute({ name: 'Waver', script: `${BODY_PY}

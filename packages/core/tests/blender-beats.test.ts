@@ -26,7 +26,7 @@ import type { ToolExecutionContext } from '../src/tools/types.js';
 const blender = await findBlender();
 const SAID = 'a front kick, she lifts her right foot up and out in front, then puts it back down';
 const chat = { sharedState: { recallTranscript: [{ role: 'user', content: SAID }] } } as unknown as ToolExecutionContext;
-const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, `the ${k}`]));
+const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
 const propose = (clip: string, beats: unknown) =>
   new DesignProposeClipBriefTool().execute({ name: 'Kicker', clip, ...fill(CLIP_FIELDS), picture: SAID, beats, reasoning: 'why' }, chat);
 

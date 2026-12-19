@@ -5060,6 +5060,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Одежда и снаряжение",
   'dash.studio.model.field.target': "Куда пойдёт",
   'dash.studio.model.field.budget': "Бюджет детализации",
+  'dash.studio.model.field.measures': "Измеряется после каждой сборки",
   'dash.studio.model.field.extras': "Дополнительно",
   'dash.studio.model.field.purpose': "Назначение",
   'dash.studio.live.how': 'Как Ава работает в Blender',

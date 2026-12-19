@@ -5060,6 +5060,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "옷과 장비",
   'dash.studio.model.field.target': "사용처",
   'dash.studio.model.field.budget': "디테일 예산",
+  'dash.studio.model.field.measures': "만들 때마다 측정",
   'dash.studio.model.field.extras': "추가 사항",
   'dash.studio.model.field.purpose': "목적",
   'dash.studio.live.how': 'Ava가 Blender에서 작업하는 방식',

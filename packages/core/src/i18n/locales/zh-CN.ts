@@ -5040,6 +5040,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "服装与装备",
   'dash.studio.model.field.target': "去向",
   'dash.studio.model.field.budget': "细节预算",
+  'dash.studio.model.field.measures': "每次构建后测量",
   'dash.studio.model.field.extras': "其他",
   'dash.studio.model.field.purpose': "目的",
   'dash.studio.live.how': 'Ava 在 Blender 中的工作方式',

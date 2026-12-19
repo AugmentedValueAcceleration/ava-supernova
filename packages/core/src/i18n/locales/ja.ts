@@ -5062,6 +5062,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "服と装備",
   'dash.studio.model.field.target': "使用先",
   'dash.studio.model.field.budget': "ディテールの予算",
+  'dash.studio.model.field.measures': "作るたびに測定",
   'dash.studio.model.field.extras': "その他",
   'dash.studio.model.field.purpose': "目的",
   'dash.studio.live.how': 'Ava が Blender でどう作業するか',

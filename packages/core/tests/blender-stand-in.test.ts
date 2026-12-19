@@ -25,7 +25,7 @@ import { UE5_BONES } from '../src/tools/blender/skeleton-facts.js';
 import { SKELETON_PY } from './blender-test-body.js';
 
 const blender = await findBlender();
-const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, `the ${k}`]));
+const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
 const clip = (name: string) => `import bpy
 o = bpy.data.objects.get("Marker")
 if o is None:

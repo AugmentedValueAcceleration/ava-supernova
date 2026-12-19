@@ -25,7 +25,7 @@ import { readMaking } from '../src/tools/making-record.js';
 import type { ToolExecutionContext } from '../src/tools/types.js';
 
 const chat = (...said: string[]) => ({ sharedState: { recallTranscript: said.map((content) => ({ role: 'user', content })) } }) as unknown as ToolExecutionContext;
-const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, `the ${k}`]));
+const fill = (fields: Array<[string, string, string]>) => Object.fromEntries(fields.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
 const BEATS = [{ at: 0.2, what: 'crouch', checks: { hips: 'lower' } }, { at: 0.75, what: 'leg out at head height', checks: { foot_r: 'off the ground' } }];
 const SAID = 'a big spinning kick, she leaps and her leg whips round at head height, then lands soft like a cat';
 

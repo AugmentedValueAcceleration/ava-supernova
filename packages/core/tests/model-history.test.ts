@@ -35,7 +35,7 @@ beforeAll(async () => {
   scratch = await mkdtemp(join(tmpdir(), 'ava-mhist-'));
   process.env.AVA_CREATIVE_DIR = join(scratch, 'creative');
   if (!blender) return;
-  const brief = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, `the ${k}`]));
+  const brief = Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k === 'measures' ? 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles' : `the ${k}`]));
   await new DesignProposeModelBriefTool().execute({ name: 'History Crate', ...brief, reasoning: 'because' }, ctx());
   await agreeModelBrief('history-crate');
 });

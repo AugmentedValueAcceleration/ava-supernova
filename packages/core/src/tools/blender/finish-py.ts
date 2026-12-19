@@ -67,6 +67,46 @@ def _ava_export_glb(path):
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True,
                                   use_visible=True, use_renderable=True, export_anim_slide_to_zero=True)
 
+def _ava_body_height(objs):
+    """A character's height for the brief: every skeleton in its rest pose, and
+    anything held (ava_hold marks it) left out, so a raised staff or a jump in
+    the clip on screen does not count. Top to bottom, in metres."""
+    import numpy as np
+    def held(o):
+        while o is not None:
+            if o.get('ava_held'):
+                return True
+            o = o.parent
+        return False
+    arms = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
+    was = [(a.data, a.data.pose_position) for a in arms]
+    try:
+        for d, _ in was:
+            d.pose_position = 'REST'
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        lo = hi = None
+        for o in objs:
+            if held(o):
+                continue
+            ev = o.evaluated_get(deps)
+            try:
+                m = ev.to_mesh()
+            except RuntimeError:
+                continue
+            if m is None or not len(m.vertices):
+                ev.to_mesh_clear(); continue
+            co = np.empty(len(m.vertices) * 3, dtype=np.float64); m.vertices.foreach_get('co', co)
+            mw = np.array(ev.matrix_world)
+            z = co.reshape(-1, 3) @ mw[2, :3] + mw[2, 3]
+            lo = z.min() if lo is None else min(lo, z.min()); hi = z.max() if hi is None else max(hi, z.max())
+            ev.to_mesh_clear()
+        return None if lo is None else round(float(hi - lo), 3)
+    finally:
+        for d, p in was:
+            d.pose_position = p
+        bpy.context.view_layer.update()
+
 def ava_finish(asset_dir, name, fbx, targets=()):
     """Export the .glb (and .fbx), and the files for wherever the brief says it is
     going; measure it, and say what did not come along."""
@@ -113,6 +153,13 @@ def ava_finish(asset_dir, name, fbx, targets=()):
     if lo[0] != math.inf:
         out['size_m'] = [round(hi[i] - lo[i], 3) for i in range(3)]
         out['center'] = [(hi[i] + lo[i]) / 2 for i in range(3)]
+    if any(o.type == 'ARMATURE' for o in bpy.context.scene.objects):
+        try:
+            h = _ava_body_height([o for o in shown if o.type in solid])
+            if h is not None:
+                out['height_m'] = h
+        except Exception as e:
+            out['warnings'].append(f'The height could not be measured in the rest pose: {e}')
 
     glb = os.path.join(asset_dir, name + '.glb')
     _ava_export_glb(glb)

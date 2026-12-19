@@ -28,7 +28,7 @@ afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recu
 
 const home = (slug: string) => join(dir, 'blender', slug);
 const ready = async (name: string) => {
-  await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), reasoning: 'r' });
+  await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', reasoning: 'r' });
   const slug = name.toLowerCase().replace(/ /g, '-');
   await agreeModelBrief(slug);
   return slug;

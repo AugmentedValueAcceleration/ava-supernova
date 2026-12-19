@@ -56,7 +56,7 @@ describe.skipIf(!blender)('a prop held in the hand, in Blender', () => {
       { timeout: 120_000 }, (err, out) => (err || !String(out).includes('MADE') ? bad(err ?? new Error(String(out))) : ok())));
     const got = await new DesignGetSkeletonTool().execute({ file: join(made, 'TestSkeleton.fbx') }, {} as never);
     if (!got.success) throw new Error(got.output);
-    await new DesignProposeModelBriefTool().execute({ name: 'Holder', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Holder', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('holder');
   }, 180_000);
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
@@ -139,7 +139,7 @@ bpy.data.objects.remove(bpy.data.objects['Ball'])` }, {} as never);
     const sk = join(dir, 'skeletons'); await mkdir(sk, { recursive: true });
     await copyFile(manny, join(sk, 'UE5_Manny.fbx'));
     if (existsSync(manny.replace(/\.fbx$/, '.json'))) await copyFile(manny.replace(/\.fbx$/, '.json'), join(sk, 'UE5_Manny.json'));
-    await new DesignProposeModelBriefTool().execute({ name: 'Mannyhold', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Mannyhold', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('mannyhold');
     const r = await new DesignBuildModelTool().execute({ name: 'Mannyhold', script: holdPy("ava_use_rigged('manny')", '(0.7, 0, 0.85)') }, {} as never);
     expect(r.success, r.output).toBe(true);

@@ -5040,6 +5040,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Kleidung und Ausrüstung",
   'dash.studio.model.field.target': "Wohin es geht",
   'dash.studio.model.field.budget': "Detailbudget",
+  'dash.studio.model.field.measures': "Nach jedem Bauen gemessen",
   'dash.studio.model.field.extras': "Extras",
   'dash.studio.model.field.purpose': "Zweck",
   'dash.studio.live.how': 'Wie Ava in Blender arbeitet',

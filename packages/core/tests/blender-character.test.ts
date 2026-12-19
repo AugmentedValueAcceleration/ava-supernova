@@ -28,7 +28,7 @@ describe.skipIf(!blender)('characters, in Blender', () => {
   let dir: string;
   const run = (name: string, script: string, more = {}) => new DesignBuildModelTool().execute({ name, script, ...more }, { cwd: '.' } as never);
   const ready = async (name: string, target: string) => {
-    await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target, reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name, ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target, reasoning: 'r' });
     await agreeModelBrief(name.toLowerCase());
     return join(dir, 'blender', name.toLowerCase());
   };

@@ -5060,6 +5060,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Quần áo và trang bị",
   'dash.studio.model.field.target': "Dùng ở đâu",
   'dash.studio.model.field.budget': "Ngân sách chi tiết",
+  'dash.studio.model.field.measures': "Đo sau mỗi lần dựng",
   'dash.studio.model.field.extras': "Bổ sung",
   'dash.studio.model.field.purpose': "Mục đích",
   'dash.studio.live.how': 'Cách Ava làm việc trong Blender',

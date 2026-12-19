@@ -52,7 +52,7 @@ describe.skipIf(!blender)('the whole body turns', () => {
   afterAll(async () => { delete process.env.AVA_CREATIVE_DIR; await rm(dir, { recursive: true, force: true }); });
 
   it('spins a full turn the long way, keeps it, kicks out to the turned side, checks it, and takes it to Unreal', async () => {
-    await new DesignProposeModelBriefTool().execute({ name: 'Spinner', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), target: 'Unreal 5.9', reasoning: 'r' });
+    await new DesignProposeModelBriefTool().execute({ name: 'Spinner', ...Object.fromEntries(BRIEF_FIELDS.map(([k]) => [k, k])), measures: 'size 1 × 1 × 1 m; height 1.8 m; up to 1,000,000 triangles', target: 'Unreal 5.9', reasoning: 'r' });
     await agreeModelBrief('spinner');
     const d = join(dir, 'blender', 'spinner');
     const r = await new DesignBuildModelTool().execute({ name: 'Spinner', script: `${BODY_PY}

@@ -5058,6 +5058,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Pakaian dan perlengkapan",
   'dash.studio.model.field.target': "Tujuan penggunaan",
   'dash.studio.model.field.budget': "Anggaran detail",
+  'dash.studio.model.field.measures': "Diukur setiap kali dibuat",
   'dash.studio.model.field.extras': "Tambahan",
   'dash.studio.model.field.purpose': "Kegunaan",
   'dash.studio.live.how': 'Cara Ava bekerja di Blender',

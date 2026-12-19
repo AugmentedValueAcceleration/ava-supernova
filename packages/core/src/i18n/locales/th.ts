@@ -5060,6 +5060,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "เสื้อผ้าและอุปกรณ์",
   'dash.studio.model.field.target': "นำไปใช้ที่ไหน",
   'dash.studio.model.field.budget': "งบรายละเอียด",
+  'dash.studio.model.field.measures': "วัดทุกครั้งหลังสร้าง",
   'dash.studio.model.field.extras': "ส่วนเสริม",
   'dash.studio.model.field.purpose': "จุดประสงค์",
   'dash.studio.live.how': 'Ava ทำงานใน Blender อย่างไร',

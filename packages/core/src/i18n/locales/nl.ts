@@ -5060,6 +5060,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "Kleding en uitrusting",
   'dash.studio.model.field.target': "Waar het heen gaat",
   'dash.studio.model.field.budget': "Detailbudget",
+  'dash.studio.model.field.measures': "Na elke bouw gemeten",
   'dash.studio.model.field.extras': "Extra’s",
   'dash.studio.model.field.purpose': "Doel",
   'dash.studio.live.how': 'Hoe Ava in Blender werkt',

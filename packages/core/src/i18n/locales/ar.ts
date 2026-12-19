@@ -5060,6 +5060,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "الملابس والعتاد",
   'dash.studio.model.field.target': "أين سيُستخدم",
   'dash.studio.model.field.budget': "ميزانية التفاصيل",
+  'dash.studio.model.field.measures': "يُقاس بعد كل بناء",
   'dash.studio.model.field.extras': "إضافات",
   'dash.studio.model.field.purpose': "الغرض",
   'dash.studio.live.how': 'كيف تعمل Ava في بليندر',

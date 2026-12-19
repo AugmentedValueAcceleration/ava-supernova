@@ -5061,6 +5061,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.model.field.clothing': "服裝與裝備",
   'dash.studio.model.field.target': "使用去向",
   'dash.studio.model.field.budget': "細節預算",
+  'dash.studio.model.field.measures': "每次建構後測量",
   'dash.studio.model.field.extras': "其他",
   'dash.studio.model.field.purpose': "目的",
   'dash.studio.live.how': 'Ava 在 Blender 中的工作方式',
