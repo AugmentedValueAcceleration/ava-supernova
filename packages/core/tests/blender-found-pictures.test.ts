@@ -21,6 +21,8 @@ import { DesignProposeModelBriefTool, agreeModelBrief, BRIEF_FIELDS, listModels 
 import { DesignBuildModelTool } from '../src/tools/blender/build-model.js';
 import { findBlender } from '../src/tools/blender/find-blender.js';
 import { readMaking } from '../src/tools/making-record.js';
+import { DesignProposeImageBriefTool, DesignBuildImageTool, agreeImageBrief, listImageWork, IMAGE_BRIEF_FIELDS } from '../src/tools/gimp/build-image.js';
+import { findGimp } from '../src/tools/gimp/find-gimp.js';
 
 /** A real 2×2 PNG, so Blender can open it. */
 function png(): Buffer {
@@ -153,4 +155,42 @@ describe.skipIf(!blender)('in Blender', () => {
     expect((await readdir(join(dir, 'blender', 'oak-barrel'))).some((f) => f.endsWith('.blend'))).toBe(true);
     expect(await readFile(join(dir, 'blender', 'oak-barrel', 'references', 'found', 'found.json'), 'utf-8')).toContain(file);
   }, 300_000);
+});
+
+// ── GIMP (brief plan, GIMP G2, 19 Dec 2026) ─────────────────────────────────
+
+const gimp = await findGimp();
+
+describe('pictures she finds for a GIMP work', () => {
+  it('are kept with the work, credited, on its card, apart from their art; either can take one off', async () => {
+    await new DesignProposeImageBriefTool().execute({ name: 'Rune Icon', ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, `the ${k}`])), reasoning: 'r' });
+    // No room named: the work with this name is a GIMP one.
+    const res = await new DesignFindReferencesTool().execute({ name: 'Rune Icon', query: 'rune icon', count: 2 }, { cwd: '.' });
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('for this image');
+    expect(res.output).toContain('nothing from them goes into the image');
+    const found = await readFoundPictures('rune-icon', 'gimp');
+    expect(found).toHaveLength(2);
+    expect(existsSync(join(dir, 'gimp', 'rune-icon', 'references', 'found', found[0].file))).toBe(true);
+    expect(await readFoundPictures('rune-icon')).toEqual([]);                        // not a model's
+    const work = (await listImageWork()).find((w) => w.slug === 'rune-icon')!;
+    expect(work.found.map((p) => p.file)).toEqual(found.map((p) => p.file));
+    expect(work.references).toEqual([]);                                            // their art stays theirs
+    const ev = (await readMaking(join(dir, 'gimp', 'rune-icon'))).filter((e) => e.event === 'found_reference');
+    expect(ev[0]).toMatchObject({ tool: 'gimp', use: 'looked at, not used in the image' });
+
+    expect(await removeFoundPicture('rune-icon', found[0].file, 'person', undefined, 'gimp')).toBe(true);
+    expect((await readFoundPictures('rune-icon', 'gimp')).map((p) => p.file)).toEqual([found[1].file]);
+  });
+
+  it.skipIf(!gimp)('in GIMP, a found picture is for comparing, never placed into the work', async () => {
+    await agreeImageBrief('rune-icon');
+    const [p] = await readFoundPictures('rune-icon', 'gimp');
+    const run = (script: string) => new DesignBuildImageTool().execute({ name: 'Rune Icon', script }, { cwd: '.' });
+    const placed = await run(`img = ava_image("rune", 64, 64)\nava_place(img, "references/found/${p.file}")`);
+    expect(placed.success).toBe(false);
+    expect(placed.output).toContain('for looking, not for putting into the work');
+    const shown = await run(`img = ava_image("rune", 64, 64)\nava_layer(img, "Plate", fill="#12343b")\nava_show(img, on="references/found/${p.file}")`);
+    expect(shown.success, shown.output).toBe(true);
+  }, 240_000);
 });

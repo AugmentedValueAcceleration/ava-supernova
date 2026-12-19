@@ -29,6 +29,7 @@ import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
 import { quotesThem } from '../blender/model-brief.js';
+import { readFoundPictures, type FoundPicture } from '../blender/found-pictures.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
@@ -91,6 +92,8 @@ export interface ImageWorkSummary {
   options: ImageOptions | null;
   /** Their own art, in references/, for her to test against. */
   references: string[];
+  /** Pictures Ava found, in references/found/, with their credits (plan G2). */
+  found: FoundPicture[];
   /** The finished files. Everything else in the folder is working material. */
   finals: string[];
   /** Every step so far, oldest first, so they can look back and return to one. */
@@ -377,6 +380,7 @@ export async function listImageWork(): Promise<ImageWorkSummary[]> {
       slug: e.name, name: brief?.name || e.name, brief, built, updatedAt,
       options: options?.status === 'waiting' ? options : null,
       references: await listImageReferences(e.name),
+      found: await readFoundPictures(e.name, 'gimp'),
       finals: await readImageFinals(e.name),
       history: await readImageHistory(e.name),
       versions: await listImageVersions(e.name),

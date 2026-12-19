@@ -2574,8 +2574,13 @@ export class DashboardPanel {
         break;
 
       case 'remove_found_picture':
-        await removeFoundPicture(msg.slug, msg.file);
-        await this.loadModels();
+        if (msg.room === 'gimp') {
+          await removeFoundPicture(msg.slug, msg.file, 'person', undefined, 'gimp');
+          await this.loadImageWork();
+        } else {
+          await removeFoundPicture(msg.slug, msg.file);
+          await this.loadModels();
+        }
         break;
 
       case 'save_model_brief':
@@ -3690,6 +3695,8 @@ export class DashboardPanel {
             preview_url: entry && existsSync(entry.absolutePath) ? uri(entry.absolutePath, v) : undefined,
             image_count: entry?.imageCount,
             references: w.references,
+            // Pictures Ava found: credited, for looking (brief plan, GIMP G2).
+            found: w.found.map((p) => ({ ...p, url: uri(path.join(AVA_HOME, 'creative', 'gimp', w.slug, 'references', 'found', p.file), p.at) })),
             finals: w.finals.map((file) => ({ file, url: uri(path.join(AVA_HOME, 'creative', 'gimp', w.slug, file), v) })),
             options: w.options ? {
               question: w.options.question,

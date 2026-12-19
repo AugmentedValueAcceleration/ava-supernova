@@ -23,7 +23,11 @@ import { join } from 'node:path';
 import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../types.js';
 import type { FunctionSchema } from '../../providers/types.js';
 import { appendMaking, avaContext, beforeChange } from '../making-record.js';
-import { modelsDir, modelSlug } from './paths.js';
+import { imagesDir, modelsDir, modelSlug } from './paths.js';
+
+/** Whose pictures: a 3D model's (Blender) or an image's (GIMP, plan G2, 19 Dec 2026). */
+export type FoundRoom = 'blender' | 'gimp';
+const roomDir = (room: FoundRoom) => (room === 'gimp' ? imagesDir() : modelsDir());
 
 export const FOUND_DIR = 'found';
 const CREDITS = 'found.json';
@@ -155,32 +159,32 @@ async function download(f: Fetch, url: string, signal?: AbortSignal): Promise<{ 
   return type ? { bytes, type } : null;
 }
 
-const foundHome = (slug: string) => join(modelsDir(), slug, 'references', FOUND_DIR);
+const foundHome = (slug: string, room: FoundRoom = 'blender') => join(roomDir(room), slug, 'references', FOUND_DIR);
 
-/** The pictures she found for a model, with their credits, oldest first. */
-export async function readFoundPictures(slug: string): Promise<FoundPicture[]> {
-  const raw = await readFile(join(foundHome(slug), CREDITS), 'utf-8').catch(() => '');
+/** The pictures she found for a model (or a GIMP work), with their credits, oldest first. */
+export async function readFoundPictures(slug: string, room: FoundRoom = 'blender'): Promise<FoundPicture[]> {
+  const raw = await readFile(join(foundHome(slug, room), CREDITS), 'utf-8').catch(() => '');
   let list: unknown;
   try { list = raw ? JSON.parse(raw) : []; } catch { list = []; }
-  return (Array.isArray(list) ? list as FoundPicture[] : []).filter((p) => p && typeof p.file === 'string' && /^[\w.-]+$/.test(p.file) && existsSync(join(foundHome(slug), p.file)));
+  return (Array.isArray(list) ? list as FoundPicture[] : []).filter((p) => p && typeof p.file === 'string' && /^[\w.-]+$/.test(p.file) && existsSync(join(foundHome(slug, room), p.file)));
 }
 
-async function writeCredits(slug: string, list: FoundPicture[]): Promise<void> {
-  await mkdir(foundHome(slug), { recursive: true });
-  await writeFile(join(foundHome(slug), CREDITS), JSON.stringify(list, null, 2), 'utf-8');
+async function writeCredits(slug: string, list: FoundPicture[], room: FoundRoom): Promise<void> {
+  await mkdir(foundHome(slug, room), { recursive: true });
+  await writeFile(join(foundHome(slug, room), CREDITS), JSON.stringify(list, null, 2), 'utf-8');
 }
 
 /** Their ✕ on the card, or hers when one is wrong. */
-export async function removeFoundPicture(slug: string, file: string, by: 'person' | 'ava' = 'person', context?: ToolExecutionContext): Promise<boolean> {
+export async function removeFoundPicture(slug: string, file: string, by: 'person' | 'ava' = 'person', context?: ToolExecutionContext, room: FoundRoom = 'blender'): Promise<boolean> {
   if (modelSlug(slug) !== slug) return false;
-  const list = await readFoundPictures(slug);
+  const list = await readFoundPictures(slug, room);
   const hit = list.find((p) => p.file === file);
   if (!hit) return false;
-  await rm(join(foundHome(slug), hit.file), { force: true });
-  await writeCredits(slug, list.filter((p) => p !== hit));
-  const work = join(modelsDir(), slug);
-  await beforeChange(work, 'blender');
-  await appendMaking(work, { event: 'found_removed', by, ...(by === 'ava' ? avaContext(context) : {}), tool: 'blender', file: `references/${FOUND_DIR}/${hit.file}` });
+  await rm(join(foundHome(slug, room), hit.file), { force: true });
+  await writeCredits(slug, list.filter((p) => p !== hit), room);
+  const work = join(roomDir(room), slug);
+  await beforeChange(work, room);
+  await appendMaking(work, { event: 'found_removed', by, ...(by === 'ava' ? avaContext(context) : {}), tool: room, file: `references/${FOUND_DIR}/${hit.file}` });
   return true;
 }
 
@@ -192,8 +196,9 @@ export interface FindResult { added: FoundPicture[]; images: Array<{ data: strin
  */
 export async function findPictures(
   slug: string, query: string, count: number,
-  opts: { braveKey?: string; signal?: AbortSignal; fetch?: Fetch } = {},
+  opts: { braveKey?: string; signal?: AbortSignal; fetch?: Fetch; room?: FoundRoom } = {},
 ): Promise<FindResult> {
+  const room = opts.room ?? 'blender';
   const f = opts.fetch ?? fetch;
   const ask = Math.min(count * 2, 20);
   const sources: Array<[string, Promise<Candidate[]>]> = [
@@ -204,14 +209,14 @@ export async function findPictures(
   const failed: string[] = [];
   const lists = await Promise.all(sources.map(([name, p]) => p.catch(() => { failed.push(name); return [] as Candidate[]; })));
 
-  const have = await readFoundPictures(slug);
+  const have = await readFoundPictures(slug, room);
   const seen = new Set(have.map((p) => p.page).filter(Boolean));
   const queue: Candidate[] = [];
   for (let i = 0; lists.some((l) => i < l.length); i++) {
     for (const l of lists) if (l[i] && !seen.has(l[i].page || l[i].picture)) { seen.add(l[i].page || l[i].picture); queue.push(l[i]); }
   }
 
-  await mkdir(foundHome(slug), { recursive: true });
+  await mkdir(foundHome(slug, room), { recursive: true });
   const added: FoundPicture[] = [];
   const images: FindResult['images'] = [];
   let n = have.reduce((m, p) => Math.max(m, Number.parseInt(p.file, 10) || 0), 0);
@@ -220,11 +225,11 @@ export async function findPictures(
     const got = await download(f, c.picture, opts.signal);
     if (!got) continue;
     const file = `${String(++n).padStart(2, '0')}-${modelSlug(c.title).slice(0, 40) || 'picture'}.${got.type}`;
-    await writeFile(join(foundHome(slug), file), got.bytes);
+    await writeFile(join(foundHome(slug, room), file), got.bytes);
     added.push({ file, title: c.title, source: c.source, page: c.page, author: c.author, licence: c.licence, query, at: new Date().toISOString() });
     images.push({ data: got.bytes.toString('base64'), mime: got.type === 'jpg' ? 'image/jpeg' : `image/${got.type}` });
   }
-  if (added.length) await writeCredits(slug, [...have, ...added]);
+  if (added.length) await writeCredits(slug, [...have, ...added], room);
   return { added, images, failed };
 }
 
@@ -232,8 +237,8 @@ export async function findPictures(
 
 export class DesignFindReferencesTool implements Tool {
   readonly name = 'design_find_references';
-  readonly description = 'Find real reference pictures for a 3D model, with their credits, and see them.';
-  // Saves small pictures into the model's references/found/; builds and changes nothing in the model.
+  readonly description = 'Find real reference pictures for a 3D model or a GIMP image, with their credits, and see them.';
+  // Saves small pictures into the work's references/found/; makes and changes nothing in the work.
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
   readonly schema: FunctionSchema = {
@@ -244,11 +249,13 @@ export class DesignFindReferencesTool implements Tool {
       'The pictures are saved with the model, with their source, author and licence, shown on the card as "Pictures Ava found", and you SEE them here: say in one line each what it shows and what you take from it. ' +
       'Search like a picture library: short and concrete ("oak barrel", "roundhouse kick sequence", "Victorian street lamp"). ' +
       'Their own art (Add your art) always outranks these. Found pictures are for looking: in a build only ava_bring_in(..., as_guide=True); never into the model itself unless they add it with Add your art. ' +
+      'In GIMP (room "gimp"): look for how this kind of thing is done well ("fantasy game rune icon", "art deco poster", "flat badge logo"); compare against one with ava_show(image, on="references/found/<file>"); never ava_place it into the work. ' +
       '`remove` takes one off (one that is wrong or misleading).',
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'The model\'s name, the same one the brief uses.' },
+        name: { type: 'string', description: 'The model\'s (or the GIMP work\'s) name, the same one the brief uses.' },
+        room: { type: 'string', enum: ['blender', 'gimp'], description: 'Whose pictures: "blender" for a 3D model (the default), "gimp" for an image or set in GIMP.' },
         query: { type: 'string', description: 'What to look for, in a few concrete words.' },
         count: { type: 'number', description: 'How many to keep, 1–6 (default 4).' },
         remove: { type: 'string', description: 'Instead of searching: the file of a found picture to take off, e.g. "03-oak-barrel.jpg".' },
@@ -261,39 +268,43 @@ export class DesignFindReferencesTool implements Tool {
     const name = String(args.name ?? '').trim();
     const slug = modelSlug(name);
     if (!slug) return { success: false, output: 'Missing `name` — the model\'s name.' };
+    // Named, or the room whose work has this name (a GIMP work with no model of the same name).
+    const room: FoundRoom = args.room === 'gimp' || args.room === 'blender' ? args.room
+      : existsSync(join(imagesDir(), slug)) && !existsSync(join(modelsDir(), slug)) ? 'gimp' : 'blender';
+    const what = room === 'gimp' ? 'image' : 'model';
 
     const remove = String(args.remove ?? '').trim().replace(/\\/g, '/').replace(/^.*found\//, '');
     if (remove) {
-      return await removeFoundPicture(slug, remove, 'ava', context)
+      return await removeFoundPicture(slug, remove, 'ava', context, room)
         ? { success: true, output: `Took ${remove} off the pictures for "${name}".` }
         : { success: false, output: `There is no found picture "${remove}" for "${name}".` };
     }
 
     const query = String(args.query ?? '').trim().slice(0, 120);
     if (!query) return { success: false, output: 'Say what to look for in `query`, in a few concrete words.' };
-    const have = await readFoundPictures(slug);
-    const room = MAX_FOUND - have.length;
-    if (room <= 0) {
+    const have = await readFoundPictures(slug, room);
+    const space = MAX_FOUND - have.length;
+    if (space <= 0) {
       return { success: false, output: `"${name}" already has ${MAX_FOUND} pictures you found. Take off the ones that help least (remove) before finding more: ${have.map((p) => p.file).join(', ')}.` };
     }
-    const count = Math.min(Math.max(Math.round(Number(args.count) || 4), 1), 6, room);
+    const count = Math.min(Math.max(Math.round(Number(args.count) || 4), 1), 6, space);
     const getKey = context?.sharedState?.getProviderKey as ((p: string) => string | undefined) | undefined;
     const braveKey = getKey?.('brave')?.trim() || undefined;
 
-    await mkdir(join(modelsDir(), slug), { recursive: true });
-    const got = await findPictures(slug, query, count, { braveKey, signal: context?.signal });
+    await mkdir(join(roomDir(room), slug), { recursive: true });
+    const got = await findPictures(slug, query, count, { braveKey, signal: context?.signal, room });
     const down = got.failed.length ? ` (${got.failed.join(' and ')} could not be reached this time)` : '';
     if (!got.added.length) {
       return { success: true, output: `No pictures came back for "${query}"${down}. Try other words — shorter, more concrete — or ask them for one of their own with Add your art. Don't describe a picture you haven't seen.` };
     }
 
-    const work = join(modelsDir(), slug);
-    await beforeChange(work, 'blender');
+    const work = join(roomDir(room), slug);
+    await beforeChange(work, room);
     const who = avaContext(context);
     for (const p of got.added) {
       await appendMaking(work, {
-        event: 'found_reference', by: 'ava', ai: who.ai, ask: who.ask, tool: 'blender', file: `references/${FOUND_DIR}/${p.file}`,
-        query, source: p.source, page: p.page, author: p.author, licence: p.licence, use: 'looked at, not used in the model',
+        event: 'found_reference', by: 'ava', ai: who.ai, ask: who.ask, tool: room, file: `references/${FOUND_DIR}/${p.file}`,
+        query, source: p.source, page: p.page, author: p.author, licence: p.licence, use: `looked at, not used in the ${what}`,
       });
     }
     const lines = got.added.map((p, i) => `${i + 1}. ${p.file} — "${p.title}", ${p.author}, ${p.licence}, ${p.source}`);
@@ -301,8 +312,10 @@ export class DesignFindReferencesTool implements Tool {
       success: true,
       output:
         `Found ${got.added.length} for "${query}"${down}, now on the card under "Pictures Ava found", in this order:\n${lines.join('\n')}\n` +
-        'LOOK at each one. Say in one line each what it shows and what you take from it for this model (shape, proportions, construction, a pose). ' +
-        'If one is wrong or misleading, take it off with remove. They are for looking: nothing from them goes into the model unless they add it with Add your art.',
+        (room === 'gimp'
+          ? 'LOOK at each one. Say in one line each what it shows and what you take from it for this image (silhouette, how it reads small, palette, layout, type). '
+          : 'LOOK at each one. Say in one line each what it shows and what you take from it for this model (shape, proportions, construction, a pose). ') +
+        `If one is wrong or misleading, take it off with remove. They are for looking: nothing from them goes into the ${what} unless they add it with Add your art.`,
       metadata: {
         model: slug,
         base64_image: got.images[0].data, mime_type: got.images[0].mime,

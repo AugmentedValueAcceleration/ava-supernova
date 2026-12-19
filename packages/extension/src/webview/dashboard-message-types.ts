@@ -2375,7 +2375,7 @@ export type DashboardToExtMessage =
   | { type: 'clear_gimp_path' }
   | { type: 'agree_model_brief'; slug: string }
   | { type: 'save_model_brief'; slug: string; fields: Record<string, string> }
-  | { type: 'remove_found_picture'; slug: string; file: string }
+  | { type: 'remove_found_picture'; slug: string; file: string; room?: 'blender' | 'gimp' }
   | { type: 'agree_clip_brief'; slug: string; clip: string }
   | { type: 'save_clip_brief'; slug: string; clip: string; fields: Record<string, string> }
   // Storage manager — bulk-delete local creative assets by id (the webview

@@ -738,7 +738,7 @@ function ClipBriefRow({ model, clip }: { model: DesignModelSummary; clip: ClipSu
 }
 
 /** Pictures Ava found: what she is aiming at, credited. He opens the source, or takes one off. */
-function FoundPictures({ model }: { model: DesignModelSummary }) {
+function FoundPictures({ model, room = 'blender' }: { model: DesignModelSummary; room?: 'blender' | 'gimp' }) {
   const found = model.found ?? [];
   if (!found.length) return null;
   return (
@@ -756,7 +756,7 @@ function FoundPictures({ model }: { model: DesignModelSummary }) {
               <img src={p.url} alt={p.title} className="h-full w-full object-cover" />
             </button>
             <button
-              onClick={() => post({ type: 'remove_found_picture', slug: model.slug, file: p.file })}
+              onClick={() => post({ type: 'remove_found_picture', slug: model.slug, file: p.file, room })}
               aria-label={tt('dash.studio.model.found_remove', 'Take this picture off')}
               title={tt('dash.studio.model.found_remove', 'Take this picture off')}
               className="absolute right-1 top-1 hidden group-hover:flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[11px] text-white hover:bg-black/90"
@@ -790,7 +790,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
       <div className="min-h-0 rounded-xl border border-[var(--border-card)] p-4 flex flex-col gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.brief', 'The brief')}</p>
         <p className="text-[12px] text-[var(--text-secondary)]">{tt('dash.studio.model.brief_none', 'Ava hasn’t proposed a brief for this model yet.')}</p>
-        <div className="min-h-0 overflow-y-auto"><FoundPictures model={model} /></div>
+        <div className="min-h-0 overflow-y-auto"><FoundPictures model={model} room={saveType === 'save_image_brief' ? 'gimp' : 'blender'} /></div>
       </div>
     );
   }
@@ -884,7 +884,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
           </div>
         )}
         {!editing && modelBrief && brief.kind === 'character' && <ClipBriefs model={model} />}
-        {!editing && <FoundPictures model={model} />}
+        {!editing && <FoundPictures model={model} room={saveType === 'save_image_brief' ? 'gimp' : 'blender'} />}
       </div>
 
       <div className="shrink-0 border-t border-[var(--border-card)] px-4 py-2.5 flex flex-wrap items-center gap-2">

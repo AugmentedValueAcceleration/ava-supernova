@@ -387,6 +387,11 @@ def ava_place(image, path, name=None):
     """Bring an image file into 'image' as a new layer — a Blender render, a
     generated reference, another piece of the set. 'path' inside ASSET_DIR."""
     full = path if os.path.isabs(path) else (_where(path) or os.path.join(ASSET_DIR, path))
+    # A picture she found is for looking (plan G2): it goes into the work only
+    # if they bring it in with Add your art, which is their say-so.
+    if os.path.normcase(os.path.abspath(full)).startswith(os.path.normcase(os.path.abspath(os.path.join(ASSET_DIR, 'references', 'found'))) + os.sep):
+        raise PermissionError('A picture you found is for looking, not for putting into the work: compare with ava_show(image, on="references/found/...") instead. '
+                              'If they want it in the work, they add it with Add your art.')
     lay = Gimp.file_load_layer(Gimp.RunMode.NONINTERACTIVE, image, _file(full))
     # The making record lists what was brought in. A kit logo is named by KIT.
     inside = os.path.normcase(os.path.abspath(full)).startswith(os.path.normcase(os.path.abspath(ASSET_DIR)) + os.sep)
