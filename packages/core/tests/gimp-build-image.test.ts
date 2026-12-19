@@ -215,7 +215,7 @@ describe.skipIf(!gimp)('in GIMP', () => {
 
   it('makes nothing until the person has agreed the brief', async () => {
     expect((await run({ name: 'Stat Icons', script: 'pass' })).output).toContain('has no brief yet');
-    const missing = await new DesignProposeImageBriefTool().execute({ name: 'Stat Icons', what: 'x', reasoning: 'y' });
+    const missing = await new DesignProposeImageBriefTool().execute({ name: 'Stat Icons', picture: 'icons', what: 'x', reasoning: 'y' });
     expect(missing.output).toContain('Exact sizes');
     expect((await proposeBrief('Stat Icons')).success).toBe(true);
     expect((await run({ name: 'Stat Icons', script: 'pass' })).output).toContain('waiting for the person to agree');

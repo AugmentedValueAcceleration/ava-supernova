@@ -28,6 +28,7 @@ import { imagesDir, modelSlug } from '../blender/paths.js';
 import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
+import { quotesThem } from '../blender/model-brief.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
@@ -40,6 +41,8 @@ const MAX_OUTPUT = 400_000;
 // ── The brief ────────────────────────────────────────────────────────────────
 
 export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
+  // Theirs, first (brief plan, GIMP G1, 19 Dec 2026). Ava can quote it; she cannot write it.
+  ['picture', 'What you want to see', 'THEIR description, in THEIR words, quoted word for word from what they said in the chat (several pieces may be joined with " … "). Never yours, never a summary: it is checked against what they said'],
   ['what', 'What it is', 'e.g. "the stat icons for a sci-fi character screen"'],
   ['where', 'Where it is used', 'e.g. "the stat panel, on a dark teal UI, read at a glance"'],
   ['style', 'Style', 'the look — and why it suits where it lives'],
@@ -51,15 +54,27 @@ export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
   ['purpose', 'Purpose', 'their own project, or for sale'],
 ];
 
-export interface ImageBrief extends BriefRecord { [field: string]: unknown }
+export interface ImageBrief extends BriefRecord {
+  [field: string]: unknown;
+  /** Where "what you want to see" came from: quoted from the chat, or typed by them on the card. */
+  pictureFrom?: 'chat' | 'card';
+}
 
 const store = briefStore<ImageBrief>(imagesDir, () => IMAGE_BRIEF_FIELDS.map(([k]) => k), 'gimp');
 export const readImageBrief = store.read;
 export const agreeImageBrief = store.agree;
-export const saveImageBriefEdits = store.saveEdits;
+/** His edits on the card. A picture typed there is theirs by definition. */
+export async function saveImageBriefEdits(slug: string, fields: Record<string, string | undefined>): Promise<ImageBrief | null> {
+  const was = String((await readImageBrief(slug))?.picture ?? '');
+  const brief = await store.saveEdits(slug, fields);
+  if (brief && String(brief.picture ?? '') !== was) { brief.pictureFrom = 'card'; await store.write(slug, brief); }
+  return brief;
+}
 
 export const formatImageBrief = (b: ImageBrief) =>
-  IMAGE_BRIEF_FIELDS.map(([k, label]) => `${label}: ${(b[k] as string) || '—'}`).join('\n');
+  IMAGE_BRIEF_FIELDS.map(([k, label]) => k === 'picture'
+    ? `What they want to see (THEIR words, what everything serves): ${(b.picture as string) || 'not given yet — ask them, in their own words, before the next step'}`
+    : `${label}: ${(b[k] as string) || '—'}`).join('\n');
 
 export interface ImageOption { label: string; file: string; note?: string }
 export interface ImageOptions {
@@ -374,14 +389,17 @@ export async function listImageWork(): Promise<ImageWorkSummary[]> {
 export class DesignProposeImageBriefTool implements Tool {
   readonly name = 'design_propose_image_brief';
   readonly description =
-    'Propose the brief for an image or a set in GIMP — what it is, where it is used, style, exact sizes, the set, palette, references, generation aid, purpose — for the person to question and agree BEFORE anything is made.';
+    'Propose the brief for an image or a set in GIMP, built around what THEY want to see, in their own words, for them to question and agree BEFORE anything is made.';
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
 
   readonly schema: FunctionSchema = {
     name: 'design_propose_image_brief',
     description:
-      'Put the BRIEF for an image or set on the card in the room, before anything is made. Research first, then propose YOUR point of view on every field with your reasoning — never hand the questions back to them. ' +
+      'Put the BRIEF for an image or set on the card in the room, before anything is made. FIRST THEIR PICTURE: what they want to see, in their own words. ' +
+      'Until they have told you, do not call this: ask them, in one or two plain questions (how it looks, how it should feel, what matters most about it), and wait for their answer. ' +
+      '"picture" is quoted word for word from what they said and is checked against it; it is refused if it is yours. ' +
+      'Then research, and propose YOUR point of view on every other field with your reasoning, all of it serving their picture — never hand the technical questions back to them. ' +
       'They question it, may edit it on the card, and agree it there; design_build_image will not run until they have. Call again with the full brief when the discussion changes it; a changed brief has to be agreed again. You cannot agree it yourself.',
     parameters: {
       type: 'object',
@@ -399,6 +417,18 @@ export class DesignProposeImageBriefTool implements Tool {
     const name = str('name');
     const slug = modelSlug(name);
     if (!slug) return { success: false, output: 'Missing `name` — the name of the work.' };
+    // Theirs first, and enforced: no brief is proposed on a picture they never gave.
+    const picture = str('picture');
+    const theirs = picture ? quotesThem(picture, context) : false;
+    if (!picture || theirs === false) {
+      return {
+        success: false,
+        output: (picture
+          ? '"What you want to see" has to be THEIR words, quoted word for word from what they said in this chat, and these are not. '
+          : 'The brief starts with what they want to see, in their own words, and you have not got it. ') +
+          'Nothing is proposed until they have described it. Ask them now, in one or two plain questions: how it looks, how it should feel, what matters most about it. Then wait for their answer, and quote them.',
+      };
+    }
     const missing = IMAGE_BRIEF_FIELDS.filter(([k]) => !str(k)).map(([, label]) => label);
     if (!str('reasoning')) missing.push('your reasoning');
     if (missing.length) return { success: false, output: `The brief is missing: ${missing.join(', ')}. A hole here is filled by guesswork when it is made.` };
@@ -407,13 +437,14 @@ export class DesignProposeImageBriefTool implements Tool {
     await store.propose(slug, {
       name,
       ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, str(k)])),
+      pictureFrom: 'chat',
       reasoning: str('reasoning'),
       status: 'proposed',
       proposedAt: new Date().toISOString(),
     } as ImageBrief, context);
     return {
       success: true,
-      output: `Brief for "${name}" is on the card${wasAgreed ? ' — it changed, so it needs agreeing again before the next step' : ''}. Talk them through your reasoning, change it where they have a point. They agree it on the card; nothing is made until they do.`,
+      output: `Brief for "${name}" is on the card${wasAgreed ? ' — it changed, so it needs agreeing again before the next step' : ''}. Talk them through your reasoning and how it serves what they described, change it where they have a point. They agree it on the card; nothing is made until they do.`,
       metadata: { work: slug },
     };
   }

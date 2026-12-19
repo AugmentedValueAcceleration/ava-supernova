@@ -796,12 +796,12 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
   }
 
   const agreed = brief.status === 'agreed';
-  // A Blender brief: his picture at the top, in his words; everything below is
-  // Ava's research and proposal. GIMP briefs keep their plain list.
+  // His picture at the top, in his words; everything below is Ava's research
+  // and proposal. Blender briefs, and GIMP's since 19 Dec 2026 (plan G1).
   const modelBrief = saveType === 'save_model_brief';
-  const picture = modelBrief ? brief.fields.find((f) => f.key === 'picture') : undefined;
+  const picture = brief.fields.find((f) => f.key === 'picture');
   const rest = picture ? brief.fields.filter((f) => f.key !== 'picture') : brief.fields;
-  const labelOf = (f: { key: string; label: string }) => !modelBrief ? f.label
+  const labelOf = (f: { key: string; label: string }) => !modelBrief ? (f.key === 'picture' ? tt('dash.studio.model.field.picture', f.label) : f.label)
     : tt(`dash.studio.model.field.${brief.kind === 'character' && (f.key === 'what' || f.key === 'movement') ? `character_${f.key}` : !brief.kind && f.key === 'movement' ? 'movement_any' : f.key}`, f.label);
   const fieldInput = (key: string) => (
     <textarea
