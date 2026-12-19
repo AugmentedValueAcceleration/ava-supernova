@@ -46,7 +46,10 @@ export type AvaModeId =
   // nothing that changes the project runs. Verbal planning (1 Nov 2026).
   | 'work:talking'
   // The Creative Studio with its own Talk switch on (17 Dec 2026).
-  | 'design:talking';
+  | 'design:talking'
+  // The library desks with their Talk switch on (19 Dec 2026): reading and
+  // checking stay; writing, revising and proposing are withheld.
+  | 'classroom:talking' | 'gym:talking' | 'pantry:talking' | 'news:talking';
 
 export interface ModeTag {
   /** Canonical mode id — the key used by MODE_ALLOWED_TOOLS, personas and the dataset. */

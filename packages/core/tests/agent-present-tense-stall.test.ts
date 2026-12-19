@@ -52,23 +52,28 @@ function mockProvider(responses: Reply[]): Provider & { calls: () => number } {
 const search = { id: 's1', function: { name: 'find_course', arguments: '{}' } };
 const write = { id: 'w1', function: { name: 'write_course', arguments: '{}' } };
 
-async function stalled(closing: string, before: Reply[] = [{ tool_calls: [search] }]): Promise<boolean> {
+async function run(closing: string, before: Reply[] = [{ tool_calls: [search] }], writeWorks = true): Promise<{ stalled: boolean; nudges: string[]; final: string }> {
   const registry = new ToolRegistry();
   for (const name of ['find_course', 'write_course']) {
+    const ok = name !== 'write_course' || writeWorks;
     registry.register({
       name, description: name, schema: { type: 'object', properties: {}, required: [] },
-      riskLevel: 'safe', requiresConfirmation: false, execute: async () => ({ output: 'ok', success: true }),
+      riskLevel: 'safe', requiresConfirmation: false,
+      execute: async () => (ok ? { output: 'ok', success: true } : { output: 'modules arrived cut off. Nothing was saved.', success: false }),
     });
   }
   const captured: AvaEvent[] = [];
   avaEvents.clearAllHandlers();
   avaEvents.onAll((e) => captured.push(e));
-  const provider = mockProvider([...before, { content: closing }, { content: 'Done.' }]);
-  const agent = new Agent({ provider, model: TEST_MODEL, toolRegistry: registry, cwd: '.', surface: 'cli' });
-  await agent.run([{ role: 'user', content: 'write the course' }], () => {});
+  const provider = mockProvider([...before, { content: closing }, { content: closing }]);
+  const agent = new Agent({ provider, model: TEST_MODEL, toolRegistry: registry, cwd: '.', surface: 'cli', mode: 'classroom' });
+  const out = await agent.run([{ role: 'user', content: 'write the course' }], () => {});
   await new Promise((r) => setTimeout(r, 0));
-  return captured.some((e) => e.event_type === 'continuation_stall_detected');
+  const nudges = out.filter((m) => m.role === 'user' && typeof m.content === 'string' && m.content.startsWith('[')).map((m) => m.content as string);
+  const last = [...out].reverse().find((m) => m.role === 'assistant');
+  return { stalled: captured.some((e) => e.event_type === 'continuation_stall_detected'), nudges, final: String(last?.content ?? '') };
 }
+const stalled = async (closing: string, before?: Reply[]) => (await run(closing, before)).stalled;
 
 describe('present-tense promises are stalls', () => {
   beforeEach(() => avaEvents.clearAllHandlers());
@@ -90,6 +95,23 @@ describe('present-tense promises are stalls', () => {
   it('lets a finished report close the turn', async () => {
     expect(await stalled('Modules 1–2 are in as a draft, with the rest recorded as the plan.', [{ tool_calls: [write] }])).toBe(false);
     expect(await stalled('Nothing to change — the seed already answers all four.')).toBe(false);
+  });
+
+  it('catches her 19 Dec closes that promised with no "now"', async () => {
+    expect(await stalled('Facts are grounded (units and the Measure tool, image references). Landing a real three-module course plus the full plan.')).toBe(true);
+    expect(await stalled("Library's clean of it and the seed needs nothing. Building — first call lands three real modules plus the plan for the rest.")).toBe(true);
+  });
+
+  it('does not end the turn on a failed write, and never says Done over it', async () => {
+    const r = await run('Here is the plan for the course.', [{ tool_calls: [write] }], false);
+    expect(r.stalled).toBe(true);
+    expect(r.nudges.some((n) => n.includes('write_course call FAILED'))).toBe(true);
+    expect(r.final).not.toBe('Done.');
+    expect(r.final).not.toContain('[Agent stalled');
+  });
+
+  it('a plain answer with no tools is never read as a promise', async () => {
+    expect(await stalled('Building a mug starts with a cylinder. Making the handle is a separate object.', [])).toBe(false);
   });
 
   it('a "writing it" after a real write is not an unkept promise', async () => {

@@ -176,10 +176,14 @@ const PRESENT_PROMISE_PATTERNS: RegExp[] = [
   /\b(?:lands?|goes|go|going)\s+(?:in\s+|up\s+|out\s+)?now\b/,
 ];
 
-// Writing promised and nothing written: the verb names the tool family, so a
-// close that says "writing it" in a run with no write_/add_/revise_ call has
-// not kept it, with or without a "now".
-const UNKEPT_WRITE_PROMISE = /(?:^|[.!—–:;]\s*)(?:writing|adding)\s+(?:it|them|the\b|modules?\b|lessons?\b|the course\b)/;
+// Making promised and nothing made: a close that says it is writing, landing,
+// building or adding something, in a run where no write_/add_/revise_ call
+// SUCCEEDED, has not kept it — with or without a "now". Widened 19 Dec 2026
+// after "Landing a real three-module course plus the full plan." closed a turn
+// with nothing written (the first rule only knew "writing it" / "adding").
+// Opening a sentence ("Landing a…", "Building — …"), or "lands" anywhere: as
+// a description mid-sentence these words are too common to read as promises.
+const UNKEPT_WRITE_PROMISE = /(?:^|[.!—–:;]\s*)(?:writing|adding|landing|building|creating|drafting|making)\b|\blands\b/;
 const WRITE_TOOL = /^(?:write_|add_|revise_|save_|update_|create_)/;
 
 /** Questions are offers, not promises: "Want me to write it now?" is a fair close. */
@@ -187,7 +191,9 @@ function withoutQuestions(text: string): string {
   return text.split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.trim().endsWith('?')).join(' ');
 }
 
-function looksLikeContinuationStall(content: string, toolNamesThisRun: readonly string[] = []): boolean {
+/** `succeededThisRun`: names of tools that SUCCEEDED in this run. A failed
+ *  write_course is not a kept promise. */
+function looksLikeContinuationStall(content: string, succeededThisRun: readonly string[] = [], toolsUsedThisRun = 0): boolean {
   const trimmed = content.trim().toLowerCase();
   if (trimmed.length === 0) return false;
   // Long responses are probably genuine explanations, not stalls
@@ -198,7 +204,8 @@ function looksLikeContinuationStall(content: string, toolNamesThisRun: readonly 
   }
   const statements = withoutQuestions(trimmed);
   if (PRESENT_PROMISE_PATTERNS.some((p) => p.test(statements))) return true;
-  if (UNKEPT_WRITE_PROMISE.test(statements) && !toolNamesThisRun.some((n) => WRITE_TOOL.test(n))) return true;
+  // Only after tools ran: a plain answer to a question is not a work turn.
+  if (toolsUsedThisRun > 0 && UNKEPT_WRITE_PROMISE.test(statements) && !succeededThisRun.some((n) => WRITE_TOOL.test(n))) return true;
   return false;
 }
 
@@ -959,8 +966,25 @@ export const TALKING_MODE_SUFFIX = ':talking';
  * did not get made.
  */
 export function talkingToolsFor(modeAllowed: Set<string>): Set<string> {
-  return new Set([...modeAllowed].filter(t => !PRODUCING_TOOLS.has(t) && !CHANGING_TOOLS.has(t)));
+  return new Set([...modeAllowed].filter(t => !PRODUCING_TOOLS.has(t) && !CHANGING_TOOLS.has(t) && !STUDIO_MAKING_TOOLS.has(t)));
 }
+
+/**
+ * The library desks' own making and changing tools, withheld while their Talk
+ * switch is on (19 Dec 2026): the operator asked for the Posts switch in the
+ * Classroom, Gym, Pantry and Newsroom. Their write_* tools are PRODUCING_TOOLS
+ * already; these are the rest of what writes to the library: revising,
+ * re-shooting, publishing and proposing. Reading, checking, searching the web
+ * and memory stay, so she can still look before she answers.
+ */
+export const STUDIO_MAKING_TOOLS: ReadonlySet<string> = new Set([
+  // Classroom
+  'write_course', 'revise_course', 'review_course', 'sharpen_seed', 'regenerate_cover', 'propose_category', 'propose_courses',
+  // Gym
+  'revise_exercise', 'add_equipment', 'add_contraindication', 'propose_condition', 'set_muscles', 'regenerate_demo', 'propose_exercises',
+  // Pantry
+  'add_ingredient', 'set_nutrition', 'regenerate_hero', 'revise_section', 'publish_recipe', 'clear_false_alarm', 'propose_seeds',
+]);
 
 /**
  * Tools that CHANGE the project or run something — the code-mode counterpart
@@ -1804,6 +1828,16 @@ export class Agent {
   }
 
   private async runInner(messages: Message[], onEvent: AgentEventHandler, signal?: AbortSignal): Promise<Message[]> {
+    // Every tool outcome in this run, for the closing check: a write that
+    // FAILED is not a promise kept, and a turn must not end on one unretried.
+    const toolOutcomes: Array<{ name: string; success: boolean }> = [];
+    {
+      const outer = onEvent;
+      onEvent = (e) => {
+        if (e.type === 'tool_call_end') toolOutcomes.push({ name: e.toolCall.function.name, success: e.success });
+        outer(e);
+      };
+    }
     // ─── History preservation across destructive context transforms ────────
     //
     // This function treats `messages` as a working context — the array
@@ -2868,8 +2902,15 @@ export class Agent {
           ? assistantMessage.content.trim()
           : '';
         const isEmptyClose = contentText.length === 0;
-        const toolNamesThisRun = messages.flatMap((m) => (m.role === 'assistant' ? ((m as any).tool_calls ?? []) : []).map((c: { function?: { name?: string } }) => c.function?.name ?? ''));
-        const isContinuationStall = !isEmptyClose && looksLikeContinuationStall(contentText, toolNamesThisRun);
+        const succeededThisRun = toolOutcomes.filter((o) => o.success).map((o) => o.name);
+        // The last write of this run failed and nothing was written after it:
+        // the work the person asked for did not happen. Closing on that, in any
+        // words, is a stall (19 Dec 2026: write_course was cut off, the tool
+        // said "send less", and the turn simply ended).
+        const lastWrite = [...toolOutcomes].reverse().find((o) => WRITE_TOOL.test(o.name));
+        const unretriedWriteFailure = !!lastWrite && !lastWrite.success;
+        const promiseStall = !isEmptyClose && looksLikeContinuationStall(contentText, succeededThisRun, toolOutcomes.length);
+        const isContinuationStall = unretriedWriteFailure || promiseStall;
         // Count tool calls in this run so far (for drift detection)
         const runToolCallCount = messages.filter(m => m.role === 'assistant' && (m as any).tool_calls?.length > 0)
           .reduce((sum, m) => sum + ((m as any).tool_calls?.length ?? 0), 0);
@@ -2910,6 +2951,8 @@ export class Agent {
             ? '[Closure check — your previous response was empty. The user needs visible confirmation that you finished. Write ONE short sentence summarising what you just did in this turn. Example: "Done — sidebar.tsx updated with the new palette." or "Fixed the missing habitId arg on line 71 of App.tsx." No tool calls. Just one sentence of text. This is the minimum required to close out a turn.]'
             : isPostToolDrift
             ? `[Context drift detected — you just used ${runToolCallCount} tools (reading files, searching, etc.) but then produced a greeting/social response instead of summarising your findings. You were in the middle of a task. The user did NOT change the subject — your attention drifted under the weight of all those tool results. Go back to the ORIGINAL task. Summarise what you found in the files you just read, present your plan, or continue working. Never produce a greeting after research.]`
+            : unretriedWriteFailure
+            ? `[Closure check — your last ${lastWrite!.name} call FAILED and nothing was saved, so the work you were asked for has not happened. Read what the tool said and retry NOW, in smaller pieces if it told you to send less (one module with a plan, then add the rest one call at a time). Do not end the turn on a failed write. If it truly cannot be done, say plainly why.]`
             : `[Continuation check — you said "${contentText.slice(0, 120)}${contentText.length > 120 ? '…' : ''}" but then stopped without making any tool calls. You NARRATED intent but never acted on it. The user sees a promise that never got fulfilled — the worst possible UX. Do the work NOW in this response: make the actual tool calls to accomplish what you said you would. If the work genuinely can't be done, explain clearly why ("I can't X because Y"). Silence or another narration loop is not acceptable — either act or explain, no middle ground.]`;
 
           messages = [
@@ -2928,13 +2971,18 @@ export class Agent {
         // the prompt rule should catch most cases, the fallback nudge
         // catches more, and this final substitution catches the remaining
         // edge cases where the model is genuinely broken on closure.
-        if ((isEmptyClose || isContinuationStall) && closureFallbackAttempted) {
+        // A plain explanation after a failed write is an honest close, not a
+        // stall: only an empty or promising close gets the substitution.
+        if ((isEmptyClose || promiseStall) && closureFallbackAttempted) {
           logger.warn('[agent] Closure fallback exhausted — substituting hardcoded "Done."');
           // Mark the nudge as failed for the upcoming nudge_fired emit.
           const exhaustedTraj = getTrajectory();
           if (exhaustedTraj) exhaustedTraj.nudgeRecovered = false;
-          const substitute = isContinuationStall
+          const substitute = promiseStall
             ? contentText + ' [Agent stalled — closure fallback substituted this message.]'
+            // Never "Done." over a failed write: nothing was done.
+            : unretriedWriteFailure
+            ? `${lastWrite!.name} failed and nothing was saved.`
             : 'Done.';
           assistantMessage = {
             ...assistantMessage,
