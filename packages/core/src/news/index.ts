@@ -22,6 +22,8 @@
 
 // ─── Surface-injected backends ───────────────────────────────────────────────
 
+export { NEWS_DESKS, WORLD_DESKS, OWN_DESK, isOwnSource, ownDeskProblem } from './desks.js';
+
 /** One story as an outlet actually published it. */
 export interface NewsHit {
   /** The outlet's headline, verbatim. This is the bias evidence — in their words. */

@@ -463,6 +463,7 @@ export const enStrings = {
   'news.science': 'Science',
   'news.food': 'Food & Nutrition',
   'news.sport': 'Sport',
+  'news.ava_supernova': 'Ava Supernova',
 
   // ── Chat ────────────────────────────────────────────────────────────────
   'dash.chat.welcome': "Hey! I'm Ava, your AI assistant. Ask me anything, plan a feature, debug an issue, or just chat. I'm here for you.",
@@ -3610,6 +3611,7 @@ export const enStrings = {
   'dash.article.differ': 'Where they differ',
   'dash.article.not_covering': 'Not covering it',
   'dash.article.unverified': 'What we could not verify',
+  'dash.article.own_news': "This is our own news. Ava wrote it about Ava Supernova, from our release notes and library.",
   'dash.article.transparency_ai': 'Written by Ava Supernova from the sources listed above. Every quote was checked, word for word, against the original reporting.',
   'dash.article.transparency_default': 'All credit belongs to the original authors and publications where applicable.',
   'dash.audit.arguments': 'Arguments',

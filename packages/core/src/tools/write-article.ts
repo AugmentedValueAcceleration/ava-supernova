@@ -1,6 +1,9 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { verifyQuote, type ArticleStore, type ArticleInput, type FetchedCorpus } from '../news/index.js';
+import {
+  verifyQuote, NEWS_DESKS, OWN_DESK, isOwnSource, ownDeskProblem,
+  type ArticleStore, type ArticleInput, type FetchedCorpus,
+} from '../news/index.js';
 
 /**
  * Emit a finished article to the Newsroom canvas — one call per article.
@@ -47,7 +50,8 @@ export class WriteArticleTool implements Tool {
         },
         category: {
           type: 'string',
-          enum: ['world', 'ai', 'technology', 'open-source', 'security-privacy', 'business', 'science', 'health', 'food', 'education', 'sport'],
+          enum: [...NEWS_DESKS],
+          description: `"${OWN_DESK}" is our own news, about Ava Supernova itself: written in the first person, sourced only from the entries discover_news returns for that desk, with no coverage and no ava_read. Anything sourced from our own site belongs there and nowhere else.`,
         },
         sources: {
           type: 'array',
@@ -119,7 +123,8 @@ export class WriteArticleTool implements Tool {
 
     if (!headline) return { success: false, output: 'write_article requires a headline.' };
     if (body.length < 80) return { success: false, output: 'write_article requires a real body — this is an article, not a caption.' };
-    if (!category) return { success: false, output: 'write_article requires a category.' };
+    if (!NEWS_DESKS.includes(category)) return { success: false, output: `write_article requires a category, one of: ${NEWS_DESKS.join(', ')}.` };
+    const own = category === OWN_DESK;
 
     // ── Law 1: sourced or silent ────────────────────────────────────────────
     const rawSources = Array.isArray(args.sources) ? args.sources : [];
@@ -142,8 +147,22 @@ export class WriteArticleTool implements Tool {
       };
     }
 
-    // ── Law 2: quotes are verified, not trusted ─────────────────────────────
     const corpus = (context.sharedState?.fetchedCorpus as FetchedCorpus | undefined) ?? { hits: [] };
+
+    // ── Our own news stays on our own desk ──────────────────────────────────
+    // The reader trusts the other desks because they are not about us. So our
+    // news cannot be filed among them, and theirs cannot be filed as ours.
+    if (own) {
+      const problem = ownDeskProblem({ headline, body, sources }, new Set(corpus.hits.map((h) => h.url)));
+      if (problem) return { success: false, output: problem };
+    } else if (sources.some((s) => isOwnSource(s.url))) {
+      return {
+        success: false,
+        output: `REFUSED: one of your sources is our own site. News about Ava Supernova goes on the "${OWN_DESK}" desk, where the reader is told it is ours. If this story is about someone else, drop that source.`,
+      };
+    }
+
+    // ── Law 2: quotes are verified, not trusted ─────────────────────────────
     const rawQuotes = Array.isArray(args.quotes) ? args.quotes : [];
     const quotes = rawQuotes
       .map((q) => {
@@ -179,7 +198,7 @@ export class WriteArticleTool implements Tool {
     }
 
     // ── Law 3: the fence between report and opinion ─────────────────────────
-    if (avaRead.length > 40) {
+    if (!own && avaRead.length > 40) {
       // Compare on a normalised slice so trivial whitespace/casing doesn't hide a leak.
       const probe = avaRead.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60);
       if (body.toLowerCase().replace(/\s+/g, ' ').includes(probe)) {
@@ -202,9 +221,11 @@ export class WriteArticleTool implements Tool {
       category,
       sources,
       quotes,
-      coverage: (args.coverage && typeof args.coverage === 'object') ? args.coverage as Record<string, unknown> : undefined,
+      // Nobody else reported our own news, and the whole piece is already her
+      // view: a spread or a separate read there would be dressing.
+      coverage: (!own && args.coverage && typeof args.coverage === 'object') ? args.coverage as Record<string, unknown> : undefined,
       unverified,
-      ava_read: avaRead || undefined,
+      ava_read: own ? undefined : avaRead || undefined,
       image_prompt: String(args.image_prompt ?? '').trim() || undefined,
     };
 
@@ -220,7 +241,9 @@ export class WriteArticleTool implements Tool {
         sources: sources.length,
         quotes_verified: quotes.length,
         unverified_claims: unverified.length,
-        note: 'Article drafted. Every quote was checked against what you fetched this turn.',
+        note: own
+          ? 'Drafted on our own desk. Every source was checked against our published records. The operator decides whether it goes live.'
+          : 'Article drafted. Every quote was checked against what you fetched this turn.',
       }),
     };
   }

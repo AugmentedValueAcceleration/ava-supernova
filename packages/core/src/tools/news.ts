@@ -1,10 +1,11 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import { getLocale } from '../i18n/index.js';
+import { NEWS_DESKS, OWN_DESK } from '../news/index.js';
 
 export class NewsTool implements Tool {
   readonly name = 'news';
-  readonly description = 'Get latest tech and AI news curated by the Ava platform. Filter by category (ai, coding, open-source, startups, tools) or search by keyword. Use in Chat mode for casual conversation or when users ask about what\'s happening in tech.';
+  readonly description = 'Get the latest news from Ava\'s news desk: world, AI, technology, science, sport and more, plus what is new in Ava Supernova itself. Filter by category or search by keyword. Use it when users ask what\'s happening, or what\'s new with you.';
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
 
@@ -13,25 +14,14 @@ export class NewsTool implements Tool {
     description:
       'Get latest news articles from the Ava platform. ' +
       'Filter by category or search for specific topics. ' +
-      'Use this to stay informed about AI, dev tools, open source, and tech news.',
+      `The "${OWN_DESK}" category is our own news: use it when someone asks what is new with you.`,
     parameters: {
       type: 'object',
       properties: {
         category: {
           type: 'string',
           description: 'Filter by news category.',
-          enum: [
-            'ai-agents',
-            'models',
-            'dev-tools',
-            'open-source',
-            'education',
-            'productivity',
-            'companions',
-            'health',
-            'enterprise',
-            'industry',
-          ],
+          enum: [...NEWS_DESKS],
         },
         query: {
           type: 'string',

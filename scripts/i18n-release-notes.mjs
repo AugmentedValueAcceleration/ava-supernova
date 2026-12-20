@@ -222,6 +222,34 @@ const RELEASES = [
     ],
   },
   {
+    migration: 645,
+    version: '0.150.0',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-20 16:47:00+00',
+    title: "What's new with Ava, in her own words",
+    body: "**A news category of our own.** Ava's news now has an Ava Supernova category, in the Command Centre and on the website. It is where she tells you, in her own words, what has changed here and why it might help you. It is for stories, not version numbers: the release notes are still where every change is listed.\n\n**Always labelled.** Every one of these articles says at the top that it is our own news, written by Ava about Ava Supernova. She only writes about things already released, a person approves each one before it is published, and our news never takes the top spot just because it is the newest.\n\n**Asking for news by category works again.** When you asked Ava in chat for news on a subject, like science or health, she was using an old list of categories and often found nothing. She now has the right list, and you can ask her what is new with her too.",
+    highlights: [
+      "Ava's news has a category for Ava Supernova itself: what changed and why it helps, in her own words.",
+      "Every article there is labelled as our own news, and covers only what is already released.",
+      "Asking Ava for news by category, like science or health, finds it again."
+    ],
+  },
+  {
+    migration: 646,
+    version: '0.95.0',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-20 16:47:00+00',
+    title: "What's new with Ava, in her own words",
+    body: "**A news category of our own.** Ava's news now has an Ava Supernova category, in the Command Centre and on the website. It is where she tells you, in her own words, what has changed here and why it might help you. It is for stories, not version numbers: the release notes are still where every change is listed.\n\n**Always labelled.** Every one of these articles says at the top that it is our own news, written by Ava about Ava Supernova. She only writes about things already released, a person approves each one before it is published, and our news never takes the top spot just because it is the newest.\n\n**Asking for news by category works again.** When you asked Ava in chat for news on a subject, like science or health, she was using an old list of categories and often found nothing. She now has the right list, and you can ask her what is new with her too.",
+    highlights: [
+      "Ava's news has a category for Ava Supernova itself: what changed and why it helps, in her own words.",
+      "Every article there is labelled as our own news, and covers only what is already released.",
+      "Asking Ava for news by category, like science or health, finds it again."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',

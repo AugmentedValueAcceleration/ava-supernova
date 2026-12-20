@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import type { StoryStore, StorySuggestion, FetchedCorpus } from '../news/index.js';
+import { NEWS_DESKS, type StoryStore, type StorySuggestion, type FetchedCorpus } from '../news/index.js';
 
 /**
  * The front page — what SHE thinks is worth writing today, and why.
@@ -39,7 +39,7 @@ export class SuggestStoriesTool implements Tool {
             properties: {
               desk: {
                 type: 'string',
-                enum: ['world', 'ai', 'technology', 'open-source', 'security-privacy', 'business', 'science', 'health', 'food', 'education', 'sport'],
+                enum: [...NEWS_DESKS],
               },
               headline: { type: 'string', description: "The outlet's headline, as it actually appeared." },
               outlet: { type: 'string', description: 'Where you saw it.' },

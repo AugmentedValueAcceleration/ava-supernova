@@ -162,6 +162,7 @@ const CATEGORIES: Record<string, { label: string; icon: string }> = {
   'health':           { label: 'Health & Fitness',   icon: '🩺' },
   'food':             { label: 'Food & Nutrition',   icon: '🍳' },
   'education':        { label: 'Education',          icon: '🎓' },
+  'ava-supernova':    { label: 'Ava Supernova',      icon: '✨' },
 };
 
 // News-category label via the shared news.* keys (extension slugs use hyphens,
@@ -235,6 +236,8 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
   }, [article.slug]);
 
   const cat = article.category ? CATEGORIES[article.category] : null;
+  // Our own news says it is ours, before the first sentence.
+  const own = article.category === 'ava-supernova';
   const sources = article.sources || [];
   const quotes = article.quotes || [];
   const coverage = article.coverage || null;
@@ -294,7 +297,7 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
               {t('dash.article.breaking')}
             </span>
           )}
-          {article.ai_generated && (
+          {article.ai_generated && !own && (
             <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[9px] font-bold text-[var(--accent)] backdrop-blur-sm">
               {t('dash.article.ai_curated')}
             </span>
@@ -411,6 +414,12 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
             </button>
           )}
         </div>
+      )}
+
+      {own && (
+        <p className="mb-6 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3 py-2 text-xs text-[var(--text-secondary)]">
+          {t('dash.article.own_news')}
+        </p>
       )}
 
       {/* Article content */}
@@ -602,13 +611,13 @@ export function ArticleReader({ article, related, onBack, onNavigateToArticle }:
         </div>
       )}
 
-      {/* Transparency notice */}
-      <div className="mt-8 rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)]/50 px-3 py-2 text-center text-[10px] text-[var(--text-muted)]">
+      {/* Transparency notice. Our own news has said whose it is at the top. */}
+      {!own && <div className="mt-8 rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)]/50 px-3 py-2 text-center text-[10px] text-[var(--text-muted)]">
         {article.ai_generated
           ? t('dash.article.transparency_ai')
           : t('dash.article.transparency_default')
         }
-      </div>
+      </div>}
     </div>
   );
 }

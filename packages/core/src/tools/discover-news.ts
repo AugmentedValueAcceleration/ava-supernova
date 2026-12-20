@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import type { NewsSearchFn, NewsFeedFn, FetchedCorpus } from '../news/index.js';
+import { NEWS_DESKS, OWN_DESK, type NewsSearchFn, type NewsFeedFn, type FetchedCorpus } from '../news/index.js';
 
 /**
  * The story menu — what newsrooms actually ran today.
@@ -177,8 +177,8 @@ export class DiscoverNewsTool implements Tool {
       properties: {
         category: {
           type: 'string',
-          enum: ['world', 'ai', 'technology', 'open-source', 'security-privacy', 'business', 'science', 'health', 'food', 'education', 'sport'],
-          description: "The desk whose front pages to read.",
+          enum: [...NEWS_DESKS],
+          description: `The desk whose front pages to read. "${OWN_DESK}" is our own news: it returns what WE have released (release notes, new courses, recipes and exercises) instead of other newsrooms.`,
         },
         query: { type: 'string', description: 'Only for chasing a specific story you ALREADY know exists (e.g. "Bangkok bar fire death toll"). Runs a search INSTEAD of reading the front pages. Leave empty for a desk scan — a search can only return what you already suspected, which is how a desk ends up reporting the same story every day.' },
         freshness: { type: 'string', enum: ['pd', 'pw', 'pm'], description: 'Only applies to `query`. pd = past day (default), pw = past week, pm = past month.' },
@@ -193,7 +193,8 @@ export class DiscoverNewsTool implements Tool {
 
     const category = String(args.category ?? '').trim();
     const freeText = String(args.query ?? '').trim();
-    const desk = DESK_ANGLES[category] ? category : 'world';
+    const own = category === OWN_DESK && !freeText;
+    const desk = own || DESK_ANGLES[category] ? category : 'world';
 
     const freshness = (['pd', 'pw', 'pm'].includes(String(args.freshness))
       ? String(args.freshness)
@@ -214,7 +215,11 @@ export class DiscoverNewsTool implements Tool {
       // A desk scan READS THE FRONT PAGES. No query, no guessing — what those
       // newsrooms actually ran.
       hits = await feeds(desk);
-      source = 'front pages';
+      source = own ? 'our own published records' : 'front pages';
+    } else if (own) {
+      // Our own news is read from our own records or not at all: a web search
+      // about ourselves returns what strangers guessed.
+      return { success: false, output: 'Our own release records are not available in this context, so there is no Ava Supernova news to report. Say so.' };
     } else if (search) {
       // Fallback ONLY: a surface that hasn't injected the feed reader. Keyword
       // angles are strictly worse (this is the mode that gave the World desk one
@@ -233,7 +238,7 @@ export class DiscoverNewsTool implements Tool {
     const byUrl = new Map<string, (typeof hits)[number]>();
     for (const hit of hits) {
       if (!hit.url || byUrl.has(hit.url)) continue;
-      if (INDEX_PAGE.test(hit.title)) continue;
+      if (!own && INDEX_PAGE.test(hit.title)) continue;
       byUrl.set(hit.url, hit);
     }
     const stories = [...byUrl.values()].slice(0, 40);
@@ -256,6 +261,23 @@ export class DiscoverNewsTool implements Tool {
           source,
           stories: [],
           note: 'Nothing came back. Say so — do NOT fall back on what you think is happening. An invented story is worse than an empty desk.',
+        }),
+      };
+    }
+
+    // Our own desk. Full entries, not headlines: these records ARE the source,
+    // there is nowhere further to go and check, so she has to be able to write
+    // from what is in front of her.
+    if (own) {
+      return {
+        success: true,
+        output: JSON.stringify({
+          desk,
+          source,
+          count: stories.length,
+          stories: stories.map((h) => ({ outlet: h.outlet, headline: h.title, url: h.url, age: h.age ?? null, entry: h.excerpt })),
+          note:
+            'This is everything we have released lately, and it is all of it: if something is not here, it is not out, so do not mention it. Most releases are not a story. Look for the one that changes what somebody can DO, and join up releases that tell it together. An entry marked as already covered has been written about: pass on it unless there is something new. These entries are your sources, so there is no research_story step for this desk.',
         }),
       };
     }

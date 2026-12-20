@@ -64,7 +64,7 @@ export type {
   StorySuggestion, StoryStore,
   FetchedCorpus,
 } from './news/index.js';
-export { clusterCoverage, summariseCoverage, verifyQuote } from './news/index.js';
+export { clusterCoverage, summariseCoverage, verifyQuote, NEWS_DESKS, WORLD_DESKS, OWN_DESK, isOwnSource } from './news/index.js';
 
 // Pantry contracts — the recipe-desk store the tools write through, plus the
 // pure shopping-list check that makes a recipe cookable-from-its-own-list.

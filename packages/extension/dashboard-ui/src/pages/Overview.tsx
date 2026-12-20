@@ -613,13 +613,14 @@ function WeatherWidget({ weather, loaded }: { weather: WeatherData | null; loade
 const NEWS_CATEGORIES = [
   'world', 'ai', 'technology', 'open-source', 'security-privacy',
   'business', 'science', 'health', 'food', 'education', 'sport',
+  'ava-supernova',
 ] as const;
 
 const NEWS_CATEGORY_LABELS: Record<string, string> = {
   world: 'World News', ai: 'AI', technology: 'Technology', 'open-source': 'Open Source',
   'security-privacy': 'Security & Privacy', sport: 'Sport',
   business: 'Business & Economy', science: 'Science', health: 'Health & Fitness',
-  food: 'Food & Nutrition', education: 'Education',
+  food: 'Food & Nutrition', education: 'Education', 'ava-supernova': 'Ava Supernova',
 };
 
 function formatCategoryLabel(slug: string): string {
@@ -658,9 +659,11 @@ function NewsWidget({ articles: rawArticles, articleLoading, onOpenArticle }: { 
 
   // The lead is the newest story that ISN'T already shouting from the strip.
   const leadPool = pageArticles.filter(a => a.slug !== breaking?.slug);
-  const lead = leadPool[0] ?? null;
-  const seconds = leadPool.slice(1, 3);
-  const rest = leadPool.slice(3);
+  // Our own news never leads just by being newest.
+  const lead = leadPool.find(a => a.category !== 'ava-supernova') ?? leadPool[0] ?? null;
+  const others = leadPool.filter(a => a !== lead);
+  const seconds = others.slice(0, 2);
+  const rest = others.slice(2);
 
   const handleCategoryChange = (cat: string | null) => {
     setSelectedCategory(cat);
