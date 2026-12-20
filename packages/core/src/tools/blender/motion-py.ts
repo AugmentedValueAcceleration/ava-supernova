@@ -626,7 +626,7 @@ def _avm_limbs(r):
         return None
     B = r.data.bones; has = lambda *n: all(x and x in B for x in n)
     front = Vector((0, -1, 0))
-    out = {'arms': [], 'legs': [], 'roles': R, 'along': {}}
+    out = {'arms': [], 'legs': [], 'roles': R, 'along': {}, 'turns': [], 'joints': []}
     for S in 'LR':
         a, b, c = R.get(f'upper_arm.{S}'), R.get(f'lower_arm.{S}'), R.get(f'hand.{S}')
         if has(a, b, c):
@@ -634,10 +634,48 @@ def _avm_limbs(r):
             if k.length > 0.2:
                 out['arms'].append((S, a, b, c, B[a].matrix_local.to_3x3().inverted() @ k.normalized()))
                 out['along'][b] = B[b].matrix_local.to_3x3().inverted() @ (B[c].head_local - B[b].head_local)
+            if a == (B[b].parent.name if B[b].parent else None):
+                # The forearm's turn: each bone from elbow to wrist, and how it lies at rest from its middle.
+                ax = (B[c].head_local - B[b].head_local).normalized()
+                tw = [n for n, t in _avc_twists(r, {'roles': R}).get(b, []) if B[n].parent.name == b]
+                out['turns'].append((S, [a, b] + tw + [c], ax, _avp_rest_roll(r, R, S)))
         t, k, f = R.get(f'thigh.{S}'), R.get(f'calf.{S}'), R.get(f'foot.{S}')
         if has(t, k, f):
             out['legs'].append((S, t, k, f))
             out['along'][k] = B[k].matrix_local.to_3x3().inverted() @ (B[f].head_local - B[k].head_local)
+    # Every joint a limb can be wrung at: the bones either side, the limb's line at rest.
+    for S in 'LR':
+        for what, above, at, below in (('shoulder', None, 'upper_arm', 'lower_arm'), ('hip', 'hips', 'thigh', 'calf'),
+                                       ('knee', f'thigh.{S}', 'calf', 'foot'), ('ankle', f'calf.{S}', 'foot', None)):
+            b = R.get(f'{at}.{S}'); n = R.get(f'{below}.{S}') if below else None
+            a = R.get(above) if above else (B[b].parent.name if has(b) and B[b].parent else None)
+            if has(a, b) and (n is None or has(n)):
+                line = (B[n].head_local - B[b].head_local) if n else (B[b].head_local - B[a].head_local)
+                if line.length > 1e-6:
+                    out['joints'].append((S, what, [a, b], line.normalized()))
+    return out
+
+# How far each joint turns a limb about its own length before the skin wrings, in
+# degrees, and what to do about it. Moves that look right, measured on Quinn 20 Dec
+# 2026: shoulder at most 85, hip 30, knee 0, ankle 30; a person's hip goes about 45.
+_AVM_WRUNG = {
+    'shoulder': (100, 'the upper arm is turned further than a shoulder goes: bring the elbow round (CTRL_elbow), or the hand less far'),
+    'hip': (50, 'the thigh is turned further than a hip goes: turn the body with it (body turn), or the foot or the hips less'),
+    'knee': (45, 'a knee only bends: the turn belongs at the hip, with the knee target (CTRL_knee) brought round with the foot'),
+    'ankle': (50, 'a foot hardly turns on its shin: bring the knee round with it (CTRL_knee), or turn the foot less'),
+}
+
+def _avm_turns_along(ev, r, chain, ax):
+    """How far each bone of an arm turns on the one before it about the forearm's
+    length (a bend is not a turn), in degrees, from the elbow to the wrist."""
+    import math
+    B = r.data.bones
+    T = [ev.pose.bones[n].matrix.to_3x3().normalized() @ B[n].matrix_local.to_3x3().inverted() for n in chain]
+    out = []
+    for a, b in zip(T, T[1:]):
+        q = (a.inverted() @ b).to_quaternion()
+        v = math.degrees(2 * math.atan2(q.x * ax.x + q.y * ax.y + q.z * ax.z, q.w))
+        out.append((v + 180.0) % 360.0 - 180.0)
     return out
 
 def _avm_joints(rigs, tracks, limbs, axes, frames, wrong):
@@ -665,6 +703,18 @@ def _avm_joints(rigs, tracks, limbs, axes, frames, wrong):
         def first(bad, deg):
             i = int(np.argmax(bad)); worst = int(np.argmax(np.where(bad, deg, -1)))
             return f'from frame {frames[i]} (worst {deg[worst]:.0f} degrees at frame {frames[worst]})'
+        rate = bpy.context.scene.render.fps / (bpy.context.scene.render.fps_base or 1.0)
+        def held(bad):
+            """Only where it lasts a tenth of a second: a limb passing through on its way is not wrung."""
+            out = np.zeros(len(bad), dtype=bool); i = 0
+            while i < len(bad):
+                j = i
+                while j < len(bad) and bad[j]:
+                    j += 1
+                if j > i and (frames[j - 1] - frames[i] + 1 >= rate / 10 or len(frames) < 4):
+                    out[i:j] = True
+                i = max(j, i + 1)
+            return out
         if all(R.get(f'thigh.{S}') in T for S in 'LR'):
             Lp = T[R['thigh.L']] - T[R['thigh.R']]; Lp /= np.linalg.norm(Lp, axis=1, keepdims=True) + 1e-9
             for S, t, k, f in L['legs']:
@@ -678,6 +728,29 @@ def _avm_joints(rigs, tracks, limbs, axes, frames, wrong):
             bad = (deg > 12) & (np.einsum('ij,ij->i', n, K) / (np.linalg.norm(n, axis=1) + 1e-9) < -0.3)
             if bad.any():
                 said.append(f'The {side[S]} elbow bends the wrong way {first(bad, deg)}: the forearm goes past straight, backwards')
+        # The forearm wrung: its turn all in one place (20 Dec 2026: 135 degrees at
+        # the elbow, seen first in Unreal, for only the bend was measured).
+        for S, chain, ax, rest_roll in L['turns']:
+            steps = np.unwrap(np.radians(np.array(axes[r.name][('t', S)])), axis=0)      # frame by frame, joint by joint
+            steps = np.degrees(steps - np.round(steps[:1] / (2 * np.pi)) * 2 * np.pi)
+            some = len(chain) > 3
+            at_elbow, at_wrist = np.abs(steps[:, 0]), np.abs(steps[:, -1])
+            least = 45 if some else 90
+            for what, deg in (('elbow', at_elbow), ('wrist', at_wrist)):
+                bad = held(deg > least)
+                if bad.any():
+                    said.append(f'The {side[S]} forearm is wrung at the {what} {first(bad, deg)}: ' + ('an elbow only bends' if what == 'elbow' else 'a wrist hardly turns') +
+                                (f', and the turn belongs along the forearm, on its twist bones ({", ".join(chain[2:-1])})' if some else ', and this skeleton has no twist bones to share the turn: turn the palm less'))
+            if rest_roll is not None:
+                deg = np.abs(steps.sum(1) + rest_roll)
+                bad = held(deg > 110)         # 90, and room for a wrist that settles
+                if bad.any():
+                    said.append(f'The {side[S]} palm is turned further than an arm can {first(bad, deg)} from its middle, and a forearm goes about 90 each way: turn it less, or let the shoulder bring the elbow round')
+        for S, what, _, _ in L['joints']:
+            least, why = _AVM_WRUNG[what]; deg = np.abs(np.array(axes[r.name][('j', S, what)]))
+            bad = held(deg > least)
+            if bad.any():
+                said.append(f'The {side[S]} {what} is wrung {first(bad, deg)}: {why}')
         top = R.get('neck') or R.get('head'); hips = R.get('hips')
         if top in T and hips in T and all(R.get(f'upper_arm.{S}') in T for S in 'LR'):
             wide = float(np.linalg.norm(T[R['upper_arm.L']][0] - T[R['upper_arm.R']][0]))
@@ -727,6 +800,8 @@ def _avm_look_over(stage, clip, shown, until):
     axes = {r.name: {('k', a): [] for _, a, _, _, _ in (limbs[r.name] or {}).get('arms', [])} for r in rigs}
     for r in rigs:
         axes[r.name].update({('v', b): [] for b in (limbs[r.name] or {}).get('along', {})})
+        axes[r.name].update({('t', t[0]): [] for t in (limbs[r.name] or {}).get('turns', [])})
+        axes[r.name].update({('j', j[0], j[1]): [] for j in (limbs[r.name] or {}).get('joints', [])})
     check = set(_avm_frames(clip, 13))
     began = time.time(); i = 0
     while i < len(frames):
@@ -743,6 +818,10 @@ def _avm_look_over(stage, clip, shown, until):
                 axes[r.name][('k', a)].append(tuple(ev.matrix_world.to_3x3() @ ev.pose.bones[a].matrix.to_3x3() @ k))
             for b, w in (limbs[r.name] or {}).get('along', {}).items():
                 axes[r.name][('v', b)].append(tuple(ev.matrix_world.to_3x3() @ ev.pose.bones[b].matrix.to_3x3() @ w))
+            for S, chain, ax, _ in (limbs[r.name] or {}).get('turns', []):
+                axes[r.name][('t', S)].append(_avm_turns_along(ev, r, chain, ax))
+            for S, what, chain, ax in (limbs[r.name] or {}).get('joints', []):
+                axes[r.name][('j', S, what)].append(_avm_turns_along(ev, r, chain, ax)[0])
         i += 1
         if i == 3 and len(frames) > 6:      # a heavy model: fewer frames, and the last one still
             left = max(1.0, (until - time.time()) * 0.6)

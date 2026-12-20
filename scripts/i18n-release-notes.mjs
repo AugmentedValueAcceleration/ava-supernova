@@ -162,6 +162,36 @@ const RELEASES = [
     ],
   },
   {
+    migration: 638,
+    version: '0.148.0',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-20 08:00:00+00',
+    title: "Arms that turn properly, and permissions for Blender and Design",
+    body: "**Arms that turn properly.** Turning a character's palm used to put the whole turn at the elbow, which pinched it like a sweet wrapper. Now the turn runs along the forearm, as it does in a real arm, and when a pose asks for more than an arm can do, the elbow swings out to help. The hand still goes exactly where it was asked to.\n\n**Every joint is checked.** When Ava looks at an animation, she now measures how far the shoulders, elbows, wrists, hips, knees and ankles are wrung. If one is past what a body can do, she names the clip and the moment, and knows how to put it right.\n\n**Animations you already have are not changed.** If an elbow pinches in one, ask Ava to look at that animation and remake it. She gives the character the new arm controls and leaves your other clips alone.\n\n**Permissions for Blender and Design.** In Settings, under Behavior, Blender and Design now have their own setting beside Media, so you can have Ava ask before she works in your open Blender without being asked about pictures. Whatever you chose for Media carries over to both. If you never changed it and use Balanced, Blender starts on First Time.\n\n**Permission fixes.** Autonomous can be chosen again, after a question that asks you to confirm. The category names are readable. \"First Time\" now asks once in each chat session and then remembers; it used to ask every time. Strict still asks before every write. Settings shows what each category really does, and choosing a mode sets every category back to it.",
+    highlights: [
+      "Turning a palm no longer pinches the elbow: the turn runs along the whole forearm.",
+      "Ava checks every joint for twisting past what a body can do, and names the clip and the moment.",
+      "Blender and Design have their own permission settings, beside Media.",
+      "Autonomous can be chosen again, and First Time asks once and then remembers."
+    ],
+  },
+  {
+    migration: 639,
+    version: '0.93.0',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-20 08:01:00+00',
+    title: "Arms that turn properly, and permissions for Blender and Design",
+    body: "**Arms that turn properly.** Turning a character's palm used to put the whole turn at the elbow, which pinched it like a sweet wrapper. Now the turn runs along the forearm, as it does in a real arm, and when a pose asks for more than an arm can do, the elbow swings out to help. The hand still goes exactly where it was asked to.\n\n**Every joint is checked.** When Ava looks at an animation, she now measures how far the shoulders, elbows, wrists, hips, knees and ankles are wrung. If one is past what a body can do, she names the clip and the moment, and knows how to put it right.\n\n**Animations you already have are not changed.** If an elbow pinches in one, ask Ava to look at that animation and remake it. She gives the character the new arm controls and leaves your other clips alone.\n\n**Permissions for Blender and Design.** In Settings, under Behavior, Blender and Design now have their own setting beside Media, so you can have Ava ask before she works in your open Blender without being asked about pictures. Whatever you chose for Media carries over to both. If you never changed it and use Balanced, Blender starts on First Time.\n\n**Permission fixes.** Choosing a mode takes effect straight away instead of after a restart, Autonomous asks you to confirm, and your category choices are kept and shared with the VS Code extension. \"First Time\" now asks once in each chat session and then remembers; it used to ask every time. Strict still asks before every write. Settings shows what each category really does, and choosing a mode sets every category back to it.",
+    highlights: [
+      "Turning a palm no longer pinches the elbow: the turn runs along the whole forearm.",
+      "Ava checks every joint for twisting past what a body can do, and names the clip and the moment.",
+      "Blender and Design have their own permission settings, beside Media.",
+      "Permission changes take effect straight away and are kept, and First Time asks once and then remembers."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',

@@ -641,6 +641,14 @@ export class DashboardPanel {
         }
         break;
 
+      case 'set_permission_preset':
+        // Clears the saved categories first: the config write below re-inits
+        // the session, which reads them.
+        this.viewProvider?.choosePermissionPreset?.(msg.mode);
+        await vscode.workspace.getConfiguration('ava-supernova')
+          .update('preferences.permissionMode', msg.mode, vscode.ConfigurationTarget.Global);
+        break;
+
       case 'export_audit_log': {
         // Build the exportable bundle and hand it to the user via the
         // VS Code Save-As dialog. Stays entirely on-disk — nothing ever
@@ -3235,6 +3243,12 @@ export class DashboardPanel {
 
   /** Tell the page whether memory v4 is on, and how many things wait for a yes (the sidebar badge). */
   /** After a tidy-up or a save, so the sidebar badge stays right without a visit to the page. */
+  /** Permissions changed outside the page ("Always allow", or the IDE): show it. */
+  public static refreshPermissions(): void {
+    const p = DashboardPanel.currentPanel;
+    if (p) p.post({ type: 'settings_changed', settings: p.readSettings() });
+  }
+
   public static refreshMemoryBadge(): void {
     void DashboardPanel.currentPanel?.sendMemoryV4Status();
   }

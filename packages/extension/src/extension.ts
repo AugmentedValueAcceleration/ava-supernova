@@ -69,6 +69,7 @@ export function activate(vscodeContext: vscode.ExtensionContext): void {
     context,
     (msg) => console.log(`[Ava shared settings] ${msg}`),
     (mode) => viewProvider?.applyChatMode(mode),
+    () => viewProvider?.applySharedPermissions(),
   );
   void sharedSettings.sync('shared');
   context.subscriptions.push(sharedSettings.watch());

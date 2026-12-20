@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { DesignBuildModelTool } from '../src/tools/blender/build-model.js';
 import { DesignGetSkeletonTool } from '../src/tools/blender/skeletons.js';
+import { STEP_SRC } from '../src/tools/blender/live-tools.js';
+import { BLENDER_LOOK_PY } from '../src/tools/blender/look-py.js';
 import { findBlender } from '../src/tools/blender/find-blender.js';
 import { DesignProposeModelBriefTool, agreeModelBrief, BRIEF_FIELDS } from '../src/tools/blender/model-brief.js';
 import { UE5_BONES } from '../src/tools/blender/skeleton-facts.js';
@@ -173,6 +175,144 @@ print('FIST', math.degrees(pb['middle_02_r'].matrix_basis.to_quaternion().angle)
     expect(bad.output).toMatch(/"arm_l" is not a part a pose sets\. Parts: body, hips, chest, head, hand_l, hand_r, foot_l, foot_r/);
     const word = await run('Tuner', 'ava_move("Bad", [(0, {"hand_l": {"wink": 1}}), (1, {})])');
     expect(word.output).toMatch(/hand_l has no "wink"\. It takes: swing, out, elbow, forward, up, bend, tilt, palm, curl, spread, index, thumb, shrug/);
+  }, 900_000);
+
+  // 20 Dec 2026, seen in Unreal: a palm turned up rolled the whole forearm 135
+  // degrees at the elbow and wrung the body, with the twist bones still.
+  const TURNS_PY = String.raw`
+def turns(rig, clip, frame):
+    """Each joint's turn about the forearm, elbow to wrist, as the engines get it."""
+    a = bpy.data.actions[clip]; rig.animation_data.action = a; rig.animation_data.action_slot = a.slots[0]
+    bpy.context.scene.frame_set(frame)
+    return {t[0]: _avm_turns_along(rig, rig, t[1], t[2]) for t in _avm_limbs(rig)['turns']}
+def said(tag, v):
+    import json
+    print('GOT_' + tag + ' ' + json.dumps(v))
+`;
+  // The shared test skeleton's fingers are stubs at one point; with knuckles laid out
+  // across the hand, the index to the front, there is a thumb side to measure from.
+  const HAND_PY = SKELETON_PY.replace("    at = pos[p]\n", `    at = pos[p]
+    w = n.split('_')[0]
+    if w in ('index', 'middle', 'ring', 'pinky'):
+        s = n[-1]; hd = (Vector(J['hand_' + s]) - Vector(J['lowerarm_' + s])).normalized()
+        return Vector(J['hand_' + s]) + Vector((0, {'index': -0.03, 'middle': -0.01, 'ring': 0.01, 'pinky': 0.03}[w], 0)) + hd * {'me': 0.02, '01': 0.08, '02': 0.11, '03': 0.14}[n.split('_')[1][:2]]
+`);
+  const PALM = (n: number) => `[(0, {}), (1, {'hand_l': {'swing': 18, 'out': -26, 'elbow': 66, 'palm': ${n}}}), (2, {'hand_l': {'swing': 18, 'out': -26, 'elbow': 66, 'palm': ${n}}}), (3, {})]`;
+  // Our own helpers on a saved model, in a Blender of its own (a build script cannot call them).
+  const inside = async (d: string, blend: string, py: string) => {
+    const f = join(dir, 'inside.py');
+    await writeFile(f, `import bpy, json, collections, math\nJOB = collections.defaultdict(lambda: None)\nimport os\nASSET_DIR = os.getcwd()\n${STEP_SRC}\n${BLENDER_LOOK_PY}\n${TURNS_PY}\nrig = _ava_rig()\n${py}`, 'utf-8');
+    return new Promise<string>((ok, bad) => execFile(blender!.path, ['-b', join(d, blend), '--python-exit-code', '3', '--python', f], { timeout: 300_000, maxBuffer: 1 << 26 },
+      (e, out, err) => (e ? bad(new Error(`${out}\n${err}`)) : ok(String(out)))));
+  };
+  const got = (out: string, tag: string) => JSON.parse(new RegExp(`GOT_${tag} (.*)`).exec(out)![1]);
+
+  it('a turned palm: the elbow only bends, the twist bones carry the turn to the wrist, the shoulder helps past 90', async () => {
+    const d = await ready('Turner', 'Unreal 5.9');
+    expect(HAND_PY).not.toBe(SKELETON_PY);
+    const at = join(dir, 'made');
+    await writeFile(join(at, 'hand.py'), HAND_PY, 'utf-8');
+    await new Promise<void>((ok, bad) => execFile(blender!.path, ['-b', '--factory-startup', '--python', join(at, 'hand.py'), '--', join(at, 'HandSkeleton.fbx'), join(at, 'bones.json')],
+      { timeout: 120_000 }, (err, out) => (err || !String(out).includes('MADE') ? bad(err ?? new Error(String(out))) : ok())));
+    const kept = await new DesignGetSkeletonTool().execute({ file: join(at, 'HandSkeleton.fbx') }, {} as never);
+    expect(kept.success, kept.output).toBe(true);
+    const r = await run('Turner', `${BODY_PY}
+body('Body')
+ava_rig_character(skeleton='HandSkeleton')
+ava_skin()
+ava_move('Palm 60', ${PALM(60)}, loop=True, life=False)
+ava_move('Palm 160', ${PALM(160)}, loop=True, life=False)
+ava_show_motion('Palm 60')`);
+    expect(r.success, r.output).toBe(true);
+    const seen = await inside(d, 'turner.blend', "said('SMALL', turns(rig, 'Palm 60', 46)); said('FAR', turns(rig, 'Palm 160', 46))");
+    for (const tag of ['SMALL', 'FAR']) {
+      const t = got(seen, tag) as Record<string, number[]>;
+      expect(Math.abs(t.L[0]), tag).toBeLessThan(0.5);                           // the elbow
+      expect(Math.abs(t.L[t.L.length - 1]), tag).toBeLessThan(0.5);              // the wrist
+      expect(Math.max(...t.R.map(Math.abs)), tag).toBeLessThan(0.5);             // the other arm
+    }
+    expect(Math.abs((got(seen, 'SMALL').L as number[]).reduce((a, b) => a + b, 0))).toBeCloseTo(60, 0);
+    expect(r.output).toMatch(/"Palm 160".*the left arm is turned further than it goes with the elbow where it was, so the elbow swings round up to \d+ degrees/);
+    expect(r.output).not.toMatch(/"Palm 60".*palm is turned/);
+    expect(r.output).not.toContain('forearm is wrung');
+    // In Unreal's own file: the same.
+    await writeFile(join(dir, 'turns.py'), String.raw`
+import bpy, sys, math
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=sys.argv[-1])
+rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); pb = rig.pose.bones
+sc = bpy.context.scene; sc.frame_set(1)
+names = ['upperarm_l', 'lowerarm_l', 'lowerarm_twist_01_l', 'lowerarm_twist_02_l', 'hand_l']
+M = lambda: {n: pb[n].matrix.to_3x3().normalized() for n in names}
+A = M(); ax = (pb['hand_l'].head - pb['lowerarm_l'].head).normalized(); sc.frame_set(46); Z = M()
+T = {n: Z[n] @ A[n].inverted() for n in names}
+def along(a, b):
+    q = (T[a].inverted() @ T[b]).to_quaternion(); v = math.degrees(2 * math.atan2(q.x * ax.x + q.y * ax.y + q.z * ax.z, q.w))
+    return (v + 180) % 360 - 180
+print('FBX', along('lowerarm_l', 'lowerarm_twist_01_l'), along('lowerarm_l', 'lowerarm_twist_02_l'), along('lowerarm_l', 'hand_l'))`, 'utf-8');
+    const out = await new Promise<string>((ok, bad) => execFile(blender!.path, ['-b', '--factory-startup', '--python', join(dir, 'turns.py'), '--', join(d, 'unreal', 'A_Turner_Palm_60.fbx')],
+      { timeout: 120_000, maxBuffer: 1 << 26 }, (e, o) => (e ? bad(e) : ok(String(o)))));
+    const [one, two, hand] = /FBX ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(out)!.slice(1).map((x) => Math.abs(Number(x)));
+    expect(hand).toBeCloseTo(60, 0);
+    expect(two).toBeCloseTo(60, 0);                                              // the test skeleton's 02 is nearer the wrist
+    expect(one).toBeGreaterThan(15); expect(one).toBeLessThan(45);
+  }, 900_000);
+
+  it('a character from before that: its clips stay as they are and are named, and one she makes again is right', async () => {
+    const d = await ready('Elder', 'Unreal 5.9');
+    const made = await run('Elder', `${BODY_PY}
+body('Body')
+ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+ava_move('Old Palm', ${PALM(120)}, loop=True, life=False)
+ava_move('By Hand', ${PALM(60)}, loop=True)`);
+    expect(made.success, made.output).toBe(true);
+    const out = await inside(d, 'elder.blend', `
+# As it was made before: no roll bones, the whole turn keyed at the elbow.
+import math
+from mathutils import Quaternion
+def wring(name, deg):
+    B = rig.data.bones; a = bpy.data.actions[name]
+    ax = B['TGT_lower_arm_l'].matrix_local.to_3x3().inverted() @ (B['hand_l'].head_local - B['lowerarm_l'].head_local).normalized()
+    q = Quaternion(ax, math.radians(deg))
+    for c in _ava_curves(a):
+        if c.data_path == 'pose.bones["TGT_lower_arm_l"].rotation_quaternion':
+            for k in c.keyframe_points[1:3]:
+                k.co.y = q[c.array_index]
+            c.update()
+wring('Old Palm', 120)
+a = bpy.data.actions['Old Palm']; a['ava_print'] = _ava_clip_now(a)
+for p in rig.pose.bones:
+    for c in [c for c in p.constraints if c.name in ('Ava twist', 'Ava roll', 'Ava along')]:
+        p.constraints.remove(c)
+def work(eb):
+    for e in [e for e in eb if e.name.startswith(('MCH_roll_', 'MCH_wrist_', 'TGT_lowerarm_twist'))]:
+        eb.remove(e)
+_ava_edit_bones(rig, work)
+names = [b.name for b in rig.data.bones if not b.name.startswith(_AVC_TOOLS)]
+keys = _ava_clip_now(a)
+said('OLD', turns(rig, 'Old Palm', 46)); was = {n: rig.pose.bones[n].matrix.copy() for n in names}
+said('RENEWED', _avc_renew(rig))
+said('NEW', turns(rig, 'Old Palm', 46)); now = {n: rig.pose.bones[n].matrix.copy() for n in names}
+said('MOVED', max(max((was[n].translation - now[n].translation).length, was[n].to_quaternion().rotation_difference(now[n].to_quaternion()).angle) for n in names))
+said('SAME_KEYS', keys == _ava_clip_now(bpy.data.actions['Old Palm']))
+said('AGAIN', _avc_renew(rig))
+ava_move('By Hand', ${PALM(60)}, loop=True, replace=True, life=False)
+said('AGAIN_MADE', turns(rig, 'By Hand', 46))
+bpy.ops.wm.save_mainfile()`);
+    expect(Math.abs(got(out, 'OLD').L[0])).toBeGreaterThan(110);
+    expect(got(out, 'RENEWED')).toBe(true);
+    expect(out).toMatch(/AVA_ARMS: .*where it wrings the arm: Old Palm\. They play as they did/);
+    expect(Math.abs(got(out, 'NEW').L[0])).toBeGreaterThan(110);                  // hers to put right, not ours
+    expect(got(out, 'MOVED')).toBeLessThan(2e-3);
+    expect(got(out, 'SAME_KEYS')).toBe(true);
+    expect(got(out, 'AGAIN')).toBe(false);
+    expect(Math.abs(got(out, 'AGAIN_MADE').L[0])).toBeLessThan(0.5);
+    const r = await run('Elder', "ava_show_motion('Old Palm')");
+    expect(r.success, r.output).toBe(true);
+    expect(r.output).toMatch(/The left forearm is wrung at the elbow from frame \d+ \(worst \d+ degrees/);
+    expect(r.output).toContain('section="The forearm twists"');
+    expect(r.output).not.toMatch(/right forearm is wrung/);
   }, 900_000);
 
   it('walks forward for root motion: the travel is on the root in the file for Unreal, and the feet stay planted in the world', async () => {

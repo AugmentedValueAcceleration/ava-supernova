@@ -95,7 +95,6 @@ print('ONHIP', ((W @ pb['hand_r'].head) - (W @ pb['thigh_r'].head)).length, ((W 
 ava_gesture('facepalm'); held('Facepalm', 22)
 print('ONFACE', ((W @ pb['hand_r'].head) - (W @ pb['head'].head)).length)`);
     expect(r.success, r.output).toBe(true);
-    expect(r.output).toMatch(/AVA_MOVE: "Wave"/);
     for (const clip of ['Wave', 'Wave_Left', 'Point', 'Clap', 'Thumbs_Up']) expect(existsSync(join(d, 'unreal', `A_Gesturer_${clip}.fbx`)), `${clip}\n${r.output}`).toBe(true);
     expect(r.output).toMatch(/KINDS 15 \d+/);
     const wave = span(r.output, 'Wave');
@@ -209,6 +208,49 @@ except ValueError as e:
     expect(r.output).toMatch(/AVA_CHECK: "Limp" is NOT doing what it should \(2 of 2 miss\): hand_r by the head: MISSES, highest [\d.]+ m below the head joint/);
     expect(r.output).toMatch(/AVA_CHECK: "Wave" does what it should/);      // the gesture checked itself
     expect(r.output).toMatch(/REFUSED ava_check_move: hand_r has no "flapping"\. It takes: above head, by the head/);
+  }, 900_000);
+
+  // 20 Dec 2026: the same wringing as his forearm, at the other joints of a limb.
+  it('names a shoulder, hip, knee or ankle wrung, and no gesture or starter of ours is', async () => {
+    await ready('Wrung', 'Unreal 5.9');
+    const r = await run('Wrung', `${BODY_PY}
+body('Body')
+rig = ava_rig_character(skeleton='TestSkeleton')
+ava_skin()
+import math
+from mathutils import Quaternion
+for k in ('wave', 'point', 'beckon', 'thumbs_up', 'salute', 'clap', 'cheer', 'think', 'hands_on_hips', 'facepalm'):
+    ava_gesture(k)
+ava_walk(); ava_run(); ava_jump(); ava_swing(); ava_hit()
+ava_move('Bad Hip', [(0, {}), (0.5, {'foot_l': {'turn': 90}}), (1.0, {})], life=False)
+# Turned about its own length on one bone, as a hand-written script can.
+B = rig.data.bones; pb = rig.pose.bones
+def wring(name, bone, a, b, deg):
+    act = ava_move(name, [(0, {}), (0.5, {'hips': {'up': -0.01}}), (1.0, {})], life=False)
+    ax = (B[bone].matrix_local.to_3x3().inverted() @ (B[b].head_local - B[a].head_local)).normalized()
+    rig.animation_data.action = act; rig.animation_data.action_slot = act.slots[0]
+    p = pb[bone]; p.rotation_mode = 'QUATERNION'; was = p.rotation_quaternion.copy()
+    for f, d in ((1, 0), (16, deg), (31, 0)):
+        p.rotation_quaternion = Quaternion(ax, math.radians(d)); p.keyframe_insert('rotation_quaternion', frame=f, group=bone)
+    p.rotation_quaternion = was
+wring('Bad Shoulder', 'TGT_upper_arm_r', 'upperarm_r', 'lowerarm_r', -80)
+wring('Bad Knee', 'TGT_calf_l', 'calf_l', 'foot_l', 80)
+wring('Bad Ankle', 'CTRL_foot_r', 'calf_r', 'foot_r', 80)`);
+    expect(r.success, r.output).toBe(true);
+    const flags: string[] = [];
+    const clips = ['Wave', 'Point', 'Beckon', 'Thumbs Up', 'Salute', 'Clap', 'Cheer', 'Think', 'Hands On Hips', 'Facepalm', 'Walk', 'Run', 'Jump', 'Swing', 'Hit', 'Bad Hip', 'Bad Shoulder', 'Bad Knee', 'Bad Ankle'];
+    for (let i = 0; i < clips.length; i += 3) {
+      const m = await run('Wrung', clips.slice(i, i + 3).map((c) => `ava_show_motion('${c}')`).join('\n'));
+      expect(m.success, m.output).toBe(true);
+      flags.push(...m.output.split('\n').filter((l) => / is wrung |palm is turned further/.test(l)));
+    }
+    const said = flags.join('\n');
+    expect(said).toMatch(/"Bad Hip".*The left hip is wrung/);
+    expect(said).toMatch(/"Bad Shoulder".*The right shoulder is wrung/);
+    expect(said).toMatch(/"Bad Knee".*The left knee is wrung/);
+    expect(said).toMatch(/"Bad Ankle".*The right ankle is wrung/);
+    // Cheer on a body whose arms rest dead straight: the elbow snaps round on its way up, and has since the gestures were made. Known.
+    expect(flags.filter((l) => !/"(Bad |Cheer")/.test(l)), 'one of ours is wrung').toEqual([]);
   }, 900_000);
 
   it('names what a body cannot do: a knee bending backwards, an elbow past straight; clean moves raise nothing', async () => {

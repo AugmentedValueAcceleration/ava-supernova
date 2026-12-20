@@ -499,7 +499,7 @@ const RISK_TONE: Record<string, Tone> = {
 
 const CATEGORY_LABEL_KEYS: Record<string, string> = {
   file_ops: 'dash.audit.cat_file_ops', shell: 'dash.audit.cat_shell', git: 'dash.audit.cat_git', web: 'dash.audit.cat_web',
-  media: 'dash.audit.cat_media', database: 'dash.audit.cat_database', system: 'dash.audit.cat_system',
+  media: 'dash.audit.cat_media', blender: 'dash.audit.cat_blender', design: 'dash.audit.cat_design', database: 'dash.audit.cat_database', system: 'dash.audit.cat_system',
   documents: 'dash.audit.cat_documents', memory: 'dash.audit.cat_memory', learning: 'dash.audit.cat_learning',
 };
 

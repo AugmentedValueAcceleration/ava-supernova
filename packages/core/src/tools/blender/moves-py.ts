@@ -37,6 +37,7 @@ def _avp_body(rig):
     legs and arms are, how wide the body is where the hands hang."""
     import numpy as np
     from mathutils import Vector
+    _avc_renew(rig)
     info = _avc_info(rig); R = info['roles']; B = rig.data.bones
     need = ['CTRL_hips', 'CTRL_head'] + [f'CTRL_{p}_{s}' for p in ('hand', 'foot') for s in 'lr'] + [f'MCH_{p}_{s}' for p in ('upper_arm', 'thigh') for s in 'lr']
     gone = [n for n in need if n not in B]
@@ -74,6 +75,7 @@ def _avp_body(rig):
     K['arm_deg'] = float(info.get('arm_deg') or 45.0)
     for s, S, sign in _AVP_SIDES:
         K[s].update(_avp_hand_frame(rig, R[f'hand.{S}'], K[s], sign))
+        K[s]['roll0'] = _avp_rest_roll(rig, R, S)
     return K
 
 _AVP_FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky', 'little')
@@ -124,6 +126,28 @@ def _avp_hand_frame(rig, hand, k, sign):
         palm = -palm
     return {'f': f, 'across': across, 'palm': palm, 'fingers': chains}
 
+
+def _avp_rest_roll(rig, R, S):
+    """How the forearm is turned at rest, in degrees from its middle: the thumb
+    toward the way the elbow bends (bend it, and the thumb is on top). None when
+    the rig has no fingers or no elbow target to tell it by."""
+    import math
+    B = rig.data.bones; s = S.lower(); pole = B.get(f'CTRL_elbow_{s}')
+    if pole is None:
+        return None
+    elbow, hand = B[R[f'lower_arm.{S}']].head_local, B[R[f'hand.{S}']].head_local
+    k = _avp_hand_frame(rig, R[f'hand.{S}'], {'hand': hand, 'elbow': elbow, 'fore': (hand - elbow).length}, 1 if S == 'L' else -1)
+    if not ({'index'} <= set(k['fingers']) and {'pinky', 'little', 'ring'} & set(k['fingers'])):
+        return None
+    ks = [B[k['fingers'][w][0]].head_local for w in ('index', 'middle', 'ring', 'pinky', 'little') if k['fingers'].get(w)]
+    if max((a - b).length for a in ks for b in ks) < 0.08 * (hand - elbow).length:
+        return None                       # knuckles all at one point say nothing of where the thumb is
+    ax = (hand - elbow).normalized()
+    v = elbow - pole.head_local; v = v - ax * v.dot(ax)
+    t = k['across'] - ax * k['across'].dot(ax)
+    if v.length < 1e-5 or t.length < 1e-5:
+        return None
+    return math.degrees(math.atan2(ax.dot(v.cross(t)), v.dot(t)))
 
 def _avp_hang(K, s):
     """The 'out' (degrees) that brings an arm down from the A-pose to hang beside
@@ -257,15 +281,18 @@ def _avp_apply(rig, K, pose):
         f, across, palm = Rf @ k['f'], Rf @ k['across'], Rf @ k['palm']
         if g(hp, 'palm'):
             # The forearm turns the palm: toward the front (+), or up when the
-            # forearm itself points forward. The forearm's own bone turns with it.
+            # forearm itself points forward. The elbow only bends: the twist
+            # bones take the turn along the forearm (_avc_controls). A skeleton
+            # with none shares it between the elbow and the wrist.
             axis = (pb[fa].tail - pb[fa].head).normalized()
             toward = F if abs(axis.dot(F)) < 0.8 else U
             way = 1.0 if axis.cross(palm).dot(toward) > 0 else -1.0
             P = Matrix.Rotation(math.radians(way * g(hp, 'palm')), 3, axis)
             tw = 'TGT_lower_arm_' + s
-            if tw in pb:
+            if tw in pb and f'MCH_roll_{s}' not in pb:
+                half = Matrix.Rotation(math.radians(way * g(hp, 'palm') / 2), 3, axis)
                 m = pb[tw].matrix.copy()
-                pb[tw].matrix = Matrix.Translation(m.translation) @ (P @ m.to_3x3().normalized()).to_4x4()
+                pb[tw].matrix = Matrix.Translation(m.translation) @ (half @ m.to_3x3().normalized()).to_4x4()
             m = pb[n].matrix.copy()
             pb[n].matrix = Matrix.Translation(m.translation) @ (P @ m.to_3x3().normalized()).to_4x4()
             f, across, palm = P @ f, P @ across, P @ palm
@@ -279,11 +306,83 @@ def _avp_apply(rig, K, pose):
             m = pb[n].matrix.copy()
             pb[n].matrix = Matrix.Translation(m.translation) @ (W @ m.to_3x3().normalized()).to_4x4()
             bpy.context.view_layer.update()
+        _avp_elbow_round(rig, K, s)
         turns = _avp_finger_turns(rig, K, s, pose.get(hp, {}))
         for b, R3 in turns.items():
             local(b, R3)
         if turns:
             bpy.context.view_layer.update()
+
+_AVP_FOREARM = 90.0        # how far a forearm turns each way from its middle (people: 80-90)
+
+def _avp_roll(rig, K, s):
+    """How far the forearm is turned from its middle, in degrees, signed about
+    the line from elbow to wrist. None when the body does not say."""
+    import math
+    if K[s].get('roll0') is None:
+        return None
+    pb = rig.pose.bones; B = rig.data.bones; fa = 'MCH_lower_arm_' + s; n = 'CTRL_hand_' + s
+    turn = lambda b: pb[b].matrix.to_3x3().normalized() @ B[b].matrix_local.to_3x3().inverted()
+    ax = (K[s]['hand'] - K[s]['elbow']).normalized()
+    q = (turn(fa).inverted() @ turn(n)).to_quaternion()          # in the resting frame
+    r = math.degrees(2 * math.atan2(q.x * ax.x + q.y * ax.y + q.z * ax.z, q.w))
+    return (r + K[s]['roll0'] + 180.0) % 360.0 - 180.0
+
+_AVP_SHOULDER = 85.0       # how far the upper arm turns about its own length (good moves measured: 85 at most)
+
+def _avp_shoulder_roll(rig, K, s):
+    """How far the upper arm is turned about its own length, on the shoulder."""
+    import math
+    pb = rig.pose.bones; B = rig.data.bones; n = 'MCH_upper_arm_' + s; up = B[n].parent
+    if up is None:
+        return 0.0
+    turn = lambda b: pb[b].matrix.to_3x3().normalized() @ B[b].matrix_local.to_3x3().inverted()
+    ax = (K[s]['elbow'] - K[s]['shoulder']).normalized()
+    q = (turn(up.name).inverted() @ turn(n)).to_quaternion()
+    return (math.degrees(2 * math.atan2(q.x * ax.x + q.y * ax.y + q.z * ax.z, q.w)) + 180.0) % 360.0 - 180.0
+
+def _avp_elbow_round(rig, K, s, most=90):
+    """A pose that turns the forearm or the upper arm further than a person's
+    goes: the elbow comes round, about the line from shoulder to hand, until
+    both are within reach, clear of the body. The hand stays where it is, and a
+    pose within reach is left alone. What is left over is kept in K['over']."""
+    import math
+    from mathutils import Matrix
+    pb = rig.pose.bones; n = 'CTRL_elbow_' + s
+    if n not in pb:
+        return
+    R = K['roles']; start = pb[n].matrix.copy()
+    sh = pb['MCH_upper_arm_' + s].head.copy(); line = (pb['CTRL_hand_' + s].head - sh).normalized()
+    top = R.get('neck') or R['head']
+    clear = K['waist'] + 0.02 * K['H']
+    def off():                            # degrees past what an arm does: forearm, upper arm
+        r = _avp_roll(rig, K, s)
+        return max(0.0, abs(r) - _AVP_FOREARM) if r is not None else 0.0, max(0.0, abs(_avp_shoulder_roll(rig, K, s)) - _AVP_SHOULDER)
+    def inside():                         # how far the elbow is into the body
+        e = pb['MCH_lower_arm_' + s].head; a = pb[R['hips']].head; d = pb[top].head - a
+        w = max(0.0, min(1.0, (e - a).dot(d) / max(1e-9, d.length_squared)))
+        return max(0.0, clear - (e - (a + d * w)).length)
+    was = off()
+    if max(was) < 0.5:
+        return
+    was_in = inside()
+    def go(deg):
+        T = Matrix.Rotation(math.radians(deg), 4, line)
+        pb[n].matrix = Matrix.Translation(sh) @ T @ Matrix.Translation(-sh) @ start
+        bpy.context.view_layer.update()
+        return sum(off()) + 400.0 / K['H'] * max(0.0, inside() - was_in) + 0.2 * abs(deg)
+    tried = {d: go(d) for d in range(-most, most + 1, 15)}
+    best = min(tried, key=tried.get)
+    for step in (6, 2):
+        for d in (best - step, best + step, best - 2 * step, best + 2 * step):
+            if abs(d) <= most and d not in tried:
+                tried[d] = go(d)
+        best = min(tried, key=tried.get)
+    go(best)
+    over = off()[0]
+    if over > 5.0:
+        K.setdefault('over', {})[s] = max(over, K.get('over', {}).get(s, 0.0))
+    K.setdefault('swung', {})[s] = max(abs(best), K.get('swung', {}).get(s, 0.0))
 
 def _avp_finger_turns(rig, K, s, words):
     """{finger bone: its turn from rest} for one hand's curl, spread, index and
@@ -441,7 +540,8 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
       head: nod (down), tilt (toward their left), turn (toward their left)
       hand_l / hand_r: swing (forward, about the shoulder), out (away from the body), elbow (degrees bent; 0 straight), forward, up (metres);
         the hand itself, in DEGREES: bend (wrist toward the palm; - back; ~30 is a lot), tilt (toward the thumb; - toward the little finger; ~20),
-        palm (the forearm turns the palm toward the front; 80-90 faces it square to the front; - toward the back);
+        palm (the forearm turns the palm toward the front; 80-90 faces it square to the front; - toward the back). The turn runs along the forearm, the elbow only bends, and past about 90
+        from the forearm's middle the shoulder helps (the elbow swings); it says so when a palm goes further than an arm can;
         curl is a SHARE, not degrees: 1 a fist, 0 as it rests, -1 flat open; index / thumb: that finger's own curl (a point: curl 1, index -0.3);
         spread (fingers fanned, degrees, ~10-15); shrug (the shoulder raised, degrees, ~15)
       foot_l / foot_r: forward, up, out (metres); heel (lifted, on the ball), toe (toes up, on the heel), turn (toes out)
@@ -575,6 +675,11 @@ def ava_move(name, keys, loop=None, even=None, travel=0.0, replace=False, about=
         said.append('a hand left out hangs relaxed; the wrists, fingers and head trail the move by a few frames and settle')
     if max(drops) > 0.01:
         said.append(f'the hips came down up to {max(drops) * 100:.1f} cm so no leg goes straight (a straight leg snaps)')
+    for s, w in (('l', 'left'), ('r', 'right')):
+        if s in K.get('over', {}):
+            said.append(f'the {w} palm is turned about {K["over"][s]:.0f} degrees further than an arm can, even with the shoulder helping: turn it less (palm), or bring the elbow or hand round')
+        elif K.get('swung', {}).get(s, 0.0) > 3:
+            said.append(f'the {w} arm is turned further than it goes with the elbow where it was, so the elbow swings round up to {K["swung"][s]:.0f} degrees')
     print('AVA_MOVE: ' + '; '.join(said))
     return act
 
@@ -940,6 +1045,6 @@ export const MOVES_SHORT =
   'ava_walk(), ava_run(), ava_idle(), ava_jump(), ava_fall() (in the air, a loop), ava_swing(hand="right", weight=1), ava_hit(side="front"). Each takes its own words to tune it: ' +
   'ava_walk(speed=1.1, steps=100, bounce=0.03, swing=15, lean=2, lift=0.1), ava_swing(weight=1.6) for heavier (longer wind-up and recovery), ava_jump(height=0.4); travel=True on walk and run moves the character forward (root motion in Unreal); otherwise on the spot. ' +
   'Your own clip, pose to pose: ava_move("Wave", [(0, {}), (0.4, {"hand_r": {"swing": 20, "out": 80, "elbow": 70}}), (1.2, {})]); parts: hips (up, forward, left m; lean, side, twist deg), chest (lean, side, twist), head (nod, tilt, turn), ' +
-  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m; the hand itself: bend (wrist toward the palm, deg), tilt (toward the thumb, deg), palm (degrees the forearm turns the palm to the front: 80-90 faces it square on), curl (a share: 1 fist, -1 open flat), spread (fingers fanned, deg)), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg), body (turn: the WHOLE character, degrees toward their left, any amount: 360 a full spin; the other parts ride on it, so a foot out to the side is out to the turned body\'s side; left out, a pose keeps the last turn; reaches Unreal as root motion). The hips\' twist turns the hips alone: a spin, a spinning kick or a turn to face another way is the body\'s turn. A part a pose leaves out is at rest, except a hand, which hangs relaxed (a game move starts and ends from standing, not the rig\'s A-pose; "hand_l": {} gives the A-pose if it is really wanted); the wrists, fingers and head trail the move by a few frames and settle on their own (overlap), so key the big move and let them follow. A gesture lives in the forearm and hand: a wave is the palm to the front, the forearm up, rocking side to side from the elbow with the wrist loose, the body answering it. ' +
+  'hand_l/hand_r (swing forward, out, elbow bent; forward, up m; the hand itself: bend (wrist toward the palm, deg), tilt (toward the thumb, deg), palm (degrees the forearm turns the palm to the front: 80-90 faces it square on; about 90 is all a forearm has, after that the elbow swings to help, and it says when it is too far), curl (a share: 1 fist, -1 open flat), spread (fingers fanned, deg)), foot_l/foot_r (forward, up, out m; heel lifted, toe up, turn deg), body (turn: the WHOLE character, degrees toward their left, any amount: 360 a full spin; the other parts ride on it, so a foot out to the side is out to the turned body\'s side; left out, a pose keeps the last turn; reaches Unreal as root motion). The hips\' twist turns the hips alone: a spin, a spinning kick or a turn to face another way is the body\'s turn. A part a pose leaves out is at rest, except a hand, which hangs relaxed (a game move starts and ends from standing, not the rig\'s A-pose; "hand_l": {} gives the A-pose if it is really wanted); the wrists, fingers and head trail the move by a few frames and settle on their own (overlap), so key the big move and let them follow. A gesture lives in the forearm and hand: a wave is the palm to the front, the forearm up, rocking side to side from the elbow with the wrist loose, the body answering it. ' +
   'Making one again writes over it, but a clip they tuned by hand is not written over (replace=True only when they say). Every clip is its own A_<Name>_<Clip>.fbx for Unreal. ' +
   'A clip MADE ELSEWHERE (Kimodo or any animation exported from their Unreal, motion capture, another program), once in their clips folder (design_get_skeleton clip=): ava_bring_clip("<file name>", name="Wave") puts it on this character, driving the same controls, thinned to the fewest keys that stay within ~1% of their height of it (keep= in metres to change that), root motion kept; same skeleton: every bone by name; another: matched by role, and it names the bones with no partner. Then it is tuned like any clip.';

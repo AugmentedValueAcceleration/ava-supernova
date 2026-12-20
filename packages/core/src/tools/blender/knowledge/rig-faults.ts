@@ -26,6 +26,10 @@ Find the symptom, check the likely causes in order, confirm each in Python befor
 - Tried, a ring of radius 0.10 at the wrist, half on each bone: twist 90°, radius 0.071; twist 180°, radius 0 (it collapsed to a point).
 - Fix 1: \`mod.use_deform_preserve_volume = True\` (dual quaternion). Tried: radius stayed 0.10 at 90° and 180°. It can bulge at bends; look.
 - Fix 2: **twist bones**. Split the forearm's twist over two or three bones (game skeletons have \`lowerarm_twist_01_l\` and the like), so no blend spans more than about 90°.
+- **An elbow only bends.** The palm's turn belongs along the forearm: none at the elbow, about half at the middle twist bone, all of it at the one nearest the wrist. Tried on Unreal's Quinn with the palm turned 135°: the whole turn at the elbow squashed 3.8% of the forearm's faces to under half their size and pinched the elbow like a knot; along the twist bones, 1%; with the shoulder helping as well, 0.5%.
+- **A forearm turns about 90° each way from its middle** (elbow bent, thumb on top). Further than that the shoulder turns the arm and the elbow swings; keying more at the wrist only wrings it.
+- **The same wringing happens at every joint of a limb**, and the cure is the same: let the joint above take the turn. Upper arm: about 85° about its own length, then bring the elbow round (an arm raised to the face with the elbow still aimed back is the usual fault; tried on Quinn, 127° knotted the shoulder). Thigh: about 45°, then turn the whole body. A knee only bends. A foot turned out takes its knee with it.
+- Characters with Ava's controls do this by themselves: \`palm\` turns the hand, and the twist bones and then the elbow and shoulder follow. Never key a turn on \`lowerarm\` or \`TGT_lower_arm\` to turn a palm. "The forearm is wrung" in a check names the joint that took too much.
 - Also check **roll**: a forearm whose roll is off makes "turn the palm" a twist about the wrong axis. List rolls in Edit Mode (bones pack).
 
 ## A knee or elbow bends sideways or flips

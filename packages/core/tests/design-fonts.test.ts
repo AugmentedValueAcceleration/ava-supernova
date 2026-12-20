@@ -33,7 +33,7 @@ afterEach(async () => {
 describe('design_install_font', () => {
   it('always asks, even with design tools set to run on their own', () => {
     const registry = new ToolRegistry();
-    registry.setCategoryPermission('media', 'auto');
+    registry.setCategoryPermission('design', 'auto');
     expect(registry.needsConfirmation(tool, { family: 'Sora' })).toBe(true);
     expect(registry.needsConfirmation({ ...tool, name: 'design_save_to_kit', riskLevel: 'write' } as never)).toBe(false);
   });

@@ -1,6 +1,6 @@
 {
   "name": "@ava/core",
-  "version": "0.2.239",
+  "version": "0.2.240",
   "description": "Core engine for Ava Supernova — agent, providers, tools, config",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,6 +18,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./permission-categories": {
+      "import": "./dist/tools/permission-categories.js",
+      "require": "./dist/tools/permission-categories.js",
+      "types": "./dist/tools/permission-categories.d.ts"
     },
     "./fleets": {
       "import": "./dist/fleets.js",

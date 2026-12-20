@@ -130,7 +130,7 @@ import { localeStringsFor } from './locale-strings.js';
 import { enStrings as webviewEnStrings } from './locales/en.js';
 import type { ExtToWebviewMessage, WebviewToExtMessage, AvaMode, PaletteTool } from './message-types.js';
 import { buildPaletteDirective } from './palette-directives.js';
-import { healthRoomPlanDirective, addPlatformDocs } from '@ava/core';
+import { healthRoomPlanDirective, addPlatformDocs, withCategoryPermission } from '@ava/core';
 import { ExtensionHealthPlanStore } from './health-plan-store-impl.js';
 import { migrateHealthFromGlobalState, readProfile, writeProfile, emptyHealthProfile, listPlanIds, readPlan, readAllSessions } from './health-file-store.js';
 import { readGeneralProfile, writeGeneralProfile, emptyGeneralProfile } from './general-file-store.js';
@@ -4705,9 +4705,23 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
    *  in globalState, so the Settings list reflects it on next open and it holds
    *  across sessions. */
   public setSavedCategoryPermission(category: string, permission: string): void {
-    const next = { ...this.getSavedCategoryPermissions(), [category]: permission };
+    const next = withCategoryPermission(this.getPermissionMode(), this.getSavedCategoryPermissions(), category, permission);
     void this.context.globalState.update('ava.categoryPermissions', next);
     if (this.toolRegistry) this.toolRegistry.setCategoryPermission(category as never, permission as never);
+    DashboardPanel.refreshPermissions();
+  }
+
+  /** A mode chosen in Settings: every category follows it again, live. */
+  public choosePermissionPreset(mode: 'strict' | 'balanced' | 'autonomous'): void {
+    void this.context.globalState.update('ava.categoryPermissions', undefined);
+    this.toolRegistry?.setPermissionMode(mode);
+  }
+
+  /** The saved permissions changed in the IDE: make the running session follow. */
+  public applySharedPermissions(): void {
+    this.toolRegistry?.setPermissionMode(this.getPermissionMode());
+    this.toolRegistry?.setCategoryPermissions(this.getSavedCategoryPermissions() as never);
+    DashboardPanel.refreshPermissions();
   }
 
   private handleConfirmationResponse(

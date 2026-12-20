@@ -82,6 +82,8 @@ export class SharedSettingsSync {
     private readonly log: (msg: string) => void,
     /** A chat mode chosen in the IDE — the open chat panel switches to it. */
     private readonly onChatMode: (mode: string | undefined) => void = () => {},
+    /** Permissions chosen in the IDE — the running session follows them. */
+    private readonly applyPermissions: () => void = () => {},
   ) {
     const state = context.globalState;
     this.items = [
@@ -145,7 +147,7 @@ export class SharedSettingsSync {
           const p = state.get<Record<string, string>>('ava.categoryPermissions');
           return p && Object.keys(p).length ? p : null;
         },
-        setLocal: async (v) => { await state.update('ava.categoryPermissions', v ?? undefined); },
+        setLocal: async (v) => { await state.update('ava.categoryPermissions', v ?? undefined); this.applyPermissions(); },
       },
     ];
   }

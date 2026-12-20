@@ -10,6 +10,10 @@ import { FactoryResetDialog } from '../components/FactoryResetDialog';
 import { ModelProfiles } from '../components/ModelProfiles';
 import { FleetsSettings } from '../components/FleetsSettings';
 import { LocalServers } from '../components/LocalServers';
+import { Sheet } from '../components/Sheet';
+import {
+  ALL_CATEGORIES, CATEGORY_TOOL_HINTS, effectiveCategoryPermissions, shownPermissionMode, withCategoryPermission,
+} from '@ava/core/permission-categories';
 import type { DashboardSettings, ProviderKeyStatus } from '../types/messages';
 
 interface SettingsProps {
@@ -18,6 +22,13 @@ interface SettingsProps {
   providerKeys: ProviderKeyStatus;
   showProviderKeys: boolean;
 }
+
+const CATEGORY_ICONS: Record<(typeof ALL_CATEGORIES)[number], React.ReactNode> = {
+  file_ops: <Icon.folder size={14} />, shell: <Icon.code size={14} />, git: <Icon.git size={14} />,
+  web: <Icon.globe size={14} />, media: <Icon.palette size={14} />, blender: <Icon.cube size={14} />,
+  design: <Icon.pencil size={14} />, database: <Icon.database size={14} />, system: <Icon.monitor size={14} />,
+  documents: <Icon.file size={14} />, memory: <Icon.brain size={14} />, learning: <Icon.course size={14} />,
+};
 
 // ── Static Data ──────────────────────────────────────────────────────────────
 
@@ -217,6 +228,21 @@ export function Settings({
     }
   }
 
+  // What the categories really do, and the mode they add up to. Never worked
+  // out here: the registry reads the same functions.
+  const shownMode = shownPermissionMode(local.permissionMode, local.categoryPermissions);
+  const effectivePerms = effectiveCategoryPermissions(local.permissionMode, local.categoryPermissions);
+  // VS Code blocks window.confirm in a webview, so the question is ours.
+  const [askAutonomous, setAskAutonomous] = useState(false);
+
+  /** Choosing a mode sets every category to it, so earlier choices are dropped. */
+  function choosePreset(mode: 'strict' | 'balanced' | 'autonomous') {
+    const updated = { ...local, permissionMode: mode, categoryPermissions: {} };
+    setLocal(updated);
+    onSettingsChange(updated);
+    post({ type: 'set_permission_preset', mode });
+  }
+
   // ── Provider key handlers ────────────────────────────────────────────────
 
   function handleSaveProviderKey(provider: string) {
@@ -381,30 +407,42 @@ export function Settings({
             icon={<span className="text-lg">&#x1f6e1;&#xfe0f;</span>}
             label={t('dash.settings.permission.strict')}
             description={t('dash.settings.permission.strict_desc')}
-            selected={local.permissionMode === 'strict'}
-            onClick={() => saveImmediate('permissionMode', 'strict')}
+            selected={shownMode === 'strict'}
+            onClick={() => choosePreset('strict')}
           />
           <PermissionCard
             icon={<span className="text-lg">&#x2696;&#xfe0f;</span>}
             label={t('dash.settings.permission.balanced')}
             description={t('dash.settings.permission.balanced_desc')}
-            selected={local.permissionMode === 'balanced'}
-            onClick={() => saveImmediate('permissionMode', 'balanced')}
+            selected={shownMode === 'balanced'}
+            onClick={() => choosePreset('balanced')}
           />
           <PermissionCard
             icon={<span className="text-lg">&#x1f680;</span>}
             label={t('dash.settings.permission.autonomous')}
             description={t('dash.settings.permission.autonomous_desc')}
-            selected={local.permissionMode === 'autonomous'}
-            onClick={() => {
-              if (local.permissionMode === 'autonomous') return; // already on
-              const ok = window.confirm(t('dash.settings.autonomous_confirm'));
-              if (ok) saveImmediate('permissionMode', 'autonomous');
-            }}
+            selected={shownMode === 'autonomous'}
+            onClick={() => { if (shownMode !== 'autonomous') setAskAutonomous(true); }}
           />
         </div>
 
-        {local.permissionMode === 'custom' && (
+        {askAutonomous && (
+          <Sheet title={t('dash.settings.permission.autonomous')} onClose={() => setAskAutonomous(false)}>
+            <p className="whitespace-pre-line text-xs leading-relaxed text-[var(--text-secondary)]">{t('dash.settings.autonomous_confirm')}</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setAskAutonomous(false)}
+                className="cursor-pointer rounded-lg border border-[var(--border-card)] bg-transparent px-4 py-2 text-xs text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]">
+                {t('dash.common.cancel')}
+              </button>
+              <button type="button" onClick={() => { setAskAutonomous(false); choosePreset('autonomous'); }}
+                className="cursor-pointer rounded-lg border-none bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white">
+                {t('dash.settings.autonomous_switch')}
+              </button>
+            </div>
+          </Sheet>
+        )}
+
+        {shownMode === 'custom' && (
           <div className="mb-3 rounded-lg border border-purple-500/30 bg-purple-500/5 px-3 py-2 text-[11px] text-purple-300">
             {t('dash.settings.custom_banner')}
           </div>
@@ -416,32 +454,21 @@ export function Settings({
             {t('dash.settings.customise_by_category')}
           </summary>
           <div className="mt-3 space-y-1.5">
-            {([
-              { id: 'file_ops', icon: <Icon.folder size={14} />, labelKey: 'dash.settings.cat_file_ops', desc: 'read, write, edit, glob, grep' },
-              { id: 'shell', icon: <Icon.code size={14} />, labelKey: 'dash.settings.cat_shell', desc: 'bash, test_run, test_generate' },
-              { id: 'git', icon: <Icon.git size={14} />, labelKey: 'dash.settings.cat_git', desc: 'status, diff, commit, PR, rollback' },
-              { id: 'web', icon: <Icon.globe size={14} />, labelKey: 'dash.settings.cat_web', desc: 'search, http_request, browser' },
-              { id: 'media', icon: <Icon.palette size={14} />, labelKey: 'dash.settings.cat_media', desc: 'generate_image, generate_video, generate_voice, generate_music, remove_bg' },
-              { id: 'database', icon: <Icon.database size={14} />, labelKey: 'dash.settings.cat_database', desc: 'database_query' },
-              { id: 'system', icon: <Icon.monitor size={14} />, labelKey: 'dash.settings.cat_system', desc: 'desktop_*, browser_* (IDE only)' },
-              { id: 'documents', icon: <Icon.file size={14} />, labelKey: 'dash.settings.cat_documents', desc: 'docs, reports, emails' },
-              { id: 'memory', icon: <Icon.brain size={14} />, labelKey: 'dash.settings.cat_memory', desc: 'save, recall, update, delete' },
-              { id: 'learning', icon: <Icon.course size={14} />, labelKey: 'dash.settings.cat_learning', desc: 'create, teach, progress' },
-            ] as const).map(cat => {
-              const currentPerm = (local.categoryPermissions || {})[cat.id] || 'auto';
+            {ALL_CATEGORIES.map(id => ({ id, icon: CATEGORY_ICONS[id] })).map(cat => {
+              const currentPerm = effectivePerms[cat.id];
               return (
                 <div key={cat.id} className="flex items-center gap-3 rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)]/30 px-3 py-2">
                   <span className="text-sm">{cat.icon}</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-medium text-[var(--text-secondary)]">{t(cat.labelKey)}</p>
-                    <p className="text-[9px] text-[var(--text-muted)] truncate">{cat.desc}</p>
+                    <p className="text-[11px] font-medium text-[var(--text-secondary)]">{t(`dash.perm.cat.${cat.id}`)}</p>
+                    <p className="text-[9px] text-[var(--text-muted)] truncate">{CATEGORY_TOOL_HINTS[cat.id]}</p>
                   </div>
                   <div className="flex gap-0.5 rounded-md border border-[var(--border-card)] bg-[var(--bg-card)] p-0.5">
                     {(['auto', 'first_time', 'always_ask'] as const).map(perm => (
                       <button
                         key={perm}
                         onClick={() => {
-                          const updated = { ...local.categoryPermissions, [cat.id]: perm };
+                          const updated = withCategoryPermission(local.permissionMode, local.categoryPermissions, cat.id, perm);
                           saveImmediate('categoryPermissions', updated);
                           post({ type: 'set_category_permission', category: cat.id, permission: perm });
                         }}

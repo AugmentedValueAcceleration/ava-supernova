@@ -935,6 +935,41 @@ def _avc_pole_angle(base, tip, pole):
     axis = n.cross(base.tail - base.head)
     return _avc_signed(base.x_axis, axis, base.tail - base.head)
 
+def _avc_roll_bones(rig, info):
+    """The forearm's twist bones and the share of the hand's turn each takes:
+    {'l': [(bone, share)]}. The share grows from the elbow, and the one nearest
+    the wrist takes it all, for the skin beyond it moves with it alone."""
+    roles = info['roles']; out = {}
+    with _AvaAtRest():
+        tw = _avc_twists(rig, info)
+    for S, s in (('L', 'l'), ('R', 'r')):
+        got = [(n, t) for n, t in tw.get(roles.get(f'lower_arm.{S}'), []) if 0.02 < t < 1.02 and rig.data.bones[n].parent.name == roles[f'lower_arm.{S}']]
+        if got and f'hand.{S}' in roles:
+            out[s] = [(n, t / got[-1][1]) for n, t in got]
+    return out
+
+def _avc_renew(rig):
+    """A character whose controls are from before the forearm's twist bones
+    turned (20 Dec 2026) gets them, so a move made on it now is made right. Its
+    clips are not touched and play as they did: a turn keyed at the elbow stays
+    there until she makes the clip again (his call: Ava fixes them, not the
+    tool). True when the controls were made again."""
+    if not _avc_is_character(rig):
+        return False
+    B = rig.data.bones
+    if not any(f'CTRL_hand_{s}' in B and f'MCH_roll_{s}' not in B for s in _avc_roll_bones(rig, _avc_info(rig))):
+        return False
+    _avc_controls(rig)
+    old = []
+    for a in bpy.data.actions:
+        for c in _ava_curves(a):
+            if 'TGT_lower_arm_' in c.data_path and c.data_path.endswith('rotation_quaternion') and c.array_index and 'ava_move' in a \
+                    and any(abs(k.co.y) > 0.05 for k in c.keyframe_points):
+                old.append(a.name); break
+    print('AVA_ARMS: this character now turns its palms along the forearm, on the twist bones: a move made from here on bends the elbow and no more'
+          + (f'. Made before that, with the turn still at the elbow, where it wrings the arm: {", ".join(old)}. They play as they did; make each again with ava_move to put it right' if old else ''))
+    return True
+
 def _avc_controls(rig):
     """The light controls, made again from where the joints are now. A pose
     already on the controls is kept."""
@@ -946,6 +981,7 @@ def _avc_controls(rig):
         for c in [c for c in p.constraints if c.name.startswith('Ava ')]:
             p.constraints.remove(c)
     poles = {}
+    rolls = _avc_roll_bones(rig, info)
     def work(eb):
         for e in [e for e in eb if e.name.startswith(_AVC_TOOLS)]:
             eb.remove(e)
@@ -974,6 +1010,14 @@ def _avc_controls(rig):
                 m2.use_connect = True
                 copy(f'TGT_{top}_{s}', a, m1.name); copy(f'TGT_{mid}_{s}', b, m2.name)
                 copy(f'CTRL_{end}_{s}', c)
+                # How far the hand is turned about the forearm: the forearm's own
+                # frame carried by the hand, its bend at the wrist taken back out.
+                if top == 'upper_arm' and rolls.get(s):
+                    for n, at, par_ in ((f'MCH_wrist_{s}', m2.tail, f'CTRL_{end}_{s}'), (f'MCH_roll_{s}', m2.head, m2.name)):
+                        e = eb.new(n); e.head = at; e.tail = at + (m2.tail - m2.head); e.roll = m2.roll
+                        e.parent = eb[par_]; e.use_deform = False
+                    for n, _ in rolls[s]:
+                        copy('TGT_' + n, n, f'MCH_roll_{s}')
                 # The elbow or knee target: away from the bend, one limb's length out.
                 mid_pt = (m1.head + m2.tail) / 2; out = m1.tail - mid_pt
                 way = Vector((0, back, 0))
@@ -1005,6 +1049,17 @@ def _avc_controls(rig):
         S = s.upper(); mid = 'lower_arm' if top == 'upper_arm' else 'calf'; end = 'hand' if top == 'upper_arm' else 'foot'
         follow(roles[f'{top}.{S}'], f'TGT_{top}_{s}'); follow(roles[f'{mid}.{S}'], f'TGT_{mid}_{s}')
         follow(roles[f'{end}.{S}'], f'CTRL_{end}_{s}')
+    # The forearm turns along its length, as an arm does: the elbow only bends,
+    # and each twist bone takes its share of the hand's turn, all of it by the
+    # wrist (20 Dec 2026: the whole turn sat at the elbow and wrung the body).
+    for s, got in rolls.items():
+        if f'MCH_roll_{s}' not in pb:
+            continue
+        p = pb[f'MCH_roll_{s}']
+        c = p.constraints.new('COPY_ROTATION'); c.name = 'Ava roll'; c.target = rig; c.subtarget = f'MCH_wrist_{s}'
+        c = p.constraints.new('DAMPED_TRACK'); c.name = 'Ava along'; c.target = rig; c.subtarget = f'CTRL_hand_{s}'; c.track_axis = 'TRACK_Y'
+        for n, share in got:
+            c = pb[n].constraints.new('COPY_TRANSFORMS'); c.name = 'Ava twist'; c.target = rig; c.subtarget = 'TGT_' + n; c.influence = share
     if 'hips' in roles:
         follow(roles['hips'], 'CTRL_hips')
     if 'head' in roles:

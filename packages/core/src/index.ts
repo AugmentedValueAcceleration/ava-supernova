@@ -341,6 +341,7 @@ export type {
   AuditCallback,
 } from './tools/types.js';
 export { TOOL_CATEGORY_MAP, PRESET_CATEGORY_DEFAULTS } from './tools/tool-registry.js';
+export { ALL_CATEGORIES, effectiveCategoryPermissions, normalizeCategoryPermissions, shownPermissionMode, withCategoryPermission } from './tools/permission-categories.js';
 
 // Config
 export { ConfigManager } from './config/config.js';

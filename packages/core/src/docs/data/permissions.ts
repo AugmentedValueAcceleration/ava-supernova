@@ -1,6 +1,6 @@
 // Canonical fact table for the permission model.
-// Sourced from PRESET_CATEGORY_DEFAULTS in packages/core/src/tools/tool-registry.ts.
-// Update here and in the registry together if preset defaults change.
+// Sourced from PRESET_CATEGORY_DEFAULTS in packages/core/src/tools/permission-categories.ts.
+// Update here and there together if preset defaults change.
 
 import type { ToolCategory } from './tools.js';
 
@@ -20,14 +20,16 @@ export const PERMISSION_MODES: PermissionModeFact[] = [
     displayName: 'Strict',
     summary: 'Every write and dangerous tool asks first. Maximum control.',
     categories: {
-      file_ops: 'first_time',
+      file_ops: 'always_ask',
       shell: 'always_ask',
       git: 'always_ask',
       web: 'always_ask',
-      media: 'first_time',
+      media: 'always_ask',
+      blender: 'always_ask',
+      design: 'always_ask',
       database: 'always_ask',
       system: 'always_ask',
-      documents: 'first_time',
+      documents: 'always_ask',
       memory: 'auto',
       learning: 'auto',
     },
@@ -42,6 +44,8 @@ export const PERMISSION_MODES: PermissionModeFact[] = [
       git: 'first_time',
       web: 'first_time',
       media: 'auto',
+      blender: 'first_time',
+      design: 'auto',
       database: 'always_ask',
       system: 'always_ask',
       documents: 'auto',
@@ -59,6 +63,8 @@ export const PERMISSION_MODES: PermissionModeFact[] = [
       git: 'auto',
       web: 'auto',
       media: 'auto',
+      blender: 'auto',
+      design: 'auto',
       database: 'auto',
       system: 'auto',
       documents: 'auto',

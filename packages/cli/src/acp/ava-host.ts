@@ -98,6 +98,8 @@ export class AvaHost {
 
     const toolRegistry = new ToolRegistry();
     toolRegistry.registerBuiltins({ exclude: [...DESKTOP_TOOL_NAMES, ...CARD_ONLY_TOOLS], allowDesktopMode: false });
+    // Its button says "Allow once", and has its own "for this session".
+    toolRegistry.yesCoversSession = false;
     // His permission choices, as he set them in the extension or the IDE
     // (~/.ava/settings.json): the mode, then each category he set — the
     // extension's order (AvaViewProvider). The panel used the registry's

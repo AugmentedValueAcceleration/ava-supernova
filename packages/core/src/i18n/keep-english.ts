@@ -351,4 +351,7 @@ export const KEEP_ENGLISH: ReadonlySet<StringKey> = new Set<StringKey>([
   // mcp.page.blender_note) — the Usage timeline's room and mode labels, 21 Nov 2026.
   'dash.usage.tl.room.design',
   'dash.usage.tl.mode.design',
+  // Blender is a product name.
+  'dash.perm.cat.blender',
+  'dash.audit.cat_blender',
 ] as StringKey[]);

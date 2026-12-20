@@ -1574,6 +1574,7 @@ export type ExtToDashboardMessage =
    * different from a request that never came back.
    */
   | { type: 'locale_strings'; locale: string; strings: Record<string, string> | null }
+  | { type: 'settings_changed'; settings: DashboardSettings }
   | {
       type: 'init';
       /** Always null — there are no accounts. Kept so the init shape is stable. */
@@ -2228,6 +2229,7 @@ export type DashboardToExtMessage =
   | { type: 'palette_intent'; tool: 'task' | 'journal' | 'memory' | 'support' | 'learning' | 'creative' | 'plans'; action: string; mode: AvaMode | string; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string }
   | { type: 'tool_confirmation_response'; confirmationId: string; approved: boolean; alwaysAllowCategory?: boolean; planSelection?: string; userResponse?: string }
   | { type: 'set_category_permission'; category: string; permission: string }
+  | { type: 'set_permission_preset'; mode: 'strict' | 'balanced' | 'autonomous' }
   | { type: 'request_audit_log' }
   | { type: 'request_audit_findings' }
   | { type: 'export_audit_log'; format: 'markdown' | 'json' }

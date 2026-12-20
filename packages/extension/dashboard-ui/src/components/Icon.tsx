@@ -12,7 +12,7 @@ import {
   MagnifyingGlass, ShieldCheck, Flask, Ruler, ClipboardText, Target, Hammer,
   PencilLine, ChalkboardTeacher, Robot, Bell, Paperclip, Notepad,
   FolderSimple, GitBranch, Globe, Palette, Database, Monitor, FileText, GearSix,
-  PushPin, Rocket, Sparkle, GithubLogo, Bug, CreditCard, User, Lightning, Warning,
+  PushPin, Cube, Rocket, Sparkle, GithubLogo, Bug, CreditCard, User, Lightning, Warning,
   type IconWeight,
 } from '@phosphor-icons/react';
 
@@ -82,6 +82,7 @@ export const Icon = {
   git: mk(GitBranch),            // git 🔀
   globe: mk(Globe),              // web 🌐
   palette: mk(Palette),          // media / create 🎨
+  cube: mk(Cube),                // Blender / 3D
   database: mk(Database),        // database 🗄️
   monitor: mk(Monitor),          // system / desktop 🖥️
   file: mk(FileText),            // documents 📄📘

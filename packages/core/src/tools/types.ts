@@ -18,7 +18,8 @@ export type PermissionMode = 'strict' | 'balanced' | 'autonomous' | 'custom';
 // Group tools by functional area for granular permission control.
 
 export type ToolCategory =
-  | 'file_ops' | 'shell' | 'git' | 'web' | 'media'
+  | 'file_ops' | 'shell' | 'git' | 'web'
+  | 'media' | 'blender' | 'design'
   | 'database' | 'system' | 'documents' | 'memory' | 'learning';
 
 // ─── Category Permission Levels ─────────────────────────────────────────────

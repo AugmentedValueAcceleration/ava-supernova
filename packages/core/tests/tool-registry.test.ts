@@ -65,8 +65,8 @@ describe('ToolRegistry', () => {
     const handler = vi.fn(async () => true);
     registry.setConfirmationHandler(handler);
 
-    // write_tool → default 'file_ops' category; strict/file_ops = 'first_time',
-    // so the first invocation this session prompts.
+    // write_tool → default 'file_ops' category; strict/file_ops = 'always_ask',
+    // so every invocation prompts.
     await registry.execute('write_tool', { arg: 'val' }, { cwd: '.' });
     expect(handler).toHaveBeenCalled();
     // Handler signature is (name, args, toolCallId) — assert the first two

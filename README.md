@@ -227,7 +227,7 @@ packages/
 - **Event-driven agent** — the agent emits typed events every host subscribes to.
 - **Self-contained tools** — each tool carries its own schema and handler; adding one is a single file plus one registry line.
 - **No provider SDKs** — all provider communication uses native `fetch`.
-- **Permission matrix** — risk levels (`safe`, `write`, `dangerous`) combine with your permission mode to decide what needs approval. Plans and user questions always require approval.
+- **Permission matrix** — risk levels (`safe`, `write`, `dangerous`) combine with your permission mode to decide what needs approval, and each of the 12 categories (files, shell, git, web, media, Blender, design and more) can be set on its own. Plans and user questions always require approval.
 - **Local-first** — everything works offline with a local model, and nothing is synced to the cloud.
 
 ## Contributing

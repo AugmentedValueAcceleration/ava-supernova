@@ -150,6 +150,7 @@ import { EnvWriteTool } from './env-write.js';
 // this module would re-link them into the VS Code extension's bundle, which is
 // the exact thing Microsoft required us to remove to get reinstated.
 // See ./desktop-tools.ts for the full reasoning before adding an import here.
+import { ALL_CATEGORIES, PRESET_CATEGORY_DEFAULTS, normalizeCategoryPermissions, type PresetMode } from './permission-categories.js';
 import { RecordMachineRuleTool } from './record-machine-rule.js';
 
 import { bashDangerTier } from './bash.js';
@@ -189,7 +190,8 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   glob: 'file_ops', grep: 'file_ops', list_directory: 'file_ops',
   find_symbol: 'file_ops', project_index: 'file_ops',
   analyze_architecture: 'file_ops', self_inspect: 'file_ops',
-  docs_lookup: 'file_ops',
+  docs_lookup: 'file_ops', create_project: 'file_ops', env_write: 'file_ops',
+  library_rename: 'file_ops',
   // Shell — execution, testing, performance
   bash: 'shell', test_run: 'shell', test_generate: 'shell',
   benchmark: 'shell', debug_logs: 'shell', verify_change: 'shell',
@@ -204,36 +206,51 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   // Browser automation (Desktop mode) — Playwright DOM via Tauri subprocess
   browser_navigate: 'web', browser_snapshot: 'web', browser_click: 'web',
   browser_type: 'web', browser_close: 'web',
-  // Media — images, audio, video
+  discover_news: 'web', research_post: 'web', suggest_stories: 'web',
+  research_story: 'web', fact_check: 'web', scan_industry: 'web',
+  paper_fetch_full_text: 'web',
+  // Media — pictures, video and voice from the paid models. A tool in no
+  // category falls through to 'file_ops' and auto-runs under Balanced, which is
+  // how all of these once ran without anyone being asked, so a test now fails
+  // when a tool is left out of this map.
   remove_background: 'media',
-  // Design Studio — icon generation (shape-as-dial), brand kit, save
-  design_find_shape: 'media', design_generate_icon: 'media',
-  design_generate_set: 'media', design_generate_video: 'media',
-  design_generate_image: 'media', design_generate_voice: 'media',
-  design_brand_kit: 'media', design_save: 'media',
-  // 3D in Blender — free and local, but it runs a script and writes files.
-  design_build_model: 'media', design_duplicate_model: 'media', design_model_options: 'media', design_look_at_art: 'media', design_find_references: 'media', design_propose_clip_brief: 'media', design_stand_in: 'media', design_propose_model_brief: 'media',
-  // 2D in GIMP — the same.
-  design_fonts: 'media', design_install_font: 'media', design_restore_image: 'media',
-  design_build_image: 'media', design_duplicate_image: 'media', design_propose_image_brief: 'media', design_show_options: 'media', design_mark_final: 'media', design_propose_kit: 'media', design_save_to_kit: 'media',
-  // Read-only: the installed program and the official docs.
-  design_api_lookup: 'media', design_read_docs: 'media',
-  // Blender's manual on the computer, and the knowledge packs (20 Dec 2026).
-  design_search_manual: 'media', design_blender_knowledge: 'media',
-  // Social Studio's paid outputs. These were in no category at all, so they
-  // fell through to the 'file_ops' default and auto-ran — a video, a picture or
-  // a voiceover could be generated without the operator ever being asked, which
-  // is the one place in this room where being wrong costs money rather than
-  // time. write_post itself stays out: text is free, and gating it would put a
-  // prompt in front of the thing the room exists to do.
+  generate_image: 'media', generate_video: 'media', generate_voice: 'media',
+  design_generate_image: 'media', design_generate_video: 'media',
+  design_generate_voice: 'media',
   write_video_post: 'media', write_post_image: 'media', write_voiceover: 'media',
+  regenerate_hero: 'media', regenerate_demo: 'media', regenerate_cover: 'media',
+  // Blender — free and local, but it runs scripts, live ones in the person's
+  // own open Blender (20 Dec 2026; the live tools were in no category, so
+  // "Always allow" on one allowed every file edit).
+  design_propose_model_brief: 'blender', design_propose_clip_brief: 'blender',
+  design_build_model: 'blender', design_duplicate_model: 'blender',
+  design_restore_model: 'blender', design_model_options: 'blender',
+  design_stand_in: 'blender', design_get_skeleton: 'blender',
+  design_open_in_blender: 'blender',
+  design_live_setup_check: 'blender', design_live_setup: 'blender',
+  design_live_open_model: 'blender', design_live_step: 'blender',
+  design_live_save: 'blender', design_live_look: 'blender',
+  design_search_manual: 'blender', design_blender_knowledge: 'blender',
+  // Design — GIMP, logos, icons, brand kits, fonts, and the studio's own files.
+  open_design_studio: 'design',
+  design_find_shape: 'design', design_generate_icon: 'design',
+  design_generate_set: 'design', design_generate_logo: 'design',
+  design_explore_logos: 'design',
+  design_brand_kit: 'design', design_propose_kit: 'design', design_save_to_kit: 'design',
+  design_save: 'design', design_folder: 'design',
+  design_propose_image_brief: 'design', design_build_image: 'design',
+  design_duplicate_image: 'design', design_restore_image: 'design',
+  design_show_options: 'design', design_mark_final: 'design',
+  design_fonts: 'design', design_install_font: 'design',
+  design_look_at_art: 'design', design_find_references: 'design',
+  design_api_lookup: 'design', design_read_docs: 'design',
   // Database
   database_query: 'database',
   // System — desktop control, utilities, security
   get_datetime: 'system', detect_language: 'system',
   audit_dependencies: 'system', security: 'system',
   ask_user: 'system', support_request: 'system', propose_tool: 'system',
-  curator: 'system',
+  curator: 'system', screenshot: 'system', secret_request: 'system',
   // Desktop automation (Desktop mode) — UIA tree + input via Tauri
   desktop_plan_approve: 'system',
   desktop_launch_app: 'system',
@@ -247,64 +264,46 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   task_manage: 'documents', task_suggest: 'documents', journal_write: 'documents',
   // Local-only session store — same category as the journal it sits beside.
   brainstorm_session: 'documents',
+  brainstorm_plan: 'documents', open_brainstorm_room: 'documents',
+  // Posts — text is free, so writing one never asks under Balanced.
+  write_post: 'documents', review_post: 'documents', check_posts: 'documents',
+  post_performance: 'documents', propose_hooks: 'documents',
+  propose_brief: 'documents', suggest_beats: 'documents', write_article: 'documents',
+  // Health plans, the day plan, recipes and exercises.
+  open_health_room: 'documents', health_catalogue_search: 'documents',
+  health_plan_list: 'documents', health_plan_create: 'documents',
+  health_plan_update: 'documents', health_plan_update_day: 'documents',
+  health_plan_delete: 'documents', health_profile_ask: 'documents',
+  day_plan_read: 'documents', day_plan_write: 'documents',
+  day_plan_item_status: 'documents', day_plan_review: 'documents',
+  write_recipe: 'documents', read_recipe: 'documents', find_recipe: 'documents',
+  check_recipe: 'documents', publish_recipe: 'documents', revise_section: 'documents',
+  add_ingredient: 'documents', set_nutrition: 'documents',
+  clear_false_alarm: 'documents', propose_seeds: 'documents',
+  write_exercise: 'documents', read_exercise: 'documents', find_exercise: 'documents',
+  check_exercise: 'documents', revise_exercise: 'documents',
+  add_equipment: 'documents', add_contraindication: 'documents',
+  propose_condition: 'documents', set_muscles: 'documents', propose_exercises: 'documents',
   present_plan: 'documents', apply_plan: 'documents', switch_mode: 'documents', browse_library: 'file_ops',
   // Memory — persistent knowledge
   memory_save: 'memory', memory_recall: 'memory',
   conversation_recall: 'memory',
   memory_update: 'memory', memory_delete: 'memory',
+  profile_lookup: 'memory', record_machine_rule: 'memory',
   // Learning — education system
   learning_create: 'learning', learning_teach: 'learning',
-  learning_progress: 'learning',
+  learning_progress: 'learning', open_learning_room: 'learning',
+  find_course: 'learning', read_course: 'learning', check_course: 'learning',
+  review_course: 'learning', propose_courses: 'learning', sharpen_seed: 'learning',
+  // Writing the shared course library follows the other authoring tools, not the
+  // learner's own courses: Strict still asks before it.
+  write_course: 'documents', revise_course: 'documents',
+  translate_course: 'documents', propose_category: 'documents',
 };
 
-// ── Preset category defaults per permission mode ────────────────────────────
-
-const ALL_CATEGORIES: ToolCategory[] = [
-  'file_ops', 'shell', 'git', 'web', 'media',
-  'database', 'system', 'documents', 'memory', 'learning',
-];
-
-export const PRESET_CATEGORY_DEFAULTS: Record<
-  Exclude<PermissionMode, 'custom'>,
-  Record<ToolCategory, CategoryPermission>
-> = {
-  strict: {
-    file_ops: 'first_time',
-    shell: 'always_ask',
-    git: 'always_ask',
-    web: 'always_ask',
-    media: 'first_time',
-    database: 'always_ask',
-    system: 'always_ask',
-    documents: 'first_time',
-    memory: 'auto',
-    learning: 'auto',
-  },
-  balanced: {
-    file_ops: 'auto',
-    shell: 'always_ask',
-    git: 'first_time',
-    web: 'first_time',
-    media: 'auto',
-    database: 'always_ask',
-    system: 'always_ask',
-    documents: 'auto',
-    memory: 'auto',
-    learning: 'auto',
-  },
-  autonomous: {
-    file_ops: 'auto',
-    shell: 'auto',
-    git: 'auto',
-    web: 'auto',
-    media: 'auto',
-    database: 'auto',
-    system: 'auto',
-    documents: 'auto',
-    memory: 'auto',
-    learning: 'auto',
-  },
-};
+// ── Categories and presets live in ./permission-categories.ts, which the
+// Settings page in both apps reads too.
+export { PRESET_CATEGORY_DEFAULTS };
 
 // ── Summarise tool args for audit display ────────────────────────────────────
 
@@ -327,9 +326,13 @@ export class ToolRegistry {
   private permissionMode: PermissionMode = 'strict';
 
   // Category-based permission overrides (user customisation on top of preset)
+  /** The preset untouched categories follow, also while the mode is 'custom'. */
+  private basePreset: PresetMode = 'strict';
   private categoryOverrides = new Map<ToolCategory, CategoryPermission>();
   // Categories already approved this session (for first_time mode)
   private sessionFirstTimeApproved = new Set<ToolCategory>();
+  /** False where the button says "Allow once" (Unreal's panel): once is once. */
+  yesCoversSession = true;
   // Audit callback
   private auditCallback?: AuditCallback;
   // Args preprocessor — runs after user approval, before tool.execute().
@@ -359,6 +362,7 @@ export class ToolRegistry {
     this.permissionMode = mode;
     // When switching to a preset, clear overrides
     if (mode !== 'custom') {
+      this.basePreset = mode;
       this.categoryOverrides.clear();
     }
   }
@@ -381,9 +385,9 @@ export class ToolRegistry {
     // User overrides take priority
     const override = this.categoryOverrides.get(category);
     if (override !== undefined) return override;
-    // Fall back to preset defaults
-    const presetMode = this.permissionMode === 'custom' ? 'strict' : this.permissionMode;
-    return PRESET_CATEGORY_DEFAULTS[presetMode][category];
+    // The mode they chose. One changed category used to drop every other one to
+    // Strict behind their back (20 Dec 2026).
+    return PRESET_CATEGORY_DEFAULTS[this.basePreset][category];
   }
 
   getCategoryPermissions(): Record<ToolCategory, CategoryPermission> {
@@ -406,7 +410,7 @@ export class ToolRegistry {
   }
 
   setCategoryPermissions(overrides: Partial<Record<ToolCategory, CategoryPermission>>): void {
-    for (const [cat, perm] of Object.entries(overrides)) {
+    for (const [cat, perm] of Object.entries(normalizeCategoryPermissions(overrides))) {
       this.categoryOverrides.set(cat as ToolCategory, perm as CategoryPermission);
     }
     // Detect if result matches any preset
@@ -431,6 +435,7 @@ export class ToolRegistry {
       const matches = ALL_CATEGORIES.every(cat => current[cat] === preset[cat]);
       if (matches) {
         this.permissionMode = mode;
+        this.basePreset = mode;
         this.categoryOverrides.clear();
         return;
       }
@@ -722,6 +727,15 @@ export class ToolRegistry {
   // ── Permission check ────────────────────────────────────────────────────
 
   needsConfirmation(tool: Tool, args?: Record<string, unknown>): boolean {
+    return this.whyAsk(tool, args) !== null;
+  }
+
+  /**
+   * Why this call asks: 'rule' is one of the checks that ask every time,
+   * 'category' is the person's own setting. Only a 'category' yes counts for
+   * first_time — agreeing to one plan is not agreeing to every document.
+   */
+  private whyAsk(tool: Tool, args?: Record<string, unknown>): 'rule' | 'category' | null {
     // Plans, ask_user, switch_mode, the profile-fill card and task suggestions
     // always require confirmation — collaboration checkpoints where the user's
     // input IS the result (the host bridges the answer back as the tool result).
@@ -746,7 +760,7 @@ export class ToolRegistry {
       // A brainstorm's experience going into a brand kit changes the kit every
       // mode designs from (plan 2026-11-17-brainstorm): he sees it first.
       || (tool.name === 'brainstorm_session' && args?.action === 'experience_to_kit')
-    ) return true;
+    ) return 'rule';
 
     // Tools from a server the person added (mcp_<server>_<tool>) ask until he
     // says "always allow" for that one tool, whatever the permission mode and
@@ -755,12 +769,12 @@ export class ToolRegistry {
     // are not these (blender_live_*). Unreal Engine's server is the one whose
     // labels count (his decision, plan 2026-11-18-unreal): the call's args
     // name the Unreal tool, and its READ label runs without asking.
-    if (isUserMcpTool(tool.name)) return mcpToolNeedsAsking(tool.name, args);
+    if (isUserMcpTool(tool.name)) return mcpToolNeedsAsking(tool.name, args) ? 'rule' : null;
 
     // Tools that handle approval inside their own execute() (desktop-safety-gate
     // pattern) skip the generic flow — they carry richer per-invocation
     // classification and prompting here would double-ask the user.
-    if (tool.usesDynamicConfirmation) return false;
+    if (tool.usesDynamicConfirmation) return null;
 
     // Irreversible bash patterns (force-push, hard reset, branch -D, rebase,
     // history-rewrite, npm publish, sql drop via shell) ALWAYS prompt
@@ -770,23 +784,23 @@ export class ToolRegistry {
     // by setting shell category to auto.
     if (tool.name === 'bash' && args && typeof args.command === 'string') {
       const tier = bashDangerTier(args.command);
-      if (tier === 'irreversible') return true;
+      if (tier === 'irreversible') return 'rule';
     }
 
     // git_commit with amend=true ALWAYS prompts. Amending a pushed commit
     // requires force-push to share, and amending in general rewrites
     // history under the user's git identity. Even in autonomous mode the
     // user must see the card before history is rewritten.
-    if (tool.name === 'git_commit' && args && args.amend === true) return true;
+    if (tool.name === 'git_commit' && args && args.amend === true) return 'rule';
 
     // Installing a font changes their computer, so they always see it first,
     // even with design tools set to run on their own.
-    if (tool.name === 'design_install_font') return true;
+    if (tool.name === 'design_install_font') return 'rule';
 
     // Deleting a brand kit removes it and its saved files for good, so they
     // always see it first. The store's own note says "only after the person
     // has asked", and until 11 Nov 2026 nothing but the prompt enforced that.
-    if (tool.name === 'design_brand_kit' && args && args.action === 'delete') return true;
+    if (tool.name === 'design_brand_kit' && args && args.action === 'delete') return 'rule';
 
     // task_manage WRITING to the user's personal list prompts; reading it does
     // not. Its own comment has said this since it was written — "list/complete
@@ -798,7 +812,7 @@ export class ToolRegistry {
     if (tool.name === 'task_manage' && args && typeof args.action === 'string') {
       // complete / complete_step too (30 Nov 2026, his call): she ASKS before
       // marking anything done — the card is the question, never a silent tick.
-      if (['create', 'update', 'delete', 'complete', 'complete_step'].includes(args.action)) return true;
+      if (['create', 'update', 'delete', 'complete', 'complete_step'].includes(args.action)) return 'rule';
     }
 
     // Safe tools never require confirmation — they have no real-world side effects.
@@ -809,14 +823,14 @@ export class ToolRegistry {
     // NOTE: anything that must prompt DESPITE being 'safe' has to be named
     // above this line. A tool cannot opt in from its own file — see the note on
     // `requiresConfirmation` in types.ts.
-    if (tool.riskLevel === 'safe') return false;
+    if (tool.riskLevel === 'safe') return null;
 
     const category = this.getCategoryForTool(tool.name);
     const permission = this.getCategoryPermission(category);
 
-    if (permission === 'auto') return false;
-    if (permission === 'first_time') return !this.sessionFirstTimeApproved.has(category);
-    return true; // always_ask
+    if (permission === 'auto') return null;
+    if (permission === 'first_time') return this.sessionFirstTimeApproved.has(category) ? null : 'category';
+    return 'category'; // always_ask
   }
 
   // ── Execution ───────────────────────────────────────────────────────────
@@ -846,7 +860,8 @@ export class ToolRegistry {
     // Determine approval method for audit
     let approvalMethod: AuditLogEntry['approvalMethod'] = 'auto';
 
-    if (this.needsConfirmation(tool, args) && this.confirmationHandler) {
+    const asking = this.whyAsk(tool, args);
+    if (asking && this.confirmationHandler) {
       // A call that cannot work never reaches the person (Tool.precheck).
       let review: unknown;
       if (tool.precheck) {
@@ -889,6 +904,8 @@ export class ToolRegistry {
             output: tool.deniedMessage ? tool.deniedMessage(null) : `Tool "${name}" was denied by the user.`,
           };
         }
+        // Asked once this session, and they said yes: that is first_time.
+        if (this.yesCoversSession && asking === 'category' && permission === 'first_time') this.approveCategory(category);
         // Handler provided a custom result string (e.g., plan approval with context)
         if (typeof result === 'string') {
           // Answering her counts as them speaking, so the making rooms' count

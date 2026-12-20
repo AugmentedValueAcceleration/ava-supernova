@@ -975,6 +975,10 @@ export function App() {
         loadStrings(msg.locale, msg.strings);
         break;
 
+      case 'settings_changed':
+        setSettings(msg.settings);
+        break;
+
       case 'init':
         setSettings(msg.settings);
         // The host's language wins: it is the Ava setting, or VS Code's

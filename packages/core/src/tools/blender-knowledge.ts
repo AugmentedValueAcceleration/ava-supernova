@@ -86,6 +86,7 @@ export class DesignBlenderKnowledgeTool implements Tool {
  */
 export const KNOWLEDGE_HINTS: ReadonlyArray<[RegExp, string, string]> = [
   [/knee bends backwards|elbow bends the wrong way/i, 'rig-faults', 'A knee or elbow bends'],
+  [/(forearm|shoulder|hip|knee|ankle) is wrung|palm is turned (about \d+ degrees )?further/i, 'rig-faults', 'The forearm twists'],
   [/foot slides/i, 'rig-faults', 'The feet slide'],
   [/jumps when it loops|jumps back each time round/i, 'rig-faults', 'A loop pops'],
   [/slows to a stop each time round/i, 'actions', 'Loops'],
