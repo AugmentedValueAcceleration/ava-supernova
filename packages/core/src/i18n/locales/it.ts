@@ -3136,6 +3136,9 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'Impara {topic} nella Sala Apprendimento',
   'learning.handoff.body': 'Il tuo spazio dedicato — Ava crea un corso solo per te e lo insegna passo dopo passo.',
   'learning.handoff.button': 'Apri la Sala Apprendimento',
+  'studio.handoff.title': 'Crealo nello Studio Creativo',
+  'studio.handoff.body': 'Il tuo spazio per creare grafica, modelli 3D, immagini, video e voci. Ava riprende lì la tua richiesta.',
+  'studio.handoff.button': 'Apri lo Studio Creativo',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Progetto',
   'brainstorm.room.kind.feature': 'Funzionalità',

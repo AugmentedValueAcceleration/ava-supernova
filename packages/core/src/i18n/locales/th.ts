@@ -3136,6 +3136,9 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'เรียนรู้{topic}ในห้องการเรียนรู้',
   'learning.handoff.body': 'พื้นที่ของคุณที่เน้นย้ำ — Ava สร้างหลักสูตรเฉพาะสำหรับคุณและสอนทีละขั้นตอน',
   'learning.handoff.button': 'เปิดห้องการเรียนรู้',
+  'studio.handoff.title': 'สร้างในสตูดิโอสร้างสรรค์',
+  'studio.handoff.body': 'พื้นที่ของคุณสำหรับสร้างงานศิลป์ โมเดล 3 มิติ รูปภาพ วิดีโอ และเสียงพูด Ava จะรับช่วงคำขอของคุณต่อที่นั่น',
+  'studio.handoff.button': 'เปิดสตูดิโอสร้างสรรค์',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'โปรเจกต์',
   'brainstorm.room.kind.feature': 'ฟีเจอร์',

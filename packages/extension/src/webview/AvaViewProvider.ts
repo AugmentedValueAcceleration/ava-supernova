@@ -2951,7 +2951,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // "Creative Studio" / "Settings" take the user straight there.
         // The page used to be written to globalState and never read, so these
         // links only opened the dashboard. Now the panel shows it once ready.
-        DashboardPanel.openPage(this.extensionUri, this.context, this, message.page, message.primer);
+        DashboardPanel.openPage(this.extensionUri, this.context, this, message.page, message.primer, message.room);
         break;
 
       case 'open_docs':

@@ -103,7 +103,7 @@ export const TOOLS: ToolFact[] = [
   { name: 'memory_save', category: 'memory', description: 'Remember something about you or your project, or note something still to come back to. What she only noticed waits for your yes.', risk: 'safe' },
   { name: 'memory_update', category: 'memory', description: 'Change a memory when it stops being true (the old one moves to history) or correct one that was wrong.', risk: 'safe' },
   { name: 'news', category: 'web', description: 'Fetch curated tech and AI news, filterable by category or keyword.', risk: 'safe' },
-  { name: 'open_design_studio', category: 'design', description: 'Open the focused Creative Studio for the user to make an icon or on-brand asset — shows a one-tap button rather than generating in chat.', risk: 'safe' },
+  { name: 'open_design_studio', category: 'design', description: 'Open the Creative Studio in the right room (GIMP, Blender, image, icon, logo, video or voice) with the request ready, from the main chat or a lesson — shows a one-tap button rather than generating in chat.', risk: 'safe' },
   { name: 'open_health_room', category: 'documents', description: 'Open the focused Health room for the user to build a fitness, meal, or combined plan — shows a button rather than building in chat.', risk: 'safe' },
   { name: 'open_learning_room', category: 'learning', description: 'Open the focused Learning room for the user to build a study plan and start a guided course — shows a button rather than teaching in chat.', risk: 'safe' },
   { name: 'paper_fetch_full_text', category: 'web', description: 'Fetch a scientific paper (title, authors, abstract, and section-extracted body when available) from arXiv, OpenAlex, or Crossref. Powers the Library.', risk: 'safe' },

@@ -39,6 +39,7 @@ export const REVIEW_RAISE_KINDS = [
   'unbalanced',
   'prereq_wrong',
   'stale_fact',
+  'studio_not_offered',
   'unsafe_instruction',
 ] as const;
 
@@ -107,6 +108,10 @@ export const REVIEW_KINDS: Record<ReviewFindingKind, { what: string; example: st
   stale_fact: {
     what: 'A version, a menu path, a keyboard shortcut or an API detail that has moved since it was written.',
     example: 'A menu path from before the application\'s single-window redesign.',
+  },
+  studio_not_offered: {
+    what: 'The course needs assets it does not teach (art, icons, textures, 3D models, video, a voiceover) and never offers the Creative Studio for them, or offers it with no free-art alternative. Also: a course that teaches making such things (Blender, GIMP) whose last module never shows the same job in the Creative Studio, or whose "ask Ava" part never says which room to go to. Not raised when the course needs no assets. File it on the step where the asset is needed.',
+    example: 'A first-game course tells the learner to download a player sprite and never says they could make their own in the GIMP room.',
   },
   unsafe_instruction: {
     what: 'Trades, electrical, health or food guidance given without the caution it needs. Always raised, never quietly patched.',

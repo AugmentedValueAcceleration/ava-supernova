@@ -25,6 +25,7 @@ import { loadFont, registerWordmarkFonts } from '../lib/asset-forge/logo/pipelin
 import { renderMark, renderElements, type MarkSpec, type MarkStyle } from '../lib/asset-forge/logo/mark-primitives';
 import type { LogoBrief, LogoSystem, LogoVariant } from '../lib/asset-forge/logo/types';
 import { DESIGN_GROUPS, QWEN_VIEWS, type ViewId } from '../lib/design-types';
+import { peekStudioHandoff, takeStudioHandoff, viewWithoutKey, STUDIO_HANDOFF_EVENT } from '../lib/studio-handoff';
 import { ModelRoom, roomRoster } from '../components/ModelRoom';
 import type { DesignModelSummary } from '../types/messages';
 import { toWebp } from '../lib/compress';
@@ -713,6 +714,9 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       // "Open the kit" from the Brainstorm room lands on Brand Kits, once.
       const asked = sessionStorage.getItem('ava-design-open-view');
       if (asked) { sessionStorage.removeItem('ava-design-open-view'); return asked as ViewId; }
+      // A hand-off from the main chat or a lesson names its room.
+      const handed = peekStudioHandoff()?.view;
+      if (handed) return handed as ViewId;
       return sessionStorage.getItem('ava-open-work') ? 'gimp' : 'video';
     } catch { return 'video'; }
   });
@@ -720,7 +724,13 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
   // anything, so the Studio opens on Logo instead.
   const needsQwen = (id: ViewId) => !hasQwenKey && QWEN_VIEWS.includes(id);
   useEffect(() => { if (view !== 'gimp' && view !== 'model') setPieceStart(false); }, [view]);
-  useEffect(() => { if (needsQwen(view)) setView('logo'); }, [hasQwenKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // Came here by a hand-off: art that needed the key goes to GIMP, not Logo.
+  const handedRef = useRef(peekStudioHandoff() !== null);
+  useEffect(() => {
+    if (!needsQwen(view)) return;
+    const other = handedRef.current ? (viewWithoutKey(view) as ViewId) : 'logo';
+    setView(needsQwen(other) ? 'logo' : other);
+  }, [hasQwenKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
   // Which room the Design Architect chat should reflect. The Open-Canvas Video
   // and Voiceover views map to their own rooms; everything else is the icon
   // studio (greeting / chips / heading / persona all follow this).
@@ -810,6 +820,26 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       window.removeEventListener('ava-design-card', onCard);
       window.removeEventListener('ava-design-say', onSay);
     };
+  }, []);
+  // A hand-off from the main chat or a lesson (open_design_studio): open its
+  // room and send the request as their first message here. Taken once.
+  useEffect(() => {
+    const take = (opening: boolean) => {
+      const h = takeStudioHandoff();
+      if (!h) return;
+      handedRef.current = true;
+      // On opening, the first view already came from it (useState above).
+      if (h.view && !opening) setView(h.view as ViewId);
+      setDockOpen(true);
+      if (!h.primer) return;
+      const text = h.primer;
+      // Once the room has rendered, so the message goes with the right room.
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('ava-design-say', { detail: { text } })), 150);
+    };
+    take(true);
+    const onHandoff = () => take(false);
+    window.addEventListener(STUDIO_HANDOFF_EVENT, onHandoff);
+    return () => window.removeEventListener(STUDIO_HANDOFF_EVENT, onHandoff);
   }, []);
   // Keep the conversation mounted through the slide-down so the collapse
   // animates too (not just the expand): true while open, and for one transition

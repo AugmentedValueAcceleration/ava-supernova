@@ -88,6 +88,34 @@ describe('checkCourse', () => {
     expect(kinds(c)).not.toContain('ask_ai_method');
   });
 
+  describe('the Creative Studio (20 Dec 2026)', () => {
+    const STUDIO = 'You need a player sprite. Either ask Ava to make one in the Creative Studio GIMP room at 64 by 64, or pick a free one from Kenney and check its licence.';
+    const withStep = (title: string, teach: string, mod = 0) => {
+      const c = good();
+      c.category = 'creative';
+      c.title = title;
+      const m = mod < 0 ? c.modules.length + mod : mod;
+      c.modules[m].lessons[0].steps = [{ ...step('free_text', { prompt: 'Import it into the project and write the size the import panel reads.' }), teach }, step(), step()];
+      return c;
+    };
+
+    it('lets a course send the learner there for an asset it does not teach', () => {
+      expect(kinds(withStep('Godot: Your First 2D Game', STUDIO))).not.toContain('ask_ai_method');
+    });
+
+    it('still refuses the skill itself being handed over, studio or not', () => {
+      expect(kinds(withStep('Godot: Your First 2D Game', 'Open the Creative Studio. Ask Ava to write the player script.'))).toContain('ask_ai_method');
+      expect(kinds(withStep('Godot: Your First 2D Game', STUDIO + ' Then ask Ava to write the movement.'))).toContain('ask_ai_method');
+      expect(kinds(withStep('Godot: Your First 2D Game', 'Ask Ava to make the player sprite.'))).toContain('ask_ai_method');
+    });
+
+    it('where making the asset is the lesson, only the last module may', () => {
+      const t = 'Ask Ava to make the same model in the Creative Studio Blender room, then compare it with yours.';
+      expect(kinds(withStep('Blender: Modelling Your First Object', t, 0))).toContain('ask_ai_method');
+      expect(kinds(withStep('Blender: Modelling Your First Object', t, -1))).not.toContain('ask_ai_method');
+    });
+  });
+
   it('refuses a thin outline — under three modules, or a module with one lesson', () => {
     const c = good();
     c.modules = c.modules.slice(0, 2);

@@ -3136,6 +3136,9 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'Leer {topic} in de Leren-ruimte',
   'learning.handoff.body': 'Jouw gefocuste ruimte — Ava maakt een cursus speciaal voor jou en leert je die stap voor stap.',
   'learning.handoff.button': 'Open de Leren-ruimte',
+  'studio.handoff.title': 'Maak het in de Creatieve Studio',
+  'studio.handoff.body': 'Jouw ruimte om kunst, 3D-modellen, afbeeldingen, video en stemmen te maken. Ava gaat daar verder met je verzoek.',
+  'studio.handoff.button': 'Open de Creatieve Studio',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Project',
   'brainstorm.room.kind.feature': 'Functie',

@@ -3116,6 +3116,9 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': '在学习室中学习 {topic}',
   'learning.handoff.body': '您的专注空间 — Ava 为您专属构建课程并逐步教学。',
   'learning.handoff.button': '打开学习室',
+  'studio.handoff.title': '在创意工作室里制作',
+  'studio.handoff.body': '您制作美术、3D 模型、图像、视频和语音的空间。Ava 会在那里接着处理您的请求。',
+  'studio.handoff.button': '打开创意工作室',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': '项目',
   'brainstorm.room.kind.feature': '功能',

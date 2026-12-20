@@ -1,6 +1,9 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 
+/** The rooms a hand-off can open. The apps map these to their own views (studioRoomView). */
+export const STUDIO_ROOMS = ['gimp', 'blender', 'image', 'icon', 'logo', 'video', 'voice'] as const;
+
 /**
  * Hand off any creative request from the MAIN chat to the focused Creative
  * Studio. Creative generation — icons, images, short videos, voiceovers — is
@@ -23,12 +26,20 @@ export class OpenDesignStudioTool implements Tool {
       'Offer the user a one-tap jump to the Creative Studio (the focused space for creative work — icons with the ' +
       'shape library and brand kit, plus images, short videos and voiceovers on the Open Canvas, with the Design ' +
       'Architect — and the GIMP room for game art and the Blender room for 3D models). Call this in the main chat ' +
-      'when they ask you to make an icon, logo, image, video, voiceover, sprite, texture or 3D model — the ' +
+      'or the Learning room when they ask you to make, or a lesson needs, an icon, logo, image, video, voiceover, sprite, texture or 3D model — the ' +
       'Studio is where these are built. Pair it with a short, warm one-liner; do NOT attempt to generate the asset ' +
       'yourself in the main chat.',
     parameters: {
       type: 'object',
       properties: {
+        room: {
+          type: 'string',
+          enum: [...STUDIO_ROOMS],
+          description:
+            'Which room to open. "gimp": layered 2D art — sprites, tilesets, game UI, textures, web graphics (uses GIMP on ' +
+            'their computer, no extra key). "blender": 3D models, characters and animation (uses Blender on their computer, ' +
+            'no extra key). "logo": drawn on their computer. "image", "icon", "video", "voice": generated, and need their Qwen key.',
+        },
         primer: {
           type: 'string',
           description:

@@ -3136,6 +3136,9 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'Изучите {topic} в разделе «Обучение»',
   'learning.handoff.body': 'Ваше пространство для фокуса — Ava создаёт курс специально для вас и обучает вас шаг за шагом.',
   'learning.handoff.button': 'Открыть раздел «Обучение»',
+  'studio.handoff.title': 'Создайте это в Креативной студии',
+  'studio.handoff.body': 'Ваше пространство для графики, 3D-моделей, изображений, видео и голоса. Ava продолжит там работу над вашим запросом.',
+  'studio.handoff.button': 'Открыть Креативную студию',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Проект',
   'brainstorm.room.kind.feature': 'Функция',

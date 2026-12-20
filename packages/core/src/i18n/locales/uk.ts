@@ -3116,6 +3116,9 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'Вивчіть {topic} у розділі «Навчання»',
   'learning.handoff.body': 'Ваш простір для фокусування — Ava створює курс саме для вас і пояснює його крок за кроком.',
   'learning.handoff.button': 'Відкрити розділ «Навчання»',
+  'studio.handoff.title': 'Створіть це в Креативній студії',
+  'studio.handoff.body': 'Ваш простір для графіки, 3D-моделей, зображень, відео та голосу. Ava продовжить там роботу над вашим запитом.',
+  'studio.handoff.button': 'Відкрити Креативну студію',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Проєкт',
   'brainstorm.room.kind.feature': 'Функція',

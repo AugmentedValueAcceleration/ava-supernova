@@ -557,6 +557,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // The Library: what they have already made, to reuse in the work, and
     // renaming a piece in it (29 Nov 2026, his call: every mode).
     'browse_library', 'library_rename',
+    // A lesson that needs art or a 3D model sends them to the Creative Studio
+    // with the request written, then carries on (20 Dec 2026).
+    'open_design_studio',
     // Interaction + utilities
     'ask_user', 'get_datetime', 'detect_language',
     // Her own docs and what changed in her (16 Dec 2026): every mode can look herself up.

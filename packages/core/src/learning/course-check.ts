@@ -113,6 +113,26 @@ const VULGAR_RE = new RegExp(`\\b(${VULGAR.join('|')})\\b`, 'i');
 // Deliberately narrow — it must not catch "without asking an AI" or a step
 // ABOUT AI in a Technology course.
 const ASK_AI_RE = /\b(ask|get|have|let|tell|use)\b[^.]{0,30}\b(ava|chatgpt|copilot|an? (?:ai|llm|assistant|model|chatbot))\b[^.]{0,40}\b(?:to )?(do|write|make|generate|create|build|fix|solve|draw|design|produce|code|render)\b/i;
+// The one delegation a course may teach: an ASSET made in the Creative Studio,
+// so a game course is not stalled on the learner's drawing (20 Dec 2026).
+// Narrow on purpose: the step names the studio and an asset, and the sentence
+// asks for something to be MADE — never written, fixed or solved, and never a
+// thing the course could be there to teach.
+const STUDIO_RE = /\bcreative studio\b/i;
+const ASSET_RE = /\b(art|artwork|assets?|sprites?|sprite sheets?|tiles?|tilesets?|textures?|icons?|logos?|images?|pictures?|illustrations?|backgrounds?|banners?|covers?|portraits?|characters?|props?|models?|meshes|animations?|videos?|clips?|voice ?overs?|narration|voice lines?)\b/i;
+const NOT_ASSET_RE = /\b(write|fix|solve|scripts?|code|functions?|class(?:es)?|programs?|quer(?:y|ies)|formulas?|essays?|paragraphs?|stylesheets?|css|html|answers?|homework|movement|gameplay|logic|levels?|scenes?|pages?|websites?)\b/i;
+/** Courses where making the asset IS the skill: the hands come first there. */
+const MAKING_COURSE_RE = /\b(blender|gimp|krita|inkscape|photoshop|illustrator|aseprite|procreate|figma|drawing|illustration|painting|animation|modell?ing|sculpting|retouching|photo editing|logo design|icon design|video editing)\b/i;
+
+/** The step with its allowed Creative Studio hand-offs taken out, so the rest is still judged. */
+function withoutStudioHandoffs(text: string): string {
+  if (!STUDIO_RE.test(text) || !ASSET_RE.test(text)) return text;
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => !(ASK_AI_RE.test(sentence) && !NOT_ASSET_RE.test(sentence)))
+    .join(' ');
+}
+
 const NOT_DELEGATION_RE = /\b(without|instead of|rather than|don't|do not|never)\b[^.]{0,20}\b(ask|use|let)/i;
 
 // Trades and health: the line where competent stops and certified begins.
@@ -157,6 +177,7 @@ export function checkCourse(
 
   const exemptAskAi = ASK_AVA_EXEMPT_CATEGORIES.includes(category);
   let allText = `${course.description ?? ''}\n`;
+  const makingCourse = MAKING_COURSE_RE.test(course.title ?? '');
 
   modules.forEach((m, mi) => {
     const lessons = m.lessons ?? [];
@@ -216,9 +237,13 @@ export function checkCourse(
           }
         }
         if (!exemptAskAi) {
-          const text = `${s.teach ?? ''} ${it.prompt}`;
+          // Where making the asset is the lesson, the studio is only offered at
+          // the end — the last module — after the learner has made it by hand.
+          const studioAllowed = !makingCourse || mi === modules.length - 1;
+          const whole = `${s.teach ?? ''}\n${it.prompt}`;
+          const text = studioAllowed ? withoutStudioHandoffs(whole) : whole;
           if (ASK_AI_RE.test(text) && !NOT_DELEGATION_RE.test(text)) {
-            findings.push({ kind: 'ask_ai_method', where: stepWhere, message: 'The method is "have an AI do it". The learner\'s hands go on the tool; Ava can help AFTER they have done it themselves.' });
+            findings.push({ kind: 'ask_ai_method', where: stepWhere, message: 'The method is "have an AI do it". The learner\'s hands go on the tool; Ava can help AFTER they have done it themselves. The exception is an asset the course needs but does not teach (a sprite, a texture, a 3D model): name the Creative Studio in the step and offer free art beside it. In a course that teaches making such things, that belongs in the last module.' });
           }
         }
       });

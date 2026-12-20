@@ -3136,6 +3136,9 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'Học {topic} trong Phòng Học tập',
   'learning.handoff.body': 'Không gian tập trung của bạn — Ava xây dựng khóa học riêng cho bạn và dạy từng bước một.',
   'learning.handoff.button': 'Mở Phòng Học tập',
+  'studio.handoff.title': 'Tạo trong Studio Sáng Tạo',
+  'studio.handoff.body': 'Không gian của bạn để tạo đồ họa, mô hình 3D, hình ảnh, video và giọng nói. Ava tiếp nhận yêu cầu của bạn ở đó.',
+  'studio.handoff.button': 'Mở Studio Sáng Tạo',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Dự án',
   'brainstorm.room.kind.feature': 'Tính năng',

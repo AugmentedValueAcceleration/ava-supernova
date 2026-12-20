@@ -15,6 +15,7 @@ import { ProfileFieldCard } from './ProfileFieldCard';
 import { OpenHealthRoomCard } from './OpenHealthRoomCard';
 import { OpenLearningRoomCard } from './OpenLearningRoomCard';
 import { OpenBrainstormRoomCard } from './OpenBrainstormRoomCard';
+import { OpenDesignStudioCard } from './OpenDesignStudioCard';
 import { TaskSuggestCard } from './TaskSuggestCard';
 import { CopyButton } from './CopyButton';
 import { FeedbackButtons } from './FeedbackButtons';
@@ -489,6 +490,9 @@ export function MessageBubble({ message, onConfirmation, onContinue, onRate, use
         }
         if (tc.name === 'open_learning_room') {
           return <OpenLearningRoomCard key={tc.id} toolCall={tc} />;
+        }
+        if (tc.name === 'open_design_studio') {
+          return <OpenDesignStudioCard key={tc.id} toolCall={tc} />;
         }
         if (tc.name === 'task_suggest') {
           return <TaskSuggestCard key={tc.id} toolCall={tc} onConfirmation={onConfirmation} />;

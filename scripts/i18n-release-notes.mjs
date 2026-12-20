@@ -192,6 +192,36 @@ const RELEASES = [
     ],
   },
   {
+    migration: 641,
+    version: '0.149.0',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-20 13:45:00+00',
+    title: "Make your own art for a lesson",
+    body: "**Make your own art for a lesson.** Some lessons need something they aren't teaching: a player for your first game, a background, a 3D prop. Ava now offers you the choice: make your own with her in the Creative Studio, or use free art. If you make your own, one button takes you to the right room with the request already written, and when you come back she helps you bring it into your project.\n\n**The button is really there now.** In the main chat, Ava could offer to take you to the Creative Studio, but the button itself never appeared. It does now, in the main chat, the sidebar and the Learning room. It opens the room that fits, such as GIMP for game art or Blender for 3D, and sends your request as the first message.\n\n**No Qwen key?** Art that would need one opens in the GIMP room instead, which makes it on your own computer.\n\n**Learning to make things yourself stays hands-on.** In a Blender or GIMP lesson, you still do the work by hand first. The Creative Studio comes afterwards, to see the same job done and judge it against your own.",
+    highlights: [
+      "When a lesson needs art or a 3D model, make your own with Ava in the Creative Studio, or use free art.",
+      "One button opens the right room with your request already written.",
+      "The Creative Studio button Ava offers in chat now appears.",
+      "Without a Qwen key, art requests open in the GIMP room."
+    ],
+  },
+  {
+    migration: 642,
+    version: '0.94.0',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-20 13:46:00+00',
+    title: "Make your own art for a lesson",
+    body: "**Make your own art for a lesson.** Some lessons need something they aren't teaching: a player for your first game, a background, a 3D prop. Ava now offers you the choice: make your own with her in the Creative Studio, or use free art. If you make your own, one button takes you to the right room with the request already written, and when you come back she helps you bring it into your project.\n\n**The button is really there now.** In the main chat, Ava could offer to take you to the Creative Studio, but the button itself never appeared. It does now, in the main chat and in the Learning room. It opens the room that fits, such as GIMP for game art or Blender for 3D, and sends your request as the first message.\n\n**No Qwen key?** Art that would need one opens in the GIMP room instead, which makes it on your own computer.\n\n**Learning to make things yourself stays hands-on.** In a Blender or GIMP lesson, you still do the work by hand first. The Creative Studio comes afterwards, to see the same job done and judge it against your own.",
+    highlights: [
+      "When a lesson needs art or a 3D model, make your own with Ava in the Creative Studio, or use free art.",
+      "One button opens the right room with your request already written.",
+      "The Creative Studio button Ava offers in chat now appears.",
+      "Without a Qwen key, art requests open in the GIMP room."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',

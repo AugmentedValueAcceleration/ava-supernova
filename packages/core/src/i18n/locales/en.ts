@@ -2583,6 +2583,9 @@ export const enStrings = {
   'learning.handoff.title.topic': 'Learn {topic} in the Learning room',
   'learning.handoff.body': 'Your focused space — Ava builds a course just for you and teaches it step by step.',
   'learning.handoff.button': 'Open the Learning room',
+  'studio.handoff.title': 'Make it in the Creative Studio',
+  'studio.handoff.body': 'Your space for making art, 3D models, images, video and voices. Ava picks up your request there.',
+  'studio.handoff.button': 'Open the Creative Studio',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'Project',
   'brainstorm.room.kind.feature': 'Feature',

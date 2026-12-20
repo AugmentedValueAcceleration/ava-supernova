@@ -3136,6 +3136,9 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': 'تعلم {topic} في غرفة التعلم',
   'learning.handoff.body': 'مساحتك المركزة — تقوم Ava بإنشاء دورة خصيصًا لك وتُعلّمها خطوة بخطوة.',
   'learning.handoff.button': 'افتح غرفة التعلم',
+  'studio.handoff.title': 'اصنعه في استوديو الإبداع',
+  'studio.handoff.body': 'مساحتك لصنع الرسومات والنماذج ثلاثية الأبعاد والصور والفيديو والأصوات. تتابع Ava طلبك هناك.',
+  'studio.handoff.button': 'افتح استوديو الإبداع',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'مشروع',
   'brainstorm.room.kind.feature': 'ميزة',

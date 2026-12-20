@@ -3138,6 +3138,9 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': '学習室で {topic} を学びましょう。',
   'learning.handoff.body': 'あなたの集中スペース — Ava があなた専用のコースを作成し、ステップバイステップで教えます。',
   'learning.handoff.button': '学習室を開く',
+  'studio.handoff.title': 'クリエイティブスタジオで作る',
+  'studio.handoff.body': 'アート、3Dモデル、画像、動画、音声を作るための場所です。Ava がそこでご依頼の続きを引き受けます。',
+  'studio.handoff.button': 'クリエイティブスタジオを開く',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': 'プロジェクト',
   'brainstorm.room.kind.feature': '機能',

@@ -26,6 +26,7 @@ import { Planner } from './pages/Planner';
 // LearningLibrary is no longer rendered directly — it's composed inside
 // the unified Library page as the Courses tab.
 import { CreativeStudio } from './pages/CreativeStudio';
+import { openStudioWith } from './lib/studio-handoff';
 import { AccountPage } from './pages/AccountPage';
 import { ProfilePage, type ProfileTab } from './pages/ProfilePage';
 import { HelpPage } from './pages/HelpPage';
@@ -967,6 +968,11 @@ export function App() {
       // A deep link from the sidebar. A primer on the Brainstorm room starts a new brainstorm with it.
       case 'open_page':
         if (msg.page === 'brainstorm' && msg.primer) setBrainstormPrimer(msg.primer);
+        // The sidebar's Creative Studio hand-off: its room, and the request as the first message.
+        if (msg.page === 'creative-studio' && (msg.room || msg.primer)) {
+          openStudioWith(msg.room, msg.primer);
+          break;
+        }
         setPagePersistRef.current(msg.page);
         break;
       case 'locale_strings':

@@ -3136,6 +3136,9 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'learning.handoff.title.topic': '학습실에서 {topic} 배우세요',
   'learning.handoff.body': '집중할 수 있는 공간입니다 — Ava 가 당신만을 위한 코스를 구성하고 단계별로 가르쳐 드립니다.',
   'learning.handoff.button': '학습실 열기',
+  'studio.handoff.title': '크리에이티브 스튜디오에서 만들기',
+  'studio.handoff.body': '아트, 3D 모델, 이미지, 비디오, 음성을 만드는 공간입니다. Ava가 그곳에서 요청을 이어받습니다.',
+  'studio.handoff.button': '크리에이티브 스튜디오 열기',
   // Brainstorm room (plan 2026-11-17-brainstorm)
   'brainstorm.room.kind.project': '프로젝트',
   'brainstorm.room.kind.feature': '기능',
