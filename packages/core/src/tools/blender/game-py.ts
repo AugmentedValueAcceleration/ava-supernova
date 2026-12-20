@@ -22,7 +22,7 @@
  * Needs `bpy` and `os` in scope.
  */
 
-import { BLENDER_CLIPS_PY } from './motion-py.js';
+import { BLENDER_CLIPS_PY, BLENDER_STAGE_PY } from './motion-py.js';
 import { BLENDER_RIG_PY } from './rig-py.js';
 import { BLENDER_CHARACTER_PY } from './character-py.js';
 import { BLENDER_MOVES_PY } from './moves-py.js';
@@ -50,6 +50,7 @@ export function modelTargets(target: string | undefined): ModelTarget[] {
 export const BLENDER_GAME_PY = String.raw`
 import math
 ${BLENDER_CLIPS_PY}
+${BLENDER_STAGE_PY}
 _AVA_SOLIDS = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
 _AVA_ENGINES = ${JSON.stringify(ENGINE_DIRS)}
 _AVA_ENGINE_NAME = {'unreal': 'Unreal', 'unity': 'Unity', 'godot': 'Godot', 'print': '3D printing'}
@@ -683,12 +684,26 @@ def _ava_engine_files(out_dir, engine, name):
             b.pick(ready); _ava_write_glb(os.path.join(out_dir, base + '.glb')); files.append(base + '.glb')
     return files, said
 
+def _ava_swap_in(new, real):
+    """The files just made take the place of the old ones, and only now do the old ones go."""
+    os.makedirs(real, exist_ok=True)
+    made = sorted(os.listdir(new))
+    for f in made:
+        os.replace(os.path.join(new, f), os.path.join(real, f))
+    for f in os.listdir(real):
+        if f not in made:
+            os.remove(os.path.join(real, f))
+
 def _ava_engines(asset_dir, name, targets):
-    """Every engine the brief names, each in its own folder. Returns files, report, warnings."""
+    """Every engine the brief names, each in its own folder. Returns files, report, warnings.
+    Made beside the old files and swapped in when finished: an export that failed
+    used to take the files they had with it (20 Dec 2026)."""
     import shutil
     files = []; report = []; warnings = []
-    for e in _AVA_ENGINES:
-        shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
+    asked = set(targets)
+    for e in _AVA_ENGINES:          # no longer in the brief, so not theirs to use
+        if e not in asked:
+            shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
     lods, collision, separate = _ava_extras()
     if _ava_rigged() and _avc_is_character(_ava_rig()):
         # A character: its own files for each engine (Unity and Godot from their manuals, untested there).
@@ -709,15 +724,22 @@ def _ava_engines(asset_dir, name, targets):
         warnings.append('LODs, collision or separate pieces are set, but the brief names no engine (Unreal, Unity or Godot), so no engine files were made.')
     for e in targets:
         if not _ava_wants(e):
+            shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
             report.append(f'For {_AVA_ENGINE_NAME[e]}: {name}.glb is right as it is.')
             continue
+        real = os.path.join(asset_dir, e); new = os.path.join(asset_dir, f'.{e}-new')
+        shutil.rmtree(new, ignore_errors=True)
         try:
-            got, said = _ava_engine_files(os.path.join(asset_dir, e), e, name)
+            got, said = _ava_engine_files(new, e, name)
+            _ava_swap_in(new, real)
             files += [f'{e}/{f}' for f in got]
             report.append(f'For {_AVA_ENGINE_NAME[e]}, in {e}/: ' + ' '.join(said))
         except Exception as err:
-            shutil.rmtree(os.path.join(asset_dir, e), ignore_errors=True)
-            warnings.append(f'The files for {_AVA_ENGINE_NAME[e]} could not be made: {err}')
+            old = os.path.isdir(real) and os.listdir(real)
+            warnings.append(f'The files for {_AVA_ENGINE_NAME[e]} could not be made: {err}.'
+                            + (f' The ones in {e}/ are from an earlier save, without the latest changes: tell them.' if old else ''))
+        finally:
+            shutil.rmtree(new, ignore_errors=True)
     if 'godot' in targets and lods:
         report.append('Godot makes its own LODs when it imports, so yours are not in its file.')
     return files, report, warnings

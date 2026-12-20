@@ -98,14 +98,75 @@ def run():
     out.append(f'{q}: {(getattr(o, "__doc__", "") or "").strip()[:400]}')
     out.append(', '.join(n for n in dir(o) if not n.startswith('_'))[:1500])
     return True
+def signature(f):
+    def one(p):
+        d = '' if p.is_required else '=' + (repr(p.default) if hasattr(p, 'default') else '...')
+        return f'{p.identifier}{d}'
+    gives = [p.identifier for p in f.parameters if p.is_output]
+    return '(' + ', '.join(one(p) for p in f.parameters if not p.is_output) + ')' + (' -> ' + ', '.join(gives) if gives else '')
+# What belongs to a thing, not to bpy.ops: obj.driver_add(), obj.shape_key_add().
+# Each is named once, on the type it comes from.
+def members():
+    base = [(n, getattr(bpy.types, n)) for n in ('bpy_struct', 'bpy_prop', 'bpy_prop_array', 'bpy_prop_collection') if hasattr(bpy.types, n)]
+    for label, c in base:
+        for n, v in vars(c).items():
+            if not n.startswith('_'):
+                yield label, n, 'method', v
+    for label in dir(bpy.types):
+        c = getattr(bpy.types, label, None); rna = getattr(c, 'bl_rna', None)
+        if rna is None or label.startswith('_') or '_OT_' in label or '_PT_' in label or '_MT_' in label:
+            continue
+        up = rna.base
+        theirs = (set(up.functions.keys()), set(up.properties.keys())) if up else (set(), set())
+        for f in rna.functions:
+            if f.identifier not in theirs[0]:
+                yield label, f.identifier, 'function', f
+        for p in rna.properties:
+            if p.identifier not in theirs[1] and p.identifier != 'rna_type':
+                yield label, p.identifier, 'property', p
+        known = set(rna.functions.keys()) | set(rna.properties.keys())
+        for n, v in vars(c).items():
+            if callable(v) and not n.startswith('_') and n not in known and n not in ('bl_rna_get_subclass', 'bl_rna_get_subclass_py'):
+                yield label, n, 'method', v
+def member():
+    """driver_add, Object.shape_key_add or bpy.types.Object.shape_key_add."""
+    parts = q.split('.')
+    if parts[0] == 'bpy' and parts[1:2] != ['types']:
+        return False
+    parts = [p for p in parts if p not in ('bpy', 'types')]
+    if not parts or len(parts) > 2:
+        return False
+    want = parts[-1]; owner = parts[0] if len(parts) == 2 else None
+    line = set()
+    if owner:
+        r = getattr(getattr(bpy.types, owner, None), 'bl_rna', None)
+        while r is not None:
+            line.add(r.identifier); r = r.base
+        line |= {'bpy_struct', owner}
+    got = [m for m in members() if m[1] == want and (owner is None or m[0] in line)]
+    for label, n, kind, v in got[:12]:
+        if kind == 'function':
+            out.append(f'{label}.{n}{signature(v)}: {v.description}')
+            for p in v.parameters:
+                if not p.is_output and p.description:
+                    out.append(f'  {p.identifier} ({p.type.lower()}): {p.description[:120]}')
+        elif kind == 'property':
+            out.append(f'{label}.{n} ({v.type.lower()}): {v.description}')
+        else:
+            out.append(f'{label}.{n}: ' + ' '.join((getattr(v, '__doc__', '') or '').split())[:500])
+    if len(got) > 12:
+        out.append(f'and on {len(got) - 12} more types: ' + ', '.join(m[0] for m in got[12:60]))
+    if any(m[0] == 'bpy_struct' for m in got):
+        out.append('(bpy_struct: every object, mesh, material, bone, modifier and setting has it.)')
+    return bool(got)
 found = False
 try:
-    found = run()
+    found = run() or member()
 except Exception as e:
     out.append(f'Lookup failed: {e}')
     found = True
 if not found:
-    low = q.lower()
+    low = q.lower().split('.')[-1]
     hits = [f'bpy.types.{n}' for n in dir(bpy.types) if low in n.lower()][:30]
     for m in dir(bpy.ops):
         if m.startswith('_'):
@@ -114,7 +175,13 @@ if not found:
             hits += [f'bpy.ops.{m}.{n}' for n in dir(getattr(bpy.ops, m)) if low in n.lower()]
         except Exception:
             pass
-    out.append(f'Nothing exact for "{q}". Names containing it: ' + (', '.join(hits[:60]) or 'none'))
+    on = []
+    for label, n, kind, v in members():
+        if low in n.lower() and f'{label}.{n}' not in on:
+            on.append(f'{label}.{n}' + ('' if kind == 'property' else '()'))
+    out.append(f'Nothing exact for "{q}". Names containing "{low}": ' + (', '.join(hits[:60]) or ('none among the operators and types' if on else 'none')))
+    if on:
+        out.append('On things themselves: ' + ', '.join(on[:60]) + (f', and {len(on) - 60} more' if len(on) > 60 else ''))
 print('@@AVA_LOOKUP_START@@\n' + '\n'.join(out) + '\n@@AVA_LOOKUP_END@@')
 `;
 
@@ -258,7 +325,7 @@ export class DesignApiLookupTool implements Tool {
     name: 'design_api_lookup',
     description:
       'Look up the REAL API in the installed Blender or GIMP before you write a script: no guessing from memory. Needs no brief and changes nothing. ' +
-      'Blender: "bpy.ops.object.bake" (an operator and its options), "bpy.ops.uv" (a module\'s operators), "ShaderNodeMix" (a node\'s exact inputs and outputs), "bpy.types.Material" (properties). ' +
+      'Blender: "bpy.ops.object.bake" (an operator and its options), "bpy.ops.uv" (a module\'s operators), "ShaderNodeMix" (a node\'s exact inputs and outputs), "bpy.types.Material" (properties), "driver_add" or "Object.shape_key_add" (what a thing itself can do). ' +
       'GIMP: "Gimp.Image.select_ellipse" (the exact signature), "Gimp.ChannelOps" (values), "Gimp.TextLayer" (members), "gegl:dropshadow" (a filter\'s settings), "filters" or "filters:blur" (every effect, or those matching a word). ' +
       'Any plain word searches the names, e.g. "bake" or "gradient". Use it BEFORE writing a call you are not certain of; use design_read_docs for how a technique is done.',
     parameters: {

@@ -132,6 +132,36 @@ const RELEASES = [
     ],
   },
   {
+    migration: 636,
+    version: '0.147.1',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-20 03:25:00+00',
+    title: "Saving a character from your open Blender",
+    body: "**Saving a character through MCP.** When Ava saved a rigged character from your own open Blender, the files for Unreal and Godot could not be made, and the ones from an earlier save were removed. The .blend, with every animation in it, was never affected. Both are fixed: if it happened to you, open that character again and ask Ava to save it, and its files come back with every clip.\n\n**Your files stay until new ones are ready.** Engine files are now made beside the old ones and swapped in once they are finished. If an export fails, you keep what you had, and Ava tells you it is from an earlier save.\n\n**Moments measured in your open Blender too.** Checking an animation against the moments you agreed in its brief now works through MCP, as it already did in Headless.\n\n**Looking things up.** When Ava asks your Blender how something works, she now finds what objects themselves can do, not only Blender's operators.\n\n**The right date in memory.** Ava is told today's date whenever she saves a memory, so one made in a chat left open for days is no longer given an old date.",
+    highlights: [
+      "Saving a rigged character from your open Blender makes its Unreal and Godot files again, with every clip.",
+      "An export that fails no longer removes the files you already had.",
+      "Animations are measured against their agreed moments in your open Blender, not only in Headless.",
+      "Ava finds more when she looks things up in your Blender, and dates her memories correctly."
+    ],
+  },
+  {
+    migration: 637,
+    version: '0.92.1',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-20 03:26:00+00',
+    title: "Saving a character from your open Blender",
+    body: "**Saving a character through MCP.** When Ava saved a rigged character from your own open Blender, the files for Unreal and Godot could not be made, and the ones from an earlier save were removed. The .blend, with every animation in it, was never affected. Both are fixed: if it happened to you, open that character again and ask Ava to save it, and its files come back with every clip.\n\n**Your files stay until new ones are ready.** Engine files are now made beside the old ones and swapped in once they are finished. If an export fails, you keep what you had, and Ava tells you it is from an earlier save.\n\n**Moments measured in your open Blender too.** Checking an animation against the moments you agreed in its brief now works through MCP, as it already did in Headless.\n\n**Looking things up.** When Ava asks your Blender how something works, she now finds what objects themselves can do, not only Blender's operators.\n\n**The right date in memory.** Ava is told today's date whenever she saves a memory, so one made in a chat left open for days is no longer given an old date.",
+    highlights: [
+      "Saving a rigged character from your open Blender makes its Unreal and Godot files again, with every clip.",
+      "An export that fails no longer removes the files you already had.",
+      "Animations are measured against their agreed moments in your open Blender, not only in Headless.",
+      "Ava finds more when she looks things up in your Blender, and dates her memories correctly."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',

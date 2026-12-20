@@ -1701,8 +1701,6 @@ def _avc_export(out_dir, title, engine='unreal'):
             carry = added
     sc = bpy.context.scene; frame = sc.frame_current
     stage = _AvmStage() if clips else None
-    had = [(t, t.animation_data.action, getattr(t.animation_data, 'action_slot', None), t.animation_data.use_nla)
-           for t, _, _ in (stage.movers if stage else []) if t.animation_data]
     kept = {p.name: p.matrix_basis.copy() for p in rig.pose.bones}
     arm = None; baked = []; trips = {}; loops = {}; keyed = names; bones_out = names
     with _AvaBench() as b:
@@ -1844,16 +1842,6 @@ def _avc_export(out_dir, title, engine='unreal'):
                     bpy.data.actions.remove(act)
                 except ReferenceError:
                     pass
-            for t, act, slot, nla in had:
-                ad = t.animation_data
-                if ad:
-                    ad.action = act
-                    if act is not None and slot is not None:
-                        ad.action_slot = slot
-                    ad.use_nla = nla
-            if stage:
-                for o, m in stage.basis:
-                    o.matrix_basis = m
             for o in [x for x in b.objects if x.type == 'ARMATURE']:
                 b.objects.remove(o); bpy.data.objects.remove(o)
             if arm:
@@ -1863,7 +1851,10 @@ def _avc_export(out_dir, title, engine='unreal'):
                     pass
             for p in rig.pose.bones:
                 p.matrix_basis = kept.get(p.name, p.matrix_basis)
-            sc.frame_set(frame)
+            if stage:
+                stage.home()
+            else:
+                sc.frame_set(frame)
     kind = _AVC_KINDS.get(info["kind"], info["kind"])
     def clip(nm, s, f=None):
         if not s:

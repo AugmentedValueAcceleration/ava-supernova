@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +27,18 @@ const idIn = (out: string) => out.match(/\[([a-z0-9-]+)\]/)?.[1] ?? '';
 
 describe('memory_save (v4)', () => {
   const save = new MemorySaveV4Tool();
+
+  it('tells her today\'s date, and the right one in a chat left open overnight', () => {
+    vi.useFakeTimers();
+    try {
+      const update = new MemoryUpdateV4Tool();
+      vi.setSystemTime(new Date(2026, 11, 17, 23, 50));
+      expect(save.schema.description).toContain('Today is Thursday 17 December 2026');
+      vi.setSystemTime(new Date(2026, 11, 20, 2, 22));
+      expect(save.schema.description).toContain('Today is Sunday 20 December 2026');
+      expect(update.schema.description).toContain('Today is Sunday 20 December 2026');
+    } finally { vi.useRealTimers(); }
+  });
 
   it('saves what they said at once, with their words, scoped as asked', async () => {
     const r = await save.execute({ content: 'Prefers thin type.', scope: 'everywhere', source: 'said', quote: 'i hate bold', kind: 'preference' }, ctx());

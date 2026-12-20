@@ -312,11 +312,15 @@ def ava_show_motion(clip=None, angle='three-quarter', objects=None, frames=None,
 `;
 
 // prettier-ignore
-export const BLENDER_MOTION_PY = String.raw`
-# ── Playing a clip: only in a Blender of our own, after saving ───────────────
-_AVM_BENDS = ('ARMATURE', 'LATTICE', 'CURVE', 'HOOK', 'MESH_DEFORM', 'SURFACE_DEFORM', 'CLOTH', 'SOFT_BODY', 'NODES', 'SHRINKWRAP',
-              'SIMPLE_DEFORM', 'WAVE', 'DISPLACE', 'CAST', 'WARP', 'CORRECTIVE_SMOOTH', 'BUILD', 'OCEAN', 'FLUID', 'EXPLODE', 'BOOLEAN')
-
+/**
+ * One clip at a time: what every export and every measurement needs, so it goes
+ * wherever the helpers go, their open Blender included. It was in MOTION_PY,
+ * which is only for a Blender of our own, so a save in theirs could not write a
+ * character's engine files (20 Dec 2026). Whoever plays a clip in their Blender
+ * puts it all back with home().
+ */
+export const BLENDER_STAGE_PY = String.raw`
+# ── One clip at a time ───────────────────────────────────────────────────────
 class _AvmStage:
     """One clip at a time, from the same resting pose an engine starts from."""
     def __init__(self):
@@ -325,6 +329,27 @@ class _AvmStage:
         self.movers = [(t, l, k) for t, l, k in _ava_movers()]
         self.basis = [(o, o.matrix_basis.copy()) for o in sc.objects]
         self.values = [(b, b.value) for t, _, k in self.movers if k == 'shape' for b in t.key_blocks]
+        self.frame = (sc.frame_current, sc.frame_subframe)
+        self.poses = [(b, b.matrix_basis.copy()) for o in sc.objects if o.type == 'ARMATURE' for b in o.pose.bones]
+        self.had = [(t, t.animation_data.action, t.animation_data.action_slot, t.animation_data.use_nla) for t, _, _ in self.movers if t.animation_data]
+
+    def home(self):
+        """Everything as it was before the first clip: in MCP this is their own
+        open Blender, and it is saved straight after."""
+        for t, act, slot, nla in self.had:
+            ad = t.animation_data
+            if ad:
+                ad.action = act
+                if act is not None and slot is not None:
+                    ad.action_slot = slot
+                ad.use_nla = nla
+        for o, m in self.basis:
+            o.matrix_basis = m
+        for b, m in self.poses:
+            b.matrix_basis = m
+        for b, v in self.values:
+            b.value = v
+        bpy.context.scene.frame_set(self.frame[0], subframe=self.frame[1])
 
     def play(self, clip):
         for t, _, _ in self.movers:
@@ -376,6 +401,16 @@ def _avm_moments(clip, n=9):
             break
         got.add(at + gap // 2)
     return sorted(got)
+
+def _avm_m(v):
+    return f'{v:.2f} m' if abs(v) >= 0.1 else f'{v * 100:.1f} cm' if abs(v) >= 0.01 else f'{v * 1000:.1f} mm'
+`;
+
+// prettier-ignore
+export const BLENDER_MOTION_PY = String.raw`
+# ── Playing a clip: only in a Blender of our own, after saving ───────────────
+_AVM_BENDS = ('ARMATURE', 'LATTICE', 'CURVE', 'HOOK', 'MESH_DEFORM', 'SURFACE_DEFORM', 'CLOTH', 'SOFT_BODY', 'NODES', 'SHRINKWRAP',
+              'SIMPLE_DEFORM', 'WAVE', 'DISPLACE', 'CAST', 'WARP', 'CORRECTIVE_SMOOTH', 'BUILD', 'OCEAN', 'FLUID', 'EXPLODE', 'BOOLEAN')
 
 class _AvmPart:
     """Points followed through a clip: the same spots on the surface every frame."""
@@ -434,9 +469,6 @@ class _AvmPart:
             ev.to_mesh_clear()
         self.mats[frame] = m
         self.path.append(pts @ m[:3, :3].T + m[:3, 3])
-
-def _avm_m(v):
-    return f'{v:.2f} m' if abs(v) >= 0.1 else f'{v * 100:.1f} cm' if abs(v) >= 0.01 else f'{v * 1000:.1f} mm'
 
 def _avm_turns(P):
     """How the points turn as a solid: (degrees from the start, degrees turned in all, axis, frame index of the most)"""

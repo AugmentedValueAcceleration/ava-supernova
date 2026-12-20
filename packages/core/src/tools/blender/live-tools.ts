@@ -250,8 +250,10 @@ else:
  * one Ctrl+Z take back exactly this step.
  */
 // Kept inside their Blender once, not sent with every step (see useLib).
-const STEP_LIB = () => useLib(`${KIT_PY}\n${BLENDER_HELPERS_PY}\n${BLENDER_GAME_PY}\n${BLENDER_CHECKS_PY}\n${BLENDER_ASK_PY}\n${BLENDER_ART_PY}\n`);
-const SAVE_LIB = () => useLib(`${BLENDER_CHECKS_PY}\n${BLENDER_FINISH_PY}\n${BLENDER_ART_PY}\n`);
+export const STEP_SRC = `${KIT_PY}\n${BLENDER_HELPERS_PY}\n${BLENDER_GAME_PY}\n${BLENDER_CHECKS_PY}\n${BLENDER_ASK_PY}\n${BLENDER_ART_PY}\n`;
+export const SAVE_SRC = `${BLENDER_CHECKS_PY}\n${BLENDER_FINISH_PY}\n${BLENDER_ART_PY}\n`;
+const STEP_LIB = () => useLib(STEP_SRC);
+const SAVE_LIB = () => useLib(SAVE_SRC);
 
 export const stepPy = (script: string, label: string) => `def _ava_mark(message):
     try:

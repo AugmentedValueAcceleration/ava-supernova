@@ -78,6 +78,21 @@ describe.skipIf(!blender)('asking the installed Blender', () => {
   it('a plain word searches the names', async () => {
     expect((await ask('blender', 'smart_project')).output).toContain('bpy.ops.uv.smart_project');
   }, 60_000);
+  // 20 Dec 2026: she asked for these three on a real job and two came back "none".
+  it('what a thing itself can do, not only operators', async () => {
+    const add = (await ask('blender', 'driver_add')).output;
+    expect(add).not.toContain('Nothing exact');
+    expect(add).toMatch(/bpy_struct\.driver_add: .*path/);
+    expect((await ask('blender', 'id_properties_ui')).output).toContain('bpy_struct.id_properties_ui');
+    const key = (await ask('blender', 'shape_key_add')).output;
+    expect(key).toMatch(/Object\.shape_key_add\(.*from_mix/);
+    expect((await ask('blender', 'bpy.types.Object.shape_key_add')).output).toContain('from_mix');
+    expect((await ask('blender', 'Object.driver_add')).output).toContain('bpy_struct.driver_add');
+    const part = (await ask('blender', 'shape_key')).output;
+    expect(part).toContain('bpy.ops.object.shape_key_add');
+    expect(part).toContain('Object.shape_key_add()');
+    expect((await ask('blender', 'no_such_name_here')).output).toContain('none');
+  }, 240_000);
 });
 
 const gimp = await findGimp();

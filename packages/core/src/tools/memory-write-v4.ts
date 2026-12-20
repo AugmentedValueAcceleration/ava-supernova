@@ -19,8 +19,17 @@ import type { FactKind, FactScope } from '../memory-v4/types.js';
 import { FACT_KINDS } from '../memory-v4/types.js';
 import { containsCredentials } from './security.js';
 import { suggestPromotion } from '../memory-v4/promotion.js';
+import { dayTitle } from '../memory-v4/threads-episodes.js';
+import { todayLocal } from '../core/dates.js';
 
 const BLOCKED = 'Blocked: that looks like a key, token or password. Those never go in memory; keep them in the keychain or an environment variable.';
+
+/**
+ * Read each time the tools are offered, so it is right in a chat left open for
+ * days. Without it she took the date from "Where you left off" and saved a test
+ * of the 20th as the 17th (20 Dec 2026).
+ */
+const todayNote = () => `Today is ${dayTitle(todayLocal())}. The memory is dated by itself; write a date in the words only for something that happened or will happen on a day, and work it out from today, not from an earlier date in the chat.`;
 
 function sessionOf(context: ToolExecutionContext): MemorySession | undefined {
   return context.sharedState?.memorySession as MemorySession | undefined;
@@ -36,7 +45,7 @@ export class MemorySaveV4Tool implements Tool {
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
 
-  readonly schema: FunctionSchema = {
+  get schema(): FunctionSchema { return {
     name: 'memory_save',
     description:
       'Save one durable fact to long-term memory, or an open thread to come back to. ' +
@@ -44,7 +53,8 @@ export class MemorySaveV4Tool implements Tool {
       'Not passing moods, not chit-chat, not what is already in the code or the Decisions folder. One fact per call, in plain words. ' +
       'If they TOLD you, use source "said" and put their exact words in quote; it is saved at once. ' +
       'If you NOTICED or inferred it, use source "noticed"; it waits on their Memory page for a yes, so do not ask them about it in the chat. ' +
-      'If a fact they already have has CHANGED, use memory_update on it instead. NEVER save keys, tokens or passwords.',
+      'If a fact they already have has CHANGED, use memory_update on it instead. NEVER save keys, tokens or passwords. ' +
+      todayNote(),
     parameters: {
       type: 'object',
       properties: {
@@ -57,7 +67,7 @@ export class MemorySaveV4Tool implements Tool {
       },
       required: ['content', 'scope', 'source'],
     },
-  };
+  }; }
 
   async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
     const session = sessionOf(context);
@@ -103,12 +113,13 @@ export class MemoryUpdateV4Tool implements Tool {
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
 
-  readonly schema: FunctionSchema = {
+  get schema(): FunctionSchema { return {
     name: 'memory_update',
     description:
       'Update a remembered fact by its id (the [id] shown in memories and recall results). ' +
       'Use "changed" when something changed in the world (they moved, the plan changed): the old version is kept as history, marked until today. ' +
-      'Use "correction" only to fix wrong wording of the same fact. Set done:true to close an open thread.',
+      'Use "correction" only to fix wrong wording of the same fact. Set done:true to close an open thread. ' +
+      todayNote(),
     parameters: {
       type: 'object',
       properties: {
@@ -120,7 +131,7 @@ export class MemoryUpdateV4Tool implements Tool {
       },
       required: ['id'],
     },
-  };
+  }; }
 
   async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
     const session = sessionOf(context);
