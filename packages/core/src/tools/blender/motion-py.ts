@@ -16,7 +16,8 @@
  * - an action keeps its curves per slot, in channel bags; it has no curves itself
  * - a part without bones that has two clips exports only the one it is set to,
  *   unless the other is on an NLA track
- * - renaming a bone corrects the clip it is set to and silently breaks the rest
+ * - renaming a bone corrects the clip it is set to and the clips on NLA tracks;
+ *   a clip on neither keeps the old name and silently breaks (re-tried 20 Dec)
  */
 
 // prettier-ignore

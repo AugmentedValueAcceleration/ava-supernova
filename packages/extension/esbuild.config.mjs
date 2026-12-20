@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync, execSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
-import { EXTERNAL, copyPdfkitData, copyPdfFonts } from './scripts/bundle-shared.mjs';
+import { EXTERNAL, copyPdfkitData, copyPdfFonts, copyBlenderManual } from './scripts/bundle-shared.mjs';
 // Ava in Unreal's Assistant panel (plan 2026-11-18-unreal): her program, set up into ~/.ava/bin from Connections.
 import { bundleUnrealProgram } from '../cli/scripts/unreal-program.mjs';
 
@@ -88,6 +88,7 @@ function copyKeyringNative() {
 if (isWatch) {
   copyKeyringNative();
   copyPdfkitData('dist');
+  copyBlenderManual('dist');
   await copyPdfFonts('dist');
   await buildVectorizer();
   await bundleUnrealProgram(esbuild.build, path.join('dist', 'unreal'));
@@ -104,6 +105,7 @@ if (isWatch) {
   await buildVectorizer();
   copyKeyringNative();
   copyPdfkitData('dist');
+  copyBlenderManual('dist');
   await copyPdfFonts('dist');
   await bundleUnrealProgram(esbuild.build, path.join('dist', 'unreal'));
   console.log('Extension built successfully.');

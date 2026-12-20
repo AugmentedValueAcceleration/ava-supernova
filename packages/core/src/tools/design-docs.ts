@@ -23,6 +23,7 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel, ToolOutputT
 import type { FunctionSchema } from '../providers/types.js';
 import { findBlender, blenderMissingMessage } from './blender/find-blender.js';
 import { findGimp, gimpMissingMessage } from './gimp/find-gimp.js';
+import { manualCredit, manualPathFromUrl, manualUrl, readManualPage } from './blender-manual.js';
 
 const MAX_LOOKUP = 8_000;
 const MAX_PAGE = 14_000;
@@ -366,6 +367,19 @@ export class DesignReadDocsTool implements Tool {
     let url = String(args.url ?? '').trim();
     if (!isOfficialDocsUrl(url)) {
       return { success: false, output: `That isn't one of the official docs sites. Only ${OFFICIAL_HOSTS.join(', ')} (https) can be read here.` };
+    }
+    // Blender's manual is here on the computer (20 Dec 2026): read our copy, the
+    // version her tools are tested on, offline. A page we don't have goes online.
+    const local = manualPathFromUrl(url);
+    const page = local ? readManualPage(local) : null;
+    if (page) {
+      const offset = Math.max(0, Number(args.offset) || 0);
+      const slice = page.text.slice(offset, offset + MAX_PAGE);
+      const more = offset + MAX_PAGE < page.text.length;
+      return {
+        success: true,
+        output: `${manualUrl(page.version, local!)} (from the manual on this computer)\n\n# ${page.title}\n\n${slice}${more ? `\n\n[The page goes on: ${page.text.length} characters in all. Read on with offset ${offset + MAX_PAGE}.]` : ''}\n\n${manualCredit(page.version)}`,
+      };
     }
     try {
       // Follow redirects by hand, so one cannot walk off the official sites.

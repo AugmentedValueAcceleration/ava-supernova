@@ -639,6 +639,8 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'design_propose_image_brief', 'design_build_image', 'design_duplicate_image', 'design_show_options', 'design_mark_final',
     // Her sources of truth: the installed program, and the official docs.
     'design_api_lookup', 'design_read_docs', 'design_fonts', 'design_install_font', 'design_restore_image',
+    // Blender's manual on the computer, and the knowledge packs (plan 2026-12-20-blender-knowledge).
+    'design_search_manual', 'design_blender_knowledge',
     // Library folders: see a pack, file work into it, keep its style note (Phase 3, 9 Nov 2026).
     'design_folder', 'design_restore_model',
     // Blender Live — Ava in their OPEN Blender (Blender MCP plan, 17 Nov 2026). Blender's own
@@ -1014,7 +1016,7 @@ export const CHANGING_TOOLS: Set<string> = new Set([
 export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
   'design_propose_model_brief', 'design_propose_clip_brief', 'design_propose_image_brief', 'design_propose_kit',
   'design_find_shape', 'design_look_at_art', 'design_find_references', 'design_live_look', 'design_live_setup_check', 'design_open_in_blender',
-  'design_api_lookup', 'design_read_docs', 'design_fonts',
+  'design_api_lookup', 'design_read_docs', 'design_fonts', 'design_search_manual', 'design_blender_knowledge',
   'design_brand_kit', 'design_folder', // only the actions below
   'browse_library', 'web_search', 'ask_user', 'get_datetime',
   'memory_save', 'memory_recall', 'memory_update', 'journal_write',

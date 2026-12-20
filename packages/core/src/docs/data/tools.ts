@@ -64,6 +64,8 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_install_font', category: 'media', description: 'Install an openly licensed Google Font for your user, after you approve it.', risk: 'write' },
   { name: 'design_api_lookup', category: 'media', description: 'Ask the installed Blender or GIMP exactly how a call, node or filter works.', risk: 'safe' },
   { name: 'design_read_docs', category: 'media', description: 'Read a page of the official Blender, GIMP or GEGL documentation.', risk: 'safe' },
+  { name: 'design_search_manual', category: 'media', description: "Search Blender's own manual, which ships with Ava: offline, for the Blender version her tools are tested on.", risk: 'safe' },
+  { name: 'design_blender_knowledge', category: 'media', description: 'Read a Blender knowledge pack: how rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics really work, their traps, and how to check the work.', risk: 'safe' },
   { name: 'detect_language', category: 'system', description: 'Detect the human language of a text snippet from 20+ supported languages.', risk: 'safe' },
   { name: 'doc_generate', category: 'documents', description: 'Generate project documentation (README, API docs, architecture overview) from source code.', risk: 'write' },
   { name: 'docs_lookup', category: 'file_ops', description: 'Search Ava documentation to help users with features, setup, and troubleshooting.', risk: 'safe' },

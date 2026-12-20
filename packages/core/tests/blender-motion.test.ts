@@ -15,14 +15,25 @@ import { realBlenderConnection } from './fixtures/real-blender.js';
 import { takeLooks } from '../src/tools/blender/looks.js';
 import { findBlender } from '../src/tools/blender/find-blender.js';
 import { CLIP_HOW, CLIPS_SHORT, oldAnimationCode } from '../src/tools/blender/motion-py.js';
+import { KNOWLEDGE_PACKS } from '../src/tools/blender/knowledge/index.js';
 import { DesignProposeModelBriefTool, agreeModelBrief, BRIEF_FIELDS } from '../src/tools/blender/model-brief.js';
 
 describe('what Ava is taught', () => {
   it('never shows the old way to reach a clip\'s curves', async () => {
     const dir = join(__dirname, '..', 'src', 'tools', 'blender');
     const texts = [CLIP_HOW, CLIPS_SHORT, await readFile(join(__dirname, '..', 'src', 'agent', 'system-prompt.ts'), 'utf-8')];
-    for (const f of await readdir(dir)) texts.push(await readFile(join(dir, f), 'utf-8'));
+    for (const f of await readdir(dir, { withFileTypes: true })) if (f.isFile()) texts.push(await readFile(join(dir, f.name), 'utf-8'));
     for (const t of texts) expect(t).not.toMatch(/\b(?:action|act|anim|a|clip\['action'\])\.(?:fcurves|groups)\b/);
+  });
+
+  // The knowledge packs (20 Dec 2026) may name the old way only to say it is
+  // gone, beside the error Blender gives; their checks try exactly that.
+  it('the knowledge packs name the old way only to say it is gone', () => {
+    for (const p of KNOWLEDGE_PACKS) {
+      for (const m of p.text.matchAll(/\b(?:action|act|anim|a)\.(?:fcurves|groups)\b/g)) {
+        expect(p.text.slice(m.index!, m.index! + 80), `${p.id}: ${m[0]}`).toMatch(/\bgone\b/);
+      }
+    }
   });
 
   it('names the new way when a script stops on the old one', () => {

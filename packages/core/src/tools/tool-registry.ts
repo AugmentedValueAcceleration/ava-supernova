@@ -109,6 +109,8 @@ import { DesignLiveSetupTool, DesignLiveSetupCheckTool } from './blender/live-se
 import { DesignProposeModelBriefTool } from './blender/model-brief.js';
 import { DesignBuildImageTool, DesignDuplicateImageTool, DesignProposeImageBriefTool, DesignShowOptionsTool, DesignMarkFinalTool } from './gimp/build-image.js';
 import { DesignApiLookupTool, DesignReadDocsTool } from './design-docs.js';
+import { DesignSearchManualTool } from './blender-manual.js';
+import { DesignBlenderKnowledgeTool } from './blender-knowledge.js';
 import { DocumentManageTool } from './document-manage.js';
 import { DocumentAuthorTool } from './document-author.js';
 import { GitCommitTool } from './git-commit.js';
@@ -216,6 +218,8 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   design_build_image: 'media', design_duplicate_image: 'media', design_propose_image_brief: 'media', design_show_options: 'media', design_mark_final: 'media', design_propose_kit: 'media', design_save_to_kit: 'media',
   // Read-only: the installed program and the official docs.
   design_api_lookup: 'media', design_read_docs: 'media',
+  // Blender's manual on the computer, and the knowledge packs (20 Dec 2026).
+  design_search_manual: 'media', design_blender_knowledge: 'media',
   // Social Studio's paid outputs. These were in no category at all, so they
   // fell through to the 'file_ops' default and auto-ran — a video, a picture or
   // a voiceover could be generated without the operator ever being asked, which
@@ -537,6 +541,8 @@ export class ToolRegistry {
       new DesignMarkFinalTool(),
       new DesignApiLookupTool(),
       new DesignReadDocsTool(),
+      new DesignSearchManualTool(),
+      new DesignBlenderKnowledgeTool(),
       new HealthPlanListTool(),
       new HealthPlanCreateTool(),
       new HealthPlanUpdateTool(),

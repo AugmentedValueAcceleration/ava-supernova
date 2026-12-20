@@ -28,6 +28,15 @@ export function copyPdfkitData(outDir) {
 /** The PDF fonts (Noto, every script Ava writes in) → `<outDir>/fonts`, fetched
  *  and checksum-checked by core's scripts/fetch-fonts.mjs. The extension sets
  *  AVA_FONTS_DIR to this folder when it starts. */
+/** Blender's manual, as text (core's vendor/blender-manual) → `<outDir>/blender-manual`,
+ *  where core's blender-manual.ts looks beside the bundle (plan 2026-12-20). */
+export function copyBlenderManual(outDir) {
+  const src = path.resolve('..', 'core', 'vendor', 'blender-manual');
+  const dest = path.join(outDir, 'blender-manual');
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(dest, f));
+}
+
 export async function copyPdfFonts(outDir) {
   const { ensureFonts } = await import(new URL('../../core/scripts/fetch-fonts.mjs', import.meta.url).href);
   const fonts = await ensureFonts();

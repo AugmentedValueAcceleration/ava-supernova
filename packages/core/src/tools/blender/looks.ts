@@ -11,6 +11,7 @@ import { BLENDER_FINISH_PY } from './finish-py.js';
 import { BLENDER_ART_PY } from './art-py.js';
 import { BLENDER_ASK_PY, BLENDER_LOOK_PY } from './look-py.js';
 import { runBlender } from './run-blender.js';
+import { knowledgeHints } from '../blender-knowledge.js';
 
 /** Where a model's latest pictures are kept, beside it. Replaced every run. */
 export const LOOK_DIR = '.look';
@@ -28,6 +29,9 @@ export function modelCheckLines(r: { triangles?: number; parts?: Array<[string, 
   if (r.motion?.length) lines.push(`MOVEMENT, measured as it plays (right, left, up and so on are the model's own, seen from the front):\n${r.motion.map((m) => `- ${m}`).join('\n')}`);
   if (r.checks?.length) {
     lines.push(`CHECK THESE (they don't stop anything; some are right for this model, so judge each one):\n${r.checks.map((c) => `- ${c}`).join('\n')}`);
+    // The pack that explains each fault comes with it (plan 2026-12-20-blender-knowledge).
+    const hints = knowledgeHints(r.checks);
+    if (hints) lines.push(hints);
   }
   return lines;
 }

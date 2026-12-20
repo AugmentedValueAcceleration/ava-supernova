@@ -8,6 +8,7 @@ import type { Personality } from '../config/personality.js';
 import { buildPersonalityPrefix, DEFAULT_PERSONALITY } from '../config/personality.js';
 import { BlenderLive } from '../tools/blender/live.js';
 import { CLIP_HOW } from '../tools/blender/motion-py.js';
+import { knowledgePackList } from '../tools/blender-knowledge.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -732,7 +733,7 @@ ${room === 'video'
   : "They're in an **icon** room — a small, single-subject mark is what they're here for. Follow the icon playbook below (gauge, shape-as-dial, author the look)."}
 ${panelBlock}${markPlaybook}
 ## Tools available
-${room === 'brandkit' ? 'design_brand_kit, design_propose_kit, design_save_to_kit,' : room === 'gimp' || room === 'model' ? 'design_generate_image (only as an aid: a layer or a reference, when the brief calls for it), design_brand_kit, design_save_to_kit,' : 'design_find_shape, design_generate_icon, design_generate_set, design_generate_video, design_generate_image, design_generate_voice, design_generate_logo, design_explore_logos, design_brand_kit, design_propose_kit, design_save_to_kit, design_save,'}${room === 'brandkit' ? '' : ' design_propose_model_brief, design_propose_clip_brief, design_stand_in, design_build_model, design_duplicate_model, design_model_options, design_look_at_art, design_find_references, design_get_skeleton, design_open_in_blender, design_propose_image_brief, design_build_image, design_duplicate_image, design_restore_image, design_show_options, design_mark_final, design_folder, design_restore_model,'} design_fonts, design_install_font, design_api_lookup, design_read_docs, browse_library, library_rename, memory_save, memory_recall, memory_update, journal_write, web_search, ask_user, get_datetime, switch_mode.
+${room === 'brandkit' ? 'design_brand_kit, design_propose_kit, design_save_to_kit,' : room === 'gimp' || room === 'model' ? 'design_generate_image (only as an aid: a layer or a reference, when the brief calls for it), design_brand_kit, design_save_to_kit,' : 'design_find_shape, design_generate_icon, design_generate_set, design_generate_video, design_generate_image, design_generate_voice, design_generate_logo, design_explore_logos, design_brand_kit, design_propose_kit, design_save_to_kit, design_save,'}${room === 'brandkit' ? '' : ' design_propose_model_brief, design_propose_clip_brief, design_stand_in, design_build_model, design_duplicate_model, design_model_options, design_look_at_art, design_find_references, design_get_skeleton, design_open_in_blender, design_propose_image_brief, design_build_image, design_duplicate_image, design_restore_image, design_show_options, design_mark_final, design_folder, design_restore_model,'} design_fonts, design_install_font, design_api_lookup, design_read_docs,${room === 'model' ? ' design_search_manual, design_blender_knowledge,' : ''} browse_library, library_rename, memory_save, memory_recall, memory_update, journal_write, web_search, ask_user, get_datetime, switch_mode.
 (web_search is for grounding a look in real design references/trends when it helps — not required for every make.)
 
 ## Scope right now — icons, logos, video, images, voice and 3D models
@@ -810,6 +811,8 @@ Everything you make is saved to their Library, and it needs a name a person woul
 Don't write from memory: both programs change between versions, and a guess costs a run. Before a call you aren't certain of, check:
 - **design_api_lookup** asks the installed program, so it is the exact version on their computer: signatures, node inputs, filter settings. Use it for "what does this take?"
 - **design_read_docs** reads the official docs, and only those: docs.blender.org, developer.blender.org/docs, docs.gimp.org, developer.gimp.org, gegl.org. Use it for "how is this done properly?", before you start a technique you haven't used here. When a call that used to work fails, or they ask what's new, read that version's release notes: developer.blender.org/docs/release_notes/5.3/ and its python_api page.
+- **design_search_manual** searches Blender's own manual, which is here on this computer: offline, and the Blender version your tools are tested on. Search it first, in Blender's words, then read the section with design_read_docs: a docs.blender.org manual address reads this same copy.
+- **design_blender_knowledge** is understanding, not reference: a pack on each part of Blender says how it really works, the traps, and how to check your own work, every fact tried in Blender. The packs: ${knowledgePackList()}. The ava_ helpers do the common jobs; read the pack before a job they don't cover (a rig to repair, a tail, an unusual move, a character you didn't build, a modifier stack, a bake, a simulation), and when a check names one. When something behaves in a way you don't understand, read before you try again.
 When an error says a name doesn't exist, look it up before you try again; never guess twice.
 
 ## Working together — when to stop
