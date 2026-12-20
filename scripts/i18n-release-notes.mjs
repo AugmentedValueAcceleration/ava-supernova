@@ -102,6 +102,36 @@ const RELEASES = [
     ],
   },
   {
+    migration: 634,
+    version: '0.147.0',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-20 01:45:00+00',
+    title: "Blender's own manual, and knowing how Blender really works",
+    body: "**Blender's manual, inside Ava.** Ava now carries Blender's own manual (Blender 5.3) and searches it on your computer, with no network and no guessing at web pages. Every answer from it is credited to the Blender Documentation Team.\n\n**Knowing how it works, not just what to call.** Ava has knowledge packs on the parts of Blender where understanding matters most: bones and armatures, skinning, posing and rotation, IK and constraints, animation clips and keys, the craft of a move, moving a clip from one skeleton to another, fault-finding for rigs and animation, modelling, materials and baking, UVs, Geometry Nodes, shape keys and drivers, and physics. Each says how that part of Blender really works, the traps, and how to check the work. Every fact in them that can be tried was tried in Blender 5.3, and they are checked again with every release.\n\n**Faults explained at their cause.** When Ava's checks find something wrong, like a knee bending backwards, a foot sliding, or faces pointing the wrong way, the report now names the part of the pack that explains why, so she fixes the cause rather than the symptom. She reads the right pack before work her ready-made tools do not cover: repairing a rig, a tail, an unusual move, or a character she did not build.",
+    highlights: [
+      "Blender's own manual (5.3) is inside Ava, searched on your computer and credited to the Blender Documentation Team.",
+      "Knowledge packs on rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics: how each really works, the traps, and how to check the work.",
+      "Every fact in the packs that can be tried was tried in Blender, and is checked again with every release.",
+      "When a check finds a fault, Ava is pointed to what explains it, so she fixes the cause, not the symptom."
+    ],
+  },
+  {
+    migration: 635,
+    version: '0.92.0',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-20 01:46:00+00',
+    title: "Blender's own manual, and knowing how Blender really works",
+    body: "**Blender's manual, inside Ava.** Ava now carries Blender's own manual (Blender 5.3) and searches it on your computer, with no network and no guessing at web pages. Every answer from it is credited to the Blender Documentation Team.\n\n**Knowing how it works, not just what to call.** Ava has knowledge packs on the parts of Blender where understanding matters most: bones and armatures, skinning, posing and rotation, IK and constraints, animation clips and keys, the craft of a move, moving a clip from one skeleton to another, fault-finding for rigs and animation, modelling, materials and baking, UVs, Geometry Nodes, shape keys and drivers, and physics. Each says how that part of Blender really works, the traps, and how to check the work. Every fact in them that can be tried was tried in Blender 5.3, and they are checked again with every release.\n\n**Faults explained at their cause.** When Ava's checks find something wrong, like a knee bending backwards, a foot sliding, or faces pointing the wrong way, the report now names the part of the pack that explains why, so she fixes the cause rather than the symptom. She reads the right pack before work her ready-made tools do not cover: repairing a rig, a tail, an unusual move, or a character she did not build.",
+    highlights: [
+      "Blender's own manual (5.3) is inside Ava, searched on your computer and credited to the Blender Documentation Team.",
+      "Knowledge packs on rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics: how each really works, the traps, and how to check the work.",
+      "Every fact in the packs that can be tried was tried in Blender, and is checked again with every release.",
+      "When a check finds a fault, Ava is pointed to what explains it, so she fixes the cause, not the symptom."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',
