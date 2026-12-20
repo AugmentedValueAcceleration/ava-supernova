@@ -127,7 +127,7 @@ export const CONCEPT_PAGES: DocPage[] = [
     ],
     body: [
       { type: 'paragraph', text: "In plain terms: Ava remembers you. Tell her something once — what you like, a decision you made — and she keeps it, so you don't have to repeat yourself in the next chat or next week. She also remembers what you were in the middle of, and what happened on a given day." },
-      { type: 'paragraph', text: 'Her memory lives only on your computer, as plain text files in ~/.ava/memory that you can open and read. The extension, the desktop app and the terminal all use the same memory, so she knows you wherever you work. Nothing is uploaded, and it is never used to train models.' },
+      { type: 'paragraph', text: 'Her memory lives only on your computer, as plain text files in ~/.ava/memory that you can open and read. The extension, the desktop app and the terminal all use the same memory, so she knows you wherever you work. Nothing is uploaded to us, and we never use it to train models. When you chat, Ava includes the memories that help in what she sends to the AI provider you chose.' },
       { type: 'heading', level: 3, text: 'What she keeps' },
       { type: 'list', ordered: false, items: [
         'The core page — a short page about you that she reads before every conversation, in every mode. You can edit it yourself.',

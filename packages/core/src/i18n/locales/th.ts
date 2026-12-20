@@ -2609,7 +2609,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava สร้างโดย Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'ข้อมูลของคุณถูกเก็บไว้ในเครื่องของคุณเป็นค่าเริ่มต้น',
   'onboarding.consent.sync': 'ข้อมูลของคุณยังคงอยู่บนเครื่องนี้ — ไม่มีข้อมูลใดถูกส่งไปยังระบบคลาวด์',
-  'onboarding.consent.train': 'งานของคุณจะไม่ถูกนำไปฝึกโมเดลปัญญาประดิษฐ์เลย',
+  'onboarding.consent.train': 'เราไม่เคยนำงานของคุณไปฝึกโมเดล AI โดยข้อกำหนดของผู้ให้บริการ AI ของคุณจะมีผลบังคับใช้',
   'onboarding.consent.keys': 'คีย์ API ถูกเก็บอย่างปลอดภัยและไม่ส่งไปยังเซิร์ฟเวอร์ของเรา',
   'onboarding.consent.track': 'ไม่มีการติดตาม ไม่มีการวิเคราะห์ข้อมูล ไม่มีโฆษณา',
   'onboarding.consent.agree': 'ฉันได้อ่านและยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัวแล้ว',

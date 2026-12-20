@@ -2609,7 +2609,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava 는 Augmented Value Acceleration Ltd. 에서 개발되었습니다.',
   'onboarding.consent.local': '기본적으로 데이터는 내 기기 로컬에 저장됩니다.',
   'onboarding.consent.sync': '데이터는 이 기기에만 남아 있습니다 — 클라우드에는 전송되지 않습니다.',
-  'onboarding.consent.train': '귀하의 작업은 AI 모델 학습에 절대 사용되지 않습니다.',
+  'onboarding.consent.train': '저희는 귀하의 작업을 AI 모델 학습에 절대 사용하지 않습니다. AI 제공업체에는 해당 업체의 약관이 적용됩니다.',
   'onboarding.consent.keys': 'API 키는 안전하게 저장되며 서버로 전송되지 않습니다.',
   'onboarding.consent.track': '추적 없음, 분석 없음, 광고 없음.',
   'onboarding.consent.agree': '약관 및 개인정보처리방침을 읽고 동의합니다.',

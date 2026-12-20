@@ -2610,7 +2610,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava 由 Augmented Value Acceleration Ltd. 開發。',
   'onboarding.consent.local': '預設情況下，您的數據會儲存在本地機器上。',
   'onboarding.consent.sync': '您的資料保留在本機 — 不會傳送任何資料至雲端。',
-  'onboarding.consent.train': '您的工作成果絕不會用於訓練 AI 模型。',
+  'onboarding.consent.train': '我們絕不會用您的工作成果訓練 AI 模型。您所選 AI 供應商的條款同樣適用。',
   'onboarding.consent.keys': 'API 密鑰安全儲存，絕不會發送至我們的伺服器。',
   'onboarding.consent.track': '無追蹤、無分析、無廣告。',
   'onboarding.consent.agree': '我已閱讀並同意條款與隱私政策。',

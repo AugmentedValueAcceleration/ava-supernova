@@ -2609,7 +2609,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava को Augmented Value Acceleration Ltd. द्वारा बनाया गया है।',
   'onboarding.consent.local': 'आपका डेटा डिफ़ॉल्ट रूप से आपकी मशीन पर स्थानीय रूप से संग्रहीत होता है।',
   'onboarding.consent.sync': 'आपका डेटा इस मशीन पर ही रहता है — कुछ भी क्लाउड को नहीं भेजा जाता।',
-  'onboarding.consent.train': 'आपका काम कभी भी AI मॉडल को प्रशिक्षित करने के लिए उपयोग नहीं किया जाता।',
+  'onboarding.consent.train': 'हम आपके काम का उपयोग AI मॉडल को प्रशिक्षित करने के लिए कभी नहीं करते। आपके AI प्रदाता की अपनी शर्तें लागू होती हैं।',
   'onboarding.consent.keys': 'API कुंजियाँ सुरक्षित रूप से संग्रहीत होती हैं और हमारे सर्वरों पर कभी भेजी नहीं जातीं।',
   'onboarding.consent.track': 'कोई ट्रैकिंग नहीं, कोई एनालिटिक्स नहीं, कोई विज्ञापन नहीं।',
   'onboarding.consent.agree': 'मैंने नियम और गोपनीयता नीति पढ़ी है और उनसे सहमत हूँ।',

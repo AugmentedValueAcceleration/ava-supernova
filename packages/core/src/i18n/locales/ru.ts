@@ -2609,7 +2609,7 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava разработана компанией Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'Ваши данные по умолчанию хранятся локально на вашем устройстве.',
   'onboarding.consent.sync': 'Ваши данные остаются на этом устройстве — ничего не отправляется в облако.',
-  'onboarding.consent.train': 'Ваши работы никогда не используются для обучения ИИ-моделей.',
+  'onboarding.consent.train': 'Мы никогда не используем вашу работу для обучения ИИ-моделей. Действуют условия вашего поставщика ИИ.',
   'onboarding.consent.keys': 'Ключи API хранятся безопасно и никогда не отправляются на наши серверы.',
   'onboarding.consent.track': 'Нет отслеживания, нет аналитики, нет рекламы.',
   'onboarding.consent.agree': 'Я прочитал и принимаю Условия и Политику конфиденциальности.',

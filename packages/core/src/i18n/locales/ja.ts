@@ -2611,7 +2611,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava は Augmented Value Acceleration Ltd. によって構築されています。',
   'onboarding.consent.local': 'データはデフォルトでマシンのローカルに保存されます。',
   'onboarding.consent.sync': 'あなたのデータはこのマシン上に留まります — クラウドには何も送信されません。',
-  'onboarding.consent.train': 'あなたの作業は AI モデルの学習には決して使用されません。',
+  'onboarding.consent.train': '私たちがあなたの作業を AI モデルの学習に使うことは決してありません。AI プロバイダーには、そのプロバイダー自身の規約が適用されます。',
   'onboarding.consent.keys': 'API キーは安全に保存され、サーバーに送信されることはありません。',
   'onboarding.consent.track': 'トラッキングなし、分析なし、広告なし。',
   'onboarding.consent.agree': '利用規約およびプライバシーポリシーを読み、同意します。',

@@ -2609,7 +2609,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'تم بناء Ava بواسطة Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'يتم تخزين بياناتك محلياً على جهازك افتراضياً.',
   'onboarding.consent.sync': 'بياناتك تبقى على هذا الجهاز — لا يتم إرسال أي شيء إلى السحابة.',
-  'onboarding.consent.train': 'لا يُستخدم عملك أبداً لتدريب نماذج الذكاء الاصطناعي.',
+  'onboarding.consent.train': 'نحن لا نستخدم عملك أبدًا لتدريب نماذج الذكاء الاصطناعي. وتنطبق شروط مزوّد الذكاء الاصطناعي الذي تختاره.',
   'onboarding.consent.keys': 'تُخزّن مفاتيح API بشكل آمن ولا تُرسل أبداً إلى خوادمنا.',
   'onboarding.consent.track': 'لا تتبع، ولا تحليلات، ولا إعلانات.',
   'onboarding.consent.agree': 'لقد قرأت وأوافق على الشروط وسياسة الخصوصية.',

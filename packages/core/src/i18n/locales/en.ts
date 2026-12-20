@@ -806,7 +806,7 @@ export const enStrings = {
   'onboarding.consent.body': 'Ava is built by Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'Your data is stored locally on your machine by default.',
   'onboarding.consent.sync': 'Your data stays on this machine — nothing is sent to the cloud.',
-  'onboarding.consent.train': 'Your work is never used to train AI models.',
+  'onboarding.consent.train': 'We never use your work to train AI models. Your AI provider\'s own terms apply.',
   'onboarding.consent.keys': 'API keys are stored securely and never sent to our servers.',
   'onboarding.consent.track': 'No tracking, no analytics, no ads.',
   'onboarding.consent.agree': 'I have read and agree to the Terms and Privacy Policy.',

@@ -2589,7 +2589,7 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava wurde von Augmented Value Acceleration Ltd. entwickelt.',
   'onboarding.consent.local': 'Deine Daten werden standardmäßig lokal auf deinem Gerät gespeichert.',
   'onboarding.consent.sync': 'Ihre Daten bleiben auf diesem Gerät — nichts wird in die Cloud gesendet.',
-  'onboarding.consent.train': 'Deine Arbeit wird niemals verwendet, um KI-Modelle zu trainieren.',
+  'onboarding.consent.train': 'Wir verwenden deine Arbeit niemals, um KI-Modelle zu trainieren. Es gelten die Bedingungen deines KI-Anbieters.',
   'onboarding.consent.keys': 'API-Schlüssel werden sicher gespeichert und niemals an unsere Server gesendet.',
   'onboarding.consent.track': 'Kein Tracking, keine Analysen, keine Werbung.',
   'onboarding.consent.agree': 'Ich habe die Nutzungsbedingungen und Datenschutzerklärung gelesen und stimme ihnen zu.',

@@ -2589,7 +2589,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava 由 Augmented Value Acceleration Ltd. 构建。',
   'onboarding.consent.local': '默认情况下，你的数据存储在本地机器上。',
   'onboarding.consent.sync': '您的数据保留在此设备上 —— 不会发送至云端。',
-  'onboarding.consent.train': '你的工作成果永远不会用于训练 AI 模型。',
+  'onboarding.consent.train': '我们绝不会用你的工作成果训练 AI 模型。你所选 AI 提供商的条款同样适用。',
   'onboarding.consent.keys': 'API 密钥安全存储，绝不会发送至我们的服务器。',
   'onboarding.consent.track': '无追踪、无分析、无广告。',
   'onboarding.consent.agree': '我已阅读并同意条款与隐私政策。',

@@ -2609,7 +2609,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava, Augmented Value Acceleration Ltd. tarafından geliştirilmiştir.',
   'onboarding.consent.local': 'Verileriniz varsayılan olarak makinenizde yerel olarak saklanır.',
   'onboarding.consent.sync': 'Verileriniz bu cihazda kalır — hiçbir şey buluta gönderilmez.',
-  'onboarding.consent.train': 'Çalışmalarınız asla Yapay Zeka modellerini eğitmek için kullanılmaz.',
+  'onboarding.consent.train': 'Çalışmalarınızı asla yapay zekâ modellerini eğitmek için kullanmayız. Yapay zekâ sağlayıcınızın kendi koşulları geçerlidir.',
   'onboarding.consent.keys': 'API anahtarları güvenli bir şekilde saklanır ve asla sunucularımıza gönderilmez.',
   'onboarding.consent.track': 'İzleme yok, analiz yok, reklam yok.',
   'onboarding.consent.agree': 'Şartlar ve Gizlilik Politikasını okudum ve kabul ediyorum.',

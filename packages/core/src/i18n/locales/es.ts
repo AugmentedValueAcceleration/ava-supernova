@@ -2581,7 +2581,7 @@ export const esStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava es creada por Aceleración de Valor Aumentado Ltda.',
   'onboarding.consent.local': 'Tus datos se almacenan localmente en tu máquina por defecto.',
   'onboarding.consent.sync': 'Tus datos permanecen en este equipo — nada se envía a la nube.',
-  'onboarding.consent.train': 'Tu trabajo nunca se usa para entrenar modelos de IA.',
+  'onboarding.consent.train': 'Nunca usamos tu trabajo para entrenar modelos de IA. Se aplican las condiciones de tu proveedor de IA.',
   'onboarding.consent.keys': 'Las claves API se almacenan de forma segura y nunca se envían a nuestros servidores.',
   'onboarding.consent.track': 'Sin rastreo, sin analíticas, sin anuncios.',
   'onboarding.consent.agree': 'He leído y acepto los Términos y la Política de Privacidad.',

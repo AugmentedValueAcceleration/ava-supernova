@@ -2609,7 +2609,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava được phát triển bởi Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'Dữ liệu của bạn được lưu trữ cục bộ trên máy theo mặc định.',
   'onboarding.consent.sync': 'Dữ liệu của bạn vẫn ở trên máy này — không gì được gửi lên đám mây.',
-  'onboarding.consent.train': 'Công việc của bạn không bao giờ được dùng để huấn luyện mô hình AI.',
+  'onboarding.consent.train': 'Chúng tôi không bao giờ dùng công việc của bạn để huấn luyện mô hình AI. Điều khoản của nhà cung cấp AI của bạn được áp dụng.',
   'onboarding.consent.keys': 'Khóa API được lưu trữ an toàn và không bao giờ gửi đến máy chủ của chúng tôi.',
   'onboarding.consent.track': 'Không theo dõi, không phân tích, không quảng cáo.',
   'onboarding.consent.agree': 'Tôi đã đọc và đồng ý với Điều khoản và Chính sách Bảo mật.',

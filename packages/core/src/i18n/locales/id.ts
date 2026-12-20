@@ -2607,7 +2607,7 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava dibuat oleh Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'Data Anda disimpan secara lokal di perangkat Anda sebagai default.',
   'onboarding.consent.sync': 'Data Anda tetap di perangkat ini — tidak ada yang dikirim ke awan.',
-  'onboarding.consent.train': 'Karya Anda tidak pernah digunakan untuk melatih model Kecerdasan Buatan.',
+  'onboarding.consent.train': 'Kami tidak pernah menggunakan karya Anda untuk melatih model AI. Ketentuan penyedia AI Anda sendiri berlaku.',
   'onboarding.consent.keys': 'Kunci API disimpan dengan aman dan tidak pernah dikirim ke server kami.',
   'onboarding.consent.track': 'Tidak ada pelacakan, tidak ada analitik, tidak ada iklan.',
   'onboarding.consent.agree': 'Saya telah membaca dan menyetujui Syarat dan Kebijakan Privasi.',

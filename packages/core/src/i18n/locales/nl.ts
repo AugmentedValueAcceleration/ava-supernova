@@ -2609,7 +2609,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'onboarding.consent.body': 'Ava is ontwikkeld door Augmented Value Acceleration Ltd.',
   'onboarding.consent.local': 'Je data wordt standaard lokaal op je machine opgeslagen.',
   'onboarding.consent.sync': 'Je gegevens blijven op deze machine — er wordt niets naar de cloud verzonden.',
-  'onboarding.consent.train': 'Je werk wordt nooit gebruikt om AI-modellen te trainen.',
+  'onboarding.consent.train': 'Wij gebruiken je werk nooit om AI-modellen te trainen. De voorwaarden van je AI-aanbieder zijn van toepassing.',
   'onboarding.consent.keys': 'API-sleutels worden beveiligd opgeslagen en nooit naar onze servers verzonden.',
   'onboarding.consent.track': 'Geen tracking, geen analytics, geen advertenties.',
   'onboarding.consent.agree': 'Ik heb de Algemene Voorwaarden en Privacybeleid gelezen en ga hiermee akkoord.',
