@@ -404,8 +404,8 @@ function UnrealVersions({ s, request }: { s: Server; request: ConnectionsRequest
       )}
 
       <div style={opinion}><b style={{ color: C.text, fontWeight: 500 }}>{tt('mcp.page.my_view', 'My view:')}</b> {current === '5.8'
-        ? tt('mcp.unreal.view58', "Epic's own server, running inside the editor on your computer: no account, and nothing leaves your machine. 5.8 doesn't mark which of its tools only look, so each one asks the first time, until you choose Always. 5.8 has no Assistant panel, so you work with me here, and I reach the editor from here: your level, actors, assets and Blueprints.")
-        : tt('mcp.unreal.view59', "Epic's own server, running inside the editor on your computer: no account, and nothing leaves your machine. Tools that only look run straight away; before I change anything, I ask. You can also chat with me inside Unreal, in its Assistant panel (below).")}</div>
+        ? tt('mcp.unreal.view58', "Epic's own server, running inside the editor on your computer: no account, and what I read goes only to the AI model you've chosen. 5.8 doesn't mark which of its tools only look, so each one asks the first time, until you choose Always. 5.8 has no Assistant panel, so you work with me here, and I reach the editor from here: your level, actors, assets and Blueprints.")
+        : tt('mcp.unreal.view59', "Epic's own server, running inside the editor on your computer: no account, and what I read goes only to the AI model you've chosen. Tools that only look run straight away; before I change anything, I ask. You can also chat with me inside Unreal, in its Assistant panel (below).")}</div>
 
       {current === '5.9' && s.scope === 'user' && <UnrealPanelSetup request={request} />}
     </div>

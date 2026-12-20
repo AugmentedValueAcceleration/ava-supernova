@@ -378,7 +378,7 @@ export const FEATURE_PAGES: DocPage[] = [
         'Linear (Linear): Ava reads, creates and updates your Linear issues, projects and comments, so your plans and your code stay in step. You sign in with Linear; included on its free plan.',
         'Atlassian (Jira & Confluence): Ava reads, searches and writes your Jira issues and Confluence pages. She asks only for those permissions, so she can never delete anything. You sign in with Atlassian; free plan, up to 500 calls an hour.',
         'GitHub (GitHub): Ava works with your repositories, issues and pull requests on GitHub itself. It takes a fine-grained personal access token, so you choose exactly which repositories and rights she gets. GitHub lists Copilot access as a requirement; Copilot’s free plan counts.',
-        'Unreal MCP (Epic Games): Ava works inside your open Unreal Engine 5.8 or 5.9 project (see below). No account, and nothing leaves your computer.',
+        'Unreal MCP (Epic Games): Ava works inside your open Unreal Engine 5.8 or 5.9 project (see below). It runs on your computer, with no account; what Ava reads goes to the AI model you choose.',
       ]},
       { type: 'callout', variant: 'note', text: 'Suggested servers are never installed for you. Each one goes through the same card and your yes, like any server you add yourself.' },
       { type: 'heading', level: 3, text: 'Unreal Engine 5.8 and 5.9' },

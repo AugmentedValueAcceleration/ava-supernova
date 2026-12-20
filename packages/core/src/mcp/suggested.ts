@@ -115,7 +115,7 @@ export const ALL_MCP_SUGGESTIONS: McpSuggestion[] = [
     id: 'unreal', name: 'Unreal MCP', publisher: 'Epic Games', kind: 'local',
     url: 'http://127.0.0.1:8000/mcp', docs: 'https://avasupernova.com/guides/unreal-mcp-setup',
     what: 'Work inside your open Unreal project: levels, actors, assets, Blueprints, materials, test play and screenshots.',
-    view: "Epic's own server, in Unreal Engine 5.8 and 5.9. It runs inside the editor on your computer: no account, and nothing leaves your machine. In 5.9, tools that only look run straight away; 5.8 doesn't mark them, so there each one asks the first time, until you choose Always. Switch it on in Unreal first: Edit → Plugins, tick Unreal MCP and All Toolsets (5.9 has Unreal MCP on already); in 5.8, also tick Auto Start Server under Edit → Editor Preferences → General → Model Context Protocol; then restart the editor with your project open.",
+    view: "Epic's own server, in Unreal Engine 5.8 and 5.9. It runs inside the editor on your computer: no account, and what I read from your project goes only to the AI model you've chosen. In 5.9, tools that only look run straight away; 5.8 doesn't mark them, so there each one asks the first time, until you choose Always. Switch it on in Unreal first: Edit → Plugins, tick Unreal MCP and All Toolsets (5.9 has Unreal MCP on already); in 5.8, also tick Auto Start Server under Edit → Editor Preferences → General → Model Context Protocol; then restart the editor with your project open.",
   },
 ];
 
