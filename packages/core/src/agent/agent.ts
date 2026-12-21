@@ -788,6 +788,14 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // Curated Courses page, where it is a button with a count on it.
     'regenerate_cover', 'propose_category',
     'browse_library',
+    // The libraries a course teaches FROM, read-only (21 Dec 2026). "Learn to
+    // Cook" was being planned with no way to see the 900-odd recipes we have,
+    // and a fitness course had no way to see the exercises. Authoring stays at
+    // the Pantry and Gym desks: this room reads the shelf, it does not stock it.
+    'find_recipe', 'read_recipe', 'find_exercise', 'read_exercise',
+    // The "Using Ava" courses teach Ava herself: from the real docs and the
+    // release notes, never from memory, as the Posts room already does.
+    'docs_lookup', 'release_notes',
     'memory_save', 'memory_recall', 'memory_update', 'journal_write',
     'web_search', 'ask_user', 'get_datetime',
     'switch_mode',
