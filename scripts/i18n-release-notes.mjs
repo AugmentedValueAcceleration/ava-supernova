@@ -68,6 +68,24 @@ const DO_NOT_TRANSLATE = [
   'PNG', 'JPG', 'SVG', 'WebP',
 ];
 
+// App labels a release names. A release may list `labels`: core locale keys
+// whose English text appears in its notes. The translator is then given the
+// label the app really shows in each language, so the notes say "Richtig ins
+// Schwitzen" where the German app does, not a fresh translation of "Sweat it
+// out" (0.152.0's first German pass invented "Schwitz dich aus").
+function appLabels(keys, locale) {
+  const read = (loc) => {
+    const file = path.join(repoRoot, 'packages/core/src/i18n/locales', `${loc}.ts`);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  };
+  const en = read('en'), tr = read(locale);
+  const pick = (src, key) => {
+    const m = src.match(new RegExp(`'${key.replace(/\./g, '\\.')}':\\s*'((?:[^'\\\\]|\\\\.)*)'`));
+    return m ? m[1].replace(/\\'/g, "'") : null;
+  };
+  return (keys || []).map((k) => [pick(en, k), pick(tr, k)]).filter(([a, b]) => a && b);
+}
+
 // ── Release content (English) ────────────────────────────────────────────────
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
@@ -277,6 +295,38 @@ const RELEASES = [
       "The shelves fill themselves as new recipes are published.",
       "In the Health room, Ava can find you something quick, cheap or good for the freezer from the real library.",
       "Unprocessed is now called Homemade Staples."
+    ],
+  },
+  {
+    migration: 655,
+    version: '0.152.0',
+    platform: 'extension',
+    labels: ['health.browse.body.upper', 'health.browse.body.lower', 'health.browse.body.core', 'health.browse.body.full_body', 'health.browse.exshelf.no_equipment', 'health.browse.exshelf.beginner', 'health.browse.exshelf.sweat', 'health.browse.goal.warmup', 'health.browse.goal.strength', 'health.browse.goal.hypertrophy', 'health.browse.goal.conditioning', 'health.browse.goal.mobility', 'health.browse.goal.cooldown'],
+    toolCount: 116,
+    publishedAt: '2026-12-22 04:52:53+00',
+    title: "Exercise shelves: by body part, no equipment, beginner and Sweat it out",
+    body: "**New ways into the exercises.** The exercise tab has a row of shelves above the library. Four are by body part: Upper body, Lower body, Core and Full body. Three are by what you have and how hard you want to go: No equipment, Beginner-friendly and Sweat it out. Each one shows how many exercises it holds, and one click narrows the list to it. Click it again to leave it. The same shelves are on the website, with a page for each one.\n\n**They fill themselves.** A shelf is a rule, not a hand-picked list. An exercise is on a body-part shelf when that body part does the main work, and on Full body when the upper and lower body work together. No equipment means nothing beyond your body and a mat. Beginner-friendly means difficulty 1 or 2. Sweat it out holds the moves that use the most energy. If fat loss is your goal, food does most of the work, and these are the moves that help most.\n\n**Filters that say what you want.** The type filters now read as goals: Warm up, Get stronger, Build muscle, Get your heart rate up, Move better and Cool down.\n\n**Optional kit says so.** When kit only makes a move harder, like dumbbells on a lunge, the exercise now says it is optional, and the move counts as no equipment.\n\n**Ask Ava by body part.** In the Health room, Ava can now search by body part or shelf, so asking for a core workout with no equipment gets real exercises from the library.",
+    highlights: [
+      "New exercise shelves by body part: Upper body, Lower body, Core and Full body.",
+      "Three more shelves: No equipment, Beginner-friendly and Sweat it out, each with its count.",
+      "The type filters now read as goals, from Warm up to Cool down.",
+      "Optional kit says so, and in the Health room Ava can search by body part or shelf."
+    ],
+  },
+  {
+    migration: 656,
+    version: '0.97.0',
+    platform: 'ide',
+    labels: ['health.browse.body.upper', 'health.browse.body.lower', 'health.browse.body.core', 'health.browse.body.full_body', 'health.browse.exshelf.no_equipment', 'health.browse.exshelf.beginner', 'health.browse.exshelf.sweat', 'health.browse.goal.warmup', 'health.browse.goal.strength', 'health.browse.goal.hypertrophy', 'health.browse.goal.conditioning', 'health.browse.goal.mobility', 'health.browse.goal.cooldown'],
+    toolCount: 116,
+    publishedAt: '2026-12-22 04:52:53+00',
+    title: "Exercise shelves: by body part, no equipment, beginner and Sweat it out",
+    body: "**New ways into the exercises.** The exercise tab has a row of shelves above the library. Four are by body part: Upper body, Lower body, Core and Full body. Three are by what you have and how hard you want to go: No equipment, Beginner-friendly and Sweat it out. Each one shows how many exercises it holds, and one click narrows the list to it. Click it again to leave it. The same shelves are on the website, with a page for each one.\n\n**They fill themselves.** A shelf is a rule, not a hand-picked list. An exercise is on a body-part shelf when that body part does the main work, and on Full body when the upper and lower body work together. No equipment means nothing beyond your body and a mat. Beginner-friendly means difficulty 1 or 2. Sweat it out holds the moves that use the most energy. If fat loss is your goal, food does most of the work, and these are the moves that help most.\n\n**Filters that say what you want.** The type filters now read as goals: Warm up, Get stronger, Build muscle, Get your heart rate up, Move better and Cool down.\n\n**Optional kit says so.** When kit only makes a move harder, like dumbbells on a lunge, the exercise now says it is optional, and the move counts as no equipment.\n\n**Ask Ava by body part.** In the Health room, Ava can now search by body part or shelf, so asking for a core workout with no equipment gets real exercises from the library.",
+    highlights: [
+      "New exercise shelves by body part: Upper body, Lower body, Core and Full body.",
+      "Three more shelves: No equipment, Beginner-friendly and Sweat it out, each with its count.",
+      "The type filters now read as goals, from Warm up to Cool down.",
+      "Optional kit says so, and in the Health room Ava can search by body part or shelf."
     ],
   },
   {
@@ -2273,6 +2323,12 @@ async function translateOne(locale, release, attempt = 1) {
     `4. Prefer natural, idiomatic ${targetLanguage}. Keep the confident, plain-spoken product tone.`,
     `5. \`body\` is multi-paragraph markdown. Keep every paragraph break, every **bold** lead-in and every list marker exactly where they are — translate the prose inside them, nothing else.`,
     `6. Never shorten or summarise. A release note that loses a paragraph is worse than one left in English.`,
+    ...(() => {
+      const pairs = appLabels(release.labels, locale);
+      return pairs.length
+        ? [`7. These are names the app shows on screen. Wherever the English name appears, use EXACTLY the ${targetLanguage} name given, so the notes match what people see: ${pairs.map(([a, b]) => `"${a}" → "${b}"`).join('; ')}.`]
+        : [];
+    })(),
   ].join('\n');
 
   const body = {
@@ -2454,7 +2510,7 @@ function saveCache(cache) {
 /** djb2 over the English fields. Dependency-free and plenty for deciding
  *  whether the source text is the same one we translated before. */
 function contentKey(release, locale) {
-  const src = JSON.stringify([release.title, release.body, release.highlights]);
+  const src = JSON.stringify([release.title, release.body, release.highlights, release.labels || []]);
   let h = 5381;
   for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0;
   return `${release.platform}:${release.version}:${locale}:${h.toString(36)}`;

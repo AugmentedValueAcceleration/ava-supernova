@@ -109,7 +109,8 @@
         "dash.usage.tl.tokens": "Tokens",
         "dash.unit.st": "st",
         "dash.unit.lb": "lb",
-        "dash.studio.model.field.extras": "Extras"
+        "dash.studio.model.field.extras": "Extras",
+        "health.browse.body.core": "Core"
       },
       "fr": {
         "health.plans.n_cook": "{n} min",
@@ -266,7 +267,8 @@
         "dash.unit.st": "st",
         "dash.unit.lb": "lb",
         "dash.audit.cat_design": "Design",
-        "dash.perm.cat.design": "Design"
+        "dash.perm.cat.design": "Design",
+        "health.browse.body.core": "Core"
       },
       "ja": {
         "learning.room.tab.ava": "Ava",
@@ -362,7 +364,8 @@
         "profile.area.training": "Training",
         "dash.unit.st": "st",
         "dash.unit.lb": "lb",
-        "dash.studio.model.kind_prop": "Prop"
+        "dash.studio.model.kind_prop": "Prop",
+        "health.browse.body.core": "Core"
       },
       "pl": {
         "learning.room.tab.ava": "Ava",
@@ -387,7 +390,8 @@
         "brainstorm.room.tab.plan": "Plan",
         "dash.usage.tl.by_model": "Model",
         "dash.unit.st": "st",
-        "dash.unit.lb": "lb"
+        "dash.unit.lb": "lb",
+        "health.browse.body.core": "Core"
       },
       "pt": {
         "health.plans.n_cook": "{n} min",
@@ -424,7 +428,8 @@
         "dash.unit.lb": "lb",
         "dash.studio.model.field.extras": "Extras",
         "dash.audit.cat_design": "Design",
-        "dash.perm.cat.design": "Design"
+        "dash.perm.cat.design": "Design",
+        "health.browse.body.core": "Core"
       },
       "ru": {
         "learning.room.tab.ava": "Ava",
