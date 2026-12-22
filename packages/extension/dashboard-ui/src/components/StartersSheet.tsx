@@ -17,8 +17,9 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { t, tt, useLocale } from '../i18n';
 import { Icon } from './Icon';
 import { DateField } from './DateField';
-import { orderForProfile, shapeOf, weekdayNumbers } from '../../../../core/dist/health/starters.js';
+import { orderForProfile, cardLabelKeys, firstSessionDates, shapeOf, weekdayNumbers } from '../../../../core/dist/health/starters.js';
 import { startCheck, withoutLeftOut, planRefs, type StarterFit, type FitState } from '../../../../core/dist/health/library-fit.js';
+import { equipmentLabel } from '../../../../core/dist/health/profile-fields.js';
 import type { PlanSafety } from '../pages/HealthPlans';
 import type { CuratedPlanSummary, CuratedPlanDetail, HealthProfile } from '../types/messages';
 
@@ -74,11 +75,11 @@ export function StarterShelf({
   useLocale();
   useEffect(() => { if (!plans.length && !loading && !error) onLoad(); }, [plans.length, loading, error, onLoad]);
 
-  // Their stated goal first, NOT a filter — the same rule the sheet uses, and
+  // Their goals, focus, level and kit first, NOT a filter — the same rule the sheet uses, and
   // for the same reason: the week someone needs may be the one they would not
   // have gone looking for.
   const ordered = useMemo(
-    () => orderForProfile(plans, profile?.goals?.primary ?? null, profile?.goals?.secondary ?? null),
+    () => orderForProfile(plans as never[], profile) as CuratedPlanSummary[],
     [plans, profile],
   );
 
@@ -117,6 +118,7 @@ export function StarterShelf({
                   <StarterFitLine fit={fits?.[p.id]} />
                   <span className="mt-1 flex flex-wrap gap-1">
                     {[
+                      ...cardLabelKeys(p).map((k) => t(k)),
                       durationLabel(p.duration_days),
                       p.days_per_week ? `${p.days_per_week}/wk` : null,
                       p.minutes_per_session ? `${p.minutes_per_session} min` : null,
@@ -227,20 +229,7 @@ export function StarterDetailBody({
   useEffect(() => {
     if (!sessions.length) return;
     setPinned(new Set());
-    const seeded: Record<number, string> = {};
-    let cursor = today;
-    for (const d of sessions) {
-      if (weekdays.length) {
-        let guard = 0;
-        while (guard < 14 && !weekdays.includes(new Date(`${cursor}T00:00:00`).getDay())) {
-          cursor = addDays(cursor, 1);
-          guard++;
-        }
-      }
-      seeded[d.day_index] = cursor;
-      cursor = addDays(cursor, 1);
-    }
-    setDates(seeded);
+    setDates(firstSessionDates(sessions, today, weekdays));
   }, [open?.id, sessions.length]);
 
   const setOne = (dayIndex: number, value: string) => {
@@ -300,6 +289,7 @@ export function StarterDetailBody({
 
           <div className="flex flex-wrap gap-1.5">
             {[
+              ...cardLabelKeys(open).map((k) => t(k)),
               durationLabel(open.duration_days),
               shape ? `${shape.training} ${t('health.starters.sessions')}` : null,
               shape && shape.rest > 0 ? `${shape.rest} ${t('health.starters.rest_days')}` : null,
@@ -327,7 +317,7 @@ export function StarterDetailBody({
           <div>
             <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{t('health.starters.equipment')}</div>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              {open.equipment.length ? open.equipment.join(', ') : t('health.starters.no_equipment')}
+              {open.equipment.length ? open.equipment.map((s) => equipmentLabel(s, t)).join(', ') : t('health.starters.no_equipment')}
             </p>
           </div>
 

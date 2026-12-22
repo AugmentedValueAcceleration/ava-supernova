@@ -28,6 +28,7 @@
  * here without them. Never silent, and they choose the replacement.
  */
 import type { HealthPlanDay, HealthPlanType, HealthPlanSource, HealthPlanStatus } from './types.js';
+import { missingEquipmentSlugs } from './equipment.js';
 
 /**
  * The plan a start produces.
@@ -66,6 +67,8 @@ export interface CuratedPlanSummary {
   minutes_per_session: number | null;
   tags: string[];
   equipment: string[];
+  /** upper / lower / core / full_body. Absent from an older website. */
+  focus?: string[] | null;
   cover_image_url: string | null;
   /** Orders the shelf. NEVER shown — see the collecting route: it must not
    *  become a vanity number. Popularity is not what someone choosing a month
@@ -379,23 +382,83 @@ export function planFromCurated(
   };
 }
 
+/** What the shelf reads from a profile to put the likeliest plans first. */
+export interface ShelfProfile {
+  goals?: { primary?: string | null; secondary?: string | null } | null;
+  training?: { experience?: string | null; focus_areas?: string[] | null } | null;
+  constraints?: { equipment_available?: string[] | null } | null;
+}
+
+const LEVELS = ['beginner', 'intermediate', 'advanced'];
+const AREAS = ['upper', 'lower', 'core', 'full_body'];
+
 /**
- * Order the shelf for THIS person.
+ * Order the shelf for THIS person (22 Dec 2026): their main goal, then their
+ * second, then the areas they want to work on, then their level, then plans
+ * their kit already covers. Each only settles ties in the one before it.
  *
- * Their main goal first, then their second, then whatever others exist. Not a filter: someone
- * whose profile says muscle gain should still be able to see the recovery
- * week, because the reason they need it may be the reason they stopped
- * training. Sorting answers "what is most likely for you" without hiding
- * anything.
+ * Not a filter: someone whose profile says muscle gain should still be able to
+ * see the recovery week, because the reason they need it may be the reason
+ * they stopped training. Sorting answers "what is most likely for you" without
+ * hiding anything. Whatever the profile does not say changes nothing.
  */
-export function orderForProfile(
-  plans: CuratedPlanSummary[],
-  primaryGoal: string | null,
-  secondGoal: string | null = null,
-): CuratedPlanSummary[] {
-  if (!primaryGoal && !secondGoal) return plans;
-  const rank = (p: CuratedPlanSummary) => (!p.goal ? 2 : p.goal === primaryGoal ? 0 : p.goal === secondGoal ? 1 : 2);
-  return [...plans].sort((a, b) => rank(a) - rank(b));
+export function orderForProfile(plans: CuratedPlanSummary[], profile: ShelfProfile | null | undefined): CuratedPlanSummary[] {
+  const main = profile?.goals?.primary ?? null;
+  const second = profile?.goals?.secondary ?? null;
+  const areas = profile?.training?.focus_areas ?? [];
+  const level = LEVELS.indexOf(profile?.training?.experience ?? '');
+  const kit = profile?.constraints?.equipment_available ?? [];
+
+  const goalRank = (p: CuratedPlanSummary) => (!p.goal ? 2 : p.goal === main ? 0 : p.goal === second ? 1 : 2);
+  // A full-body plan still trains the area, so it comes before one that does not.
+  const areaRank = (p: CuratedPlanSummary) => {
+    if (!areas.length) return 0;
+    const focus = p.focus ?? [];
+    return focus.some((f) => areas.includes(f)) ? 0 : focus.includes('full_body') ? 1 : 2;
+  };
+  // Too easy is a better miss than too hard; a plan that does not say is last.
+  const levelRank = (p: CuratedPlanSummary) => {
+    if (level < 0) return 0;
+    const at = LEVELS.indexOf(p.level ?? '');
+    return at < 0 ? 5 : at <= level ? level - at : at - level + 2;
+  };
+  const kitRank = (p: CuratedPlanSummary) => (missingEquipmentSlugs(p.equipment, kit).length ? 1 : 0);
+
+  return plans
+    .map((p) => ({ p, rank: [goalRank(p), areaRank(p), levelRank(p), kitRank(p)] }))
+    .sort((a, b) => { const i = a.rank.findIndex((r, n) => r !== b.rank[n]); return i < 0 ? 0 : a.rank[i]! - b.rank[i]!; })
+    .map((x) => x.p);
+}
+
+/** The level and focus on a card, as locale keys the apps already have.
+ *  A value they do not know is left off rather than shown raw. */
+export function cardLabelKeys(p: Pick<CuratedPlanSummary, 'level' | 'focus'>): string[] {
+  return [
+    ...(p.level && LEVELS.includes(p.level) ? [`health.profile.level.${p.level}`] : []),
+    ...(p.focus ?? []).filter((f) => AREAS.includes(f)).map((f) => `health.browse.body.${f}`),
+  ];
+}
+
+/**
+ * The dates a start screen offers first, one per session, by template day_index.
+ *
+ * With training days in the profile, each session goes on the next of them.
+ * Without, the plan keeps its own rest days (22 Dec 2026): it used to put the
+ * sessions on back-to-back days, so three heavy days ran straight through the
+ * rest their author wrote between them.
+ */
+export function firstSessionDates(sessions: Array<{ day_index: number }>, today: string, weekdays: readonly number[]): Record<number, string> {
+  const at = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00`); d.setDate(d.getDate() + n); return d; };
+  const out: Record<number, string> = {};
+  const first = sessions[0]?.day_index ?? 1;
+  let cursor = today;
+  for (const s of sessions) {
+    if (!weekdays.length) { out[s.day_index] = localYmd(at(today, s.day_index - first)); continue; }
+    for (let guard = 0; guard < 7 && !weekdays.includes(at(cursor, 0).getDay()); guard++) cursor = localYmd(at(cursor, 1));
+    out[s.day_index] = cursor;
+    cursor = localYmd(at(cursor, 1));
+  }
+  return out;
 }
 
 /** "3 days · 2 sessions" — what the week actually asks of you, counted from

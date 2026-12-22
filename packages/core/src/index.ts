@@ -397,6 +397,8 @@ export {
   canPerformWithEquipment,
   missingEquipmentNames,
   missingEquipmentSlugs,
+  missingKit,
+  likeliest,
 } from './health/equipment.js';
 export type { EquipmentDef } from './health/equipment.js';
 

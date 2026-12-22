@@ -281,6 +281,11 @@ export function optionLabel(
   return o.label ?? humaniseSlug(o.value);
 }
 
+/** A piece of kit in the person's language, from its slug. */
+export function equipmentLabel(slug: string, translate: (key: string) => string): string {
+  return optionLabel(EQUIPMENT_OPTIONS.find((o) => o.value === slug) ?? { value: slug }, translate);
+}
+
 export function humaniseSlug(slug: string): string {
   const s = slug.replace(/_/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);

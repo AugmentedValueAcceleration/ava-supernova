@@ -45,7 +45,7 @@ import { toCostTier, type CostTier } from './cost.js';
 import type { TasteProfile } from './taste.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { missingEquipmentSlugs, equipmentName } from './equipment.js';
+import { missingKit as kitMissing } from './equipment.js';
 import { AVA_HOME } from '../core/constants.js';
 import type { HealthPlanDay } from './types.js';
 
@@ -159,6 +159,8 @@ export interface ExerciseFacts {
   name?: string;
   contraindications: Array<{ name: string; severity: string; note?: string | null }>;
   equipment: string[];
+  /** Of those, any ONE is enough (dumbbells or a kettlebell). */
+  equipment_any?: string[];
   /** Easier versions, for "try this instead". */
   regressions?: Array<{ slug: string; name: string }>;
   /** warmup / main / accessory / finisher / cooldown / mobility — read by the
@@ -241,10 +243,10 @@ export function checkExercise(facts: ExerciseFacts, profile: SafetyProfile): Saf
   }
   // Only what is actually missing is named (not "bodyweight, mat"), and the
   // slugs go back with it so a screen can offer "I have this now".
-  const missingKit = missingEquipmentSlugs(facts.equipment, profile.equipment_available ?? []);
+  const { slugs: missingKit, names: missingNames } = kitMissing(facts, profile.equipment_available ?? []);
   if (missingKit.length) {
     worst = 'blocked';
-    reasons.push(`needs ${missingKit.map(equipmentName).join(', ')}`);
+    reasons.push(`needs ${missingNames.join(', ')}`);
   }
   return {
     slug: facts.slug, name: facts.name, verdict: worst, reasons: [...new Set(reasons)], unverified: [],

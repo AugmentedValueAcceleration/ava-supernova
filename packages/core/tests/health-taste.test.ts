@@ -65,7 +65,7 @@ describe('goals', () => {
   });
   it('ready-made plans: main goal first, then the second', () => {
     const p = (id: string, goal: string | null) => ({ id, goal }) as CuratedPlanSummary;
-    expect(orderForProfile([p('x', null), p('b', 'mobility'), p('a', 'fat_loss')], 'fat_loss', 'mobility').map((x) => x.id)).toEqual(['a', 'b', 'x']);
+    expect(orderForProfile([p('x', null), p('b', 'mobility'), p('a', 'fat_loss')], { goals: { primary: 'fat_loss', secondary: 'mobility' } }).map((x) => x.id)).toEqual(['a', 'b', 'x']);
   });
 });
 

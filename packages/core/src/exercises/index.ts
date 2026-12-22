@@ -138,6 +138,9 @@ export interface ExerciseInput {
    *  so it is never a reason someone cannot do it, and it does not keep a move
    *  off the No equipment shelf. Stored as exercise_equipment.optional. */
   optional_equipment?: string[];
+  /** Kit where any ONE will do ("a dumbbell or kettlebell"). Never repeated in
+   *  equipment: listed there, someone would need both. */
+  either_equipment?: string[];
   /** strength / hypertrophy / conditioning / hiit / hybrid … Decides the goal
    *  chip and whether it is on Sweat it out. Derived from exercise_type when
    *  not given. */
@@ -455,6 +458,7 @@ export function checkExercise(
     equipment: string[];
     /** Load-only kit: a step may reach for it without failing the kit check. */
     optional_equipment?: string[] | null;
+    either_equipment?: string[] | null;
     muscles: Array<{ role: string }>;
     movement_pattern?: string | null;
     contraindications?: Array<{ condition: string }> | null;
@@ -497,7 +501,7 @@ export function checkExercise(
     }
   }
 
-  for (const term of findPhantomEquipment(namedEquipment, [...exercise.equipment, ...(exercise.optional_equipment ?? [])])) {
+  for (const term of findPhantomEquipment(namedEquipment, [...exercise.equipment, ...(exercise.optional_equipment ?? []), ...(exercise.either_equipment ?? [])])) {
     findings.push({
       kind: 'equipment',
       term,

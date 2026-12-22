@@ -272,6 +272,32 @@ export function missingEquipmentSlugs(
   return need.filter((n) => !ALWAYS_AVAILABLE.has(n) && !have.includes(n));
 }
 
+/** An exercise's kit: every piece in `equipment`, except that any ONE of
+ *  `equipment_any` is enough (a goblet squat: dumbbells OR a kettlebell).
+ *  `equipment` still lists the whole set, so readers that do not know about
+ *  `equipment_any` ask for more kit, never less. */
+export interface ExerciseKit { equipment: readonly string[]; equipment_any?: readonly string[] | null }
+
+/** What is missing, with either-or kit counted as one need. `slugs` is what
+ *  "I have this now" adds (one of the set, the likeliest at home); `names`
+ *  says it in full: "Dumbbells or Kettlebell". */
+export function missingKit(kit: ExerciseKit, ownedSlugs: readonly string[] | null | undefined): { slugs: string[]; names: string[] } {
+  const any = normaliseEquipment(kit.equipment_any);
+  const slugs = missingEquipmentSlugs(normaliseEquipment(kit.equipment).filter((s) => !any.includes(s)), ownedSlugs);
+  const names = slugs.map(equipmentName);
+  if (any.length && any.every((s) => missingEquipmentSlugs([s], ownedSlugs).length)) {
+    slugs.push(likeliest(any));
+    names.push(any.map(equipmentName).join(' or '));
+  }
+  return { slugs, names };
+}
+
+/** The piece of an either-or set to name when only one can be: the first in
+ *  EQUIPMENT, which runs from what most homes have to what only a gym has. */
+export function likeliest(any: readonly string[]): string {
+  return EQUIPMENT.find((e) => any.includes(e.slug))?.slug ?? any[0]!;
+}
+
 export function canPerformWithEquipment(
   exerciseEquipment: readonly string[] | null | undefined,
   ownedSlugs: readonly string[] | null | undefined,

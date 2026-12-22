@@ -75,7 +75,12 @@ export class WriteExerciseTool implements Tool {
         },
         equipment: {
           type: 'array', items: { type: 'string' },
-          description: 'REQUIRED. Everything the movement NEEDS. "Bodyweight" is a real and complete answer. Anything your steps reach for must appear here or in optional_equipment.',
+          description: 'REQUIRED. Everything the movement NEEDS. "Bodyweight" is a real and complete answer. Anything your steps reach for must appear here, in either_equipment or in optional_equipment.',
+        },
+        either_equipment: {
+          type: 'array', items: { type: 'string' },
+          description: 'Kit where any ONE will do: dumbbells or a kettlebell for a goblet squat, a cable or a band for a Pallof press. List the whole set here and NOT in equipment, ' +
+            'or someone with only one of them is never offered the move. If your steps say "a dumbbell or kettlebell", it belongs here.',
         },
         optional_equipment: {
           type: 'array', items: { type: 'string' },
@@ -193,10 +198,16 @@ export class WriteExerciseTool implements Tool {
       };
     }
 
-    const equipment = Array.isArray(args.equipment)
+    // Any one of these will do. A single name is simply needed; a set wins over
+    // the same names in equipment, where they would each be needed.
+    const eitherAsked = Array.isArray(args.either_equipment) ? [...new Set((args.either_equipment as unknown[]).map((e) => String(e).trim()).filter(Boolean))] : [];
+    const either = eitherAsked.length > 1 ? eitherAsked : [];
+    const named = Array.isArray(args.equipment)
       ? (args.equipment as unknown[]).map((e) => String(e).trim()).filter(Boolean)
       : [];
-    if (!equipment.length) {
+    const inSet = (n: string) => either.some((e) => e.toLowerCase() === n.toLowerCase());
+    const equipment = [...named, ...(eitherAsked.length === 1 ? eitherAsked : [])].filter((n) => !inSet(n));
+    if (!equipment.length && !either.length) {
       return {
         success: false,
         output:
@@ -257,8 +268,9 @@ export class WriteExerciseTool implements Tool {
       muscles,
       equipment,
       optional_equipment: Array.isArray(args.optional_equipment)
-        ? (args.optional_equipment as unknown[]).map((e) => String(e).trim()).filter((e) => e && !equipment.some((r) => r.toLowerCase() === e.toLowerCase()))
+        ? (args.optional_equipment as unknown[]).map((e) => String(e).trim()).filter((e) => e && !inSet(e) && !equipment.some((r) => r.toLowerCase() === e.toLowerCase()))
         : [],
+      either_equipment: either,
       workout_type: typeof args.workout_type === 'string' && (EXERCISE_WORKOUT_TYPES as readonly string[]).includes(args.workout_type) ? args.workout_type : null,
       steps,
       coaching_cues: Array.isArray(args.coaching_cues) ? (args.coaching_cues as unknown[]).map(String) : [],

@@ -1091,8 +1091,12 @@ export interface CuratedPlanSummary {
   minutes_per_session: number | null;
   tags: string[];
   equipment: string[];
+  /** upper / lower / core / full_body. */
+  focus?: string[] | null;
   cover_image_url: string | null;
   start_count: number;
+  average_rating?: number | null;
+  rating_count?: number;
 }
 
 export interface CuratedPlanDetail extends CuratedPlanSummary {
