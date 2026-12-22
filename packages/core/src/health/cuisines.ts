@@ -69,6 +69,30 @@ export function expandCuisines(slugs: readonly string[] | null | undefined): str
   return [...out];
 }
 
+/** "Eastern European", "African" and "Middle Eastern" name a region too. */
+const regionNamed = (key: string): CuisineGroup | undefined =>
+  CUISINE_GROUPS.find((g) => [g.slug, `${g.slug}n`, `${g.slug}an`, `${g.slug}ern`].includes(key) || (REGION_ANSWERS[key] === g.slug));
+
+/**
+ * What a search was asked for, as library cuisines: a cuisine, a whole region,
+ * or "home" for their own home cooking. Anything not recognised is handed back
+ * rather than searched for, because an unknown slug finds nothing and looks
+ * like an empty library.
+ */
+export function resolveCuisines(asked: readonly string[], home?: readonly string[] | null): { slugs: string[]; unknown: string[]; region: boolean } {
+  const slugs = new Set<string>(), unknown: string[] = [];
+  let region = false;
+  for (const a of asked) {
+    const key = cuisineKey(a);
+    const group = regionNamed(key);
+    if (key === 'home') expandCuisines(home).forEach((s) => slugs.add(s));
+    else if (key === 'universal' || ALL_CUISINES.some((c) => c.slug === key)) slugs.add(key);
+    else if (group) { region = true; group.cuisines.forEach((c) => slugs.add(c.slug)); }
+    else unknown.push(a);
+  }
+  return { slugs: [...slugs], unknown, region };
+}
+
 /** The rest of the regions these cuisines are in: who to turn to when a home cuisine runs thin. */
 export function neighbourCuisines(slugs: readonly string[] | null | undefined): string[] {
   const own = new Set(expandCuisines(slugs));

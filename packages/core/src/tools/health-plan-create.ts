@@ -1,6 +1,7 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { screenPlanDays } from '../health/safety.js';
+import { screenPlanDays, loadSafetyProfile } from '../health/safety.js';
+import { hatedInDays } from '../health/taste.js';
 import { checkSessionBookends } from '../health/session-bookends.js';
 import type {
   HealthPlanStore,
@@ -61,6 +62,11 @@ export class HealthPlanCreateTool implements Tool {
             'Length of the plan in days: 1 (a single session), 3, or 7. Matches the curated ' +
             'shelf. Longer programmes are not written as one plan — the user places these on ' +
             'their calendar and starts the next when they are ready.',
+        },
+        any_exercise: {
+          type: 'boolean',
+          description:
+            'Exercises they hate (from their profile) are refused. Set true ONLY when they asked for one themselves.',
         },
         start_date: {
           type: 'string',
@@ -177,6 +183,8 @@ export class HealthPlanCreateTool implements Tool {
       ]))],
     };
     if (days?.length) {
+      const hated = await refuseHated(days, args);
+      if (hated) return { ok: false, output: `${hated}\n(They have not seen this plan: it was stopped before it reached them.)` };
       const screen = await screenPlanDays(days, { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
       if (!screen.ok) return { ok: false, output: `${screen.message}\n(They have not seen this plan: it was stopped before it reached them.)` };
       // Every training day: warm-up first, cool-down last (5 Dec 2026).
@@ -234,6 +242,11 @@ export class HealthPlanCreateTool implements Tool {
         .map((d) => normaliseDay(d))
         .filter((d): d is HealthPlanDay => d !== null);
       if (days.length === 0) days = undefined;
+    }
+
+    if (days) {
+      const hated = await refuseHated(days, args);
+      if (hated) return { success: false, output: hated };
     }
 
     // No inline days → generate the whole plan server-side via the injected
@@ -337,6 +350,20 @@ export interface PlanReview {
   unknown: string[];
   /** Written in without a library entry, so not checked. */
   unchecked: string[];
+}
+
+/**
+ * Exercises they hate do not go in a plan unless they asked for one
+ * (22 Dec 2026). Checked in code on every save Ava makes, like the hard rules,
+ * with `any_exercise` as the way past it. One the day `already` holds stays:
+ * they chose it, and changing a meal must not cost them it. Null when there is nothing to stop.
+ */
+export async function refuseHated(days: HealthPlanDay[], args: Record<string, unknown>, already: readonly string[] = []): Promise<string | null> {
+  if (args.any_exercise === true) return null;
+  const hated = hatedInDays(days, (await loadSafetyProfile()).taste).filter((n) => !already.includes(n));
+  return hated.length
+    ? `Nothing was saved. They hate these, from their profile: ${hated.join(', ')}. Swap each for something that does the same job (health_catalogue_search leaves them out), then save again. Only if they asked for one themselves: save with any_exercise: true.`
+    : null;
 }
 
 function validateCreateArgs(args: Record<string, unknown>): string | null {

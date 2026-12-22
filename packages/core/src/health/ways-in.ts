@@ -12,6 +12,7 @@
  * Pure: safe to import from a browser bundle.
  */
 
+import { isEnjoyed, isHated } from './taste.js';
 import { expandCuisines, neighbourCuisines, type CuisineTaste } from './cuisines.js';
 
 export interface WaysIn {
@@ -113,18 +114,10 @@ export function offerNeighbours(w: WaysIn, p: WaysInProfile | null | undefined, 
   return w.home === 'home' && total < FEW_HOME_DISHES && neighbourCuisines(p?.food?.home_cuisines).length > 0;
 }
 
-const lc = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
-const stem = (w: string) => w.replace(/(es|s)$/, '');
-
 /** Exercises they enjoy first, ones they hate last. It orders and never hides. */
 export function orderExercises<T extends { name: string }>(items: T[], p: WaysInProfile | null | undefined): T[] {
-  const words = (xs?: string[] | null) => (xs ?? []).map((x) => stem(lc(x))).filter(Boolean);
-  const liked = words(p?.training?.exercises_liked), hated = words(p?.training?.exercises_disliked);
-  if (!liked.length && !hated.length) return items;
-  const score = (i: T) => {
-    const n = lc(i.name);
-    return (liked.some((w) => n.includes(w)) ? 1 : 0) - (hated.some((w) => n.includes(w)) ? 3 : 0);
-  };
+  if (!p?.training?.exercises_liked?.length && !p?.training?.exercises_disliked?.length) return items;
+  const score = (i: T) => (isEnjoyed(i.name, p) ? 1 : 0) - (isHated(i.name, p) ? 3 : 0);
   return items
     .map((item, index) => ({ item, index, s: score(item) }))
     .sort((a, b) => b.s - a.s || a.index - b.index)

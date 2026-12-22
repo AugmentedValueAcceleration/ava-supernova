@@ -4,6 +4,10 @@ import { allowedCostTiers, withinBudget } from '../health/cost.js';
 import { getLocale } from '../i18n/index.js';
 import { RECIPE_SHELVES, isRecipeShelfSlug } from '../health/recipe-shelves.js';
 import { EXERCISE_SHELVES, EXERCISE_BODY_PARTS, isExerciseShelfSlug, isExerciseBodyPartSlug } from '../health/exercise-shelves.js';
+import { CUISINE_GROUPS, cuisineName, neighbourCuisines, resolveCuisines } from '../health/cuisines.js';
+import { orderByPreference } from '../health/library-fit.js';
+import { FEW_HOME_DISHES, orderExercises } from '../health/ways-in.js';
+import { isHated } from '../health/taste.js';
 import { loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipe, checkExercise, type SafetyResult } from '../health/safety.js';
 
 /**
@@ -150,6 +154,16 @@ export class HealthCatalogueSearchTool implements Tool {
             'lower back, hip flexors), "full_body" (works the upper and lower body together). ' +
             'Use it for "something for my legs" or "a full-body move".',
         },
+        cuisine: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'kind=recipe only. Only dishes from these cuisines. Pass "home" for their own home cooking ' +
+            '(from their profile), a cuisine ("polish", "west_african"), or a whole region: ' +
+            CUISINE_GROUPS.map((g) => g.slug).join(', ') + '. Several are allowed. When a cuisine has ' +
+            'few dishes the result names its neighbours: say so and offer them, rather than repeating dishes. ' +
+            'Works with every other recipe filter.',
+        },
         max_minutes: {
           type: 'number',
           description:
@@ -162,6 +176,12 @@ export class HealthCatalogueSearchTool implements Tool {
             'kind=recipe only. Recipes are kept within the food budget in their profile ' +
             '(kitchen.cost_tier) by default. Set true ONLY when the person asks for something ' +
             'beyond it (a treat, a special occasion, a named dish they want anyway).',
+        },
+        any_exercise: {
+          type: 'boolean',
+          description:
+            'kind=exercise only. Exercises they hate (from their profile) are left out by default. ' +
+            'Set true ONLY when they ask for one of them.',
         },
         limit: {
           type: 'number',
@@ -192,20 +212,24 @@ export class HealthCatalogueSearchTool implements Tool {
             ? args.equipment.split(',').map((e) => e.trim()).filter(Boolean)
             : [])
       : [];
+    // An array as the schema asks, or one string: models produce both.
+    const cuisineAsked = kind !== 'recipe' ? []
+      : (Array.isArray(args.cuisine) ? args.cuisine.map(String) : typeof args.cuisine === 'string' ? args.cuisine.split(',') : [])
+        .map((c) => c.trim()).filter(Boolean);
     const rawLimit = args.limit as number | undefined;
     const limit = Math.max(1, Math.min(MAX_LIMIT, typeof rawLimit === 'number' ? rawLimit : DEFAULT_LIMIT));
 
     if (kind !== 'exercise' && kind !== 'recipe') {
       return { success: false, output: 'Missing or invalid `kind` — must be "exercise" or "recipe".' };
     }
-    if (!query && !category && !exerciseType && !diet && !shelf && !bodyPart && maxMinutes == null && equipment.length === 0) {
-      return { success: false, output: 'Give a `query`, a `category`, a `shelf`, a `diet` or `max_minutes` (recipes), or an `exercise_type`, `body_part` or `equipment` (exercises) to search by.' };
+    if (!query && !category && !exerciseType && !diet && !shelf && !bodyPart && !cuisineAsked.length && maxMinutes == null && equipment.length === 0) {
+      return { success: false, output: 'Give a `query`, a `category`, a `shelf`, a `cuisine`, `diet` or `max_minutes` (recipes), or an `exercise_type`, `body_part` or `equipment` (exercises) to search by.' };
     }
 
     // Human-readable description of what we searched for — works whether the
     // search was by name, by filter, or both.
     const criteria = [query ? `"${query}"` : null, category, exerciseType, diet,
-      shelf ? `shelf: ${shelf}` : null, bodyPart ? `body part: ${bodyPart}` : null, maxMinutes != null ? `≤ ${maxMinutes} min` : null,
+      cuisineAsked.length ? `cuisine: ${cuisineAsked.join(', ')}` : null, shelf ? `shelf: ${shelf}` : null, bodyPart ? `body part: ${bodyPart}` : null, maxMinutes != null ? `≤ ${maxMinutes} min` : null,
       equipment.length ? `kit: ${equipment.join(', ')}` : null].filter(Boolean).join(' · ') || 'your filters';
 
     const apiBase = (context.sharedState?.platformApiBase as string) || DEFAULT_API_BASE;
@@ -217,13 +241,22 @@ export class HealthCatalogueSearchTool implements Tool {
     { const locale = getLocale(); if (locale && locale !== 'en') url.searchParams.set('locale', locale); }
     // Their hard rules (Part 1, 11 Nov 2026): results that break them are left
     // out, so ask for more than we show and trim after the check.
-    const { profile: safety, level, costTier } = await loadSafetyProfile();
+    const { profile: safety, level, costTier, taste } = await loadSafetyProfile();
+    const cuisine = resolveCuisines(cuisineAsked, taste.food?.home_cuisines);
+    if (cuisine.unknown.length) {
+      return { success: false, output: `Not a cuisine in the library: ${cuisine.unknown.join(', ')}. Cuisines by region: ${CUISINE_GROUPS.map((g) => `${g.slug} (${g.cuisines.map((c) => c.slug).join(', ')})`).join('; ')}.` };
+    }
+    if (cuisineAsked.length && !cuisine.slugs.length) {
+      return { success: false, output: 'Their home cooking is not in their profile yet. Ask with health_profile_ask (field home_cuisines), or name a cuisine.' };
+    }
+    // Exercises they hate stay out unless they ask (22 Dec 2026).
+    const skipHated = kind === 'exercise' && args.any_exercise !== true && !!taste.training?.exercises_disliked?.length;
     // Their food budget (6 Dec 2026): kept to by default, stepped past only
     // when they ask. Not a hard rule, so it is applied here, not in the check.
     const costCeiling = kind === 'recipe' && args.any_cost !== true ? costTier : null;
     const costAllowed = allowedCostTiers(costCeiling);
     const screening = hasHardRules(safety);
-    url.searchParams.set('limit', String(screening ? Math.min(MAX_LIMIT, limit * 3) : limit));
+    url.searchParams.set('limit', String(screening || skipHated ? Math.min(MAX_LIMIT, limit * 3) : limit));
     if (category) {
       // Endpoint param names differ — exercises filter by workout_type,
       // recipes by course.
@@ -232,6 +265,7 @@ export class HealthCatalogueSearchTool implements Tool {
       else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
+    if (cuisine.slugs.length) url.searchParams.set('cuisine', cuisine.slugs.join(','));
     if (shelf) url.searchParams.set('shelf', shelf);
     if (bodyPart) url.searchParams.set('body_part', bodyPart);
     if (maxMinutes != null) url.searchParams.set('max_time', String(maxMinutes));
@@ -267,6 +301,9 @@ export class HealthCatalogueSearchTool implements Tool {
       // that ignores `cost` still cannot hand back a dish they cannot afford.
       if (costAllowed) results = results.filter((r) => withinBudget((r as RecipeSummary).cost_tier, costCeiling));
 
+      const hated = skipHated ? results.filter((r) => isHated(r.name, taste)).map((r) => r.name) : [];
+      if (hated.length) results = results.filter((r) => !hated.includes(r.name));
+
       // Screen against their allergies, diets, injuries and kit — in code, on
       // their computer; only slugs leave it. A hidden result is counted and
       // explained, never silently dropped.
@@ -295,7 +332,16 @@ export class HealthCatalogueSearchTool implements Tool {
           safetyLine = '\nNOT CHECKED against their allergies, diet, injuries and kit (the safety check could not be reached). Do not offer these as safe; health_plan_create will check before saving.';
         }
       }
+      if (hated.length) safetyLine += `\n${hated.length} left out because they hate them (${hated.slice(0, 4).join(', ')}). Only if they ask for one: search again with any_exercise: true.`;
+      // What they enjoy first. A search by name keeps the library's own order.
+      if (!query) results = kind === 'exercise' ? orderExercises(results as ExerciseSummary[], taste) : orderByPreference(results as RecipeSummary[], taste);
       results = results.slice(0, limit);
+
+      // A small cuisine would repeat itself across a week, so its neighbours are named.
+      const near = cuisine.region ? [] : neighbourCuisines(cuisine.slugs);
+      if (near.length && (data.total ?? results.length) < FEW_HOME_DISHES) {
+        safetyLine += `\nThe library has only ${data.total ?? results.length} for this search in ${cuisine.slugs.map(cuisineName).join(', ')}. Neighbouring cuisines: ${near.join(', ')}. Say so and offer them rather than repeating dishes.`;
+      }
 
       if (results.length === 0) {
         return {

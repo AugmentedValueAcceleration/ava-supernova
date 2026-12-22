@@ -3,6 +3,7 @@ import type { FunctionSchema } from '../providers/types.js';
 import type { HealthPlanStore, HealthPlanDay } from '../health/index.js';
 import { normaliseDay } from './health-plan-create.js';
 import { screenPlanDays } from '../health/safety.js';
+import { refuseHated } from './health-plan-create.js';
 import { checkSessionBookends } from '../health/session-bookends.js';
 
 /**
@@ -83,6 +84,11 @@ export class HealthPlanUpdateDayTool implements Tool {
           },
         },
         notes: { type: 'string' },
+        any_exercise: {
+          type: 'boolean',
+          description:
+            'Exercises they hate (from their profile) are refused. Set true ONLY when they asked for one themselves.',
+        },
       },
       required: ['plan_id', 'day_index', 'kind'],
     },
@@ -120,6 +126,9 @@ export class HealthPlanUpdateDayTool implements Tool {
         };
       }
 
+      const before = (await store.get?.(plan_id))?.days.find((d) => d.day_index === day.day_index);
+      const hated = await refuseHated([day], args, before?.training.map((e) => e.name));
+      if (hated) return { success: false, output: hated };
       // Their hard rules, checked in code before the day is saved (Part 1).
       const screen = await screenPlanDays([day], { fetchImpl: context.sharedState?.fetchImpl as typeof fetch | undefined });
       if (!screen.ok) return { success: false, output: screen.message };

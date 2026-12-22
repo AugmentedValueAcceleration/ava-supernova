@@ -16,6 +16,7 @@ import { summariseEquipment } from '../health/equipment-load.js';
 import { summariseCookingTime } from '../health/profile-fields.js';
 import { cuisineName } from '../health/cuisines.js';
 import { goalsOf } from '../health/goals.js';
+import { ADVENTURE_TEXT, BATCH_TEXT } from '../health/taste.js';
 import type { HealthPlanRecord } from '../health/types.js';
 
 // Loosely typed on purpose: these are the raw files from disk, of any age.
@@ -25,18 +26,6 @@ type Raw = any;
 /** Which part of a person a profile line is about. */
 export type HealthLineTag = 'goal' | 'body' | 'training' | 'eating';
 export interface HealthLine { tag: HealthLineTag; text: string }
-
-/** The choices as sentences Ava can act on. */
-const ADVENTURE_TEXT: Record<string, string> = {
-  close_to_home: 'close to home (mostly their home cooking, then neighbouring cuisines)',
-  a_mix: 'a mix (home cooking as the base, a few dishes a week from elsewhere)',
-  surprise_me: 'surprise me (the whole library, with variety across the week)',
-};
-const BATCH_TEXT: Record<string, string> = {
-  cook_fresh: 'cooks fresh each time',
-  eat_twice: 'happy to cook once and eat twice',
-  freeze_extra: 'happy to cook extra and freeze some',
-};
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 

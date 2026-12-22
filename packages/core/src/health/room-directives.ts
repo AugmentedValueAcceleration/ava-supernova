@@ -14,10 +14,10 @@ export type WizardPlanType = 'meal' | 'fitness' | 'combined';
 export function healthRoomPlanDirective(type: WizardPlanType): { label: string; directive: string } {
   const label = type === 'meal' ? 'Meal plan' : type === 'fitness' ? 'Fitness plan' : 'Combined plan';
   const needs = type === 'meal'
-    ? 'allergies, diet, dislikes, cooking time and level, household'
+    ? 'allergies, diet, dislikes, home cooking and how adventurous, cooking time and level, household'
     : type === 'fitness'
-      ? 'goal, experience, which days they train, kit, injuries'
-      : 'goal, experience, training days, kit, injuries, allergies, diet, dislikes, cooking time';
+      ? 'goal, experience, which days they train, kit, injuries, exercises they hate'
+      : 'goal, experience, training days, kit, injuries, allergies, diet, dislikes, home cooking and how adventurous, exercises they hate, cooking time';
   return {
     label,
     directive:

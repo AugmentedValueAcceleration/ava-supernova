@@ -144,6 +144,11 @@
       "require": "./dist/health/session-roles.js",
       "types": "./dist/health/session-roles.d.ts"
     },
+    "./health/taste": {
+      "import": "./dist/health/taste.js",
+      "require": "./dist/health/taste.js",
+      "types": "./dist/health/taste.d.ts"
+    },
     "./health/ways-in": {
       "import": "./dist/health/ways-in.js",
       "require": "./dist/health/ways-in.js",
