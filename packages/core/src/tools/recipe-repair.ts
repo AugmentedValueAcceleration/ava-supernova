@@ -1,4 +1,5 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
+import { RECIPE_SHELVES, isRecipeShelfSlug } from '../health/recipe-shelves.js';
 import type { FunctionSchema } from '../providers/types.js';
 import type { RecipeStore, SkillLevel } from '../recipes/index.js';
 import { flagKey } from '../recipes/index.js';
@@ -94,6 +95,11 @@ export class FindRecipeTool implements Tool {
           type: 'string',
           description: 'OPTIONAL. A dish name, only when checking for that one dish. Omit it to browse the library.',
         },
+        shelf: {
+          type: 'string',
+          enum: RECIPE_SHELVES.map((s) => s.slug),
+          description: 'OPTIONAL, browsing only. Limit the browse to one of the everyday shelves people see in the recipe tab: "quick" = 30-minute main meals (beginner version), "budget" = budget main meals, "freezer" = main meals that keep in the freezer.',
+        },
       },
       required: [],
     },
@@ -110,11 +116,12 @@ export class FindRecipeTool implements Tool {
     // she had no callable way to see the library, so a guessed name that missed
     // looked exactly like an empty shelf.
     if (!query) {
-      const { total, sample } = await store.browseRecipes(30);
+      const shelf = isRecipeShelfSlug(args.shelf) ? args.shelf : undefined;
+      const { total, sample } = shelf ? await store.browseRecipes(30, { shelf }) : await store.browseRecipes(30);
       return {
         success: true,
         output: JSON.stringify({
-          library_total: total,
+          ...(shelf ? { shelf, shelf_total: total } : { library_total: total }),
           showing: sample.length,
           recipes: sample.map((m) => ({ id: m.id, name: m.name, cuisines: m.cuisines, live: m.visible })),
           note: total > sample.length

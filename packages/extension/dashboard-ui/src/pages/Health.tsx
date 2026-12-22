@@ -9,6 +9,7 @@ import { SendItemToPhone, SendToPhoneButton, type PhoneItem } from '../component
 import { planFromCurated } from '../../../../core/dist/health/starters.js';
 import { libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, starterFit, kitOnly, withKit, type FitVerdict, type FitView, type StarterFit } from '../../../../core/dist/health/library-fit.js';
 import { equipmentName } from '../../../../core/dist/health/equipment.js';
+import { RECIPE_SHELVES } from '../../../../core/dist/health/recipe-shelves.js';
 import type { HealthPlan, ShoppingState } from '../types/messages';
 import { t, tt, useLocale } from '../i18n';
 import { post } from '../App';
@@ -21,7 +22,7 @@ import type {
   HealthExerciseSummary, HealthExerciseDetail,
   HealthRecipeSummary, HealthRecipeDetail,
   HealthWorkoutType,
-  HealthTaxonomies, HealthSubmissionStatus,
+  HealthTaxonomies, HealthRecipeShelfCount, HealthSubmissionStatus,
   HealthProfile, HealthPlanType,
 } from '../types/messages';
 
@@ -120,7 +121,7 @@ interface Props {
   contentRatings: Record<string, RatingVerdict>;
   detailLoading: boolean;
   onLoadExercises: (limit?: number, offset?: number, workoutType?: string, q?: string) => void;
-  onLoadRecipes: (limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; sort?: 'name' }) => void;
+  onLoadRecipes: (limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; shelf?: string; sort?: 'name' }) => void;
   onLoadExerciseDetail: (slug: string) => void;
   onLoadRecipeDetail: (slug: string) => void;
   // Recipe/exercise taxonomies — used by the browse filters.
@@ -285,6 +286,9 @@ export function Health({
   const [recipeCuisines, setRecipeCuisines] = useState<Set<string>>(new Set());
   const [recipeMaxTime, setRecipeMaxTime] = useState<number | null>(null);
   const [recipeSort, setRecipeSort] = useState<'curated' | 'name'>('curated');
+  // One everyday shelf (30-minute meals, budget, freezer-friendly), or none.
+  // The rule lives in core RECIPE_SHELVES and is applied by the server.
+  const [recipeShelf, setRecipeShelf] = useState<string | null>(null);
   // The structured-filter payload for onLoadRecipes' `extra` arg.
   const recipeExtra = () => ({
     collections: recipeCollections.size ? [...recipeCollections] : undefined,
@@ -292,6 +296,7 @@ export function Health({
     flags: recipeFlags.size ? [...recipeFlags] : undefined,
     cuisines: recipeCuisines.size ? [...recipeCuisines] : undefined,
     maxTime: recipeMaxTime ?? undefined,
+    shelf: recipeShelf ?? undefined,
     sort: recipeSort === 'curated' ? undefined : recipeSort,
   });
   // Search state — local to the page; resets on close/reopen. Debounced
@@ -396,7 +401,7 @@ export function Health({
       recipeExtra(),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipeCollections, recipeDiets, recipeFlags, recipeCuisines, recipeMaxTime, recipeSort]);
+  }, [recipeCollections, recipeDiets, recipeFlags, recipeCuisines, recipeMaxTime, recipeShelf, recipeSort]);
 
   // ESC closes whichever modal is open.
   useEffect(() => {
@@ -658,6 +663,8 @@ export function Health({
             flags={recipeFlags}
             cuisines={recipeCuisines}
             maxTime={recipeMaxTime}
+            shelf={recipeShelf}
+            onShelf={(s) => { setRecipeFilter('all'); setRecipeShelf(s); }}
             sort={recipeSort}
             onToggleCollection={toggleRecipeAxis(recipeCollections, setRecipeCollections)}
             onToggleDiet={toggleRecipeAxis(recipeDiets, setRecipeDiets)}
@@ -665,7 +672,7 @@ export function Health({
             onToggleCuisine={toggleRecipeAxis(recipeCuisines, setRecipeCuisines)}
             onMaxTime={setRecipeMaxTime}
             onSort={setRecipeSort}
-            onClearFilters={() => { setRecipeCollections(new Set()); setRecipeDiets(new Set()); setRecipeFlags(new Set()); setRecipeCuisines(new Set()); setRecipeMaxTime(null); setRecipeSort('curated'); }}
+            onClearFilters={() => { setRecipeCollections(new Set()); setRecipeDiets(new Set()); setRecipeFlags(new Set()); setRecipeCuisines(new Set()); setRecipeMaxTime(null); setRecipeShelf(null); setRecipeSort('curated'); }}
             onPage={goRecipesPage}
             loading={recipesLoading}
             error={recipesError}
@@ -915,7 +922,7 @@ function ExercisesGrid({ items, fit, total, offset, filter, onFilter, onPage, lo
  *  collection. `floating` is the absolute-positioned variant for the grid
  *  card's photo; the inline variant sits in the list row meta. */
 function FromScratchBadge({ floating }: { floating?: boolean }) {
-  const label = tt('health.browse.from_scratch', 'From Scratch');
+  const label = tt('health.browse.from_scratch', 'Homemade');
   if (floating) {
     return (
       <div className="absolute left-1.5 top-1.5 z-[1] inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-white shadow-sm">
@@ -980,6 +987,46 @@ function RecipeCard({ r, view, onOpen, fit }: { r: HealthRecipeSummary; view: Vi
   );
 }
 
+// ── Recipe shelves ─────────────────────────────────────────────────────
+
+/** The everyday ways in: 30-minute meals, budget meals, freezer-friendly
+ *  (core RECIPE_SHELVES; 21 Dec 2026). Always shown, with its count.
+ *  Click again to leave the shelf.
+ *  Mirrored exactly in the IDE's HealthPage. */
+function RecipeShelfRow({ shelves, active, onShelf }: {
+  shelves?: HealthRecipeShelfCount[];
+  active: string | null;
+  onShelf: (slug: string | null) => void;
+}) {
+  // Every shelf, always, even at 0 (his call, 22 Dec 2026). The count is
+  // left off only when the server is too old to send one.
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      {RECIPE_SHELVES.map((sh) => {
+        const on = active === sh.slug;
+        const count = shelves?.find((c) => c.slug === sh.slug)?.count;
+        return (
+          <button
+            key={sh.slug}
+            type="button"
+            onClick={() => onShelf(on ? null : sh.slug)}
+            title={t(`health.browse.shelf.${sh.slug}_hint`)}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+              on
+                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+                : 'border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+            }`}
+          >
+            <span aria-hidden>{sh.emoji}</span>
+            {t(`health.browse.shelf.${sh.slug}`)}
+            {count != null && <span className="opacity-60">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Recipes grid ───────────────────────────────────────────────────────
 
 interface RecipesGridProps {
@@ -995,6 +1042,8 @@ interface RecipesGridProps {
   flags: Set<string>;
   cuisines: Set<string>;
   maxTime: number | null;
+  shelf: string | null;
+  onShelf: (slug: string | null) => void;
   sort: 'curated' | 'name';
   onToggleCollection: (slug: string) => void;
   onToggleDiet: (slug: string) => void;
@@ -1014,8 +1063,8 @@ interface RecipesGridProps {
   onView: (v: View) => void;
 }
 
-function RecipesGrid({ items, fit, total, offset, filter, onFilter, taxonomies, collections, diets, flags, cuisines, maxTime, sort, onToggleCollection, onToggleDiet, onToggleFlag, onToggleCuisine, onMaxTime, onSort, onClearFilters, onPage, loading, error, onOpen, search, onSearch, onRefresh, view, onView }: RecipesGridProps) {
-  const tier2Count = collections.size + diets.size + flags.size + cuisines.size + (maxTime != null ? 1 : 0) + (sort !== 'curated' ? 1 : 0);
+function RecipesGrid({ items, fit, total, offset, filter, onFilter, taxonomies, collections, diets, flags, cuisines, maxTime, shelf, onShelf, sort, onToggleCollection, onToggleDiet, onToggleFlag, onToggleCuisine, onMaxTime, onSort, onClearFilters, onPage, loading, error, onOpen, search, onSearch, onRefresh, view, onView }: RecipesGridProps) {
+  const tier2Count = collections.size + diets.size + flags.size + cuisines.size + (maxTime != null ? 1 : 0) + (shelf ? 1 : 0) + (sort !== 'curated' ? 1 : 0);
 
   if (loading && items.length === 0 && !search) {
     return (
@@ -1041,6 +1090,8 @@ function RecipesGrid({ items, fit, total, offset, filter, onFilter, taxonomies, 
         <ViewToggle view={view} onView={onView} />
         <RefreshButton onClick={onRefresh} loading={loading && search.length === 0} />
       </div>
+
+      <RecipeShelfRow shelves={taxonomies?.recipe_shelves} active={shelf} onShelf={onShelf} />
 
       {/* Course — the meal-type tabs (single-select), kept inline. */}
       <FilterRow>

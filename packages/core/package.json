@@ -1,6 +1,6 @@
 {
   "name": "@ava/core",
-  "version": "0.2.243",
+  "version": "0.2.244",
   "description": "Core engine for Ava Supernova — agent, providers, tools, config",
   "type": "module",
   "main": "./dist/index.js",
@@ -178,6 +178,11 @@
       "import": "./dist/health/for-you.js",
       "require": "./dist/health/for-you.js",
       "types": "./dist/health/for-you.d.ts"
+    },
+    "./health/recipe-shelves": {
+      "import": "./dist/health/recipe-shelves.js",
+      "require": "./dist/health/recipe-shelves.js",
+      "types": "./dist/health/recipe-shelves.d.ts"
     },
     "./health/library-fit": {
       "import": "./dist/health/library-fit.js",

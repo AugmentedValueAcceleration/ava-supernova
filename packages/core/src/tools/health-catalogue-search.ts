@@ -2,6 +2,7 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './ty
 import type { FunctionSchema } from '../providers/types.js';
 import { allowedCostTiers, withinBudget } from '../health/cost.js';
 import { getLocale } from '../i18n/index.js';
+import { RECIPE_SHELVES, isRecipeShelfSlug } from '../health/recipe-shelves.js';
 import { loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipe, checkExercise, type SafetyResult } from '../health/safety.js';
 
 /**
@@ -126,6 +127,21 @@ export class HealthCatalogueSearchTool implements Tool {
             'come back. Set true ONLY when the person has asked for kit in their warm-up or ' +
             'cool-down (e.g. "finish on the bike"); then their `equipment` applies as usual.',
         },
+        shelf: {
+          type: 'string',
+          enum: RECIPE_SHELVES.map((s) => s.slug),
+          description:
+            'kind=recipe only. One of the library\'s everyday shelves, the same ones the person sees ' +
+            'in their recipe tab: "quick" = 30-minute main meals (beginner version, prep + cook), ' +
+            '"budget" = budget main meals, "freezer" = main meals that keep in the freezer. Use it when ' +
+            'they ask for something quick, cheap, or to batch and freeze. Combines with diet and query.',
+        },
+        max_minutes: {
+          type: 'number',
+          description:
+            'kind=recipe only. Only recipes with a version ready in this many minutes or fewer ' +
+            '(prep + cook). For "quick main meals" prefer shelf="quick".',
+        },
         any_cost: {
           type: 'boolean',
           description:
@@ -148,6 +164,9 @@ export class HealthCatalogueSearchTool implements Tool {
     const category = (args.category as string | undefined)?.trim();
     const exerciseType = kind === 'exercise' ? (args.exercise_type as string | undefined)?.trim() : undefined;
     const diet = kind === 'recipe' ? (args.diet as string | undefined)?.trim() : undefined;
+    const shelf = kind === 'recipe' && isRecipeShelfSlug(args.shelf) ? args.shelf : undefined;
+    const maxMinutes = kind === 'recipe' && typeof args.max_minutes === 'number' && args.max_minutes > 0
+      ? Math.round(args.max_minutes) : undefined;
     // Accepts the array the schema asks for, and a comma-separated string,
     // because models produce both and refusing one is a silent empty filter.
     const equipment = kind === 'exercise'
@@ -163,13 +182,14 @@ export class HealthCatalogueSearchTool implements Tool {
     if (kind !== 'exercise' && kind !== 'recipe') {
       return { success: false, output: 'Missing or invalid `kind` — must be "exercise" or "recipe".' };
     }
-    if (!query && !category && !exerciseType && !diet && equipment.length === 0) {
-      return { success: false, output: 'Give a `query`, a `category`, a `diet` (recipes), an `exercise_type` or `equipment` (exercises) to search by.' };
+    if (!query && !category && !exerciseType && !diet && !shelf && maxMinutes == null && equipment.length === 0) {
+      return { success: false, output: 'Give a `query`, a `category`, a `diet`, `shelf` or `max_minutes` (recipes), an `exercise_type` or `equipment` (exercises) to search by.' };
     }
 
     // Human-readable description of what we searched for — works whether the
     // search was by name, by filter, or both.
     const criteria = [query ? `"${query}"` : null, category, exerciseType, diet,
+      shelf ? `shelf: ${shelf}` : null, maxMinutes != null ? `≤ ${maxMinutes} min` : null,
       equipment.length ? `kit: ${equipment.join(', ')}` : null].filter(Boolean).join(' · ') || 'your filters';
 
     const apiBase = (context.sharedState?.platformApiBase as string) || DEFAULT_API_BASE;
@@ -196,6 +216,8 @@ export class HealthCatalogueSearchTool implements Tool {
       else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
+    if (shelf) url.searchParams.set('shelf', shelf);
+    if (maxMinutes != null) url.searchParams.set('max_time', String(maxMinutes));
     if (costAllowed) url.searchParams.set('cost', costAllowed.join(','));
     // Warm-ups and cool-downs need no kit (his rule, 5 Dec 2026): bodyweight or
     // a mat, gym or home, unless the person asked for kit in them.

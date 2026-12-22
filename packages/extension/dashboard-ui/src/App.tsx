@@ -532,7 +532,7 @@ export function App() {
     post({ type: 'load_health_exercises', limit, offset, workoutType, q, seq, locale: getLocale() });
     window.setTimeout(() => setHealthExercisesLoading(false), 15000);
   }, []);
-  const handleLoadHealthRecipes = useCallback((limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; sort?: 'name' }) => {
+  const handleLoadHealthRecipes = useCallback((limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; shelf?: string; sort?: 'name' }) => {
     healthRecipesSeqRef.current += 1;
     const seq = healthRecipesSeqRef.current;
     setHealthRecipesLoading(true);

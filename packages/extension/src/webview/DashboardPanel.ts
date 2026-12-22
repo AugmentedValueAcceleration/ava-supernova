@@ -1362,6 +1362,7 @@ export class DashboardPanel {
         if (msg.flags?.length) params.set('flag', msg.flags.join(','));
         if (msg.cuisines?.length) params.set('cuisine', msg.cuisines.join(','));
         if (msg.maxTime != null) params.set('max_time', String(msg.maxTime));
+        if (msg.shelf) params.set('shelf', msg.shelf);
         if (msg.sort) params.set('sort', msg.sort);
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.locale && msg.locale !== 'en') params.set('locale', msg.locale);
@@ -1723,6 +1724,7 @@ export class DashboardPanel {
             diets: raw?.diets ?? [],
             dietary_flags: raw?.dietary_flags ?? [],
             collections: raw?.collections ?? [],
+            recipe_shelves: raw?.recipe_shelves ?? [],
           };
           this.log(`[health] taxonomies loaded a=${data.allergens.length} c=${data.contraindications.length} cu=${data.cuisines.length} col=${data.collections.length}`);
           this.post({ type: 'health_taxonomies_loaded', taxonomies: data });

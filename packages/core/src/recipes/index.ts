@@ -17,6 +17,8 @@
 
 // ─── Recipe shape ────────────────────────────────────────────────────────────
 
+import type { RecipeShelfSlug } from '../health/recipe-shelves.js';
+
 export type SkillLevel = 'beginner' | 'intermediate' | 'expert';
 
 export interface RecipeIngredientInput {
@@ -203,7 +205,7 @@ export interface RecipeStore {
    * Returns the TOTAL as well as a sample, because the count is what stops an
    * empty result being read as an empty library.
    */
-  browseRecipes(limit: number): Promise<{ total: number; sample: RecipeMatch[] }>;
+  browseRecipes(limit: number, opts?: { shelf?: RecipeShelfSlug }): Promise<{ total: number; sample: RecipeMatch[] }>;
 
   /**
    * The shopping-list check. The host reads each version's method with the

@@ -712,6 +712,13 @@ export interface HealthTaxonomyCollection {
   sort_order: number;
 }
 
+/** One everyday recipe shelf (core RECIPE_SHELVES) and how many recipes
+ *  it holds. Every shelf is shown, even at 0. */
+export interface HealthRecipeShelfCount {
+  slug: string;
+  count: number;
+}
+
 export interface HealthTaxonomies {
   allergens: HealthTaxonomyAllergen[];
   contraindications: HealthTaxonomyContraindication[];
@@ -719,6 +726,8 @@ export interface HealthTaxonomies {
   diets: HealthTaxonomyDiet[];
   dietary_flags: HealthTaxonomyDietaryFlag[];
   collections: HealthTaxonomyCollection[];
+  /** Absent from servers older than the shelves (21 Dec 2026). */
+  recipe_shelves?: HealthRecipeShelfCount[];
 }
 
 export type HealthSubmissionStatus = 'pending' | 'rejected' | 'published';
@@ -2146,7 +2155,7 @@ export type DashboardToExtMessage =
   /** Fire-and-forget: the only signal we get about which starters work.
    *  Never allowed to fail a start. */
   | { type: 'curated_plan_started'; id: string }
-  | { type: 'load_health_recipes'; limit?: number; offset?: number; course?: string; collection?: string; q?: string; seq?: number; locale?: string; collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; sort?: 'name' }
+  | { type: 'load_health_recipes'; limit?: number; offset?: number; course?: string; collection?: string; q?: string; seq?: number; locale?: string; collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; shelf?: string; sort?: 'name' }
   | { type: 'load_health_exercise_detail'; slug: string; locale?: string }
   | { type: 'load_health_recipe_detail'; slug: string; locale?: string }
   | { type: 'load_health_taxonomies' }
