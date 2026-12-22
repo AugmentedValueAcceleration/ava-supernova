@@ -90,6 +90,38 @@ function appLabels(keys, locale) {
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 659,
+    version: '0.153.0',
+    platform: 'extension',
+    labels: ['health.fill.field.home_cuisines', 'health.fill.field.adventure', 'health.profile.adventure.close', 'health.profile.adventure.mix', 'health.profile.adventure.surprise', 'health.fill.field.second_goal', 'health.fill.field.focus_areas', 'health.fill.field.exercises_liked', 'health.fill.field.exercises_disliked', 'health.fill.field.batch_cooking', 'health.starters.shelf_title'],
+    toolCount: 116,
+    publishedAt: '2026-12-22 17:52:13+00',
+    title: "Health plans that start from you",
+    body: "**Your profile knows you better.** The health profile has new questions, all optional: your Home cooking and How adventurous? you want to be with food (Close to home, A mix or Surprise me), a Second goal, Areas to work on, Exercises you enjoy, Exercises you hate, and Batch cooking. Your existing answers carry over, and your profile is saved on your computer, not with us.\n\n**Plans that start from you.** Ava now plans from those answers. Your home cooking comes first, with as much from elsewhere as you like. Exercises you hate are left out. If you like batch cooking, she plans meals to cook once and eat twice. She can search the library by cuisine or by region, and when a small cuisine would repeat itself, she says so and offers its neighbours.\n\n**Checked however you build.** Before, a plan you changed by hand could get past your rules. Now every way in is checked against your allergies, diet, injuries and kit: adding or swapping by hand, and starting a ready-made plan. Anything that breaks a rule is refused or left out, and you are told why. Ava is not a doctor or a dietitian, so always check ingredients yourself.\n\n**Building by hand is easier.** The shelves and goals from the library are there while you build, with a way in for your own home cooking. A training day with no warm-up or cool-down is pointed out before you start.\n\n**Ready-made plans, in the order that suits you.** Ready-made plans now put the ones that match your goals, areas, level and kit first. None are hidden. A plan keeps its own rest days unless you have set your training days.\n\n**Either will do.** Some exercises need just one of two things, like dumbbells or a kettlebell for a goblet squat. They used to ask for both, so many people never saw them. Now one is enough.\n\n**Also fixed.** A link between projects could be lost when a project was opened at the same moment.",
+    highlights: [
+      "New in your health profile: home cooking, a second goal, areas to work on, and exercises you enjoy or hate.",
+      "Ava plans from it: your home cooking first, exercises you hate left out, meals to cook once and eat twice.",
+      "Every plan is checked against your allergies, diet, injuries and kit, even when you change it by hand.",
+      "Ready-made plans come in the order that suits you, and one of two pieces of kit is enough when either will do."
+    ],
+  },
+  {
+    migration: 660,
+    version: '0.98.0',
+    platform: 'ide',
+    labels: ['health.fill.field.home_cuisines', 'health.fill.field.adventure', 'health.profile.adventure.close', 'health.profile.adventure.mix', 'health.profile.adventure.surprise', 'health.fill.field.second_goal', 'health.fill.field.focus_areas', 'health.fill.field.exercises_liked', 'health.fill.field.exercises_disliked', 'health.fill.field.batch_cooking', 'health.starters.shelf_title'],
+    toolCount: 116,
+    publishedAt: '2026-12-22 17:52:13+00',
+    title: "Health plans that start from you",
+    body: "**Your profile knows you better.** The health profile has new questions, all optional: your Home cooking and How adventurous? you want to be with food (Close to home, A mix or Surprise me), a Second goal, Areas to work on, Exercises you enjoy, Exercises you hate, and Batch cooking. Your existing answers carry over, and your profile is saved on your computer, not with us.\n\n**Plans that start from you.** Ava now plans from those answers. Your home cooking comes first, with as much from elsewhere as you like. Exercises you hate are left out. If you like batch cooking, she plans meals to cook once and eat twice. She can search the library by cuisine or by region, and when a small cuisine would repeat itself, she says so and offers its neighbours.\n\n**Checked however you build.** Before, a plan you changed by hand could get past your rules. Now every way in is checked against your allergies, diet, injuries and kit: adding or swapping by hand, and starting a ready-made plan. Anything that breaks a rule is refused or left out, and you are told why. Ava is not a doctor or a dietitian, so always check ingredients yourself.\n\n**Building by hand is easier.** The shelves and goals from the library are there while you build, with a way in for your own home cooking. A training day with no warm-up or cool-down is pointed out before you start.\n\n**Ready-made plans, in the order that suits you.** Ready-made plans now put the ones that match your goals, areas, level and kit first. None are hidden. A plan keeps its own rest days unless you have set your training days.\n\n**Either will do.** Some exercises need just one of two things, like dumbbells or a kettlebell for a goblet squat. They used to ask for both, so many people never saw them. Now one is enough.\n\n**Also fixed.** A link between projects could be lost when a project was opened at the same moment. In the IDE, some date boxes were too pale to read, and a ready-made plan's page now shows its name.",
+    highlights: [
+      "New in your health profile: home cooking, a second goal, areas to work on, and exercises you enjoy or hate.",
+      "Ava plans from it: your home cooking first, exercises you hate left out, meals to cook once and eat twice.",
+      "Every plan is checked against your allergies, diet, injuries and kit, even when you change it by hand.",
+      "Ready-made plans come in the order that suits you, and one of two pieces of kit is enough when either will do."
+    ],
+  },
+  {
     migration: 631,
     version: '0.146.0',
     platform: 'extension',
