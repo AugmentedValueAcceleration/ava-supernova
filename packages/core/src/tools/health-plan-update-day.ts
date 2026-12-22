@@ -139,13 +139,14 @@ export class HealthPlanUpdateDayTool implements Tool {
       const result = await store.updateDay(plan_id, day);
       if (!result) return { success: false, output: `Plan not found: ${plan_id}` };
 
-      const parts = [`Day ${result.day_index} updated (${day.kind})`];
+      // The plan is named so a wrong plan_id shows at once (22 Dec 2026).
+      const parts = [`Day ${result.day_index} of "${summary.title}" updated (${day.kind})`];
       if (day.title) parts.push(`"${day.title}"`);
       if (day.training.length > 0) parts.push(`${day.training.length} exercise${day.training.length === 1 ? '' : 's'}`);
       if (day.meals.length > 0) parts.push(`${day.meals.length} meal${day.meals.length === 1 ? '' : 's'}`);
       return {
         success: true,
-        output: parts.join(' · ') + (screen.message ? `\n${screen.message}` : ''),
+        output: parts.join(' · ') + (result.note ? `\n${result.note}` : '') + (screen.message ? `\n${screen.message}` : ''),
         metadata: { plan_id: result.plan_id, day_index: result.day_index },
       };
     } catch (err) {

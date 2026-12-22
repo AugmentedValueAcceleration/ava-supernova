@@ -199,7 +199,21 @@ export interface HealthPlanSummary {
  *  surface adapter is responsible for generating the id, snapshotting the
  *  user's current health profile, and stamping created_at / updated_at;
  *  the tool only carries the user-facing fields. */
+/**
+ * What a ready-made plan says about itself on its card. Only the library desk
+ * (the hub's Gym) sends these; a person's own plan has no use for them.
+ */
+export interface PlanShelfFields {
+  /** One line for the card. */
+  summary?: string | null;
+  level?: 'beginner' | 'intermediate' | 'advanced' | null;
+  /** Body-part slugs the plan leans towards (EXERCISE_BODY_PARTS). */
+  focus?: string[];
+}
+
 export interface HealthPlanCreateInput {
+  /** Library desk only. `seed_id` marks the seed it was written from as done. */
+  shelf?: PlanShelfFields & { seed_id?: string | null };
   type: HealthPlanType;
   title: string;
   goal?: string | null;
@@ -227,6 +241,8 @@ export interface HealthPlanCreateInput {
 /** Fields of an existing plan that can be changed after creation. Every one
  *  optional; only what is present is written. */
 export interface HealthPlanUpdateInput {
+  /** Library desk only. */
+  shelf?: PlanShelfFields;
   title?: string;
   goal?: string | null;
   status?: HealthPlanStatus;

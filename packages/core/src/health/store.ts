@@ -34,6 +34,8 @@ export interface HealthPlanCreated {
   status: HealthPlanStatus;
   /** How many days the adapter filled from the create call's `days[]`. */
   filled_days: number;
+  /** Something the store worked out that Ava should act on, in plain words. */
+  note?: string;
 }
 
 /** What `updateDay()` returns. Null at the store level means "no plan
@@ -41,6 +43,8 @@ export interface HealthPlanCreated {
 export interface HealthPlanDayUpdated {
   plan_id: string;
   day_index: number;
+  /** As on create: worked out by the store, for Ava to act on. */
+  note?: string;
 }
 
 export interface HealthPlanStore {

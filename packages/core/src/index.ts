@@ -659,6 +659,8 @@ export type { WizardPlanType } from './health/room-directives.js';
 // checker (./exercises), which the website uses. An explicit export silently
 // wins over `export *`, so 0.2.180 shipped the plan-safety one in its place.
 export { checkRecipe as checkRecipeSafety, checkExercise as checkExerciseSafety, checkPlanItems, fetchSafetyFacts, loadSafetyProfile, screenPlanDays, hasHardRules, safetyProfileFrom, sameAllergen, refersToSame, DIET_FLAGS } from './health/safety.js';
+export { HealthPlanCreateTool } from './tools/health-plan-create.js';
+export { HealthPlanUpdateTool } from './tools/health-plan-update.js';
 export { tasteLines, withoutHated, recipesForPlanner } from './health/taste.js';
 export type { TasteProfile } from './health/taste.js';
 export { checkSessionBookends, bookendGaps } from './health/session-bookends.js';

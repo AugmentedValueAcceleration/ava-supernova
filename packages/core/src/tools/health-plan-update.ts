@@ -16,6 +16,7 @@
 
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
+import { PLAN_SHELF_PROPERTIES, planShelfFrom } from '../health/plan-shelf.js';
 import type { HealthPlanStore, HealthPlanUpdateInput, HealthPlanStatus } from '../health/index.js';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,6 +33,14 @@ export class HealthPlanUpdateTool implements Tool {
   // plan of the same type, so it is confirmed like create.
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = true;
+
+  /** `shelf`: the library desk, where plans are written for the shelf. */
+  constructor(private readonly opts: { shelf?: boolean } = {}) {
+    if (opts.shelf) {
+      const p = this.schema.parameters as { properties: Record<string, unknown> };
+      p.properties = { ...p.properties, ...PLAN_SHELF_PROPERTIES };
+    }
+  }
 
   readonly schema: FunctionSchema = {
     name: 'health_plan_update',
@@ -92,6 +101,11 @@ export class HealthPlanUpdateTool implements Tool {
         }
       }
       input.start_date = d;
+    }
+
+    if (this.opts.shelf) {
+      const shelf = planShelfFrom(args);
+      if (Object.keys(shelf).length) input.shelf = shelf;
     }
 
     if (Object.keys(input).length === 0) {

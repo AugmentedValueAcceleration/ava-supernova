@@ -36,6 +36,9 @@ const DIET_LADDER: Record<string, string[]> = {
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
+/** The part an exercise plays in a session. Passed as `category`, sent as session_role. */
+const SESSION_ROLES = new Set(['warmup', 'main', 'accessory', 'finisher', 'cooldown']);
+
 interface ExerciseSummary {
   slug: string;
   name: string;
@@ -89,8 +92,8 @@ export class HealthCatalogueSearchTool implements Tool {
           description:
             'Optional category filter. For kind=exercise this maps to workout_type (e.g. strength, ' +
             'hypertrophy, conditioning, mobility, hybrid, yoga, pilates, running, cycling, recovery, ' +
-            'hiit), or to a session role: warmup or cooldown — use those to find the warm-up and ' +
-            'cool-down every training day needs. For kind=recipe this maps to course (e.g. breakfast, starter, main, side, ' +
+            'hiit), or to a session role: warmup, main, accessory, finisher or cooldown — use those to fill ' +
+            'each part of a training day (every one needs a warm-up and a cool-down). For kind=recipe this maps to course (e.g. breakfast, starter, main, side, ' +
             'dessert, snack, beverage, sauce, bread).',
         },
         exercise_type: {
@@ -187,6 +190,10 @@ export class HealthCatalogueSearchTool implements Tool {
           type: 'number',
           description: `Max results to return (default ${DEFAULT_LIMIT}, hard cap ${MAX_LIMIT}).`,
         },
+        offset: {
+          type: 'number',
+          description: 'Skip this many results. The result says which offset to use when there are more.',
+        },
       },
       required: ['kind'],
     },
@@ -218,6 +225,8 @@ export class HealthCatalogueSearchTool implements Tool {
         .map((c) => c.trim()).filter(Boolean);
     const rawLimit = args.limit as number | undefined;
     const limit = Math.max(1, Math.min(MAX_LIMIT, typeof rawLimit === 'number' ? rawLimit : DEFAULT_LIMIT));
+
+    const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
 
     if (kind !== 'exercise' && kind !== 'recipe') {
       return { success: false, output: 'Missing or invalid `kind` — must be "exercise" or "recipe".' };
@@ -256,12 +265,14 @@ export class HealthCatalogueSearchTool implements Tool {
     const costCeiling = kind === 'recipe' && args.any_cost !== true ? costTier : null;
     const costAllowed = allowedCostTiers(costCeiling);
     const screening = hasHardRules(safety);
-    url.searchParams.set('limit', String(screening || skipHated ? Math.min(MAX_LIMIT, limit * 3) : limit));
+    const asked = screening || skipHated ? Math.min(MAX_LIMIT, limit * 3) : limit;
+    url.searchParams.set('limit', String(asked));
+    if (offset) url.searchParams.set('offset', String(offset));
     if (category) {
       // Endpoint param names differ — exercises filter by workout_type,
       // recipes by course.
-      // Warm-up / cool-down are session roles, not workout types.
-      if (kind === 'exercise' && (category === 'warmup' || category === 'cooldown')) url.searchParams.set('session_role', category);
+      // Warm-up, main, cool-down… are session roles, not workout types.
+      if (kind === 'exercise' && SESSION_ROLES.has(category)) url.searchParams.set('session_role', category);
       else url.searchParams.set(kind === 'exercise' ? 'workout_type' : 'course', category);
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
@@ -297,6 +308,7 @@ export class HealthCatalogueSearchTool implements Tool {
         total?: number;
       };
       let results = kind === 'exercise' ? (data.exercises ?? []) : (data.recipes ?? []);
+      const fetched = results.length;
       // The server applies the budget; checked again here so an older server
       // that ignores `cost` still cannot hand back a dish they cannot afford.
       if (costAllowed) results = results.filter((r) => withinBudget((r as RecipeSummary).cost_tier, costCeiling));
@@ -335,6 +347,7 @@ export class HealthCatalogueSearchTool implements Tool {
       if (hated.length) safetyLine += `\n${hated.length} left out because they hate them (${hated.slice(0, 4).join(', ')}). Only if they ask for one: search again with any_exercise: true.`;
       // What they enjoy first. A search by name keeps the library's own order.
       if (!query) results = kind === 'exercise' ? orderExercises(results as ExerciseSummary[], taste) : orderByPreference(results as RecipeSummary[], taste);
+      const usable = results.length;
       results = results.slice(0, limit);
 
       // A small cuisine would repeat itself across a week, so its neighbours are named.
@@ -370,7 +383,14 @@ export class HealthCatalogueSearchTool implements Tool {
       });
 
       const total = typeof data.total === 'number' ? data.total : results.length;
-      const more = total > results.length ? ` (${total} total — raise \`limit\` to see all)` : '';
+      // How to see the rest, or that there is no rest. It used to say "raise
+      // limit" at the cap too, so she searched name after name for moves the
+      // library does not have (22 Dec 2026).
+      const rest = usable > results.length
+        ? (limit < MAX_LIMIT ? 'raise `limit` to see more' : null)
+        : offset + fetched < total ? `search again with offset: ${offset + fetched} for the rest` : null;
+      const more = rest ? ` (${total} in the library; ${rest})`
+        : offset + fetched >= total && usable === results.length ? ' (that is every one the library has for this search)' : '';
 
       return {
         success: true,

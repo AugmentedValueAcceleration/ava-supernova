@@ -772,6 +772,9 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
   gym: new Set([
     'propose_exercises', 'find_exercise', 'read_exercise', 'write_exercise', 'revise_exercise', 'check_exercise',
     'add_equipment', 'add_contraindication', 'propose_condition', 'set_muscles', 'regenerate_demo',
+    // Ready-made plans are written here too. Missing from 18 Sep to 22 Dec
+    // 2026: the room told her to save a plan and gave her nothing to save with.
+    'health_catalogue_search', 'health_plan_list', 'health_plan_create', 'health_plan_update', 'health_plan_update_day',
     'browse_library',
     'memory_save', 'memory_recall', 'memory_update', 'journal_write',
     'web_search', 'ask_user', 'get_datetime',
@@ -1014,6 +1017,7 @@ export const CHANGING_TOOLS: Set<string> = new Set([
   'git_commit', 'git_create_pr', 'rollback',
   'apply_plan', 'env_write', 'database_query', 'remove_background',
   'test_run', 'test_generate', 'doc_generate', 'verify_change', 'benchmark',
+  'health_plan_create', 'health_plan_update', 'health_plan_update_day', 'health_plan_delete',
 ]);
 
 /**

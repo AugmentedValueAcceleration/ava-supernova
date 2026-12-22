@@ -117,3 +117,41 @@ describe('health_catalogue_search — warm-ups and cool-downs need no kit (5 Dec
     expect(calls[0]).toContain('equipment=dumbbells');
   });
 });
+
+describe('health_catalogue_search — seeing the whole list', () => {
+  const rows = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ slug: `m-${from + i}`, name: `Move ${from + i}` }));
+  function library(total: number) {
+    const calls: URL[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+      const url = new URL(String(u)); calls.push(url);
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const n = Math.max(0, Math.min(Number(url.searchParams.get('limit')), total - offset));
+      return { ok: true, status: 200, json: async () => ({ exercises: rows(n, offset), total }) } as never;
+    }));
+    return calls;
+  }
+  const search = (args: Record<string, unknown>) =>
+    new HealthCatalogueSearchTool().execute({ kind: 'exercise', body_part: 'lower', ...args }, ctx());
+
+  it('names the next offset at the cap instead of a bigger limit', async () => {
+    library(66);
+    expect((await search({ limit: 50 })).output).toContain('66 in the library; search again with offset: 50');
+  });
+
+  it('says so when the last page is the last', async () => {
+    const calls = library(66);
+    const r = await search({ limit: 50, offset: 50 });
+    expect(calls[0].searchParams.get('offset')).toBe('50');
+    expect(r.metadata?.count).toBe(16);
+    expect(r.output).toContain('every one the library has');
+  });
+
+  it('sends every session role as session_role, never as a workout type', async () => {
+    for (const role of ['warmup', 'main', 'accessory', 'finisher', 'cooldown']) {
+      const calls = library(3);
+      await search({ category: role });
+      expect(calls[0].searchParams.get('session_role')).toBe(role);
+      expect(calls[0].searchParams.get('workout_type')).toBeNull();
+    }
+  });
+});

@@ -2,6 +2,7 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './ty
 import type { FunctionSchema } from '../providers/types.js';
 import { screenPlanDays, loadSafetyProfile } from '../health/safety.js';
 import { hatedInDays } from '../health/taste.js';
+import { PLAN_SEED_PROPERTY, PLAN_SHELF_PROPERTIES, planShelfFrom } from '../health/plan-shelf.js';
 import { checkSessionBookends } from '../health/session-bookends.js';
 import type {
   HealthPlanStore,
@@ -28,6 +29,14 @@ export class HealthPlanCreateTool implements Tool {
   // Plan creation writes to the operator's library and (when status=active)
   // archives existing actives — confirm before running.
   readonly requiresConfirmation = true;
+
+  /** `shelf`: the library desk, where plans are written for the shelf. */
+  constructor(private readonly opts: { shelf?: boolean } = {}) {
+    if (opts.shelf) {
+      const p = this.schema.parameters as { properties: Record<string, unknown> };
+      p.properties = { ...p.properties, ...PLAN_SHELF_PROPERTIES, ...PLAN_SEED_PROPERTY };
+    }
+  }
 
   readonly schema: FunctionSchema = {
     name: 'health_plan_create',
@@ -298,11 +307,12 @@ export class HealthPlanCreateTool implements Tool {
     }
 
     const input: HealthPlanCreateInput = { type, title, goal, duration_days, status, days, start_date };
+    if (this.opts.shelf) input.shelf = { ...planShelfFrom(args), seed_id: typeof args.seed_id === 'string' ? args.seed_id : null };
 
     try {
       const created = await store.create(input);
       const parts = [
-        `Plan created: "${created.title}" (${created.type}, ${created.duration_days} days, ${created.status}).`,
+        `Plan created: "${created.title}" (${created.type}, ${created.duration_days} days, ${created.status}). plan_id: ${created.id}.`,
       ];
       if (created.filled_days > 0) {
         parts.push(`${created.filled_days} day${created.filled_days === 1 ? '' : 's'} filled.`);
@@ -311,9 +321,10 @@ export class HealthPlanCreateTool implements Tool {
       if (remaining > 0) {
         parts.push(
           `${remaining} day${remaining === 1 ? '' : 's'} blank — use \`health_plan_update_day\` ` +
-          `with plan_id=${created.id} to fill them.`,
+          `with that plan_id to fill them.`,
         );
       }
+      if (created.note) parts.push(`\n${created.note}`);
       if (safetyNote) parts.push(`\n${safetyNote}`);
       return {
         success: true,
