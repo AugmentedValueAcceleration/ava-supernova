@@ -1312,6 +1312,8 @@ export class DashboardPanel {
         if (msg.workoutType === 'warmup' || msg.workoutType === 'cooldown') params.set('session_role', msg.workoutType);
         else if (msg.workoutType) params.set('workout_type', msg.workoutType);
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
+        if (msg.bodyPart) params.set('body_part', msg.bodyPart);
+        if (msg.shelf) params.set('shelf', msg.shelf);
         if (msg.locale && msg.locale !== 'en') params.set('locale', msg.locale);
         try {
           // Route through apiFetch so auth (when signed in) + X-Ava-Device
@@ -1725,6 +1727,8 @@ export class DashboardPanel {
             dietary_flags: raw?.dietary_flags ?? [],
             collections: raw?.collections ?? [],
             recipe_shelves: raw?.recipe_shelves ?? [],
+            exercise_body_parts: raw?.exercise_body_parts ?? [],
+            exercise_shelves: raw?.exercise_shelves ?? [],
           };
           this.log(`[health] taxonomies loaded a=${data.allergens.length} c=${data.contraindications.length} cu=${data.cuisines.length} col=${data.collections.length}`);
           this.post({ type: 'health_taxonomies_loaded', taxonomies: data });

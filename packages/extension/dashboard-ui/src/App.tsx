@@ -521,7 +521,7 @@ export function App() {
   // seq are dropped in the message handler below.
   const healthExercisesSeqRef = useRef(0);
   const healthRecipesSeqRef = useRef(0);
-  const handleLoadHealthExercises = useCallback((limit?: number, offset?: number, workoutType?: string, q?: string) => {
+  const handleLoadHealthExercises = useCallback((limit?: number, offset?: number, workoutType?: string, q?: string, extra?: { bodyPart?: string; shelf?: string }) => {
     healthExercisesSeqRef.current += 1;
     const seq = healthExercisesSeqRef.current;
     setHealthExercisesLoading(true);
@@ -529,7 +529,7 @@ export function App() {
     const now = Date.now();
     healthPerfPostTs.set(seq, now);
     console.log(`[health-perf] webview POST load_health_exercises seq=${seq} at ${now} (+${now - HEALTH_PERF_BUNDLE_EVAL}ms since eval)`);
-    post({ type: 'load_health_exercises', limit, offset, workoutType, q, seq, locale: getLocale() });
+    post({ type: 'load_health_exercises', limit, offset, workoutType, q, seq, locale: getLocale(), ...(extra?.bodyPart ? { bodyPart: extra.bodyPart } : {}), ...(extra?.shelf ? { shelf: extra.shelf } : {}) });
     window.setTimeout(() => setHealthExercisesLoading(false), 15000);
   }, []);
   const handleLoadHealthRecipes = useCallback((limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; shelf?: string; sort?: 'name' }) => {

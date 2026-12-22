@@ -10,6 +10,7 @@ import { planFromCurated } from '../../../../core/dist/health/starters.js';
 import { libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, starterFit, kitOnly, withKit, type FitVerdict, type FitView, type StarterFit } from '../../../../core/dist/health/library-fit.js';
 import { equipmentName } from '../../../../core/dist/health/equipment.js';
 import { RECIPE_SHELVES } from '../../../../core/dist/health/recipe-shelves.js';
+import { EXERCISE_BODY_PARTS, EXERCISE_SHELVES, EXERCISE_GOAL_CHIPS } from '../../../../core/dist/health/exercise-shelves.js';
 import type { HealthPlan, ShoppingState } from '../types/messages';
 import { t, tt, useLocale } from '../i18n';
 import { post } from '../App';
@@ -120,7 +121,7 @@ interface Props {
    *  a rating survives closing and reopening the detail within a session. */
   contentRatings: Record<string, RatingVerdict>;
   detailLoading: boolean;
-  onLoadExercises: (limit?: number, offset?: number, workoutType?: string, q?: string) => void;
+  onLoadExercises: (limit?: number, offset?: number, workoutType?: string, q?: string, extra?: { bodyPart?: string; shelf?: string }) => void;
   onLoadRecipes: (limit?: number, offset?: number, course?: string, q?: string, collection?: string, extra?: { collections?: string[]; diets?: string[]; flags?: string[]; cuisines?: string[]; maxTime?: number; shelf?: string; sort?: 'name' }) => void;
   onLoadExerciseDetail: (slug: string) => void;
   onLoadRecipeDetail: (slug: string) => void;
@@ -274,6 +275,13 @@ export function Health({
   });
 
   const [exerciseFilter, setExerciseFilter] = useState<ExerciseFilter>('all');
+  // Body-part card and shelf (core EXERCISE_BODY_PARTS / EXERCISE_SHELVES,
+  // 22 Dec 2026). Both combine with the goal chips and search.
+  const [exerciseBodyPart, setExerciseBodyPart] = useState<string | null>(null);
+  const [exerciseShelf, setExerciseShelf] = useState<string | null>(null);
+  const exerciseExtra = (bodyPart = exerciseBodyPart, shelf = exerciseShelf) => ({
+    ...(bodyPart ? { bodyPart } : {}), ...(shelf ? { shelf } : {}),
+  });
   const [recipeFilter, setRecipeFilter] = useState<'all' | string>('all');
   // Structured recipe filters. Collections + course are the always-on Tier-1
   // chips; diets / dietary-flags (free-from) / cuisines / max-time / sort live
@@ -323,13 +331,14 @@ export function Health({
   // dedicated handlers below.
   useEffect(() => {
     if (tab === 'exercises' && exercises.length === 0 && exercisesTotal === 0 && !exercisesLoading) {
-      onLoadExercises(PAGE_SIZE, 0, exerciseFilter === 'all' ? undefined : exerciseFilter);
+      onLoadExercises(PAGE_SIZE, 0, exerciseFilter === 'all' ? undefined : exerciseFilter, undefined, exerciseExtra());
     }
     if (tab === 'recipes' && recipes.length === 0 && recipesTotal === 0 && !recipesLoading) {
       onLoadRecipes(PAGE_SIZE, 0, recipeFilter === 'all' ? undefined : recipeFilter, undefined, undefined, recipeExtra());
     }
     // Filter chips need the taxonomies (collections / diets / flags / cuisines).
-    if (tab === 'recipes' && !taxonomies) onLoadTaxonomies();
+    // Exercises need them too: the body-part and shelf counts live there.
+    if ((tab === 'recipes' || tab === 'exercises') && !taxonomies) onLoadTaxonomies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
@@ -337,7 +346,15 @@ export function Health({
   // current search query.
   const handleExerciseFilterChange = (next: ExerciseFilter) => {
     setExerciseFilter(next);
-    onLoadExercises(PAGE_SIZE, 0, next === 'all' ? undefined : next, exerciseSearch.trim() || undefined);
+    onLoadExercises(PAGE_SIZE, 0, next === 'all' ? undefined : next, exerciseSearch.trim() || undefined, exerciseExtra());
+  };
+  const handleExerciseBodyPart = (next: string | null) => {
+    setExerciseBodyPart(next);
+    onLoadExercises(PAGE_SIZE, 0, exerciseFilter === 'all' ? undefined : exerciseFilter, exerciseSearch.trim() || undefined, exerciseExtra(next, exerciseShelf));
+  };
+  const handleExerciseShelf = (next: string | null) => {
+    setExerciseShelf(next);
+    onLoadExercises(PAGE_SIZE, 0, exerciseFilter === 'all' ? undefined : exerciseFilter, exerciseSearch.trim() || undefined, exerciseExtra(exerciseBodyPart, next));
   };
   const handleRecipeFilterChange = (next: 'all' | string) => {
     setRecipeFilter(next);
@@ -353,7 +370,7 @@ export function Health({
   // Page navigation — current offset comes from App.tsx so we always
   // request relative to the server's last-reported slice.
   const goExercisesPage = (newOffset: number) => {
-    onLoadExercises(PAGE_SIZE, newOffset, exerciseFilter === 'all' ? undefined : exerciseFilter, exerciseSearch.trim() || undefined);
+    onLoadExercises(PAGE_SIZE, newOffset, exerciseFilter === 'all' ? undefined : exerciseFilter, exerciseSearch.trim() || undefined, exerciseExtra());
   };
   const goRecipesPage = (newOffset: number) => {
     onLoadRecipes(PAGE_SIZE, newOffset, recipeFilter === 'all' ? undefined : recipeFilter, recipeSearch.trim() || undefined, undefined, recipeExtra());
@@ -369,6 +386,7 @@ export function Health({
         PAGE_SIZE, 0,
         exerciseFilter === 'all' ? undefined : exerciseFilter,
         exerciseSearch.trim() || undefined,
+        exerciseExtra(),
       );
     }, 300);
     return () => window.clearTimeout(timer);
@@ -630,13 +648,19 @@ export function Health({
               offset={exercisesOffset}
               filter={exerciseFilter}
               onFilter={handleExerciseFilterChange}
+              bodyPart={exerciseBodyPart}
+              shelf={exerciseShelf}
+              bodyPartCounts={taxonomies?.exercise_body_parts}
+              shelfCounts={taxonomies?.exercise_shelves}
+              onBodyPart={handleExerciseBodyPart}
+              onShelf={handleExerciseShelf}
               onPage={goExercisesPage}
               loading={exercisesLoading}
               error={exercisesError}
               onOpen={openExercise}
               search={exerciseSearch}
               onSearch={setExerciseSearch}
-              onRefresh={() => { retryFit(); goExercisesPage(0); }}
+              onRefresh={() => { retryFit(); onLoadTaxonomies(); goExercisesPage(0); }}
               view={view}
               onView={changeView}
             />
@@ -834,6 +858,12 @@ interface ExercisesGridProps {
   offset: number;
   filter: ExerciseFilter;
   onFilter: (f: ExerciseFilter) => void;
+  bodyPart: string | null;
+  shelf: string | null;
+  bodyPartCounts?: HealthRecipeShelfCount[];
+  shelfCounts?: HealthRecipeShelfCount[];
+  onBodyPart: (slug: string | null) => void;
+  onShelf: (slug: string | null) => void;
   onPage: (newOffset: number) => void;
   loading: boolean;
   error: boolean;
@@ -858,7 +888,7 @@ function CardRating({ average }: { average?: number | null }) {
   );
 }
 
-function ExercisesGrid({ items, fit, total, offset, filter, onFilter, onPage, loading, error, onOpen, search, onSearch, onRefresh, view, onView }: ExercisesGridProps) {
+function ExercisesGrid({ items, fit, total, offset, filter, onFilter, bodyPart, shelf, bodyPartCounts, shelfCounts, onBodyPart, onShelf, onPage, loading, error, onOpen, search, onSearch, onRefresh, view, onView }: ExercisesGridProps) {
   if (loading && items.length === 0 && !search) {
     return (
       <ul className={browseLayoutClass(view)}>
@@ -882,15 +912,16 @@ function ExercisesGrid({ items, fit, total, offset, filter, onFilter, onPage, lo
         <ViewToggle view={view} onView={onView} />
         <RefreshButton onClick={onRefresh} loading={loading && search.length === 0} />
       </div>
+      <ExerciseShelfRow bodyPart={bodyPart} shelf={shelf} bodyPartCounts={bodyPartCounts} shelfCounts={shelfCounts} onBodyPart={onBodyPart} onShelf={onShelf} />
       <FilterRow>
         <FilterChip active={filter === 'all'} onClick={() => onFilter('all')}>{t('health.browse.filter.all')}</FilterChip>
-        <FilterChip active={filter === 'warmup'} onClick={() => onFilter('warmup')}>{t('health.browse.role.warmup')}</FilterChip>
+        <FilterChip active={filter === 'warmup'} onClick={() => onFilter('warmup')}>{goalChipLabel('warmup')}</FilterChip>
         {WORKOUT_TYPE_ORDER.map((wt) => (
           <FilterChip key={wt} active={filter === wt} onClick={() => onFilter(wt)}>
-            {workoutTypeLabel(wt)}
+            {goalChipLabel(wt)}
           </FilterChip>
         ))}
-        <FilterChip active={filter === 'cooldown'} onClick={() => onFilter('cooldown')}>{t('health.browse.role.cooldown')}</FilterChip>
+        <FilterChip active={filter === 'cooldown'} onClick={() => onFilter('cooldown')}>{goalChipLabel('cooldown')}</FilterChip>
       </FilterRow>
       {!error && fit?.bar}
 
@@ -996,6 +1027,62 @@ function RecipeCard({ r, view, onOpen, fit }: { r: HealthRecipeSummary; view: Vi
  *  (core RECIPE_SHELVES; 21 Dec 2026). Always shown, with its count.
  *  Click again to leave the shelf.
  *  Mirrored exactly in the IDE's HealthPage. */
+/** The Exercises tab's chips, labelled as what you want to do (22 Dec 2026):
+ *  Get stronger, Build muscle, Get your heart rate up, Move better, Warm up,
+ *  Cool down. The rest keep their activity names (Yoga, Pilates, HIIT …). */
+function goalChipLabel(chip: string): string {
+  return (EXERCISE_GOAL_CHIPS as readonly string[]).includes(chip)
+    ? t(`health.browse.goal.${chip}`)
+    : workoutTypeLabel(chip as HealthWorkoutType);
+}
+
+/** Body-part cards and shelves above the Exercises tab's goal chips (core
+ *  EXERCISE_BODY_PARTS / EXERCISE_SHELVES, 22 Dec 2026). Every one always
+ *  shows, even at 0; one body part and one shelf can be on together. */
+function ExerciseShelfRow({ bodyPart, shelf, bodyPartCounts, shelfCounts, onBodyPart, onShelf }: {
+  bodyPart: string | null;
+  shelf: string | null;
+  bodyPartCounts?: HealthRecipeShelfCount[];
+  shelfCounts?: HealthRecipeShelfCount[];
+  onBodyPart: (slug: string | null) => void;
+  onShelf: (slug: string | null) => void;
+}) {
+  const pill = (on: boolean) => `inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+    on
+      ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+      : 'border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+  }`;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      {EXERCISE_BODY_PARTS.map((b) => {
+        const on = bodyPart === b.slug;
+        const count = bodyPartCounts?.find((c) => c.slug === b.slug)?.count;
+        return (
+          <button key={b.slug} type="button" onClick={() => onBodyPart(on ? null : b.slug)}
+            title={t(`health.browse.body.${b.slug}_hint`)} className={pill(on)}>
+            <span aria-hidden>{b.emoji}</span>
+            {t(`health.browse.body.${b.slug}`)}
+            {count != null && <span className="opacity-60">{count}</span>}
+          </button>
+        );
+      })}
+      <span aria-hidden className="mx-1 h-4 w-px bg-[var(--border)]" />
+      {EXERCISE_SHELVES.map((sh) => {
+        const on = shelf === sh.slug;
+        const count = shelfCounts?.find((c) => c.slug === sh.slug)?.count;
+        return (
+          <button key={sh.slug} type="button" onClick={() => onShelf(on ? null : sh.slug)}
+            title={t(`health.browse.exshelf.${sh.slug}_hint`)} className={pill(on)}>
+            <span aria-hidden>{sh.emoji}</span>
+            {t(`health.browse.exshelf.${sh.slug}`)}
+            {count != null && <span className="opacity-60">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function RecipeShelfRow({ shelves, active, onShelf }: {
   shelves?: HealthRecipeShelfCount[];
   active: string | null;
@@ -1393,7 +1480,7 @@ export function ExerciseDetailBody({ ex, rating }: { ex: HealthExerciseDetail; r
                   <div>
                     <h3 className="mb-2 text-[10px] font-medium uppercase tracking-[0.3em] text-vscode-descriptionForeground">{t('health.browse.equipment')}</h3>
                     <div className="flex flex-wrap gap-1">
-                      {ex.equipment.map((e) => <span key={e.slug} className="rounded bg-vscode-editor-inactiveSelectionBackground px-2 py-0.5 text-[10px] capitalize text-vscode-descriptionForeground">{e.name}</span>)}
+                      {ex.equipment.map((e) => <span key={e.slug} className="rounded bg-vscode-editor-inactiveSelectionBackground px-2 py-0.5 text-[10px] capitalize text-vscode-descriptionForeground">{e.name}{e.optional && <span className="normal-case opacity-70"> · {t('health.browse.optional')}</span>}</span>)}
                     </div>
                   </div>
                 )}

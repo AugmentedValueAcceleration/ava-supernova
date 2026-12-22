@@ -530,6 +530,8 @@ export interface HealthMuscleTag {
 export interface HealthEquipmentTag {
   slug: string;
   name: string;
+  /** Only adds load (dumbbells on a lunge); the move works without it. */
+  optional?: boolean;
 }
 
 export interface HealthExerciseDetail extends HealthExerciseSummary {
@@ -728,6 +730,10 @@ export interface HealthTaxonomies {
   collections: HealthTaxonomyCollection[];
   /** Absent from servers older than the shelves (21 Dec 2026). */
   recipe_shelves?: HealthRecipeShelfCount[];
+  /** Exercise body-part cards and shelves (core EXERCISE_BODY_PARTS /
+   *  EXERCISE_SHELVES) with their counts. Absent before 22 Dec 2026. */
+  exercise_body_parts?: HealthRecipeShelfCount[];
+  exercise_shelves?: HealthRecipeShelfCount[];
 }
 
 export type HealthSubmissionStatus = 'pending' | 'rejected' | 'published';
@@ -2117,7 +2123,7 @@ export type DashboardToExtMessage =
   // extension surface. Plans/personalised content land in a later pass.
   // limit + offset are optional; the host defaults to limit=24 offset=0
   // if either is missing.
-  | { type: 'load_health_exercises'; limit?: number; offset?: number; workoutType?: string; q?: string; seq?: number; locale?: string }
+  | { type: 'load_health_exercises'; limit?: number; offset?: number; workoutType?: string; q?: string; seq?: number; locale?: string; bodyPart?: string; shelf?: string }
   /** Ask Ava to change ONE day. Charged server-side (or free on the caller's
    *  own key), and it PROPOSES — nothing is written until the operator says so. */
   | {
