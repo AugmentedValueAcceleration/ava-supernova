@@ -584,9 +584,9 @@ export function Health({
                     starting={false}
                     onOpenExercise={(slug) => { setStarterExerciseSlug(slug); onLoadExerciseDetail(slug); }}
                     thumbnails={curated.thumbnails}
-                    onStart={(placements) => {
-                      const detail = curated.detail;
-                      if (!detail || detail.id !== starterOpenId) return;
+                    safety={safety}
+                    onStart={(placements, detail) => {
+                      if (detail.id !== starterOpenId) return;
                       const plan = planFromCurated(detail, {
                         id: `plan${Date.now()}${Math.floor(Math.random() * 1000)}`,
                         // start_date comes from the earliest placement.
@@ -1885,7 +1885,7 @@ function KitMark({ kit, floating }: { kit: string[]; floating?: boolean }) {
 }
 
 /** A card's verdict against their rules. Nothing for a plain fit. */
-function FitMark({ fit, floating }: { fit?: FitVerdict; floating?: boolean }) {
+export function FitMark({ fit, floating }: { fit?: FitVerdict; floating?: boolean }) {
   if (!fit || fit.verdict === 'ok') return null;
   if (kitOnly(fit)) return <KitMark kit={fit.missingKit!} floating={floating} />;
   const blocked = fit.verdict === 'blocked';

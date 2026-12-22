@@ -2130,7 +2130,6 @@ export type DashboardToExtMessage =
       type: 'generate_health_day';
       planType: HealthPlanType;
       goal: string | null;
-      profile: unknown;
       day: HealthPlanDay;
       week: HealthPlanDay[];
       instruction: string;

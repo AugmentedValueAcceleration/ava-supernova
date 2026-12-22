@@ -1471,7 +1471,11 @@ export class DashboardPanel {
             body: {
               type: msg.planType,
               goal: msg.goal,
-              profile: msg.profile,
+              // The SAVED profile, read here, never whatever the screen passed
+              // (22 Dec 2026). The plan editor never had it, so this went out
+              // as null, and the route answers a missing profile UNFILTERED:
+              // a rewritten day ignored allergies, diet, injuries and kit.
+              profile: this.getHealthProfile(),
               day: msg.day,
               week: msg.week,
               instruction: msg.instruction,

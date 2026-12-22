@@ -595,7 +595,7 @@ export function App() {
   }, []);
   const handleAssistDay = useCallback((args: {
     planType: HealthPlanType; goal: string | null; day: HealthPlanDay; week: HealthPlanDay[];
-    instruction: string; date: string | null; profile: unknown;
+    instruction: string; date: string | null;
   }) => {
     setDayAssistBusy(true);
     setDayAssistError(null);
@@ -1305,7 +1305,12 @@ export function App() {
         break;
       }
       case 'health_safety_result':
-        setHealthSafety(prev => ({ results: { ...prev.results, ...msg.results }, checked: msg.checked, rules: msg.rules }));
+        // A failed check answers nothing: keep the same results object, or every
+        // screen waiting on it would ask again at once, forever, while offline.
+        setHealthSafety(prev => ({
+          results: Object.keys(msg.results).length ? { ...prev.results, ...msg.results } : prev.results,
+          checked: msg.checked, rules: msg.rules,
+        }));
         break;
       case 'health_plan_saved':
         setHealthPlans(msg.plans);
@@ -1946,7 +1951,7 @@ export function App() {
               recipeDetails: planRecipeDetails,
               onLoadExerciseDetail: handleLoadPlanExerciseDetail,
               onLoadRecipeDetail: handleLoadPlanRecipeDetail,
-              safety: { ...healthSafety, onCheck: (recipes: string[], exercises: string[]) => post({ type: 'health_safety_check', recipes, exercises }) },
+              safety: { ...healthSafety, onCheck: (recipes: string[], exercises: string[]) => post({ type: 'health_safety_check', recipes, exercises }), onFresh: () => setHealthSafety({ results: {}, checked: true, rules: false }) },
               onSaveProfile: handleSaveHealthProfile,
             }}
             onAskAvaPlan={(type) => {

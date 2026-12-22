@@ -13,12 +13,13 @@
 // deliberately NOT adapted) live in @ava/core health/starters, shared with the
 // IDE. This file shows the shelf and asks.
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { t, tt, useLocale } from '../i18n';
 import { Icon } from './Icon';
 import { DateField } from './DateField';
 import { orderForProfile, shapeOf, weekdayNumbers } from '../../../../core/dist/health/starters.js';
-import type { StarterFit } from '../../../../core/dist/health/library-fit.js';
+import { startCheck, withoutLeftOut, planRefs, type StarterFit, type FitState } from '../../../../core/dist/health/library-fit.js';
+import type { PlanSafety } from '../pages/HealthPlans';
 import type { CuratedPlanSummary, CuratedPlanDetail, HealthProfile } from '../types/messages';
 
 /** YYYY-MM-DD in LOCAL terms. NOT toISOString().slice(0,10) — that renders the
@@ -155,15 +156,18 @@ export function StarterShelf({
  * agreeing to, and two copies of that is how one of them ends up out of date.
  */
 export function StarterDetailBody({
-  open, detailLoading, profile, starting, onStart, onOpenExercise, thumbnails,
+  open, detailLoading, profile, starting, onStart, onOpenExercise, thumbnails, safety,
 }: {
+  /** Their hard rules. Without it nothing can be checked, so nothing starts. */
+  safety?: PlanSafety;
   open: CuratedPlanDetail | null;
   detailLoading: boolean;
   profile: HealthProfile | null;
   starting: boolean;
   /** A date for every session, in template order. Rest is derived from the
-   *  gaps, so it is not passed. */
-  onStart: (placements: Array<{ day_index: number; date: string }>) => void;
+   *  gaps, so it is not passed. `fitted` is the plan without what breaks
+   *  their rules: build from that, never from the original. */
+  onStart: (placements: Array<{ day_index: number; date: string }>, fitted: CuratedPlanDetail) => void;
   /** Opens the catalogue exercise behind a movement. Omitted where there is
    *  nowhere to show one — a row that looks like a link and does nothing is
    *  worse than a row that does not look like one. */
@@ -174,6 +178,30 @@ export function StarterDetailBody({
 }) {
   useLocale();
   const today = localYmd(new Date());
+
+  // Every item checked against their hard rules before Start (22 Dec 2026).
+  // The card said "Needs a swap", but Start copied the plan whole.
+  const fitState: FitState = { results: (safety?.results ?? {}) as FitState['results'], checked: safety?.checked ?? false };
+  const asked = useRef(new Set<string>());
+  const askRules = () => {
+    if (!open || !safety) return;
+    const refs = planRefs(open.days);
+    const fresh = (xs: string[]) => xs.filter(x => !fitState.results[x] && !asked.current.has(x));
+    const r = fresh(refs.recipes), e = fresh(refs.exercises);
+    if (!r.length && !e.length) return;
+    [...r, ...e].forEach(x => asked.current.add(x));
+    safety.onCheck(r, e);
+  };
+  // Opened: a fresh check, since Ava may have saved new rules from the chat.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { safety?.onFresh?.(); }, [open?.id]);
+  useEffect(() => {
+    if (Object.keys(fitState.results).length === 0) asked.current.clear();
+    askRules();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.id, safety?.results]);
+  const start = useMemo(() => startCheck(open?.days ?? [], fitState), [open, fitState.results, fitState.checked]);
+  const dayTitle = (n: number) => { const d = open?.days.find(x => x.day_index === n); return `${t('health.starters.day')} ${n}${d?.title ? ` — ${d.title}` : ''}`; };
 
   /** The days you actually DO something: training and active recovery. Plain
    *  rest is not placed — it is what the gaps between these already mean. */
@@ -384,7 +412,25 @@ export function StarterDetailBody({
           {/* Both said BEFORE the button. What starting does, and what it
               deliberately does not do. */}
           <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{t('health.starters.copy_note')}</p>
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{t('health.starters.not_adapted')}</p>
+          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{t('health.starters.rules_note')}</p>
+
+          {start.leftOut.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3">
+              <div className="text-[11px] font-medium text-amber-200">{t('health.starters.left_out_title')}</div>
+              <ul className="space-y-1.5">
+                {start.leftOut.map((x, i) => (
+                  <li key={`${x.day_index}-${x.slug}-${i}`} className="text-[11px] leading-relaxed text-[var(--text-primary)]">
+                    <span className="first-letter:uppercase">{x.name}</span>
+                    <span className="text-[var(--text-muted)]"> · {dayTitle(x.day_index)} · {x.reasons.join('; ')}</span>
+                    {x.alternatives.length > 0 && (
+                      <span className="block text-[10px] text-[var(--text-muted)]">{tt('health.wizard.easier_version', 'Easier version')}: {x.alternatives.map(a => a.name).join(', ')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">{t('health.starters.left_out_hint')}</p>
+            </div>
+          )}
 
           {/* Every session is yours to place. Rest is not a row: a rest day
               says "do not train", and the gaps between these dates already say
@@ -443,13 +489,25 @@ export function StarterDetailBody({
             )}
           </div>
 
+          {start.state === 'unchecked' && (
+            <div role="status" className="flex items-center justify-between gap-3 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-200">
+              <span>{t('health.starters.cant_check')}</span>
+              <button type="button" onClick={() => { asked.current.clear(); askRules(); }} className="shrink-0 cursor-pointer underline">{t('health.starters.check_again')}</button>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => onStart(sessions.map(d => ({ day_index: d.day_index, date: dates[d.day_index] })).filter(p => p.date))}
-            disabled={starting || clash || chosen.length !== sessions.length}
+            onClick={() => {
+              if (!open) return;
+              const placements = sessions.map(d => ({ day_index: d.day_index, date: dates[d.day_index] })).filter(p => p.date);
+              const days = withoutLeftOut(open.days, start.leftOut, (items) => t('health.starters.left_out_day', { items }));
+              onStart(placements, { ...open, days });
+            }}
+            disabled={starting || clash || chosen.length !== sessions.length || start.state !== 'ready'}
             className="w-full rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-[12px] font-medium text-[var(--accent)] transition enabled:cursor-pointer enabled:hover:bg-[var(--accent)]/20 disabled:opacity-50"
           >
-            {starting ? t('health.starters.starting') : t('health.starters.start')}
+            {starting ? t('health.starters.starting') : start.state === 'pending' ? tt('health.wizard.checking_short', 'Checking…') : t('health.starters.start')}
           </button>
         </div>
       )}

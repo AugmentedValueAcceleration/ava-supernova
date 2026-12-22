@@ -18,12 +18,14 @@
  * progress, and a plan that arrives claiming three sessions are already done
  * is worse than no plan.
  *
- * WHAT IS DELIBERATELY NOT DONE. The plan is copied EXACTLY. It is not adapted
- * to the profile on the way in, even though we know their injuries and their
- * equipment. Three reasons: adapting silently means nobody ever gets the plan
- * that was actually tested; it would cost credits, and free-on-day-one is the
- * whole premise; and the builder ALREADY warns about contraindications and
- * missing kit, with swap one tap away. Tell them, let them choose.
+ * WHAT IS DELIBERATELY NOT DONE. Nothing is swapped or renumbered to suit the
+ * profile. Adapting silently means nobody ever gets the plan that was actually
+ * tested, and it would cost credits when free-on-day-one is the whole premise.
+ *
+ * WHAT IS LEFT OUT (22 Dec 2026). Anything that breaks a hard rule: allergies,
+ * diet, injuries, kit. The start screen names each one with its reason before
+ * the button (library-fit startCheck / withoutLeftOut) and passes the days
+ * here without them. Never silent, and they choose the replacement.
  */
 import type { HealthPlanDay, HealthPlanType, HealthPlanSource, HealthPlanStatus } from './types.js';
 

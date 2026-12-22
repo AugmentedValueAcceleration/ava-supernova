@@ -3262,7 +3262,12 @@ export const enStrings = {
   'health.starters.started_count': 'started',
   // Said before the button, not after. Starting should be an informed act.
   'health.starters.copy_note': 'This becomes your own copy. Change anything you like — the original is untouched, and it will never change under you.',
-  'health.starters.not_adapted': 'Started exactly as written, not reshaped around your profile. The builder flags anything that clashes with an injury or kit you have not got, and a swap is one tap away.',
+  'health.starters.rules_note': 'The sets, reps and portions stay as written. Anything that breaks your rules is left out, and you choose what replaces it.',
+  'health.starters.left_out_title': 'Left out because of your rules',
+  'health.starters.left_out_hint': 'These will not be in your plan. Once it has started, open the day and add something that fits.',
+  'health.starters.left_out_day': 'Left out because of your rules: {items}.',
+  'health.starters.cant_check': 'Your rules could not be checked just now, so this plan cannot be started. Check your connection and try again.',
+  'health.starters.check_again': 'Check again',
 
   // ── Health · Shopping list ─────────────────────────────────────────────
   // The step that turns a meal plan into food. Everything before it is a

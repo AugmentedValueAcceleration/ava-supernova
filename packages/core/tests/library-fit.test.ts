@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, planRefs, starterFit,
+  libraryFit, slugsToCheck, orderByPreference, profileHasHardRules, planRefs, starterFit, pickAnswer, notesAfterSwap, startCheck, withoutLeftOut,
   type FitState,
 } from '../src/health/library-fit.js';
 
@@ -94,5 +94,80 @@ describe('starter fit', () => {
 
   it('any blocked item means it needs a swap', () => {
     expect(starterFit({ recipes: ['b'], exercises: ['a', 'd'] }, state)).toEqual({ state: 'swap', blocked: ['b'], cautions: [] });
+  });
+});
+
+describe('adding one item by hand', () => {
+  it('fits: added, nothing to note', () => {
+    expect(pickAnswer('a', state)).toEqual({ state: 'add', caution: null, unverified: [] });
+  });
+
+  it('breaks a hard rule: refused with the reason and any easier versions', () => {
+    expect(pickAnswer('b', state)).toEqual({ state: 'refuse', reasons: ['contains peanuts'], alternatives: [] });
+    const easier = [{ slug: 'x', name: 'Wall push-up' }];
+    const st: FitState = { checked: true, results: { b: { verdict: 'blocked', reasons: ['shoulder'], alternatives: easier } } };
+    expect(pickAnswer('b', st)).toEqual({ state: 'refuse', reasons: ['shoulder'], alternatives: easier });
+  });
+
+  it('needs care: added, carrying the caution', () => {
+    expect(pickAnswer('c', state)).toMatchObject({ state: 'add', caution: 'take care with knee' });
+  });
+
+  it('an allergen the library cannot confirm travels with the add', () => {
+    const st: FitState = { checked: true, results: { a: { verdict: 'ok', reasons: [], unverified: ['kiwi'] } } };
+    expect(pickAnswer('a', st)).toEqual({ state: 'add', caution: null, unverified: ['kiwi'] });
+  });
+
+  it('no answer is never an add', () => {
+    expect(pickAnswer('d', state)).toEqual({ state: 'pending' });
+    expect(pickAnswer('d', { ...state, checked: false })).toEqual({ state: 'unchecked' });
+    expect(pickAnswer('constructor', state)).toEqual({ state: 'pending' });
+  });
+
+  it('a refusal still stands when a later check failed', () => {
+    expect(pickAnswer('b', { ...state, checked: false }).state).toBe('refuse');
+  });
+
+  it('a swap drops the old caution but keeps their own note', () => {
+    expect(notesAfterSwap('take care with knee', null)).toBeNull();
+    expect(notesAfterSwap('slow on the way down', null)).toBe('slow on the way down');
+    expect(notesAfterSwap('slow on the way down', 'take care with knee')).toBe('take care with knee');
+    expect(notesAfterSwap(undefined, null)).toBeNull();
+  });
+});
+
+describe('starting a ready-made plan', () => {
+  const item = (slug: string | null) => ({ name: `Item ${slug}`, ref: slug ? { slug } : null });
+  const days = [
+    { day_index: 1, notes: 'Go easy', training: [item('a'), item('b')], meals: [item('b')] },
+    { day_index: 2, notes: null, training: [item('c'), item(null)], meals: [] },
+  ];
+  const note = (names: string) => `Left out: ${names}`;
+
+  it('names every item that breaks a rule, workouts and meals alike', () => {
+    const r = startCheck(days, state);
+    expect(r.state).toBe('ready');
+    expect(r.leftOut.map((x) => [x.day_index, x.kind, x.slug, x.reasons])).toEqual([
+      [1, 'exercise', 'b', ['contains peanuts']], [1, 'recipe', 'b', ['contains peanuts']],
+    ]);
+  });
+
+  it('is not ready until everything is answered', () => {
+    const more = [...days, { day_index: 3, training: [item('d')] }];
+    expect(startCheck(more, state).state).toBe('pending');
+    expect(startCheck(more, { ...state, checked: false }).state).toBe('unchecked');
+  });
+
+  it('leaves them out, keeps the rest, and says so on that day only', () => {
+    const out = withoutLeftOut(days, startCheck(days, state).leftOut, note);
+    expect(out[0].training.map((x) => x.name)).toEqual(['Item a']);
+    expect(out[0].meals).toEqual([]);
+    expect(out[0].notes).toBe('Go easy\nLeft out: Item b');
+    expect(out[1]).toBe(days[1]);
+    expect(days[0].training).toHaveLength(2);
+  });
+
+  it('nothing to leave out: the plan is untouched', () => {
+    expect(withoutLeftOut(days, [], note)).toBe(days);
   });
 });
