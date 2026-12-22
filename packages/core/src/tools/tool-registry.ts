@@ -48,7 +48,6 @@ import { HealthPlanCreateTool } from './health-plan-create.js';
 import { HealthPlanUpdateTool } from './health-plan-update.js';
 import { HealthPlanListTool } from './health-plan-list.js';
 import { HealthPlanDeleteTool } from './health-plan-delete.js';
-import { DayPlanReadTool, DayPlanWriteTool, DayPlanItemStatusTool, DayPlanReviewTool } from './day-plan.js';
 import { WritePostTool } from './write-post.js';
 import { WriteVideoPostTool } from './write-video-post.js';
 import { WriteVoiceoverTool } from './write-voiceover.js';
@@ -72,7 +71,6 @@ import { WriteExerciseTool } from './write-exercise.js';
 import { ReadExerciseTool, FindExerciseTool, ReviseExerciseTool, AddEquipmentTool, AddContraindicationTool, ProposeConditionTool, SetMusclesTool, RegenerateDemoTool, CheckExerciseTool, ProposeExerciseSeedsTool } from './exercise-repair.js';
 import { ProposeCoursesTool, FindCourseTool, ReadCourseTool, WriteCourseTool, ReviseCourseTool, CheckCourseTool, ReviewCourseTool, SharpenSeedTool, RegenerateCoverTool, ProposeCategoryTool } from './course-tools.js';
 import { PostPerformanceTool } from './post-performance.js';
-import { SuggestBeatsTool } from './suggest-beats.js';
 import { ScanIndustryTool } from './scan-industry.js';
 import { HealthPlanUpdateDayTool } from './health-plan-update-day.js';
 import { HealthCatalogueSearchTool } from './health-catalogue-search.js';
@@ -268,14 +266,12 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   // Posts — text is free, so writing one never asks under Balanced.
   write_post: 'documents', review_post: 'documents', check_posts: 'documents',
   post_performance: 'documents', propose_hooks: 'documents',
-  propose_brief: 'documents', suggest_beats: 'documents', write_article: 'documents',
-  // Health plans, the day plan, recipes and exercises.
+  propose_brief: 'documents', write_article: 'documents',
+  // Health plans, recipes and exercises.
   open_health_room: 'documents', health_catalogue_search: 'documents',
   health_plan_list: 'documents', health_plan_create: 'documents',
   health_plan_update: 'documents', health_plan_update_day: 'documents',
   health_plan_delete: 'documents', health_profile_ask: 'documents',
-  day_plan_read: 'documents', day_plan_write: 'documents',
-  day_plan_item_status: 'documents', day_plan_review: 'documents',
   write_recipe: 'documents', read_recipe: 'documents', find_recipe: 'documents',
   check_recipe: 'documents', publish_recipe: 'documents', revise_section: 'documents',
   add_ingredient: 'documents', set_nutrition: 'documents',
@@ -553,10 +549,12 @@ export class ToolRegistry {
       new HealthPlanUpdateTool(),
       new HealthPlanUpdateDayTool(),
       new HealthPlanDeleteTool(),
-      new DayPlanReadTool(),
-      new DayPlanWriteTool(),
-      new DayPlanItemStatusTool(),
-      new DayPlanReviewTool(),
+      // The day-plan tools and suggest_beats are NOT registered (22 Dec 2026).
+      // The Posts room stopped planning on 8 Nov and took them off its list,
+      // but a tool on no mode's list is let through in EVERY mode, so they
+      // became available everywhere: the main chat was offered five dead
+      // tools, and in the Posts room suggest_beats turned "what should we
+      // post?" into "a day needs four to six, go and find news".
       new WritePostTool(),
       new WriteVideoPostTool(),
       new WriteVoiceoverTool(),
@@ -604,7 +602,6 @@ export class ToolRegistry {
       new ReviseSectionTool(),
       new ProposeSeedsTool(),
       new PostPerformanceTool(),
-      new SuggestBeatsTool(),
       new ScanIndustryTool(),
       new DocumentManageTool(),
       new DocumentAuthorTool(),

@@ -39,7 +39,8 @@ export class CheckPostsTool implements Tool {
         + 'Call it whenever the answer depends on what was really created: when the operator asks '
         + 'whether something went out, when he says a post is missing, before telling him a piece '
         + 'of work is done, and before suggesting anything so you know what has already been said today. '
-        + 'Each post shows its every-day marker and the feature it promoted, his Landed mark and your verdict. '
+        + 'Each post shows its kind, its every-week marker, the feature it promoted, whether he marked it posted, and your verdict. '
+        + 'Marked posted means only that it went out: it says nothing about how it did. '
         + 'If a post you tried to write is not in the list, it was NOT written — say so plainly and '
         + 'do not explain it away. Being wrong about this is worse than being slow: he is learning '
         + 'marketing from you, so a confident wrong answer becomes something he believes for months.',
@@ -108,10 +109,11 @@ export class CheckPostsTool implements Tool {
     const line = (p: ExistingPost) => {
       const marks = [
         sinceDays > 1 ? (p.localDay || p.createdAt.slice(0, 10)) : null,
-        p.daily ? `every day: ${p.daily}` : null,
+        p.purpose ? `kind: ${p.purpose}` : null,
+        p.daily ? `every week: ${p.daily}` : null,
         p.feature ? `feature: ${p.feature}` : null,
         p.status && p.status !== 'draft' ? p.status : null,
-        p.landed === true ? 'he marked it LANDED' : p.landed === false ? 'he marked it DID NOT LAND' : null,
+        p.landed === true ? 'he posted it' : null,
       ].filter(Boolean);
       return `  • ${p.platform}${p.title ? ` — ${p.title}` : ''}${p.subject ? ` (about: ${p.subject})` : ''}`
         + `${marks.length ? ` [${marks.join(' · ')}]` : ''}`
@@ -122,12 +124,12 @@ export class CheckPostsTool implements Tool {
     const parts = [`${posts.length} post${posts.length === 1 ? '' : 's'} exist ${window}:`];
     if (text.length) parts.push(`\nText (${text.length}):\n${text.map(line).join('\n')}`);
     if (video.length) parts.push(`\nVideo (${video.length}):\n${video.map(line).join('\n')}`);
-    // The two counts the room runs on (8 Nov 2026) — read off the markers the
+    // The markers the room runs on (8 Nov 2026) — read off the markers the
     // posts carry, never estimated from their titles.
     const dailies = [...new Set(posts.map(p => p.daily).filter((d): d is string => !!d))];
     const features = [...new Set(posts.map(p => p.feature).filter((f): f is string => !!f))];
     parts.push(
-      `\nEvery-day posts in this window: ${dailies.length ? dailies.join(', ') : 'none'}.`
+      `\nEvery-week posts in this window: ${dailies.length ? dailies.join(', ') : 'none'}.`
       + ` Features promoted in this window: ${features.length ? features.join(', ') : 'none'}.`,
     );
     parts.push(

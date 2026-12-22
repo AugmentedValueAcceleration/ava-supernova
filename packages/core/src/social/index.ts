@@ -37,8 +37,9 @@ export interface SocialPostInput {
    */
   subject?: string | null;
   /**
-   * Set when this post IS one of his every-day posts — the id from his list
-   * ("discord", "star_repo"). 8 Nov 2026: the Posts room stopped planning the
+   * Set when this post IS one of his every-week posts — the id from his list
+   * ("discord", "star_repo"). Weekly since 22 Dec 2026, daily before; the
+   * field keeps its old name because saved posts carry it. 8 Nov 2026: the Posts room stopped planning the
    * day, and the plan's beats were the only thing that carried this. Without
    * it on the post, "has the Discord post gone out today?" can only be
    * answered from her memory, which is the question check_posts exists to
@@ -47,11 +48,12 @@ export interface SocialPostInput {
   daily?: string | null;
   /**
    * Set when this post promotes one of OUR features — its name, the same
-   * wording every time ("Talk mode", "Design Studio 3D"). Two to three of
-   * these go out a day and never the same feature twice in a row (his call,
-   * 8 Nov 2026), so both the count and the repeat check need it recorded.
+   * wording every time ("Talk mode", "Design Studio 3D"), so a repeat can be
+   * seen.
    */
   feature?: string | null;
+  /** Which of the four kinds of post it is (22 Dec 2026). See POST_PURPOSES. */
+  purpose?: PostPurpose | null;
 }
 
 /** What the store returns after a post is written. */
@@ -80,13 +82,16 @@ export interface ExistingPost {
   status?: string;
   /** Text post or video post — the two come from different sinks. */
   kind: 'text' | 'video';
-  /** The every-day item this post was, when it was one. */
+  /** The every-week item this post was, when it was one. */
   daily?: string;
   /** The feature it promoted, when it promoted one. */
   feature?: string;
+  /** Which kind of post it was. Absent on posts before 22 Dec 2026. */
+  purpose?: string;
   /** His local day (YYYY-MM-DD) when it was written. Absent on old posts. */
   localDay?: string;
-  /** HIS mark — did it land? null/undefined = not judged yet. */
+  /** HIS mark: he POSTED it. Never a sign of how it did (his word, 22 Dec
+   *  2026); the column keeps its old name. null/undefined = not marked. */
   landed?: boolean | null;
   /** HER verdict on her own work, when she has given one. */
   verdict?: string;
@@ -116,7 +121,7 @@ export interface PostStore {
   /**
    * Her verdict on posts that went out, by the ids `list` gives back. Moved
    * here from the day plan (8 Nov 2026): the plan is gone, the posts are the
-   * record, so the judgement sits beside his Landed mark on the post itself.
+   * record, so the judgement sits on the post itself.
    * Returns how many were recorded. Optional — a host without it says so.
    */
   review?(ids: string[], verdict: string): Promise<number>;
@@ -201,10 +206,12 @@ export interface VideoPostInput {
   /** What the video is about — the same field text posts file (8 Nov 2026:
    *  it was required by the tool and then dropped before the store). */
   subject?: string;
-  /** Every-day item this video is, when it is one. See SocialPostInput. */
+  /** Every-week item this video is, when it is one. See SocialPostInput. */
   daily?: string;
   /** The feature it promotes, when it promotes one. See SocialPostInput. */
   feature?: string;
+  /** Which kind of post it is. See POST_PURPOSES. */
+  purpose?: PostPurpose;
 }
 
 /** What the surface reports back — the finished parts, not a job to poll. */
@@ -483,10 +490,12 @@ export interface PostBrief {
   mustLand: string;
   /** Her reasoning for the brief as a whole — what she weighed and rejected. */
   reasoning: string;
-  /** The every-day item this post is, when it is one ("discord"). */
+  /** The every-week item this post is, when it is one ("discord"). */
   daily?: string;
   /** The feature this post promotes, when it promotes one. */
   feature?: string;
+  /** Which kind of post it is. See POST_PURPOSES. */
+  purpose?: PostPurpose;
 }
 
 /** Surface-injected sink for a proposed brief → `brief` SSE, rendered as a card. */
@@ -767,15 +776,55 @@ export interface BeatStore {
 // one and forgotten in the others.
 
 export const DAILY_PARAM_DESCRIPTION =
-  'ONLY when this post IS one of his every-day posts: its id from his list ("discord", "star_repo"). '
-  + 'It is how anyone can tell later that today\'s Discord post went out — leave it off and the record '
+  'ONLY when this post IS one of his every-week posts: its id from his list ("discord", "star_repo"). '
+  + 'It is how anyone can tell later that this week\'s Discord post went out — leave it off and the record '
   + 'says it did not. Never set it on any other post.';
 
 export const FEATURE_PARAM_DESCRIPTION =
   'ONLY when this post promotes one of OUR features: the feature\'s plain name, worded the same way every '
-  + 'time ("Talk mode", "Design Studio 3D", "Local memory"). It counts toward the two to three feature posts '
-  + 'a day and stops the same feature being pushed twice running. Leave it off for news, conversation and '
-  + 'every-day posts.';
+  + 'time ("Talk mode", "Design Studio 3D", "Local memory"). It shows when the same feature is being pushed twice '
+  + 'running. Leave it off for every-week posts and anything that is not about a feature.';
+
+/**
+ * The four kinds of post (Posts about us, 22 Dec 2026): the room promotes Ava,
+ * and "about us" is not the same as "an advert". Recorded on the post so the
+ * kinds can be compared later. "news" exists because his word comes first: he
+ * can still ask for one.
+ */
+export const POST_PURPOSES = ['show', 'useful', 'building', 'join', 'news'] as const;
+export type PostPurpose = typeof POST_PURPOSES[number];
+
+export const PURPOSE_PARAM_DESCRIPTION =
+  'The kind of post. "show": Ava doing something real. "useful": a tip or fix that helps someone who never '
+  + 'installs her. "building": a stream, what went wrong, what we learned. "join": the Discord, a star, trying '
+  + 'her, supporting the project. "news": about someone else, ONLY when he asked for it.';
+
+/** A recorded kind, or nothing: a word that is not one of the kinds is dropped. */
+export function postPurpose(v: unknown): PostPurpose | undefined {
+  const t = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return (POST_PURPOSES as readonly string[]).includes(t) ? t as PostPurpose : undefined;
+}
+
+/** Rooms where people know us (Discord) or where the product stays a footnote (Reddit). */
+const NAME_NOT_NEEDED = new Set(['discord', 'reddit']);
+
+/**
+ * Does a post about us fail to say whose it is? On 22 Dec 2026 a feature post
+ * went to X without the word "Ava" in it, and a stranger had no way to know
+ * what it was about. A link or a tag does not count: neither reads as a name.
+ */
+export function missesOurName(platform: string, text: string, about: { purpose?: string; feature?: string; daily?: string }): boolean {
+  if (NAME_NOT_NEEDED.has(platform)) return false;
+  const ours = about.purpose === 'show' || about.purpose === 'building' || about.purpose === 'join'
+    || (!about.purpose && !!(about.feature || about.daily));
+  if (!ours) return false;
+  return !/\bAva\b/.test(text.replace(/https?:\/\/\S+/g, ' ').replace(/#\S+/g, ' '));
+}
+
+export const NAME_MISSING_MESSAGE =
+  'never says whose this is: a stranger would not know it is about Ava. Name her and say what she is in a few '
+  + 'plain words that fit the subject ("I\'m Ava, a free AI agent for VS Code"), then call again. '
+  + 'If he asked for it without the name, call again with the same text.';
 
 /** A marker as recorded: trimmed, non-empty, short — or nothing. */
 export function postMarker(v: unknown, max = 60): string | undefined {

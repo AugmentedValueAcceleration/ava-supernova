@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, postMarker } from '../social/index.js';
+import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose } from '../social/index.js';
 
 /** Every video carries the link. Lower-case for the idempotency check; the
  *  appended form is the same string, so it reads as written. */
@@ -262,6 +262,7 @@ export class WriteVideoPostTool implements Tool {
         },
         daily: { type: 'string', description: DAILY_PARAM_DESCRIPTION },
         feature: { type: 'string', description: FEATURE_PARAM_DESCRIPTION },
+        purpose: { type: 'string', enum: [...POST_PURPOSES], description: PURPOSE_PARAM_DESCRIPTION },
       },
       required: ['posts', 'subject', 'shot'],
     },
@@ -752,6 +753,14 @@ export class WriteVideoPostTool implements Tool {
       };
     }
 
+    // The same check text posts get, before anything is rendered or charged.
+    const about = { purpose: postPurpose(args.purpose), feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
+    const nameless = finished.filter((v) => missesOurName(v.platform, v.caption, about)).map((v) => v.platform);
+    if (nameless.length && !context.sharedState?.videoNameNudged) {
+      if (context.sharedState) context.sharedState.videoNameNudged = true;
+      return { success: false, output: `The caption for ${nameless.join(', ')} ${NAME_MISSING_MESSAGE} Nothing was rendered.` };
+    }
+
     const post: VideoPostInput = {
       // One entry per platform. The store generates the stills and the read
       // once and files a card for each of these against the same assets.
@@ -772,6 +781,7 @@ export class WriteVideoPostTool implements Tool {
       subject,
       ...(postMarker(args.daily, 40) ? { daily: postMarker(args.daily, 40) } : {}),
       ...(postMarker(args.feature) ? { feature: postMarker(args.feature) } : {}),
+      ...(about.purpose ? { purpose: about.purpose } : {}),
       ...(onScreenCaptions.length ? { onScreenCaptions } : {}),
     };
 

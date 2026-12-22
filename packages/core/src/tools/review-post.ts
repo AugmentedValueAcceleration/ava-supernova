@@ -3,10 +3,9 @@
  *
  * The same rule as the day plan's review, moved to where the record now is.
  * The operator, 20 Oct: "i want ava to always have her say and judge her own
- * work — it is what will help her improve as she has her memory too." He marks
- * what landed on the post; she says what she thinks of what she made. Neither
- * replaces the other, and where the two disagree is the most useful thing in
- * the record.
+ * work — it is what will help her improve as she has her memory too." His
+ * mark says only that he posted it (22 Dec 2026), so her verdict is a read of
+ * the writing, never of how it did.
  *
  * The Posts room stopped planning the day on 8 Nov — "we never plan out
  * anything, it's all done on demand" — so there is no plan row to hang a
@@ -29,7 +28,7 @@ export class ReviewPostTool implements Tool {
     description:
       'Record YOUR verdict on YOUR OWN work for a post that went out: what worked, what did not, and what you would change. '
       + 'Always give one, honestly. A weak post called weak is worth more than a flattering record. '
-      + 'Judge the work yourself; do not echo his Landed mark. Where you and he disagree, that is the thing to learn from. '
+      + 'Judge the writing itself. His mark only says he posted it, so never read it as success. '
       + 'The ids come from check_posts. If a verdict should change how you work, save the lesson with memory_save as well.',
     parameters: {
       type: 'object',

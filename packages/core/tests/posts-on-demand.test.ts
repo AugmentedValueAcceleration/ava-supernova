@@ -10,7 +10,8 @@ import { WritePostTool } from '../src/tools/write-post.js';
 import { CheckPostsTool } from '../src/tools/check-posts.js';
 import { ReviewPostTool } from '../src/tools/review-post.js';
 import { ProposeBriefTool } from '../src/tools/propose-brief.js';
-import { modeAllowedTools } from '../src/agent/agent.js';
+import { modeAllowedTools, toolPassesModeGate } from '../src/agent/agent.js';
+import { ToolRegistry } from '../src/tools/tool-registry.js';
 import type { ExistingPost, PostStore, SocialPostInput, PostBrief } from '../src/social/index.js';
 
 const ctx = (store: Partial<PostStore>, extra: Record<string, unknown> = {}) =>
@@ -37,18 +38,18 @@ describe('check_posts shows what the room is run on', () => {
 
   it('lists markers, his mark, her verdict and the ids', async () => {
     const r = await new CheckPostsTool().execute({}, ctx({ list: async () => posts }));
-    expect(r.output).toMatch(/every day: discord/);
+    expect(r.output).toMatch(/every week: discord/);
     expect(r.output).toMatch(/feature: Talk mode/);
-    expect(r.output).toMatch(/he marked it LANDED/);
+    expect(r.output).toMatch(/he posted it/);
     expect(r.output).toMatch(/your verdict: the invite line was too soft/);
     expect(r.output).toMatch(/id: a/);
-    expect(r.output).toMatch(/Every-day posts in this window: discord\./);
+    expect(r.output).toMatch(/Every-week posts in this window: discord\./);
     expect(r.output).toMatch(/Features promoted in this window: Talk mode\./);
   });
 
   it('says none when no every-day post went out', async () => {
     const r = await new CheckPostsTool().execute({}, ctx({ list: async () => [posts[1]] }));
-    expect(r.output).toMatch(/Every-day posts in this window: none\./);
+    expect(r.output).toMatch(/Every-week posts in this window: none\./);
   });
 });
 
@@ -100,5 +101,61 @@ describe('the room no longer plans the day', () => {
     for (const gone of ['suggest_beats', 'day_plan_read', 'day_plan_write', 'day_plan_item_status', 'day_plan_review']) {
       expect(social.has(gone)).toBe(false);
     }
+  });
+});
+
+// Posts about us (22 Dec 2026): a stranger has to be able to tell whose it is.
+describe('a post about us names Ava', () => {
+  const store = () => {
+    const got: SocialPostInput[] = [];
+    return { got, c: ctx({ write: async (p) => { got.push(p); return { id: 'p1' }; } }) };
+  };
+  const base = { platform: 'tweet', hashtags: ['MealPrep'] };
+
+  it('sends a nameless one back once, then lets his choice through', async () => {
+    const { got, c } = store();
+    const args = { ...base, purpose: 'show', content: 'A shelf is a test, not a list. #MealPrep' };
+    const first = await new WritePostTool().execute(args, c);
+    expect(first.success).toBe(false);
+    expect(first.output).toMatch(/never says whose this is/);
+    expect(got).toHaveLength(0);
+    expect((await new WritePostTool().execute(args, c)).success).toBe(true);
+  });
+
+  it('a link or a tag is not a name', async () => {
+    const { c } = store();
+    const r = await new WritePostTool().execute({ ...base, purpose: 'join', content: 'Star it: https://x.com/Ava #Ava' }, c);
+    expect(r.success).toBe(false);
+  });
+
+  it('records the kind, and catches a missing kind through the feature', async () => {
+    const { got, c } = store();
+    expect((await new WritePostTool().execute({ ...base, purpose: 'show', content: "I'm Ava, a free AI agent for VS Code. #MealPrep" }, c)).success).toBe(true);
+    expect(got[0].purpose).toBe('show');
+    const r = await new WritePostTool().execute({ ...base, platform: 'bluesky', feature: 'Recipe shelves', content: 'Shelves fill themselves. #MealPrep' }, c);
+    expect(r.success).toBe(false);
+  });
+
+  it('leaves useful posts, news, Reddit and Discord alone', async () => {
+    const { c } = store();
+    const ok = async (a: Record<string, unknown>) => (await new WritePostTool().execute(a, c)).success;
+    expect(await ok({ ...base, purpose: 'useful', content: 'Freeze rice flat. #MealPrep' })).toBe(true);
+    expect(await ok({ ...base, platform: 'bluesky', purpose: 'news', content: 'Europe has 3% of the compute. #AI', hashtags: ['AI'] })).toBe(true);
+    expect(await ok({ platform: 'reddit', purpose: 'show', title: 'How I rigged an arm', content: 'The forearm rolls.' })).toBe(true);
+    expect(await ok({ platform: 'discord', purpose: 'join', content: 'Stream tonight.' })).toBe(true);
+  });
+});
+
+// A tool on no mode's list passes the gate in EVERY mode. Taking the planning
+// tools off the Posts list on 8 Nov therefore opened them everywhere (found
+// 22 Dec 2026). Anything new here must be put on a mode's list, or named below
+// because every mode is meant to have it.
+describe('no tool is open in every mode by accident', () => {
+  it('only the known ones pass a gate that lists nothing', () => {
+    const registry = new ToolRegistry();
+    registry.registerBuiltins();
+    const open = registry.getSchemas().map(s => s.function.name)
+      .filter(n => toolPassesModeGate(n, new Set(), 'social')).sort();
+    expect(open).toEqual(['conversation_recall', 'memory_delete', 'profile_lookup', 'self_inspect']);
   });
 });

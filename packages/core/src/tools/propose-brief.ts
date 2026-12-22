@@ -15,7 +15,7 @@
 
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, postMarker, type BriefStore, type PostBrief } from '../social/index.js';
+import { DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, postMarker, postPurpose, type BriefStore, type PostBrief } from '../social/index.js';
 
 const FIELDS: Array<[keyof PostBrief, string]> = [
   ['argues', 'what it argues'],
@@ -53,8 +53,9 @@ export class ProposeBriefTool implements Tool {
         reasoning: { type: 'string', description: 'Why this brief: what you weighed, what you rejected and why. This is the part he learns from — teach the thinking, not only the conclusion.' },
         daily: { type: 'string', description: DAILY_PARAM_DESCRIPTION + ' Set here, it is carried to the writing turn for you.' },
         feature: { type: 'string', description: FEATURE_PARAM_DESCRIPTION + ' Set here, it is carried to the writing turn for you.' },
+        purpose: { type: 'string', enum: [...POST_PURPOSES], description: PURPOSE_PARAM_DESCRIPTION + ' Set here, it is carried to the writing turn for you.' },
       },
-      required: ['subject', 'argues', 'audience', 'angle', 'form', 'mustLand', 'reasoning'],
+      required: ['subject', 'argues', 'audience', 'angle', 'form', 'mustLand', 'reasoning', 'purpose'],
     },
   };
 
@@ -78,6 +79,7 @@ export class ProposeBriefTool implements Tool {
       reasoning: str('reasoning'),
       ...(postMarker(args.daily, 40) ? { daily: postMarker(args.daily, 40) } : {}),
       ...(postMarker(args.feature) ? { feature: postMarker(args.feature) } : {}),
+      ...(postPurpose(args.purpose) ? { purpose: postPurpose(args.purpose) } : {}),
     };
 
     // A brief with a hole in it is the vague brief this replaces. Say which
