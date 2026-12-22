@@ -679,7 +679,7 @@ export function Health({
             onOpen={openRecipe}
             search={recipeSearch}
             onSearch={setRecipeSearch}
-            onRefresh={() => { retryFit(); goRecipesPage(0); }}
+            onRefresh={() => { retryFit(); onLoadTaxonomies(); goRecipesPage(0); }}
             view={view}
             onView={changeView}
           />
@@ -743,15 +743,18 @@ function ListIcon() {
 }
 
 /** Grid/list toggle for the browse toolbar. */
+/** Grid / list switch, in our styling (not the VS Code theme's) and the same
+ *  34px height as the search box and Refresh beside it, so the toolbar lines
+ *  up. Matches the Library page's toggle. Mirrored in the IDE. */
 function ViewToggle({ view, onView }: { view: View; onView: (v: View) => void }) {
   const cls = (active: boolean) =>
-    `flex h-7 w-7 items-center justify-center rounded border transition ${
+    `flex h-full w-8 cursor-pointer items-center justify-center rounded-md border-none transition ${
       active
-        ? 'border-vscode-focusBorder text-vscode-foreground bg-vscode-list-activeSelectionBackground'
-        : 'border-vscode-panelBorder text-vscode-descriptionForeground hover:text-vscode-foreground hover:border-vscode-focusBorder'
+        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+        : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
     }`;
   return (
-    <div className="flex items-center gap-1" role="group" aria-label={tt('health.browse.view_label', 'View')}>
+    <div className="flex h-[34px] shrink-0 items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5" role="group" aria-label={tt('health.browse.view_label', 'View')}>
       <button type="button" onClick={() => onView('grid')} aria-pressed={view === 'grid'} title={tt('health.browse.view_grid', 'Grid view')} className={cls(view === 'grid')}>
         <GridIcon />
       </button>
@@ -1841,7 +1844,7 @@ function RefreshButton({ onClick, loading }: { onClick: () => void; loading: boo
       disabled={loading}
       aria-label={t('health.browse.refresh')}
       title={t('health.browse.refresh')}
-      className="shrink-0 mb-3 inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/50 transition cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+      className="shrink-0 inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/50 transition cursor-pointer disabled:opacity-50 disabled:cursor-wait"
     >
       <svg
         aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -1859,13 +1862,13 @@ function SearchInput({
   value, onChange, placeholder, loading,
 }: { value: string; onChange: (next: string) => void; placeholder: string; loading: boolean }) {
   return (
-    <div className="relative mb-3">
+    <div className="relative">
       <input
         type="search"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] py-2 pl-9 pr-9 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]/50 transition"
+        className="h-[34px] w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] py-2 pl-9 pr-9 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]/50 transition"
       />
       {/* Magnifier */}
       <svg
