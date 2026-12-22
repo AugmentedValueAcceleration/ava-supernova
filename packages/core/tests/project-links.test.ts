@@ -116,6 +116,41 @@ describe('linking projects', () => {
   });
 });
 
+describe('the registry under concurrent writers', () => {
+  // Every MemoryManager registers its project in the background, and the
+  // extension and the IDE share the registry. A link saved while registrations
+  // are in flight must survive them: before the read-modify-write was locked
+  // as one step, a registration could read the file, the link landed, and the
+  // registration wrote its stale copy back over it.
+  it('keeps a link made while other managers are registering', async () => {
+    const a = await makeProject('core', 'x');
+    const b = await makeProject('web', 'y');
+    const m = new MemoryManager({ globalDir, projectRoot: a });
+    const others = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => makeProject(`p${i}`, 'z')),
+    );
+
+    // Registrations fire from these constructors while the link is written.
+    const opened = others.map(p => new MemoryManager({ globalDir, projectRoot: p }));
+    opened.push(new MemoryManager({ globalDir, projectRoot: a }));
+    await m.linkProjects(a, b);
+
+    // Let every background registration finish: each one bumps lastUsed, so
+    // wait until all ten projects are in the file, then a little longer.
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 50));
+      try {
+        const registry = JSON.parse(await readFile(join(globalDir, 'projects.json'), 'utf-8'));
+        if (registry.length >= 10) break;
+      } catch { /* mid-write */ }
+    }
+    await new Promise(r => setTimeout(r, 300));
+
+    expect(await m.getRelatedProjects(a)).toContain(b);
+    expect(await m.getRelatedProjects(b)).toContain(a);
+  });
+});
+
 describe('recall across the link', () => {
   it('reaches a related project, and says where the hit came from', async () => {
     const a = await makeProject('core', 'the contract lives here');

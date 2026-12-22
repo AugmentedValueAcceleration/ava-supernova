@@ -1674,53 +1674,66 @@ export class MemoryManager {
   /** Atomic write with lock: acquire lock → temp file → rename → release. */
   private async writeSafe(path: string, content: string): Promise<void> {
     const { withLock } = await import('../core/file-lock.js');
-    await withLock(path, async () => {
-      const tmpPath = path + '.tmp';
-      await writeFile(tmpPath, content, 'utf-8');
-      try {
-        await rename(tmpPath, path);
-      } catch (err) {
-        await unlink(tmpPath).catch(() => {});
-        throw err;
-      }
-    });
+    await withLock(path, () => this.writeAtomic(path, content));
+  }
+
+  /** Temp file then rename, so a reader never sees half a file. No lock: the caller holds it. */
+  private async writeAtomic(path: string, content: string): Promise<void> {
+    const tmpPath = path + '.tmp';
+    await writeFile(tmpPath, content, 'utf-8');
+    try {
+      await rename(tmpPath, path);
+    } catch (err) {
+      await unlink(tmpPath).catch(() => {});
+      throw err;
+    }
   }
 
   // ── Project Registry ────────────────────────────────────────────────────────
 
   /** Register the current project in the global project registry. */
   private async registerProject(projectRoot: string): Promise<void> {
+    await this.updateRegistry((registry) => {
+      const existing = registry.findIndex(p => p.path === projectRoot);
+      const entry: ProjectRegistryEntry = {
+        path: projectRoot,
+        name: basename(projectRoot),
+        lastUsed: new Date().toISOString(),
+        // Opening a project must not forget who it is related to. This rebuilds
+        // the entry wholesale on every load, so the links have to be carried
+        // across explicitly or they would last exactly one session.
+        ...(existing >= 0 && registry[existing].relatedProjects?.length
+          ? { relatedProjects: registry[existing].relatedProjects }
+          : {}),
+      };
+
+      if (existing >= 0) {
+        registry[existing] = entry;
+      } else {
+        registry.push(entry);
+      }
+    });
+  }
+
+  /**
+   * Read, change and write the project registry under ONE lock.
+   *
+   * Every change here is read-modify-write. With the lock round the write
+   * alone, two of them could interleave: registration (fire-and-forget on
+   * every MemoryManager) reads the file, a link is written, then registration
+   * writes back the copy it read, and the link is gone. The extension and the
+   * IDE share this file, so that was reachable in use, and it is what made
+   * "survives the project being opened again" fail now and then on CI.
+   */
+  private async updateRegistry(mutate: (registry: ProjectRegistryEntry[]) => void): Promise<void> {
     const registryPath = join(this.globalDir, PROJECTS_REGISTRY);
-    let registry: ProjectRegistryEntry[] = [];
-
-    try {
-      const data = await readFile(registryPath, 'utf-8');
-      registry = JSON.parse(data);
-    } catch {
-      // No registry yet or corrupt — start fresh
-    }
-
-    const existing = registry.findIndex(p => p.path === projectRoot);
-    const entry: ProjectRegistryEntry = {
-      path: projectRoot,
-      name: basename(projectRoot),
-      lastUsed: new Date().toISOString(),
-      // Opening a project must not forget who it is related to. This rebuilds
-      // the entry wholesale on every load, so the links have to be carried
-      // across explicitly or they would last exactly one session.
-      ...(existing >= 0 && registry[existing].relatedProjects?.length
-        ? { relatedProjects: registry[existing].relatedProjects }
-        : {}),
-    };
-
-    if (existing >= 0) {
-      registry[existing] = entry;
-    } else {
-      registry.push(entry);
-    }
-
     await mkdir(this.globalDir, { recursive: true });
-    await this.writeSafe(registryPath, JSON.stringify(registry, null, 2));
+    const { withLock } = await import('../core/file-lock.js');
+    await withLock(registryPath, async () => {
+      const registry = await this.loadProjectRegistry();
+      mutate(registry);
+      await this.writeAtomic(registryPath, JSON.stringify(registry, null, 2));
+    });
   }
 
   /**
@@ -1735,38 +1748,35 @@ export class MemoryManager {
    */
   async linkProjects(a: string, b: string): Promise<void> {
     if (a === b) return;
-    const registry = await this.loadProjectRegistry();
+    await this.updateRegistry((registry) => {
+      const ensure = (path: string): ProjectRegistryEntry => {
+        let entry = registry.find(p => p.path === path);
+        if (!entry) {
+          entry = { path, name: basename(path), lastUsed: new Date().toISOString() };
+          registry.push(entry);
+        }
+        return entry;
+      };
 
-    const ensure = (path: string): ProjectRegistryEntry => {
-      let entry = registry.find(p => p.path === path);
-      if (!entry) {
-        entry = { path, name: basename(path), lastUsed: new Date().toISOString() };
-        registry.push(entry);
-      }
-      return entry;
-    };
-
-    const ea = ensure(a);
-    const eb = ensure(b);
-    ea.relatedProjects = [...new Set([...(ea.relatedProjects ?? []), b])];
-    eb.relatedProjects = [...new Set([...(eb.relatedProjects ?? []), a])];
-
-    await mkdir(this.globalDir, { recursive: true });
-    await this.writeSafe(join(this.globalDir, PROJECTS_REGISTRY), JSON.stringify(registry, null, 2));
+      const ea = ensure(a);
+      const eb = ensure(b);
+      ea.relatedProjects = [...new Set([...(ea.relatedProjects ?? []), b])];
+      eb.relatedProjects = [...new Set([...(eb.relatedProjects ?? []), a])];
+    });
     logger.debug(`[memory] linked projects: ${basename(a)} <-> ${basename(b)}`);
   }
 
   /** Remove the link both ways. Silent when there was none. */
   async unlinkProjects(a: string, b: string): Promise<void> {
-    const registry = await this.loadProjectRegistry();
-    for (const [x, y] of [[a, b], [b, a]]) {
-      const entry = registry.find(p => p.path === x);
-      if (entry?.relatedProjects) {
-        entry.relatedProjects = entry.relatedProjects.filter(p => p !== y);
-        if (entry.relatedProjects.length === 0) delete entry.relatedProjects;
+    await this.updateRegistry((registry) => {
+      for (const [x, y] of [[a, b], [b, a]]) {
+        const entry = registry.find(p => p.path === x);
+        if (entry?.relatedProjects) {
+          entry.relatedProjects = entry.relatedProjects.filter(p => p !== y);
+          if (entry.relatedProjects.length === 0) delete entry.relatedProjects;
+        }
       }
-    }
-    await this.writeSafe(join(this.globalDir, PROJECTS_REGISTRY), JSON.stringify(registry, null, 2));
+    });
   }
 
   /** The projects this one is linked to, as absolute paths. */
