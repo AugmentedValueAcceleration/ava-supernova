@@ -78,7 +78,7 @@ export function StarterShelf({
   // for the same reason: the week someone needs may be the one they would not
   // have gone looking for.
   const ordered = useMemo(
-    () => orderForProfile(plans, profile?.goals?.primary ?? null),
+    () => orderForProfile(plans, profile?.goals?.primary ?? null, profile?.goals?.secondary ?? null),
     [plans, profile],
   );
 

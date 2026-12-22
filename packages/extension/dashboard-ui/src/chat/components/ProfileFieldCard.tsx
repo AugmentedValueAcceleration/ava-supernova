@@ -7,6 +7,7 @@ import { NumberField } from './NumberField';
 // "what this card renders", and "where it saves" never drift. Imported from the
 // built core (mirrors the i18n import convention; keeps node-only deps out of
 // the browser bundle).
+import { CuisinePicker } from '../../components/CuisinePicker';
 import { HEALTH_PROFILE_FIELDS, optionLabel } from '../../../../../core/dist/health/profile-fields.js';
 import { coerceLoad, defaultLoadFor, describeLoad, type EquipmentLoad } from '../../../../../core/dist/health/equipment-load.js';
 import { TimeInput } from '../../pages/ProfilePrimitives';
@@ -119,6 +120,9 @@ export function ProfileFieldCard({ toolCall, onConfirmation }: Props) {
           {def.control === 'multiselect' && (
             <>
               <div className="mb-1 text-[10px] text-[var(--text-muted)]">{t('health.fill.multi_hint')}</div>
+              {def.options?.some((o) => o.groupKey) ? (
+                <CuisinePicker selected={multi} onChange={setMulti} />
+              ) : (
               <div className="flex flex-wrap gap-1.5">
                 {(def.options ?? []).map((o) => {
                   const on = multi.includes(o.value);
@@ -136,6 +140,7 @@ export function ProfileFieldCard({ toolCall, onConfirmation }: Props) {
                   );
                 })}
               </div>
+              )}
               <Actions onSave={() => send(multi)} onSkip={skip} />
             </>
           )}

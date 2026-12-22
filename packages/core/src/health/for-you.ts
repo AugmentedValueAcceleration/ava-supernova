@@ -17,6 +17,7 @@
  * check the wizard and the library tabs use.
  */
 
+import { cuisineKey, expandCuisines } from './cuisines.js';
 import { checkExercise, checkRecipe, fetchSafetyFacts, safetyProfileFrom, hasHardRules, type SafetyProfile } from './safety.js';
 import { orderByPreference } from './library-fit.js';
 import { getLocale } from '../i18n/index.js';
@@ -87,7 +88,7 @@ export interface ForYouResult {
 
 interface ProfileLike {
   constraints?: { allergens?: string[]; dietary?: string[]; injuries?: string[]; equipment_available?: string[] } | null;
-  food?: { likes?: string[]; dislikes?: string[]; cuisines?: string[] } | null;
+  food?: { likes?: string[]; dislikes?: string[]; cuisines?: string[]; home_cuisines?: string[] } | null;
   goals?: { primary?: string | null } | null;
   training?: { experience?: string | null } | null;
   kitchen?: { level?: string | null } | null;
@@ -101,7 +102,7 @@ export function profileIsSet(p: ProfileLike | null | undefined): boolean {
   const c = p.constraints ?? {};
   const f = p.food ?? {};
   return some(c.allergens) || some(c.dietary) || some(c.injuries) || some(c.equipment_available)
-    || some(f.likes) || some(f.dislikes) || some(f.cuisines)
+    || some(f.likes) || some(f.dislikes) || some(f.cuisines) || some(f.home_cuisines)
     || !!p.goals?.primary || !!p.training?.experience || !!p.kitchen?.level;
 }
 
@@ -152,8 +153,8 @@ export function recipeWhy(f: RecipeFactsForWhy, profile: ProfileLike | null): st
   else if (f.protein != null && f.protein >= 30) bits.push('High protein');
   if (f.minutes != null) bits.push(`${f.minutes} min`);
   if (f.protein != null && !bits.includes('High protein')) bits.push(`${Math.round(f.protein)} g protein`);
-  const cuisines = (profile?.food?.cuisines ?? []).map((c) => pretty(c).toLowerCase());
-  if (f.cuisine && cuisines.includes(pretty(f.cuisine).toLowerCase())) bits.push('a cuisine you like');
+  if (f.cuisine && expandCuisines(profile?.food?.home_cuisines).includes(cuisineKey(f.cuisine))) bits.push('your home cooking');
+  else if (f.cuisine && expandCuisines(profile?.food?.cuisines).includes(cuisineKey(f.cuisine))) bits.push('a cuisine you like');
   const allergen = (profile?.constraints?.allergens ?? [])[0];
   if (allergen) bits.push(`no ${pretty(allergen).toLowerCase()}`);
   return bits.slice(0, 3).join(' · ');

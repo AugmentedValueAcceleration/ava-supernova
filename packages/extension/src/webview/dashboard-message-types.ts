@@ -5,6 +5,8 @@
 
 // Derived learner-progression types (skills/certs/achievements/stats). Type-only
 // import — erased at runtime, so the webview bundle stays free of node deps.
+import type { HealthGoal } from '@ava/core/health/goals';
+import type { FoodAdventure } from '@ava/core/health/cuisines';
 import type { LearnerProgression, GradeResult } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
@@ -779,7 +781,9 @@ export interface HealthProfile {
     body_fat_pct: number | null;
   };
   goals: {
-    primary: 'fat_loss' | 'muscle_gain' | 'maintenance' | 'athletic' | 'recovery' | 'longevity' | null;
+    primary: HealthGoal | null;
+    /** A second goal, if they have one (22 Dec 2026). */
+    secondary?: HealthGoal | null;
     weekly_focus: string | null; // free-text current focus, e.g. "deload week"
   };
   constraints: {
@@ -797,6 +801,10 @@ export interface HealthProfile {
     likes: string[];     // free-text foods the user enjoys
     dislikes: string[];  // free-text foods to keep out of plans (soft)
     cuisines: string[];  // favourite cuisine slugs (italian, thai, korean…)
+    /** Their everyday food. Asked, never guessed (22 Dec 2026). */
+    home_cuisines?: string[];
+    /** How far from home cooking they want to go; absent = not said. */
+    adventure?: FoodAdventure | null;
   };
   schedule: {
     training_window: { start: string | null; end: string | null }; // 24h "HH:MM"
@@ -826,6 +834,11 @@ export interface HealthProfile {
      *  start. No editor yet on either surface — a repeating sub-form, not a
      *  field — but the shape round-trips so nothing is lost in sync. */
     baseline_lifts: { ref?: { kind: 'exercise'; slug: string } | null; name: string; weight_kg: number | null; reps: number | null }[];
+    /** Body parts they want to work on: the Exercises tab's cards. */
+    focus_areas?: string[];
+    exercises_liked?: string[];
+    /** Left out of what Ava plans; never hidden in the library. */
+    exercises_disliked?: string[];
   } | null;
   kitchen?: {
     /** Deliberately the same values as `recipe_versions.level`, so a profile
@@ -840,6 +853,8 @@ export interface HealthProfile {
     household_size: number | null;
     /** Food budget: a ceiling on `recipes.cost_tier` (core health/cost.ts). */
     cost_tier: string | null;
+    /** 'cook_fresh' | 'eat_twice' | 'freeze_extra'; absent = not said. */
+    batch_cooking?: string | null;
   } | null;
 }
 

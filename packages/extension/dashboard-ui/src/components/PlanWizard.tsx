@@ -57,7 +57,7 @@ export interface WizardDay {
 }
 export interface WizardProfile {
   constraints: { allergens: string[]; dietary: string[]; injuries: string[]; equipment_available: string[] };
-  food?: { likes: string[]; dislikes: string[]; cuisines: string[] } | null;
+  food?: { likes: string[]; dislikes: string[]; cuisines: string[]; home_cuisines?: string[] } | null;
   goals?: { primary: string | null } | null;
   training?: { experience: string | null; days_per_week: number | null } | null;
   kitchen?: { level: string | null } | null;
@@ -221,7 +221,7 @@ export const PLAN_WIZARD_CSS = CSS;
 
 // ── Rules (step 2) ───────────────────────────────────────────────────────────
 
-type RuleKey = 'allergens' | 'dietary' | 'injuries' | 'equipment' | 'likes' | 'dislikes' | 'cuisines';
+type RuleKey = 'allergens' | 'dietary' | 'injuries' | 'equipment' | 'likes' | 'dislikes' | 'cuisines' | 'home';
 const RULE_PATH: Record<RuleKey, (p: WizardProfile) => string[]> = {
   allergens: (p) => p.constraints.allergens,
   dietary: (p) => p.constraints.dietary,
@@ -230,6 +230,7 @@ const RULE_PATH: Record<RuleKey, (p: WizardProfile) => string[]> = {
   likes: (p) => p.food?.likes ?? [],
   dislikes: (p) => p.food?.dislikes ?? [],
   cuisines: (p) => p.food?.cuisines ?? [],
+  home: (p) => p.food?.home_cuisines ?? [],
 };
 function setRule<P extends WizardProfile>(p: P, key: RuleKey, list: string[]): P {
   const next = JSON.parse(JSON.stringify(p)) as P;
@@ -240,14 +241,15 @@ function setRule<P extends WizardProfile>(p: P, key: RuleKey, list: string[]): P
   else if (key === 'equipment') next.constraints.equipment_available = list;
   else if (key === 'likes') next.food.likes = list;
   else if (key === 'dislikes') next.food.dislikes = list;
+  else if (key === 'home') next.food.home_cuisines = list;
   else next.food.cuisines = list;
   next.updated_at = new Date().toISOString();
   return next;
 }
-const optionsFor = (key: RuleKey): Array<{ value: string; label: string }> | undefined => {
+const optionsFor = (key: RuleKey): Array<{ value: string; label: string; group?: string }> | undefined => {
   const f = key === 'allergens' ? HEALTH_PROFILE_FIELDS.allergens : key === 'dietary' ? HEALTH_PROFILE_FIELDS.dietary
-    : key === 'equipment' ? HEALTH_PROFILE_FIELDS.equipment : key === 'cuisines' ? HEALTH_PROFILE_FIELDS.cuisines : undefined;
-  return f?.options?.map((o) => ({ value: o.value, label: optionLabel(o, t) }));
+    : key === 'equipment' ? HEALTH_PROFILE_FIELDS.equipment : key === 'cuisines' || key === 'home' ? HEALTH_PROFILE_FIELDS.cuisines : undefined;
+  return f?.options?.map((o) => ({ value: o.value, label: optionLabel(o, t), group: o.groupKey }));
 };
 const labelFor = (key: RuleKey, v: string) => optionsFor(key)?.find((o) => o.value === v)?.label ?? v.replace(/_/g, ' ');
 
@@ -277,7 +279,11 @@ function RuleRow<P extends WizardProfile>({ label, k, profile, onChange, hard }:
         {onChange && adding && (opts ? (
           <select autoFocus aria-label={label} defaultValue="" onChange={(e) => add(e.target.value)} onBlur={() => setAdding(false)} className="pw-input sm">
             <option value="" disabled>{tt('health.wizard.choose', 'Choose…')}</option>
-            {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {opts.some((o) => o.group)
+              ? [...new Set(opts.map((o) => o.group!))].map((g) => (
+                <optgroup key={g} label={t(g)}>{opts.filter((o) => o.group === g).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
+              ))
+              : opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); add(text); }} className="pw-row" style={{ gap: 8 }}>
@@ -683,6 +689,7 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
                   </div>
                   {meals && <RuleRow label={tt('health.wizard.r.love', 'Love')} k="likes" profile={profile} onChange={onSaveProfile} hard={false} />}
                   {meals && <RuleRow label={tt('health.wizard.r.rather_not', 'Rather not')} k="dislikes" profile={profile} onChange={onSaveProfile} hard={false} />}
+                  {meals && <RuleRow label={t('health.fill.field.home_cuisines')} k="home" profile={profile} onChange={onSaveProfile} hard={false} />}
                   {meals && <RuleRow label={tt('health.wizard.r.cuisines', 'Favourite cuisines')} k="cuisines" profile={profile} onChange={onSaveProfile} hard={false} />}
                   {training && (
                     <div className="pw-col" style={{ gap: 8 }}>

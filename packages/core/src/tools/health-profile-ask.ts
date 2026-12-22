@@ -33,8 +33,10 @@ export class HealthProfileAskTool implements Tool {
           enum: HEALTH_PROFILE_FIELD_IDS,
           description:
             'Which profile field to ask for. General/body: sex, date_of_birth, height_cm, weight_kg. ' +
-            'Health: goal, weekly_focus, allergens, dietary, equipment, injuries, minutes_per_day. ' +
-            'Food & taste: likes, dislikes, cuisines.',
+            'Health: goal, second_goal, weekly_focus, allergens, dietary, equipment, injuries, minutes_per_day. ' +
+            'Food & taste: likes, dislikes, home_cuisines (their everyday home cooking: ask, never guess it from language or place), ' +
+            'adventure (how far from home cooking they want to go), cuisines (favourites from anywhere), batch_cooking. ' +
+            'Training: focus_areas (body parts to work on), exercises_liked, exercises_disliked.',
         },
         question: {
           type: 'string',

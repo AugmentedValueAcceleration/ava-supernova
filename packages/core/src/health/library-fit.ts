@@ -17,6 +17,8 @@
  * file, so the two apps cannot drift apart.
  */
 
+import { cuisineScore, type CuisineTaste } from './cuisines.js';
+
 export interface FitVerdict {
   verdict: 'ok' | 'warn' | 'blocked';
   reasons: string[];
@@ -57,7 +59,7 @@ export interface FitState {
 /** The hard-rule fields of a stored profile, any shape tolerated. */
 interface ProfileLike {
   constraints?: { allergens?: string[]; dietary?: string[]; injuries?: string[]; equipment_available?: string[] } | null;
-  food?: { likes?: string[]; dislikes?: string[]; cuisines?: string[] } | null;
+  food?: ({ likes?: string[]; dislikes?: string[] } & CuisineTaste) | null;
 }
 
 const filled = (v: unknown): boolean => Array.isArray(v) && v.some((x) => typeof x === 'string' && x.trim().length > 0);
@@ -119,7 +121,8 @@ export function slugsToCheck<T extends { slug: string }>(items: T[], state: FitS
 const lc = (s: string) => s.trim().toLowerCase().replace(/[_-]+/g, ' ');
 
 /**
- * Preferences steer, never hide: favourite cuisines and liked foods first,
+ * Preferences steer, never hide: home cooking, favourite cuisines (as far as
+ * their adventurous setting says, cuisines.ts) and liked foods first,
  * disliked foods last, everything else in the library's own order.
  * Matched on the recipe's name and cuisine — the list carries no ingredients,
  * so "mushrooms" moves "Mushroom risotto" down, not every dish with a
@@ -131,8 +134,7 @@ export function orderByPreference<T extends { name: string; cuisine_name?: strin
 ): T[] {
   const likes = (profile?.food?.likes ?? []).map(lc).filter(Boolean);
   const dislikes = (profile?.food?.dislikes ?? []).map(lc).filter(Boolean);
-  const cuisines = (profile?.food?.cuisines ?? []).map(lc).filter(Boolean);
-  if (!likes.length && !dislikes.length && !cuisines.length) return items;
+  if (!likes.length && !dislikes.length && !profile?.food?.cuisines?.length && !profile?.food?.home_cuisines?.length) return items;
   // "mushrooms" should find "Mushroom risotto": compare on the word stem.
   const stem = (w: string) => w.replace(/(es|s)$/, '');
   const mentions = (name: string, word: string) => {
@@ -140,8 +142,7 @@ export function orderByPreference<T extends { name: string; cuisine_name?: strin
     return n.includes(word) || n.includes(stem(word));
   };
   const score = (i: T) => {
-    let s = 0;
-    if (i.cuisine_name && cuisines.includes(lc(i.cuisine_name))) s += 2;
+    let s = cuisineScore(i.cuisine_name, profile?.food);
     if (likes.some((w) => mentions(i.name, w))) s += 1;
     if (dislikes.some((w) => mentions(i.name, w))) s -= 3;
     return s;

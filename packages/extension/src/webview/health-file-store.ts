@@ -42,6 +42,7 @@ async function atomicWriteSerialized(path: string, data: string): Promise<void> 
 import type * as vscode from 'vscode';
 import type { HealthProfile, HealthDailyPlan, HealthPlan, ShoppingState } from './dashboard-message-types.js';
 import type { GymSession, GymExercise } from '@ava/core/health';
+import { normaliseHealthProfile } from '@ava/core/profile';
 
 const PROFILE_KEY = 'ava.healthProfile';
 const PLAN_PREFIX = 'ava.plan.';
@@ -58,65 +59,12 @@ function readJson<T>(path: string): T | null {
 
 // ── Profile ────────────────────────────────────────────────────────────────
 
-/**
- * Fill `training` / `kitchen` out to complete objects when they are present but
- * partial.
- *
- * Two writers can leave a half-object behind: the profile-fill card, which
- * builds missing path segments as `{}` and sets one leaf (`training.experience`
- * on a profile that had no `training` yields `{ experience }` and nothing else),
- * and any older synced blob from before a field existed. Normalising on read
- * means every consumer can treat the sections as whole rather than each one
- * inventing its own defaults — and absent stays absent, because a section
- * nobody has touched is different from one deliberately left empty.
- */
-function normaliseSections(p: HealthProfile): HealthProfile {
-  // Array fields the editors call .join()/.includes() on directly. A profile
-  // Ava filled in carries `food: { cuisines: [...] }` and NOTHING else, because
-  // the fill card writes one leaf at a time and builds its parent as `{}` — so
-  // `food.likes.join()` threw and the whole Profile tab went blank. The parent
-  // being present is what made the `?? {}` fallbacks in the page useless.
-  const arr = (v: unknown): string[] => (Array.isArray(v) ? v as string[] : []);
-  if (p.food) {
-    p.food = {
-      likes: arr(p.food.likes),
-      dislikes: arr(p.food.dislikes),
-      cuisines: arr(p.food.cuisines),
-    };
-  }
-  if (p.constraints) {
-    p.constraints = {
-      ...p.constraints,
-      allergens: arr(p.constraints.allergens),
-      dietary: arr(p.constraints.dietary),
-      injuries: arr(p.constraints.injuries),
-      equipment_available: arr(p.constraints.equipment_available),
-      minutes_per_day_target: p.constraints.minutes_per_day_target ?? null,
-    };
-  }
-  if (p.training) {
-    p.training = {
-      experience: p.training.experience ?? null,
-      days_per_week: p.training.days_per_week ?? null,
-      training_days: Array.isArray(p.training.training_days) ? p.training.training_days : [],
-      baseline_lifts: Array.isArray(p.training.baseline_lifts) ? p.training.baseline_lifts : [],
-    };
-  }
-  if (p.kitchen) {
-    p.kitchen = {
-      level: p.kitchen.level ?? null,
-      minutes_weekday: p.kitchen.minutes_weekday ?? null,
-      minutes_weekend: p.kitchen.minutes_weekend ?? null,
-      household_size: p.kitchen.household_size ?? null,
-      cost_tier: p.kitchen.cost_tier ?? null,
-    };
-  }
-  return p;
-}
-
+/** Whole sections, nothing dropped: core's normaliser, the one the IDE and
+ *  Ava's own reading use. The copy that lived here rebuilt each section from a
+ *  fixed list, so any field it had not heard of was lost on the next save. */
 export function readProfile(healthDir: string): HealthProfile | null {
   const p = readJson<HealthProfile>(profilePath(healthDir));
-  return p && p.schema_version === 1 ? normaliseSections(p) : null;
+  return p && p.schema_version === 1 ? normaliseHealthProfile(p) as HealthProfile : null;
 }
 // ── Shopping (13 Nov 2026) ── ticks and "already in the cupboard" staples,
 // kept in ~/.ava so they follow you between the extension and the IDE.

@@ -5,6 +5,10 @@ import type { HealthProfile, HealthTaxonomies } from '../types/messages';
 import { Section, FieldGrid, Field, NumberInput, TimeInput, PickerChips, inputCls } from './ProfilePrimitives';
 import { CookingTimeGrid, type CookTime, type MealCook } from '../components/CookingTimeGrid';
 import { Select } from '../components/Select';
+import { CuisinePicker } from '../components/CuisinePicker';
+import { HEALTH_GOALS, goalsOf, tapGoal } from '../../../../core/dist/health/goals.js';
+import { ADVENTURE_OPTIONS, BATCH_COOKING_OPTIONS, FOCUS_AREA_OPTIONS } from '../../../../core/dist/health/profile-fields.js';
+import type { FoodAdventure } from '../../../../core/dist/health/cuisines.js';
 
 /**
  * Profile tab on the Health page — body stats, goals, constraints,
@@ -17,17 +21,6 @@ import { Select } from '../components/Select';
  * should feel like a journal, not an admin panel.
  */
 
-// Labels/hints resolved through t() at render — module consts evaluate once
-// at import, so a t() call here would freeze to English. The `value` slugs are
-// persisted to the profile data model and stay verbatim.
-const GOAL_OPTIONS: Array<{ value: HealthProfile['goals']['primary']; labelKey: string; hintKey: string }> = [
-  { value: 'fat_loss',     labelKey: 'health.profile.goal.fat_loss',    hintKey: 'health.profile.goal.fat_loss.hint' },
-  { value: 'muscle_gain',  labelKey: 'health.profile.goal.muscle_gain', hintKey: 'health.profile.goal.muscle_gain.hint' },
-  { value: 'maintenance',  labelKey: 'health.profile.goal.maintenance', hintKey: 'health.profile.goal.maintenance.hint' },
-  { value: 'athletic',     labelKey: 'health.profile.goal.athletic',    hintKey: 'health.profile.goal.athletic.hint' },
-  { value: 'recovery',     labelKey: 'health.profile.goal.recovery',    hintKey: 'health.profile.goal.recovery.hint' },
-  { value: 'longevity',    labelKey: 'health.profile.goal.longevity',   hintKey: 'health.profile.goal.longevity.hint' },
-];
 
 interface Props {
   profile: HealthProfile | null;
@@ -84,10 +77,13 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
   // profile from any other path cannot take the page down.
   const rawFood = draft.food;
   const food = {
+    ...rawFood,
     likes: rawFood?.likes ?? [],
     dislikes: rawFood?.dislikes ?? [],
     cuisines: rawFood?.cuisines ?? [],
+    home_cuisines: rawFood?.home_cuisines ?? [],
   };
+  const { main, second } = goalsOf(draft.goals);
   const patchFood = (next: Partial<NonNullable<HealthProfile['food']>>) =>
     setDraft({ ...draft, food: { ...food, ...next } });
 
@@ -195,16 +191,42 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
             className={`${inputCls} resize-y font-[inherit]`}
           />
         </Field>
-        <Field label={tt('health.profile.prefer.cuisines', 'Favourite cuisines')}>
-          <PickerChips
-            selected={food.cuisines}
-            options={CUISINE_OPTIONS.map(o => ({ slug: o.slug, label: o.label }))}
-            onToggle={slug => {
-              const exists = food.cuisines.includes(slug);
-              patchFood({ cuisines: exists ? food.cuisines.filter(s => s !== slug) : [...food.cuisines, slug] });
-            }}
-          />
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Field label={t('health.fill.field.home_cuisines')} hint={t('health.profile.home_hint')}>
+          <CuisinePicker selected={food.home_cuisines} onChange={home_cuisines => patchFood({ home_cuisines })} />
         </Field>
+        <Field label={tt('health.profile.prefer.cuisines', 'Favourite cuisines')}>
+          <CuisinePicker selected={food.cuisines} onChange={cuisines => patchFood({ cuisines })} />
+        </Field>
+        </div>
+        <Field label={t('health.fill.field.adventure')} className="mt-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {ADVENTURE_OPTIONS.map(o => {
+              const active = food.adventure === o.value;
+              return (
+                <button key={o.value} type="button" aria-pressed={active}
+                  onClick={() => patchFood({ adventure: active ? null : o.value as FoodAdventure })}
+                  className={`rounded-lg border p-3 text-left transition cursor-pointer ${active ? 'border-[var(--accent)] bg-[var(--accent)]/10' : 'border-[var(--border)] bg-transparent hover:border-[var(--accent)]/40'}`}>
+                  <div className={`text-[12px] font-medium ${active ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{t(o.labelKey!)}</div>
+                  <div className="mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{t(o.hintKey!)}</div>
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {(['exercises_liked', 'exercises_disliked'] as const).map(k => (
+          <Field key={k} label={t(`health.fill.field.${k}`)}>
+            <textarea
+              rows={2}
+              value={(training?.[k] ?? []).join('\n')}
+              onChange={e => patchTraining({ [k]: e.target.value.split('\n').map(s => s.trim()).filter(Boolean) })}
+              placeholder={t(`health.profile.${k}_placeholder`)}
+              className={`${inputCls} resize-y font-[inherit]`}
+            />
+          </Field>
+        ))}
         </div>
       </RuleSection>
 
@@ -216,21 +238,23 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
 
       {/* Goals */}
       <Section title={t('health.profile.goals')} subtitle={t('health.profile.goals_subtitle')}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {GOAL_OPTIONS.map(g => {
-            const active = draft.goals.primary === g.value;
+        <p className="mb-2 text-[11px] text-[var(--text-muted)]">{t('health.profile.goals_pick')}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {HEALTH_GOALS.map(g => {
+            const active = main === g.value || second === g.value;
             return (
               <button
-                key={g.value ?? 'none'}
+                key={g.value}
+                aria-pressed={active}
                 type="button"
-                onClick={() => patchGoals({ primary: active ? null : g.value })}
+                onClick={() => patchGoals(tapGoal(draft.goals, g.value))}
                 className={`text-left rounded-lg border p-3 transition cursor-pointer ${
                   active
                     ? 'border-[var(--accent)] bg-[var(--accent)]/10'
                     : 'border-[var(--border)] bg-transparent hover:border-[var(--accent)]/40'
                 }`}
               >
-                <div className={`text-[12px] font-medium ${active ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{t(g.labelKey)}</div>
+                <div className={`text-[12px] font-medium ${active ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{t(g.labelKey)}{active && <span className="ml-2 rounded-full border border-[var(--accent)]/50 px-1.5 py-0.5 text-[9px] font-normal">{t(main === g.value ? 'health.profile.goal_main' : 'health.profile.goal_second')}</span>}</div>
                 <div className="text-[10px] text-[var(--text-muted)] mt-1 leading-relaxed">{t(g.hintKey)}</div>
               </button>
             );
@@ -297,6 +321,16 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
             })}
           </div>
         </Field>
+        <Field label={t('health.fill.field.focus_areas')} className="mt-3">
+          <PickerChips
+            selected={training?.focus_areas ?? []}
+            options={FOCUS_AREA_OPTIONS.map(o => ({ slug: o.value, label: t(o.labelKey!) }))}
+            onToggle={slug => {
+              const cur = training?.focus_areas ?? [];
+              patchTraining({ focus_areas: cur.includes(slug) ? cur.filter(s => s !== slug) : [...cur, slug] });
+            }}
+          />
+        </Field>
         <Field label={t('health.profile.minutes_per_day')} className="mt-3">
           <NumberInput
             value={draft.constraints.minutes_per_day_target}
@@ -340,6 +374,13 @@ export function HealthProfilePage({ profile, taxonomies, onSave, onLoadTaxonomie
                 { value: 'moderate', label: t('health.profile.budget.moderate') },
                 { value: 'special', label: t('health.profile.budget.special') },
               ]}
+            />
+          </Field>
+          <Field label={t('health.fill.field.batch_cooking')}>
+            <Select
+              value={kitchen?.batch_cooking ?? ''}
+              onChange={v => patchKitchen({ batch_cooking: v || null })}
+              options={[{ value: '', label: t('health.profile.unset') }, ...BATCH_COOKING_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey!) }))]}
             />
           </Field>
           <Field label={t('health.profile.minutes_weekday')}>
@@ -467,14 +508,6 @@ const DEFAULT_DIETARY_OPTIONS = [
   { slug: 'halal',          labelKey: 'health.profile.diet.halal' },
   { slug: 'kosher',         labelKey: 'health.profile.diet.kosher' },
 ];
-
-// Global cuisines for the favourites picker — single-word slugs humanise to a
-// clean label, so no i18n key is needed (matches the catalogue's worldwide set).
-const CUISINE_OPTIONS = [
-  'italian', 'french', 'spanish', 'greek', 'mediterranean', 'indian', 'thai',
-  'vietnamese', 'chinese', 'japanese', 'korean', 'mexican', 'american',
-  'caribbean', 'moroccan', 'lebanese', 'turkish', 'british', 'brazilian', 'ethiopian',
-].map(slug => ({ slug, label: slug.charAt(0).toUpperCase() + slug.slice(1) }));
 
 const DEFAULT_EQUIPMENT_OPTIONS = [
   { slug: 'bodyweight',    labelKey: 'health.profile.equip.bodyweight' },

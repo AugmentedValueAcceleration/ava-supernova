@@ -268,7 +268,8 @@
         "dash.unit.lb": "lb",
         "dash.audit.cat_design": "Design",
         "dash.perm.cat.design": "Design",
-        "health.browse.body.core": "Core"
+        "health.browse.body.core": "Core",
+        "health.cuisine_group.africa": "Africa"
       },
       "ja": {
         "learning.room.tab.ava": "Ava",

@@ -382,7 +382,7 @@ export function planFromCurated(
 /**
  * Order the shelf for THIS person.
  *
- * Their stated goal first, then whatever others exist. Not a filter: someone
+ * Their main goal first, then their second, then whatever others exist. Not a filter: someone
  * whose profile says muscle gain should still be able to see the recovery
  * week, because the reason they need it may be the reason they stopped
  * training. Sorting answers "what is most likely for you" without hiding
@@ -391,13 +391,11 @@ export function planFromCurated(
 export function orderForProfile(
   plans: CuratedPlanSummary[],
   primaryGoal: string | null,
+  secondGoal: string | null = null,
 ): CuratedPlanSummary[] {
-  if (!primaryGoal) return plans;
-  return [...plans].sort((a, b) => {
-    const am = a.goal === primaryGoal ? 0 : 1;
-    const bm = b.goal === primaryGoal ? 0 : 1;
-    return am - bm;
-  });
+  if (!primaryGoal && !secondGoal) return plans;
+  const rank = (p: CuratedPlanSummary) => (!p.goal ? 2 : p.goal === primaryGoal ? 0 : p.goal === secondGoal ? 1 : 2);
+  return [...plans].sort((a, b) => rank(a) - rank(b));
 }
 
 /** "3 days · 2 sessions" — what the week actually asks of you, counted from

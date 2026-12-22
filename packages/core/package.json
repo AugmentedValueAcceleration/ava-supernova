@@ -129,6 +129,16 @@
       "require": "./dist/learning/progression-export.js",
       "types": "./dist/learning/progression-export.d.ts"
     },
+    "./health/cuisines": {
+      "import": "./dist/health/cuisines.js",
+      "require": "./dist/health/cuisines.js",
+      "types": "./dist/health/cuisines.d.ts"
+    },
+    "./health/goals": {
+      "import": "./dist/health/goals.js",
+      "require": "./dist/health/goals.js",
+      "types": "./dist/health/goals.d.ts"
+    },
     "./health/session-types": {
       "import": "./dist/health/session-types.js",
       "require": "./dist/health/session-types.js",

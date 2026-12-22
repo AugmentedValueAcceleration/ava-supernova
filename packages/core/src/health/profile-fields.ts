@@ -12,6 +12,9 @@
 // renders", and "where it saves".
 
 import { EQUIPMENT } from './equipment.js';
+import { CUISINE_GROUPS } from './cuisines.js';
+import { HEALTH_GOALS } from './goals.js';
+import { EXERCISE_BODY_PARTS } from './exercise-shelves.js';
 
 export type ProfileFieldControl = 'select' | 'multiselect' | 'number' | 'text' | 'date' | 'time' | 'cooking_grid' | 'load_range';
 
@@ -28,6 +31,8 @@ export interface ProfileFieldOption {
   label?: string;
   /** optional one-line hint (goal cards) */
   hintKey?: string;
+  /** i18n key of the heading this option sits under, for a long list (cuisines) */
+  groupKey?: string;
 }
 
 /** The kit whose load is chosen, in the order the questions should come. */
@@ -109,14 +114,7 @@ const EQUIPMENT_OPTIONS: ProfileFieldOption[] = EQUIPMENT.map((e) => ({
   label: e.name,
 }));
 
-const GOAL_OPTIONS: ProfileFieldOption[] = [
-  { value: 'fat_loss',    labelKey: 'health.profile.goal.fat_loss',    hintKey: 'health.profile.goal.fat_loss.hint' },
-  { value: 'muscle_gain', labelKey: 'health.profile.goal.muscle_gain', hintKey: 'health.profile.goal.muscle_gain.hint' },
-  { value: 'maintenance', labelKey: 'health.profile.goal.maintenance', hintKey: 'health.profile.goal.maintenance.hint' },
-  { value: 'athletic',    labelKey: 'health.profile.goal.athletic',    hintKey: 'health.profile.goal.athletic.hint' },
-  { value: 'recovery',    labelKey: 'health.profile.goal.recovery',    hintKey: 'health.profile.goal.recovery.hint' },
-  { value: 'longevity',   labelKey: 'health.profile.goal.longevity',   hintKey: 'health.profile.goal.longevity.hint' },
-];
+const GOAL_OPTIONS: ProfileFieldOption[] = HEALTH_GOALS.map((g) => ({ ...g }));
 
 // Common allergens — humanised from the slug (no i18n key); the full profile
 // page exposes the complete platform allergen taxonomy.
@@ -165,13 +163,27 @@ const SEX_OPTIONS: ProfileFieldOption[] = [
   { value: 'other',  labelKey: 'health.fill.sex.other' },
 ];
 
-// Global cuisines — favourites focus the catalogue's worldwide recipes. Single-
-// word slugs humanise cleanly (no i18n key needed), like the allergen list.
-const CUISINE_OPTIONS: ProfileFieldOption[] = [
-  'italian', 'french', 'spanish', 'greek', 'mediterranean', 'indian', 'thai',
-  'vietnamese', 'chinese', 'japanese', 'korean', 'mexican', 'american',
-  'caribbean', 'moroccan', 'lebanese', 'turkish', 'british', 'brazilian', 'ethiopian',
-].map((value) => ({ value }));
+// Every cuisine in the library, under its region (health/cuisines.ts).
+const CUISINE_OPTIONS: ProfileFieldOption[] = CUISINE_GROUPS.flatMap((g) =>
+  g.cuisines.map((c) => ({ value: c.slug, label: c.name, groupKey: g.labelKey })));
+
+// Exported because the profile pages draw the same choices.
+export const ADVENTURE_OPTIONS: ProfileFieldOption[] = [
+  { value: 'close_to_home', labelKey: 'health.profile.adventure.close', hintKey: 'health.profile.adventure.close.hint' },
+  { value: 'a_mix',         labelKey: 'health.profile.adventure.mix',   hintKey: 'health.profile.adventure.mix.hint' },
+  { value: 'surprise_me',   labelKey: 'health.profile.adventure.surprise', hintKey: 'health.profile.adventure.surprise.hint' },
+];
+
+export const BATCH_COOKING_OPTIONS: ProfileFieldOption[] = [
+  { value: 'cook_fresh',   labelKey: 'health.profile.batch.fresh' },
+  { value: 'eat_twice',    labelKey: 'health.profile.batch.twice' },
+  { value: 'freeze_extra', labelKey: 'health.profile.batch.freeze' },
+];
+
+// The Exercises tab's body-part cards, by the same names.
+export const FOCUS_AREA_OPTIONS: ProfileFieldOption[] = EXERCISE_BODY_PARTS.map((b) => ({
+  value: b.slug, labelKey: `health.browse.body.${b.slug}`,
+}));
 
 export const HEALTH_PROFILE_FIELDS: Record<string, ProfileFieldDef> = {
   // — General (identity / body, account-level) —
@@ -182,6 +194,7 @@ export const HEALTH_PROFILE_FIELDS: Record<string, ProfileFieldDef> = {
 
   // — Health (goals / constraints) —
   goal:          { target: 'health', path: 'goals.primary',                    control: 'select',      labelKey: 'health.fill.field.goal',      options: GOAL_OPTIONS },
+  second_goal:   { target: 'health', path: 'goals.secondary',                  control: 'select',      labelKey: 'health.fill.field.second_goal', options: GOAL_OPTIONS },
   weekly_focus:  { target: 'health', path: 'goals.weekly_focus',               control: 'text',        labelKey: 'health.fill.field.weekly_focus' },
   allergens:     { target: 'health', path: 'constraints.allergens',            control: 'multiselect', labelKey: 'health.fill.field.allergens', options: ALLERGEN_OPTIONS },
   dietary:       { target: 'health', path: 'constraints.dietary',              control: 'multiselect', labelKey: 'health.fill.field.dietary',   options: DIETARY_OPTIONS },
@@ -217,6 +230,10 @@ export const HEALTH_PROFILE_FIELDS: Record<string, ProfileFieldDef> = {
   // — Food & taste (steers meal plans) —
   likes:         { target: 'health', path: 'food.likes',     control: 'text',        labelKey: 'health.fill.field.likes',    multiline: true, asArray: true },
   dislikes:      { target: 'health', path: 'food.dislikes',  control: 'text',        labelKey: 'health.fill.field.dislikes', multiline: true, asArray: true },
+  // Home cooking is the everyday base; favourites are what they love from
+  // anywhere. Asked, never guessed from language, place or connection.
+  home_cuisines: { target: 'health', path: 'food.home_cuisines', control: 'multiselect', labelKey: 'health.fill.field.home_cuisines', options: CUISINE_OPTIONS },
+  adventure:     { target: 'health', path: 'food.adventure', control: 'select',      labelKey: 'health.fill.field.adventure', options: ADVENTURE_OPTIONS },
   cuisines:      { target: 'health', path: 'food.cuisines',  control: 'multiselect', labelKey: 'health.fill.field.cuisines', options: CUISINE_OPTIONS },
 
   // — Schedule (when they train / eat) — 24h "HH:MM" —
@@ -239,9 +256,13 @@ export const HEALTH_PROFILE_FIELDS: Record<string, ProfileFieldDef> = {
   experience:     { target: 'health', path: 'training.experience',    control: 'select',      labelKey: 'health.fill.field.experience',     options: EXPERIENCE_OPTIONS },
   days_per_week:  { target: 'health', path: 'training.days_per_week', control: 'number',      labelKey: 'health.fill.field.days_per_week' },
   training_days:  { target: 'health', path: 'training.training_days', control: 'multiselect', labelKey: 'health.fill.field.training_days',   options: WEEKDAY_OPTIONS },
+  focus_areas:        { target: 'health', path: 'training.focus_areas',        control: 'multiselect', labelKey: 'health.fill.field.focus_areas', options: FOCUS_AREA_OPTIONS },
+  exercises_liked:    { target: 'health', path: 'training.exercises_liked',    control: 'text', labelKey: 'health.fill.field.exercises_liked',    multiline: true, asArray: true },
+  exercises_disliked: { target: 'health', path: 'training.exercises_disliked', control: 'text', labelKey: 'health.fill.field.exercises_disliked', multiline: true, asArray: true },
   cooking_level:  { target: 'health', path: 'kitchen.level',          control: 'select',      labelKey: 'health.fill.field.cooking_level',   options: COOKING_LEVEL_OPTIONS },
   household:      { target: 'health', path: 'kitchen.household_size', control: 'number',      labelKey: 'health.fill.field.household' },
   cost_tier:      { target: 'health', path: 'kitchen.cost_tier',      control: 'select',      labelKey: 'health.fill.field.cost_tier',     options: COST_TIER_OPTIONS },
+  batch_cooking:  { target: 'health', path: 'kitchen.batch_cooking',  control: 'select',      labelKey: 'health.fill.field.batch_cooking', options: BATCH_COOKING_OPTIONS },
 };
 
 export const HEALTH_PROFILE_FIELD_IDS = Object.keys(HEALTH_PROFILE_FIELDS);
