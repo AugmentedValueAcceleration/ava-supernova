@@ -6,14 +6,14 @@ If you discover a security vulnerability in Ava Supernova, please report it resp
 
 **Do NOT open a public issue for security vulnerabilities.**
 
-Instead, email **security@ava-supernova.com** or use [GitHub's private vulnerability reporting](https://github.com/AugmentedValueAcceleration/ava-supernova/security/advisories/new).
+Instead, email **[support@avasupernova.com](mailto:support@avasupernova.com)** or use [GitHub's private vulnerability reporting](https://github.com/AugmentedValueAcceleration/ava-supernova/security/advisories/new).
 
 ### What to Include
 
 - Description of the vulnerability
 - Steps to reproduce
 - Potential impact
-- Affected component (CLI, extension, IDE, web platform, core)
+- Affected component (CLI, extension, IDE, website, core)
 - Suggested fix (if you have one)
 
 ### Response Timeline
@@ -26,11 +26,7 @@ Instead, email **security@ava-supernova.com** or use [GitHub's private vulnerabi
 
 ## Supported Versions
 
-| Version | Supported |
-|---------|-----------|
-| 0.81.x  | Yes — current |
-| 0.80.x  | Security fixes only |
-| < 0.80  | No |
+Security fixes go into the latest release of the extension and the IDE. Please update before reporting, in case it's already fixed.
 
 ## Security Model
 
@@ -40,31 +36,22 @@ Ava is a **coding agent that executes tools on your local machine**. The securit
 
 1. **User approval gates dangerous operations** — the permission system controls what runs without confirmation
 2. **Path boundaries prevent escape** — file and search tools are restricted to the workspace and home directory
-3. **Secrets never leave your machine** — API keys stay in OS-level secure storage, never logged or transmitted beyond provider endpoints
+3. **Your keys go only to your provider** — API keys are kept in your operating system's keychain, never logged, and sent only to the provider they belong to
 
 ### Permission System
 
 Ava executes tools (file read/write, shell commands, git operations) on behalf of the AI model. The **permission system** controls this:
 
-| Mode | File Read/Search | File Write/Edit | Shell Commands | Git Operations |
+| Mode | Reading and searching | Editing files | Shell commands | Git |
 |------|-----------------|-----------------|----------------|----------------|
-| **Strict** (default) | Auto-approved | Requires approval | Requires approval | Requires approval |
-| **Balanced** | Auto-approved | Auto-approved | Requires approval | Requires approval |
-| **Autonomous** | Auto-approved | Auto-approved | Auto-approved | Auto-approved |
+| **Strict** (default) | Doesn't ask | Asks | Asks | Asks |
+| **Balanced** | Doesn't ask | Doesn't ask | Asks | Asks the first time |
+| **Autonomous** | Doesn't ask | Doesn't ask | Doesn't ask | Doesn't ask |
 
-- In **strict** mode (default), all destructive operations require explicit user approval
-- Shell commands can execute arbitrary code — review them carefully before approving
-- File operations are restricted to the workspace directory and user home directory
-
-### Tool Risk Classification
-
-Every tool has a risk level that determines its behaviour:
-
-| Risk Level | Confirmation | Examples |
-|------------|-------------|----------|
-| **safe** | Never required | file_read, glob, grep, list_directory, git_status |
-| **write** | Required in strict mode | file_write, file_edit, memory_save |
-| **dangerous** | Always required (except autonomous) | bash, git_diff, rollback |
+- Each of the 12 categories (files, shell, git, web, Blender and more) can be set on its own
+- Plans and questions always need your answer
+- Shell commands can run any code: read them before you approve
+- Tools from MCP servers you connect ask the first time each is used, until you choose Always
 
 ### Path Traversal Prevention
 
@@ -89,38 +76,26 @@ The `grep` tool limits regex pattern length to 500 characters to prevent Regular
 
 ### API Keys
 
-- **Provider API keys (BYOK)** are stored in VSCode SecretStorage (OS keychain) — never in plaintext settings
-- CLI stores keys locally in `~/.ava/config.json` with restricted file permissions
-- **Platform keys** (`sk-ava-xxx`) are stored in VSCode SecretStorage — never in plaintext settings
-- Keys are never logged, committed, or transmitted anywhere except the configured provider endpoint (or the Ava platform proxy for managed accounts)
-- Keys are sent via `Authorization: Bearer` headers over HTTPS
+- Kept in your operating system's keychain, shared by the extension, the IDE and the CLI
+- If the CLI finds no keychain, it falls back to `~/.ava/config.json`, readable only by you
+- Never logged, and sent only to the provider they belong to, over HTTPS
 
-### Platform Account Security
+### Web Requests
 
-When connected to the Ava platform (optional):
+The `http_request` and `browser` tools refuse private and internal network addresses.
 
-- Platform API keys are hashed with SHA-256 before storage — only shown once at creation
-- LLM proxy requests go through `ava-supernova.com/api/proxy` — no request/response content is stored (only token counts are logged)
-- Rate limiting enforced on all platform API routes
-- Stripe webhook signatures verified via `constructEvent()`
-- All database tables use Row-Level Security — users can only access their own data
-- SSRF protection blocks internal/private IP addresses from `http_request` tool
-- Admin authentication uses HMAC-SHA256 signed cookies with 1-hour expiry
-- Input validation and error sanitization on all endpoints
+### What Ava Sends, and Where
 
-### What Ava Does NOT Do
-
-- Does not send data to any server other than your configured LLM provider (or the Ava platform proxy if you connect an account)
-- Does not collect telemetry, analytics, or usage data
-- Does not access files outside the workspace and home directory boundaries
-- Does not store API keys in plaintext — all keys use OS-level secure storage
-- Does not forward raw provider error messages to clients
+- Your messages and the code she needs go straight from your computer to the AI provider you chose
+- There are no accounts and there is no cloud sync
+- No telemetry or analytics
+- A few features do contact our website: library content, news and release notes, a rating you choose to give, a support ticket you choose to send, and a health plan you ask Ava to fill in. [PRIVACY.md](packages/extension/PRIVACY.md) and the [privacy policy](https://avasupernova.com/privacy) have the detail
 
 ## Security Audits
 
 ### March 2026 — Tool Security Hardening
 
-Completed hardening of all 24 agent tools:
+Hardened every agent tool Ava had at the time:
 
 - Centralised path traversal prevention across all file/search tools
 - Shared credential detection module blocking secrets in outbound tools
@@ -129,7 +104,7 @@ Completed hardening of all 24 agent tools:
 
 ### February 2026 — Initial Comprehensive Audit
 
-23 vulnerabilities identified and fixed across critical, high, medium, and low severity levels. See [SECURITY_FIXES.md](SECURITY_FIXES.md) for the full checklist.
+23 vulnerabilities identified and fixed across critical, high, medium, and low severity levels. All were fixed.
 
 ## Incident Response
 
@@ -137,8 +112,8 @@ If a security vulnerability is confirmed:
 
 1. **Triage** — Assess severity, affected versions, and attack surface
 2. **Patch** — Develop fix on a private branch, no public commits until ready
-3. **Release** — Ship patched version to npm and VS Code Marketplace
+3. **Release** — Ship a patched version to the VS Code Marketplace and GitHub
 4. **Notify** — Email reporter, post GitHub Security Advisory, update this document
 5. **Post-mortem** — Document root cause and prevention measures
 
-For critical vulnerabilities affecting the web platform, the fix will be deployed to production immediately. For CLI/extension vulnerabilities, a patch release will be published within 72 hours.
+For critical vulnerabilities affecting the website, the fix will be deployed to production immediately. For CLI/extension vulnerabilities, a patch release will be published within 72 hours.

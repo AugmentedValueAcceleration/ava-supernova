@@ -5,7 +5,7 @@ work begins. Validate the subprocess contract, measure cold-start, and
 prove clean shutdown with zero orphan Chromium processes.
 
 This is Session 2 of the desktop-automation build. See
-[../../DESKTOP_AUTOMATION_SPEC.md](../../DESKTOP_AUTOMATION_SPEC.md) §5
+the desktop automation spec (kept privately) §5
 (Playwright embedding) and the progress checklist for context.
 
 ## What it validates

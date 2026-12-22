@@ -90,6 +90,21 @@ function appLabels(keys, locale) {
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 661,
+    version: '0.153.1',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-22 19:10:25+00',
+    title: "The store page and settings text, put right",
+    body: "**The store page is right again.** The Marketplace page now opens with what Ava is for, and describes how she works today: her memory in plain files you can read and edit, the Talk or Build switch, the rooms, and your workout and recipes on your phone.\n\n**Settings say what's true.** The text in VS Code's own settings listed models that have retired and a fleet that is gone. It now names today's fleets and models, in all 20 languages.\n\n**The setup guide too.** The getting started steps no longer promise free models. You start with your own API key or a local model, and it says so.\n\nNothing about how Ava works has changed in this version.",
+    highlights: [
+      "The Marketplace page describes Ava as she is today, from her memory to her rooms.",
+      "The text in VS Code's settings names today's fleets and models, in all 20 languages.",
+      "The setup guide says how you really start: your own API key, or a local model.",
+      "Nothing about how Ava works has changed."
+    ],
+  },
+  {
     migration: 659,
     version: '0.153.0',
     platform: 'extension',

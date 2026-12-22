@@ -5,7 +5,7 @@ OmniParser grounding tier before we commit to a hosting + billing
 decision in the spec.
 
 Session 3 of the desktop-automation build. See
-[../../DESKTOP_AUTOMATION_SPEC.md](../../DESKTOP_AUTOMATION_SPEC.md) §4
+the desktop automation spec (kept privately) §4
 for context, and §8 for the "10K tokens equivalent per call" billing
 unit this prototype stress-tests.
 
