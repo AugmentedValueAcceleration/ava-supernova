@@ -3,6 +3,7 @@ import type { FunctionSchema } from '../providers/types.js';
 import { allowedCostTiers, withinBudget } from '../health/cost.js';
 import { getLocale } from '../i18n/index.js';
 import { RECIPE_SHELVES, isRecipeShelfSlug } from '../health/recipe-shelves.js';
+import { EXERCISE_SHELVES, EXERCISE_BODY_PARTS, isExerciseShelfSlug, isExerciseBodyPartSlug } from '../health/exercise-shelves.js';
 import { loadSafetyProfile, hasHardRules, fetchSafetyFacts, checkRecipe, checkExercise, type SafetyResult } from '../health/safety.js';
 
 /**
@@ -129,12 +130,25 @@ export class HealthCatalogueSearchTool implements Tool {
         },
         shelf: {
           type: 'string',
-          enum: RECIPE_SHELVES.map((s) => s.slug),
+          enum: [...RECIPE_SHELVES.map((s) => s.slug), ...EXERCISE_SHELVES.map((s) => s.slug)],
           description:
-            'kind=recipe only. One of the library\'s everyday shelves, the same ones the person sees ' +
-            'in their recipe tab: "quick" = 30-minute main meals (beginner version, prep + cook), ' +
-            '"budget" = budget main meals, "freezer" = main meals that keep in the freezer. Use it when ' +
-            'they ask for something quick, cheap, or to batch and freeze. Combines with diet and query.',
+            'One of the library\'s everyday shelves, the same ones the person sees in their tabs. ' +
+            'Recipes: "quick" = 30-minute main meals (beginner version, prep + cook), ' +
+            '"budget" = budget main meals, "freezer" = main meals that keep in the freezer; use them when ' +
+            'they ask for something quick, cheap, or to batch and freeze. ' +
+            'Exercises: "no_equipment" = needs nothing beyond bodyweight or a mat, "beginner" = difficulty 1-2, ' +
+            '"sweat" = the moves that use the most energy (conditioning, HIIT, cardio, jumps). For fat loss, ' +
+            '"sweat" helps, but say honestly that food does most of the work and no exercise burns fat from one place. ' +
+            'A shelf only applies to its own kind. Combines with the other filters.',
+        },
+        body_part: {
+          type: 'string',
+          enum: EXERCISE_BODY_PARTS.map((b) => b.slug),
+          description:
+            'kind=exercise only. Exercises whose main muscles are in this part of the body: ' +
+            '"upper" (chest, back, shoulders, arms), "lower" (glutes, legs, calves), "core" (abs, obliques, ' +
+            'lower back, hip flexors), "full_body" (works the upper and lower body together). ' +
+            'Use it for "something for my legs" or "a full-body move".',
         },
         max_minutes: {
           type: 'number',
@@ -164,7 +178,9 @@ export class HealthCatalogueSearchTool implements Tool {
     const category = (args.category as string | undefined)?.trim();
     const exerciseType = kind === 'exercise' ? (args.exercise_type as string | undefined)?.trim() : undefined;
     const diet = kind === 'recipe' ? (args.diet as string | undefined)?.trim() : undefined;
-    const shelf = kind === 'recipe' && isRecipeShelfSlug(args.shelf) ? args.shelf : undefined;
+    const shelf = (kind === 'recipe' && isRecipeShelfSlug(args.shelf)) || (kind === 'exercise' && isExerciseShelfSlug(args.shelf))
+      ? args.shelf as string : undefined;
+    const bodyPart = kind === 'exercise' && isExerciseBodyPartSlug(args.body_part) ? args.body_part : undefined;
     const maxMinutes = kind === 'recipe' && typeof args.max_minutes === 'number' && args.max_minutes > 0
       ? Math.round(args.max_minutes) : undefined;
     // Accepts the array the schema asks for, and a comma-separated string,
@@ -182,14 +198,14 @@ export class HealthCatalogueSearchTool implements Tool {
     if (kind !== 'exercise' && kind !== 'recipe') {
       return { success: false, output: 'Missing or invalid `kind` — must be "exercise" or "recipe".' };
     }
-    if (!query && !category && !exerciseType && !diet && !shelf && maxMinutes == null && equipment.length === 0) {
-      return { success: false, output: 'Give a `query`, a `category`, a `diet`, `shelf` or `max_minutes` (recipes), an `exercise_type` or `equipment` (exercises) to search by.' };
+    if (!query && !category && !exerciseType && !diet && !shelf && !bodyPart && maxMinutes == null && equipment.length === 0) {
+      return { success: false, output: 'Give a `query`, a `category`, a `shelf`, a `diet` or `max_minutes` (recipes), or an `exercise_type`, `body_part` or `equipment` (exercises) to search by.' };
     }
 
     // Human-readable description of what we searched for — works whether the
     // search was by name, by filter, or both.
     const criteria = [query ? `"${query}"` : null, category, exerciseType, diet,
-      shelf ? `shelf: ${shelf}` : null, maxMinutes != null ? `≤ ${maxMinutes} min` : null,
+      shelf ? `shelf: ${shelf}` : null, bodyPart ? `body part: ${bodyPart}` : null, maxMinutes != null ? `≤ ${maxMinutes} min` : null,
       equipment.length ? `kit: ${equipment.join(', ')}` : null].filter(Boolean).join(' · ') || 'your filters';
 
     const apiBase = (context.sharedState?.platformApiBase as string) || DEFAULT_API_BASE;
@@ -217,6 +233,7 @@ export class HealthCatalogueSearchTool implements Tool {
     }
     if (exerciseType) url.searchParams.set('exercise_type', exerciseType);
     if (shelf) url.searchParams.set('shelf', shelf);
+    if (bodyPart) url.searchParams.set('body_part', bodyPart);
     if (maxMinutes != null) url.searchParams.set('max_time', String(maxMinutes));
     if (costAllowed) url.searchParams.set('cost', costAllowed.join(','));
     // Warm-ups and cool-downs need no kit (his rule, 5 Dec 2026): bodyweight or

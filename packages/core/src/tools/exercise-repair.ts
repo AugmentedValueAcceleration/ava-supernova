@@ -1,3 +1,4 @@
+import { EXERCISE_SHELVES, EXERCISE_BODY_PARTS, isExerciseShelfSlug, isExerciseBodyPartSlug } from '../health/exercise-shelves.js';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
 import type { ExerciseStore, ExerciseMuscleInput, ExerciseRevision, MovementPattern, SessionRole, ConditionProposal } from '../exercises/index.js';
@@ -60,6 +61,16 @@ export class FindExerciseTool implements Tool {
           type: 'string',
           description: 'OPTIONAL. A movement name, only when checking for that one. Omit it to browse the library.',
         },
+        body_part: {
+          type: 'string',
+          enum: EXERCISE_BODY_PARTS.map((b) => b.slug),
+          description: 'OPTIONAL, browsing only. One body-part card from the Exercises tab: "upper", "lower", "core" or "full_body" (works the upper and lower body together).',
+        },
+        shelf: {
+          type: 'string',
+          enum: EXERCISE_SHELVES.map((s) => s.slug),
+          description: 'OPTIONAL, browsing only. One shelf from the Exercises tab: "no_equipment" (bodyweight or a mat), "beginner" (difficulty 1-2), "sweat" (Sweat it out: the moves that use the most energy).',
+        },
       },
       required: [],
     },
@@ -75,11 +86,17 @@ export class FindExerciseTool implements Tool {
     // no way to SEE the library, a guessed name that misses is indistinguishable
     // from an empty shelf, and the honest-sounding conclusion is the wrong one.
     if (!query) {
-      const { total, sample } = await store.browseExercises(30);
+      const shelf = isExerciseShelfSlug(args.shelf) ? args.shelf : undefined;
+      const bodyPart = isExerciseBodyPartSlug(args.body_part) ? args.body_part : undefined;
+      const { total, sample } = shelf || bodyPart
+        ? await store.browseExercises(30, { ...(shelf ? { shelf } : {}), ...(bodyPart ? { bodyPart } : {}) })
+        : await store.browseExercises(30);
       return {
         success: true,
         output: JSON.stringify({
-          library_total: total,
+          ...(shelf || bodyPart
+            ? { ...(shelf ? { shelf } : {}), ...(bodyPart ? { body_part: bodyPart } : {}), matching_total: total }
+            : { library_total: total }),
           showing: sample.length,
           exercises: sample,
           note: total > sample.length

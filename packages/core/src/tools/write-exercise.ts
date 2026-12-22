@@ -4,6 +4,7 @@ import type {
   ExerciseStore, ExerciseInput, ExerciseMuscleInput, ContraindicationInput,
 } from '../exercises/index.js';
 import { MOVEMENT_PATTERNS } from '../exercises/index.js';
+import { EXERCISE_WORKOUT_TYPES, fullBodyQuestion } from '../health/exercise-shelves.js';
 
 /**
  * Emit a finished exercise to the gym's drafts — one call per movement.
@@ -74,7 +75,19 @@ export class WriteExerciseTool implements Tool {
         },
         equipment: {
           type: 'array', items: { type: 'string' },
-          description: 'REQUIRED. Everything the movement needs. "Bodyweight" is a real and complete answer. Anything your steps reach for must appear here.',
+          description: 'REQUIRED. Everything the movement NEEDS. "Bodyweight" is a real and complete answer. Anything your steps reach for must appear here or in optional_equipment.',
+        },
+        optional_equipment: {
+          type: 'array', items: { type: 'string' },
+          description: 'Kit that only ADDS LOAD and the move works without: dumbbells on a lunge, a medicine ball on a Russian twist, a band on a clamshell. ' +
+            'It never stops someone doing the move, and it keeps a bodyweight move on the No equipment shelf. Never list it in equipment as well.',
+        },
+        workout_type: {
+          type: 'string', enum: [...EXERCISE_WORKOUT_TYPES],
+          description: 'What the move is trained FOR; it decides the goal chip and the Sweat it out shelf. ' +
+            'strength = getting stronger; hypertrophy = building muscle; conditioning = heart rate up, done for pace (burpees, rowing); ' +
+            'hiit = short all-out bursts (jumps, slams); hybrid = strength and conditioning at once (thrusters, wall balls). ' +
+            'A push-up is strength even in a circuit. Leave it out and it follows from exercise_type.',
         },
         steps: {
           type: 'array',
@@ -243,6 +256,10 @@ export class WriteExerciseTool implements Tool {
       common_mistakes: args.common_mistakes ? String(args.common_mistakes) : null,
       muscles,
       equipment,
+      optional_equipment: Array.isArray(args.optional_equipment)
+        ? (args.optional_equipment as unknown[]).map((e) => String(e).trim()).filter((e) => e && !equipment.some((r) => r.toLowerCase() === e.toLowerCase()))
+        : [],
+      workout_type: typeof args.workout_type === 'string' && (EXERCISE_WORKOUT_TYPES as readonly string[]).includes(args.workout_type) ? args.workout_type : null,
       steps,
       coaching_cues: Array.isArray(args.coaching_cues) ? (args.coaching_cues as unknown[]).map(String) : [],
       routine: (args.routine ?? null) as ExerciseInput['routine'],
@@ -293,6 +310,8 @@ export class WriteExerciseTool implements Tool {
         movement_pattern: exercise.movement_pattern,
         primary: muscles.filter((m) => m.role === 'primary').map((m) => m.muscle),
         note: 'Saved as a DRAFT. The operator publishes.',
+        // A question, not a refusal: the writer decides (exercise shelves, 22 Dec 2026).
+        ...(fullBodyQuestion(muscles) ? { full_body_question: fullBodyQuestion(muscles) } : {}),
       }),
     };
   }

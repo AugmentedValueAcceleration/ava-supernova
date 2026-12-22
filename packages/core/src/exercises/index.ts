@@ -20,6 +20,7 @@
  *  balances a training week. A programme with four presses and no hinge is
  *  badly built even if the muscle counts look even, and you cannot see that by
  *  reading muscle groups alone. */
+import type { ExerciseShelfSlug, ExerciseBodyPartSlug } from '../health/exercise-shelves.js';
 export type MovementPattern =
   | 'squat' | 'hinge' | 'lunge'
   | 'push_horizontal' | 'push_vertical'
@@ -133,6 +134,14 @@ export interface ExerciseInput {
   muscles: ExerciseMuscleInput[];
   /** Everything the movement requires. "Bodyweight" is a real answer. */
   equipment: string[];
+  /** Kit that only ADDS LOAD (dumbbells on a lunge): the move works without it,
+   *  so it is never a reason someone cannot do it, and it does not keep a move
+   *  off the No equipment shelf. Stored as exercise_equipment.optional. */
+  optional_equipment?: string[];
+  /** strength / hypertrophy / conditioning / hiit / hybrid … Decides the goal
+   *  chip and whether it is on Sweat it out. Derived from exercise_type when
+   *  not given. */
+  workout_type?: string | null;
   steps: ExerciseStepInput[];
   routine?: ExerciseRoutineInput | null;
   cardio?: CardioPrescriptionInput | null;
@@ -272,7 +281,9 @@ export interface ExerciseStore {
    *  got" question findExercise cannot answer. Returns the TOTAL as well as a
    *  sample, because the count is what stops an empty search result being read
    *  as an empty library. See the note on RecipeStore.browseRecipes. */
-  browseExercises(limit: number): Promise<{ total: number; sample: ExerciseMatch[] }>;
+  /** Browse the live library; optionally one body-part card or shelf
+   *  (health/exercise-shelves.ts), the same rules the Exercises tab uses. */
+  browseExercises(limit: number, opts?: { shelf?: ExerciseShelfSlug; bodyPart?: ExerciseBodyPartSlug }): Promise<{ total: number; sample: ExerciseMatch[] }>;
   check(exercise: ExerciseInput): Promise<ExerciseCheckResult>;
   recheck(exerciseId: string): Promise<ExerciseCheckResult | null>;
   addEquipment(exerciseId: string, equipment: string): Promise<{ ok: boolean; error?: string }>;
@@ -442,6 +453,8 @@ export function checkExercise(
   exercise: {
     name: string;
     equipment: string[];
+    /** Load-only kit: a step may reach for it without failing the kit check. */
+    optional_equipment?: string[] | null;
     muscles: Array<{ role: string }>;
     movement_pattern?: string | null;
     contraindications?: Array<{ condition: string }> | null;
@@ -484,7 +497,7 @@ export function checkExercise(
     }
   }
 
-  for (const term of findPhantomEquipment(namedEquipment, exercise.equipment)) {
+  for (const term of findPhantomEquipment(namedEquipment, [...exercise.equipment, ...(exercise.optional_equipment ?? [])])) {
     findings.push({
       kind: 'equipment',
       term,

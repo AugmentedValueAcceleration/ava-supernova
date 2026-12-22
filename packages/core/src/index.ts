@@ -424,6 +424,8 @@ export { COST_TIERS, toCostTier, withinBudget, allowedCostTiers } from './health
 export type { CostTier } from './health/cost.js';
 export { RECIPE_SHELVES, isRecipeShelfSlug, recipeShelf, matchesShelf } from './health/recipe-shelves.js';
 export type { RecipeShelf, RecipeShelfRule, RecipeShelfSlug, RecipeShelfFacts, RecipeSkillLevel } from './health/recipe-shelves.js';
+export { EXERCISE_BODY_PARTS, EXERCISE_SHELVES, EXERCISE_GOAL_CHIPS, EXERCISE_WORKOUT_TYPES, MUSCLE_GROUP_REGION, fullBodyQuestion, NO_EQUIPMENT_KIT, isExerciseBodyPartSlug, isExerciseShelfSlug, exerciseShelf, bodyPartsOf, matchesExerciseShelf } from './health/exercise-shelves.js';
+export type { ExerciseBodyPart, ExerciseBodyPartSlug, ExerciseShelf, ExerciseShelfRule, ExerciseShelfSlug, ExerciseShelfFacts, ExercisePrimaryMuscle } from './health/exercise-shelves.js';
 
 // Per-project config (decisionsOptIn etc.)
 export {
