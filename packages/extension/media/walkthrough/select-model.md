@@ -9,7 +9,7 @@ Pick the model that fits your workflow. Every model runs on your own key — the
 | **Qwen 4 Max** | Alibaba's flagship — deep planning and analysis, 1M context |
 | **DeepSeek V4.1 Flash** | Best value — fast general-purpose coding, 1M context, reads images (MIT open-weight) |
 | **Kimi K3.1 Pro** | Agentic coding, strong tool calling, 1M context, vision |
-| **GLM-5.3** | Open-weights, 1M context, thinking (text only) |
+| **GLM-5.4** | Zhipu's flagship — 1M context, reads images |
 | **GLM-5.3 Flash** | Open-weights, 1M context, reads images and video |
 | **Mistral Large 4** | EU flagship, open-weight, 1M context, vision |
 | **Hunyuan Hy4 Flash** | Very cheap, 1M context, vision |

@@ -22,7 +22,13 @@
 
 ---
 
-Ava is the AI coding agent that does everything between the idea and the ship — and remembers it all so the next time gets easier. Engineer your features. Design your assets. Teach you what you don't know. Audit your security. Plan your strategy. Brainstorm what's next. All from inside VS Code.
+**Good AI coding help usually means another subscription, and a tool that forgets you between sessions.** Ava is free, works with your own key, and remembers you and your projects.
+
+- **Plans, builds and checks.** She reads your code, agrees a plan with you, and builds it task by task. A built-in check flags any "done" she can't back with evidence.
+- **Remembers you.** Your decisions, your style and your loose ends, in plain files on your computer that you can read and edit.
+- **Your key or your own models.** Nine providers, or Ollama, LM Studio and other local servers.
+- **More than code.** Logos, game art in GIMP and Blender, courses, health plans, and real Word, Excel and PDF files.
+- **Private.** Everything she knows about you is saved on your computer. No telemetry.
 
 > **Install, open, go.** Free and open source. Your keys. Your machine. Your work. No account, no sign-in, no subscription.
 
@@ -110,7 +116,7 @@ Every claim of completion — "it's fixed", "tests pass", "deployed" — is chec
 | **BYOK — Xiaomi** | MiMo V2.6-Pro, V2.6-Flash, V2.6-Pro UltraSpeed |
 | **BYOK — Tencent** | Hunyuan Hy4 and Hy4 Flash *(1M context, vision)* |
 | **BYOK — NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Nemotron 3.5 Lightning *(open-weight; Super VL reads images)* |
-| **Local** | Ollama, LM Studio, vLLM, any standard API endpoint |
+| **Local** | Ollama, LM Studio, vLLM, llama.cpp, Jan or any standard API endpoint |
 
 **Model profiles** (Settings → Advanced): set the temperature and a maximum answer length for each model and each fleet (your own fleets included), under a name you choose, and switch profiles in one click. Blank means the model's own default; where a provider fixes the temperature itself, the row says why and nothing is sent. Profiles are shared by the extension and the IDE.
 
@@ -164,6 +170,10 @@ Ava approaches your features the way a real engineer would, not the way a fast a
 
 **She executes task by task.** Once you approve, her Builder agents run each step in sequence. Each Builder gets its own clean context window with the right tools for the job. The work stays focused, the conversation stays cheap, and you see progress task by task.
 
+**You choose when she builds.** A Talk | Build switch sits next to Send. On Talk she reads and researches your code but changes nothing; on Build she edits files and runs commands. Flip it while she's working and send a message, and she stops before her next step.
+
+**You decide what needs asking.** Pick Strict, Balanced or Autonomous, then set any of 12 categories (files, shell, git, web, Blender and more) on its own.
+
 **She pauses on real blockers.** If a step needs your input — a credential, an env var, a design decision — she stops and asks rather than guessing.
 
 **She summarises when done.** Each Builder reports back. You get a clean recap of what got built, tested, and committed — not a wall of tool calls.
@@ -185,7 +195,7 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 | **Icon** | Crisp vector icons and marks, built from primitives and coloured to your brand kit |
 | **Image** | Illustrations, banners, backgrounds, concept art, hero imagery |
 | **Video** | Short clips with synchronised audio |
-| **Voice** | Voiceovers and narration — same voice, any of 19 languages |
+| **Voice** | Voiceovers and narration — the same voice can read your script in other languages |
 | **Background removal** | Cut out subjects from existing images |
 | **2D in GIMP** | Icon sets, game UI, pixel art, sprite sheets, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects, groups and masks stay editable, logos and icons can be sharp vector shapes, sprite sheets come with a frame map engines read, and finals can be PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF |
 | **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures. Pivots, collision shapes and LODs for games; two to four versions to choose from; your own pictures, textures and models to build with. Props that move (lids, doors, drawers, wheels) as named clips you play in the 3D view and tune by hand, with one Unreal file holding the model, its LODs and every clip. Characters that move: a game skeleton from your own Unreal fitted and skinned, or your own rigged character as it is; walks, runs, jumps, swings, ready-made gestures and moves built pose by pose; animation from Kimodo or motion capture brought in and tuned, hands included; a staff or a sword held in the hand, each finger closed on it; each animation with its own brief and its moments measured after every build, made on Unreal's Quinn or Manny until your character has a body (a work in progress). Saved as .glb, .fbx (smoothing and textures carried inside) and the files Unreal, Unity, Godot or a 3D printer needs. Blender's own manual is inside Ava, searched on your computer, with knowledge packs on rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics, every fact in them tried in Blender |
@@ -216,6 +226,10 @@ Tell Ava what you want to learn and she becomes a real teacher. Teach runs on yo
 **Ava delivers the lessons herself.** Her Tutor persona teaches one lesson at a time. Socratic, adaptive. She checks you actually understood, explains your mistakes without making you feel bad, and tracks progress with spaced repetition.
 
 **Every lesson is fact-checked before delivery.** Her Fact Checker verifies code examples, API signatures, and version-specific details against the live web before she says it out loud.
+
+**Make the art a lesson needs.** When a lesson calls for art or a 3D model, one button opens the right Creative Studio room with the request already written, or use free art.
+
+**Ready-made courses too.** The course library is there to browse, in your language.
 
 **She remembers your learning.** Build a feature later that uses something she taught you, and she references it: *"remember when we covered dependency injection? Same pattern here."*
 
@@ -255,11 +269,13 @@ The work that isn't code, but still has to happen:
 - **Office suite** — generates real native files, not screenshots:
   - **Emails** (`.docx`) with tone-aware fonts (serif for formal, sans-serif for casual)
   - **Reports** (`.docx`) — board briefs, sprint reviews, weekly status pulled from your tasks, journal, memory, and git history
-  - **Documents & spreadsheets** (`.docx`, `.xlsx`, `.pdf`, `.csv`, `.md`)
+  - **Documents** (`.docx`, `.odt`, `.pdf`, `.md`) that you can view inside Ava, with PDFs that come out right in all 20 languages
+  - **Spreadsheets** (`.xlsx`, `.ods`, `.csv`) with real formulas, totals, formats and charts
 - **Browser automation** — drives a headless Chromium via Playwright when a task needs real-world interaction: navigate, click, fill forms, screenshot, extract text, run JavaScript. Fully opt-in, approved on first use. Desktop-level automation (app control, screen capture) lives in the dedicated Ava IDE, not this extension.
 - **Tasks** — your project's tasks and your own, as two lists you switch between. Approve a plan and Ava offers it as a task tree for the project, its steps in order; mention something with a day and she offers it as a task for that day. She asks before adding anything and before ticking a step off, never ticks one herself. Times, reminders, steps, and repeating tasks that repeat. A project's tasks are kept in `~/.ava` under the same id as its memory, so they follow the project if it moves
 - **Usage** — a timeline of what you've spent over any period, money and tokens side by side, day by day, by model, room and mode, with a CSV export. Kept on your machine and shared with the Ava IDE
 - **Journal** — your entry and Ava's, side by side, with mood tracking and streaks
+- **News** — by category, including what's new in Ava Supernova itself, in her own words and labelled as our own news
 - **Daily briefing** — a proactive morning check-in: today's tasks, overdue items, journal streak, learning progress
 
 </details>
@@ -269,7 +285,7 @@ The work that isn't code, but still has to happen:
 
 A dedicated **Write** mode for anyone who writes — reports, proposals, letters, articles — with no coding required.
 
-**You write in plain words; she handles the document.** Tell Ava what you need, or start from a worked template, and she drafts it properly: headings, tables, callouts, even a cover image she generates herself. When it's ready, she exports a branded **Word** document or **PDF**.
+**You write in plain words; she handles the document.** Tell Ava what you need, or start from a worked template, and she drafts it properly: headings, tables and callouts, with room for cover art you make in the Creative Studio. When it's ready, she exports a branded **Word** document or **PDF**.
 
 **Edit by talking, and never lose your formatting.** Say *"tighten the pricing section"* and Ava changes just that part — the rest stays exactly as it was. You watch it render live.
 
@@ -286,7 +302,7 @@ Ava's care goes past the codebase. Health mode adds a full fitness and nutrition
 
 **Shelves that fill themselves.** Above the recipes: 30-minute meals, Budget meals and Freezer-friendly. Above the exercises: Upper body, Lower body, Core and Full body, then No equipment, Beginner-friendly and Sweat it out. Each shows its count, one click narrows the list, and new entries land on the shelves they belong to as soon as they are published.
 
-**Plans built around you.** Tell Ava your goal and she builds a fitness, meal, or combined plan — shaped by your profile: level, a main and a second goal, the areas you want to work on, exercises you enjoy or hate, injuries, dietary needs, equipment, your home cooking and how adventurous you feel, batch cooking, and how much time you actually have on a weekday versus a Sunday. All of it is optional, and it is saved on your computer, not with us. Plans run 1, 3 or 7 days, composed from the catalogue rather than invented, so every movement and meal carries its technique guide and its real nutrition. Every training day opens with a warm-up and closes with a cool-down: the plan cannot be saved without them. Warm-ups and cool-downs need no equipment, gym or home, unless you ask for some.
+**Plans built around you.** Tell Ava your goal and she builds a fitness, meal, or combined plan — shaped by your profile: level, a main and a second goal, the areas you want to work on, exercises you enjoy or hate, injuries, dietary needs, equipment, your home cooking and how adventurous you feel, batch cooking, a food budget, and how much time you actually have on a weekday versus a Sunday. All of it is optional, and it is saved on your computer, not with us. Plans run 1, 3 or 7 days, composed from the catalogue rather than invented, so every movement and meal carries its technique guide and its real nutrition. Every training day opens with a warm-up and closes with a cool-down: the plan cannot be saved without them. Warm-ups and cool-downs need no equipment, gym or home, unless you ask for some.
 
 **Build one by hand, with the same rules.** The shelves and goals from the library are there while you build, plus Close to home for your own cooking. Every way into a plan, including a swap or a ready-made one, is checked against your allergies, diet, injuries and kit: what breaks a rule is refused or left out, and you are told why.
 
@@ -298,9 +314,11 @@ Ava's care goes past the codebase. Health mode adds a full fitness and nutrition
 
 **A prep plan for where the work lands.** What to cook once and eat twice, which evenings are genuinely heavy, and the difference between minutes you stand over a pan and minutes it just sits there.
 
+**On your phone, too.** Scan a QR code to take your workout, your recipes and your shopping list with you, and bring the results back into your log.
+
 **A training log that records what actually happened.** The sets, the reps, the load you really used — not the load that was written down. Skipped is recorded as a fact, never as a blank, because those two things mean entirely different things and software that treats them the same is guessing at your life. Tick a movement or a meal off where you are looking at it, and leave a note in your own words.
 
-**And progression stays your call.** One week is not enough evidence for anyone to decide you are ready to add weight. So Ava does not. She tells you what she noticed — you hit the top of the rep range twice, you cut Wednesday short, your note said your back was tight — and you decide, because you know things about your body that no log contains.
+**And progression stays your call.** One week is not enough evidence for anyone to decide you are ready to add weight. So Ava does not. She tells you what she noticed — you hit the top of the rep range twice, you cut Wednesday short, your note said your back was tight — and you decide, because you know things about your body that no log contains. She is not a doctor or a dietitian, so always check ingredients yourself.
 
 **Same memory, same Ava.** What you log writes to the same memory as your code decisions, so the version of her helping in your kitchen knows what your shoulder did on Tuesday.
 
@@ -318,19 +336,20 @@ Ava's care goes past the codebase. Health mode adds a full fitness and nutrition
 
 Every role above uses the same memory. That's why Ava gets better at helping *you specifically* over time.
 
-| Layer | What it does |
+| What she keeps | What it is |
 |---|---|
-| **1 — Pattern extraction** | Catches preferences, corrections, decisions every turn. Instant, zero cost. |
-| **2 — LLM reflection** | At the end of meaningful conversations, distils the important moments. |
-| **3 — Pattern detection** | Tracks naming conventions, style, workflow habits across sessions. |
-| **4 — Cross-memory insights** | Finds themes, contradictions, consolidation opportunities. |
-| **5 — Semantic search** | Vector embeddings for intelligent recall (opt-in, local-first). |
+| **The core page** | A short page about you that she reads before every conversation. You can edit it. |
+| **Facts** | About you, or about one project. Each says whether you told her or she noticed. |
+| **Open threads** | Promises and loose ends she carries until they're done. |
+| **Days** | A few lines on what happened each day, so "what did we do on Tuesday?" has an answer. |
+
+**You're in charge of it.** What you tell her is kept straight away. What she only noticed waits on the **Memory** page for your yes. The page shows everything she knows, and you can edit or forget any of it. It's all plain text in `~/.ava/memory`.
 
 **She knows when your life is relevant.** Ava keeps a short index of what you're studying, how you train, how you eat and what you're building, made fresh from your own records. Ask what to cook tonight or whether to train when you're tired, and she looks up the detail before she answers; a bug fix won't bring up your dinner. The **Profile** page in the sidebar shows each line exactly as she sees it, with a switch to keep any area to its own room.
 
-A dedicated **Memory Agent** curates a short brief of what's relevant to your current message instead of dumping raw memories into the conversation. Context stays lean. Recall stays sharp.
+Before each message she's handed only the memories that match it, so the conversation stays light. Recall by meaning, using a local model, is there if you switch it on.
 
-> **Local only.** Your memory stays on your machine — there is no cloud copy.
+> **Local only.** Your memory is stored on your machine, with no cloud copy. When you chat, the memories that help are part of what goes to the AI provider you chose.
 
 ---
 
@@ -413,7 +432,7 @@ A rating you choose to give a course, recipe, exercise or plan from the shared l
 
 ## Terms
 
-Code context is sent only to your chosen AI provider for processing. All memory and conversation data is stored locally on your machine and is never uploaded.
+Code context is sent only to your chosen AI provider for processing. All memory and conversation data is stored locally on your machine and is never sent to us, and the memories that help with a message go to that same provider with it.
 
 Built by **Augmented Value Acceleration Ltd**, registered in England and Wales. UK GDPR compliant.
 

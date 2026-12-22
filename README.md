@@ -1,9 +1,8 @@
 <p align="center">
   <h1 align="center">Ava Supernova</h1>
   <p align="center">
-    <strong>The open-source AI coding agent that works for everyone — not just the people who can afford it.</strong><br/>
-    80+ tools · 6 modes · a Brainstorm room · 24 specialist personas · frontier open-weight models from every major lab · a Creative Studio that builds real assets into your project.<br/>
-    <strong>Free and open source. Your keys. Your machine. Your work.</strong>
+    <strong>Good AI coding help usually means another subscription, and a tool that forgets you between sessions.</strong><br/>
+    Ava is free, works with your own key, and remembers you and your projects.
   </p>
   <p align="center">
     <a href="#what-ava-is">What Ava Is</a> &middot;
@@ -22,6 +21,12 @@
     <a href="https://marketplace.visualstudio.com/items?itemName=augmentedvalueacceleration.ava-supernova"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC.svg" alt="VS Code Marketplace"></a>
   </p>
 </p>
+
+- **Plans, builds and checks.** She reads your code, agrees a plan with you, and builds it task by task. A built-in check flags any "done" she can't back with evidence.
+- **Remembers you.** Your decisions, your style and your loose ends, in plain files on your computer that you can read and edit.
+- **Your key or your own models.** Nine providers, or Ollama, LM Studio and other local servers. No account, no subscription.
+- **More than code.** Logos, game art in GIMP and Blender, courses, health plans, and real Word, Excel and PDF files.
+- **Private.** Everything she knows about you is saved on your computer. No telemetry.
 
 ---
 
@@ -45,19 +50,20 @@ The same agent engine (`@ava/core`) powers every surface — same tools, same pe
 |---|---|---|
 | **VS Code Extension** | Ava inside the editor you already use — chat, agent, command-centre dashboard. | Adding Ava to your existing VS Code workflow. |
 | **IDE** — *available Q1 2027* | A standalone desktop app (Tauri + Rust) with Ava native and a local engine. Brings **desktop automation**. | A dedicated AI-native workspace; controlling the whole machine. |
-| **CLI** | A terminal REPL with the full agent loop, run from this repository. | Living in the terminal, scripting, servers, SSH. |
+| **CLI** | A terminal REPL with the full agent loop, run from this repository. Always in Code mode. | Living in the terminal, scripting, servers, SSH. |
 
 Your keys and everything Ava knows about you — profile, personality, settings, model profiles — are shared between the extension and the IDE. Enter a key once and both have it.
 
 ## What Makes Ava Different
 
-- **She remembers you.** A layered memory system learns your style, conventions, decisions, and the bugs you've fixed before — curated by a dedicated Memory Agent so context stays lean and recall stays sharp. Local-first, opt-in semantic recall.
+- **She remembers you.** What you tell her is kept straight away; what she only noticed waits for your yes. She carries your open threads and remembers each day, across every project. The Memory page shows all of it, and you can edit or forget anything. It's plain files in `~/.ava/memory`, with recall by meaning if you switch it on.
 - **She knows when your life is relevant.** A short index of what you're studying, how you train, how you eat and what you're building stays in view; she looks up the detail only when the conversation touches it. The Profile page shows exactly what she sees, with a switch to keep any area to its own room.
 - **She keeps your work in order.** Approve a plan and she offers it as a task tree for the project, its steps in order. She asks before she adds a task or ticks a step, and your project's tasks and your own are separate lists. Chat times carry the date, and a reopened chat keeps them.
 - **Long chats stay light.** A long chat is summarised once and stays that way, and a reopened chat keeps its summary. A tool result over 60,000 characters keeps its start and end in the chat, with the full output saved for her to read in parts, and pictures a tool sends as text (like Unreal's viewport captures) reach her as real pictures. The context bar shows the provider's real count after each reply.
 - **She reuses what you've made.** In every mode she can look through your Library (images, logos, icons, video and voice, 3D models, GIMP designs) by name and folder, and bring a piece into your project instead of making a new one. Everything she makes in the Creative Studio gets a name she suggests, and she renames anything when you ask.
 - **She thinks before she builds.** 24 specialist personas across her modes and rooms plan, verify, and challenge before executing. Simple questions skip orchestration entirely — zero overhead.
 - **She won't fake a "done."** A built-in honesty gate checks every claim of completion or success — "it's fixed", "tests pass", "deployed" — against the tools she actually ran that turn, and flags any it can't back with evidence. A guess never stands as fact. Always on, no off-switch.
+- **You choose when she builds.** A Talk | Build switch sits next to Send in Code mode and in the Creative Studio. On Talk she reads and researches but changes nothing; on Build she's free to make it.
 - **She picks the right fleet for the work.** You pick the job; the right multi-model fleet falls out of it (see [Models & Fleets](#models--fleets)).
 - **She teaches.** Switch to Teach mode, say "teach me Rust," and she builds a personalised curriculum and teaches it lesson by lesson — fact-checked against the live web.
 - **She explains herself.** Ask "how does your memory work?" and she reads her own implementation and walks you through it.
@@ -93,6 +99,15 @@ When a task is complex, Ava's internal team activates. Each persona gets its own
 - **Brainstorm room:** Explorer → Ideator → Researcher → Challenger → Refiner
 
 Chat and Write run without personas — just Ava.
+
+## Rooms — Beyond the Code
+
+- **Health & Nutrition.** Fitness and meal plans made from a real library of recipes and exercises, shaped by your goals, your home cooking, your kit and your time. However you build a plan, it's checked against your allergies, diet, injuries and kit. With a shopping list, a prep plan, a training log, and your workout and recipes on your phone. Ava is not a doctor or a dietitian, so always check ingredients yourself.
+- **Learning.** Courses to follow, or one she builds for you, with quizzes, progress, and art you can make yourself when a lesson needs it.
+- **Creative Studio.** Logos, images, video and voice, 2D work in GIMP and 3D models in Blender (see [Creative Studio](#creative-studio)).
+- **Brainstorm.** From part of an idea to a plan she builds from.
+- **Documents.** Real Word, PDF and OpenDocument files, and spreadsheets with formulas and charts, that you can view inside Ava.
+- **Usage.** A timeline of what you've spent, by model, room and mode, with a CSV export.
 
 ## Models & Fleets
 
@@ -217,13 +232,12 @@ packages/
 ├── cli/         # @ava/cli — terminal REPL
 ├── extension/   # VS Code extension host + React webview + dashboard
 ├── ide/         # Standalone IDE (Tauri v2 + Rust + Node.js engine) — submodule
-├── mobile/      # Dormant
 └── web/         # The website — submodule
 ```
 
 **Key design decisions:**
 
-- **Shared core, zero duplication** — CLI, extension, and IDE all run the same `@ava/core` engine, tools, and providers.
+- **Shared core** — the CLI, extension and IDE all run the same `@ava/core` engine, tools, and providers.
 - **Event-driven agent** — the agent emits typed events every host subscribes to.
 - **Self-contained tools** — each tool carries its own schema and handler; adding one is a single file plus one registry line.
 - **No provider SDKs** — all provider communication uses native `fetch`.

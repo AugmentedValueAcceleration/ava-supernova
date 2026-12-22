@@ -2,7 +2,7 @@
 
 **The open-source AI coding agent, in your terminal.**
 
-`@ava/cli` is the terminal surface of [Ava Supernova](https://avasupernova.com) — a full agentic coding agent with 80+ tools, 7 modes, and 24 specialist personas, running the same `@ava/core` engine as the VS Code extension and the desktop IDE. She reads your codebase, plans the work, executes it task by task, and remembers what she learns across sessions.
+`@ava/cli` is the terminal surface of [Ava Supernova](https://avasupernova.com) — a full coding agent running the same `@ava/core` engine as the VS Code extension and the desktop IDE. She reads your codebase, plans the work, executes it task by task, and remembers what she learns across sessions.
 
 > **Free and open source. Your keys. Your machine. Your work.** No account, no sign-in — bring an API key from any supported provider, or run a local model.
 
@@ -25,9 +25,9 @@ On first launch, Ava runs a short setup — pick a provider and paste your API k
 
 - **Full agent loop** — Ava reads, writes, edits, searches, runs commands, and uses git autonomously, with your approval at the level you choose.
 - **Honesty gate** — completion claims ("done", "tests pass", "deployed") are checked against the tools actually run that turn; unbacked claims are flagged, not asserted as fact. Always on, no off-switch.
-- **7 modes** — Code (`>>`), Plan (`::`), Chat (`..`), Teach (`??`), Security (`!!`), Brainstorm (`**`), Write (`<<`). Switch mid-session.
+- **Code mode, always** — the terminal is for building. `/security` runs an audit and `/brainstorm` starts a brainstorm; the other modes and the rooms are in the extension and the IDE.
 - **24 specialist personas** — complex tasks activate an internal team (Scout → Architect → Verifier → Sequencer → Challenger → Builder for code); simple tasks go direct.
-- **Persistent memory** — Ava remembers your conventions, decisions, and past fixes across sessions. Local-first.
+- **The same memory everywhere** — what Ava knows about you and your projects is shared with the extension and the IDE, in plain files in `~/.ava/memory`.
 - **Conversation history** — every session auto-saved, searchable, resumable, exportable.
 - **Bring your own model** — any supported provider, or a local endpoint (Ollama, LM Studio, vLLM) for a free, fully offline agent.
 
@@ -37,15 +37,15 @@ Pick any model your keys reach:
 
 | Provider | Models |
 |---|---|
-| **Qwen (Alibaba)** | Qwen 4 Max, 3.8 Flash, 3.7 Plus, 3.7 Flash, Coder Next / Flash |
+| **Qwen (Alibaba)** | Qwen 4 Max, 3.8 Flash, 3.7 Plus, 3.7 Flash, Qwen3 Coder Flash |
 | **DeepSeek** | DeepSeek V4.1 Flash |
 | **Moonshot** | Kimi K3.1 Pro, K3.1 Pro Highspeed, K3 |
-| **Zhipu** | GLM-5.3, GLM-5.3 Flash |
-| **Mistral** | Large 4, Small 4 |
-| **MiniMax** | M3, M3.1 Flash |
+| **Zhipu** | GLM-5.4, GLM-5.3 Flash |
+| **Mistral** | Large 4, Small 4, Mistral 5 Flash and Nano (preview) |
+| **MiniMax** | M4, M3.1 Flash |
 | **Xiaomi** | MiMo V2.6-Pro, V2.6-Flash, V2.6-Pro UltraSpeed |
 | **Tencent** | Hunyuan Hy4, Hy4 Flash |
-| **NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Lightning |
+| **NVIDIA** | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Nemotron 3.5 Lightning |
 | **Local** | Ollama, LM Studio, vLLM, any standard API-format endpoint |
 
 Or let a fleet route the work with `/route`:
