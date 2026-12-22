@@ -1,4 +1,5 @@
 import type { ProjectsUsage } from '@ava/core/projects/storage';
+import type { LibrarySearch } from '../../../core/dist/health/ways-in.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initLocale, useLocale, getLocale, loadStrings, pendingLocaleRequest, t } from './i18n';
 import { post } from './vscode';
@@ -647,15 +648,15 @@ export function App() {
     setHealthPlanOpen(null);
   }, []);
   // Plan editor catalog picker — searches the exercise / recipe library.
-  const handleSearchPlanExercises = useCallback((o: { q: string; offset: number; category: string | null }) => {
+  const handleSearchPlanExercises = useCallback((o: LibrarySearch) => {
     planExSearchSeq.current += 1;
     setPlanCatalogSearching(true);
-    post({ type: 'search_plan_exercises', q: o.q, offset: o.offset, workoutType: o.category ?? undefined, seq: planExSearchSeq.current });
+    post({ type: 'search_plan_exercises', q: o.q, offset: o.offset, workoutType: o.category ?? undefined, bodyPart: o.bodyPart ?? undefined, shelf: o.shelf ?? undefined, seq: planExSearchSeq.current });
   }, []);
-  const handleSearchPlanRecipes = useCallback((o: { q: string; offset: number; category: string | null }) => {
+  const handleSearchPlanRecipes = useCallback((o: LibrarySearch) => {
     planRecipeSearchSeq.current += 1;
     setPlanCatalogSearching(true);
-    post({ type: 'search_plan_recipes', q: o.q, offset: o.offset, course: o.category ?? undefined, seq: planRecipeSearchSeq.current });
+    post({ type: 'search_plan_recipes', q: o.q, offset: o.offset, course: o.category ?? undefined, shelf: o.shelf ?? undefined, cuisines: o.cuisines, seq: planRecipeSearchSeq.current });
   }, []);
   const handleLoadPlanExerciseDetail = useCallback((slug: string) => {
     post({ type: 'load_plan_exercise_detail', slug });

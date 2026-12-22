@@ -2198,8 +2198,8 @@ export type DashboardToExtMessage =
   | { type: 'health_safety_check'; recipes: string[]; exercises: string[] }
   | { type: 'delete_health_plan'; id: string }
   // Catalog search for the plan editor's "+ Add" picker.
-  | { type: 'search_plan_exercises'; q: string; offset?: number; workoutType?: string; seq: number }
-  | { type: 'search_plan_recipes'; q: string; offset?: number; course?: string; seq: number }
+  | { type: 'search_plan_exercises'; q: string; offset?: number; workoutType?: string; bodyPart?: string; shelf?: string; seq: number }
+  | { type: 'search_plan_recipes'; q: string; offset?: number; course?: string; shelf?: string; cuisines?: string[]; seq: number }
   | { type: 'load_plan_exercise_detail'; slug: string }
   | { type: 'load_plan_recipe_detail'; slug: string }
   | { type: 'generate_health_morning_brief'; date: string }

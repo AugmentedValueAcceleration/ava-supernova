@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { LibrarySearch } from '../../../../core/dist/health/ways-in.js';
 import { tt, useLocale } from '../i18n';
 import { Tasks } from './Tasks';
 import { Journal } from './Journal';
@@ -61,8 +62,8 @@ interface PlannerProps {
   planCatalogSearching: boolean;
   planExerciseTotal: number;
   planRecipeTotal: number;
-  onSearchPlanExercises: (o: { q: string; offset: number; category: string | null }) => void;
-  onSearchPlanRecipes: (o: { q: string; offset: number; category: string | null }) => void;
+  onSearchPlanExercises: (o: LibrarySearch) => void;
+  onSearchPlanRecipes: (o: LibrarySearch) => void;
   // Plan picker detail caches + loaders — routine pre-fill + meal nutrition.
   planExerciseDetails: Record<string, HealthExerciseDetail>;
   planRecipeDetails: Record<string, HealthRecipeDetail>;

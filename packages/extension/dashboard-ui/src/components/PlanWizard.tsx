@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t, tt, useLocale } from '../i18n';
 import { HEALTH_PROFILE_FIELDS, optionLabel } from '../../../../core/dist/health/profile-fields.js';
+import { LibraryWaysIn, useWaysIn } from './LibraryWaysIn';
+import { searchFor, orderExercises, EVERYTHING, type LibrarySearch } from '../../../../core/dist/health/ways-in.js';
+import { orderByPreference } from '../../../../core/dist/health/library-fit.js';
+import { EXERCISE_WORKOUT_TYPES } from '../../../../core/dist/health/exercise-shelves.js';
+import { missingBookends, placeExercises, type RolesBySlug } from '../../../../core/dist/health/session-roles.js';
 import { DateField } from './DateField';
 import { ExerciseDetailBody, RecipeDetailBody } from '../pages/Health';
 
@@ -57,9 +62,12 @@ export interface WizardDay {
 }
 export interface WizardProfile {
   constraints: { allergens: string[]; dietary: string[]; injuries: string[]; equipment_available: string[] };
-  food?: { likes: string[]; dislikes: string[]; cuisines: string[]; home_cuisines?: string[] } | null;
+  food?: { likes: string[]; dislikes: string[]; cuisines: string[]; home_cuisines?: string[]; adventure?: string | null } | null;
   goals?: { primary: string | null } | null;
-  training?: { experience: string | null; days_per_week: number | null } | null;
+  training?: {
+    experience: string | null; days_per_week: number | null;
+    focus_areas?: string[]; exercises_liked?: string[]; exercises_disliked?: string[];
+  } | null;
   kitchen?: { level: string | null } | null;
   updated_at?: string | null;
 }
@@ -76,7 +84,7 @@ export interface PlanWizardSafety {
 type ExerciseRow = { slug: string; name: string; workout_type?: string | null; thumbnail_url?: string | null };
 type RecipeRow = { slug: string; name: string; course?: string | null; cuisine_name?: string | null; hero_image_url?: string | null };
 type RecipeDetailLike = { course?: string | null; versions: Array<{ level: string; nutrition?: { calories?: number } | null }> };
-type PlanSearch = (o: { q: string; offset: number; category: string | null }) => void;
+type PlanSearch = (o: LibrarySearch) => void;
 
 export interface PlanWizardProps<P extends WizardProfile = WizardProfile> {
   healthProfile: P | null;
@@ -126,6 +134,8 @@ const SLOT_COURSES: Record<Slot, string[]> = {
 const CORE_SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
 /** The recipe library's course for each meal: lunch and dinner are mains. */
 const COURSE_FOR: Record<Slot, string> = { breakfast: 'breakfast', lunch: 'main', dinner: 'main', snack: 'snack' };
+/** The goal and activity chips, in the Exercises tab's order. */
+const ACTIVITIES = ['warmup', ...EXERCISE_WORKOUT_TYPES, 'cooldown'];
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -319,6 +329,9 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
   // Which meal is being filled: breakfast first, then lunch, dinner, snack.
   const [slot, setSlotPick] = useState<Slot>('breakfast');
   const [q, setQ] = useState('');
+  // Shelves, body parts, goals and "Close to home", opening on what suits them.
+  const exWays = useWaysIn('exercise', healthProfile, q);
+  const recWays = useWaysIn('recipe', healthProfile, q);
   const [notice, setNotice] = useState<string | null>(null);
   const [openStarter, setOpenStarter] = useState<string | null>(null);
   // Building it yourself with no rules on the profile: nothing can be blocked,
@@ -369,14 +382,17 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
     const n = ++searchRef.current;
     const h = setTimeout(() => {
       if (n !== searchRef.current) return;
-      if (tab === 'exercises') props.onSearchExercises({ q, offset: 0, category: null });
-      else props.onSearchRecipes({ q, offset: 0, category: COURSE_FOR[slot] });
+      if (tab === 'exercises') props.onSearchExercises(searchFor(exWays.ways, healthProfile, { q, offset: 0 }));
+      else props.onSearchRecipes(searchFor(recWays.ways, healthProfile, { q, offset: 0, course: COURSE_FOR[slot] }));
     }, 250);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, tab, step, slot]);
+  }, [q, tab, step, slot, exWays.ways, recWays.ways]);
 
-  const results: Array<ExerciseRow | RecipeRow> = tab === 'exercises' ? props.exerciseResults : tab === 'recipes' ? props.recipeResults : [];
+  const results: Array<ExerciseRow | RecipeRow> = useMemo(
+    () => (tab === 'exercises' ? orderExercises(props.exerciseResults, healthProfile) : tab === 'recipes' ? orderByPreference(props.recipeResults, healthProfile) : []),
+    [tab, props.exerciseResults, props.recipeResults, healthProfile],
+  );
   const starterExercises = useMemo(() => {
     const d = curated?.detail;
     if (!d || d.id !== openStarter) return [];
@@ -433,6 +449,12 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.seed, days.length, safety?.results, safety?.checked]);
 
+  // Which moves are warm-ups and cool-downs, from what the library says. The
+  // chip it was picked under says the same thing sooner.
+  const rolesPicked = useRef<RolesBySlug>({});
+  const roles: RolesBySlug = { ...rolesPicked.current };
+  for (const [slug, d] of Object.entries(props.exerciseDetails)) if (d) roles[slug] = (d as { session_role?: string | null }).session_role ?? null;
+
   const addItem = (kind: 'exercise' | 'recipe', slug: string, name: string, base?: Partial<WizardExercise>, opts: { course?: string | null; confirmed?: boolean } = {}) => {
     // A dish that is not for this meal (a breakfast into dinner) asks first.
     if (kind === 'recipe' && !opts.confirmed && opts.course && !SLOT_COURSES[slot].includes(opts.course)) {
@@ -456,6 +478,11 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
       target = later;
     }
     setNotice(null);
+    if (kind === 'exercise') {
+      const chip = exWays.ways.category;
+      if (tab === 'exercises' && (chip === 'warmup' || chip === 'cooldown')) { rolesPicked.current[slug] = chip; roles[slug] = chip; }
+      if (!props.exerciseDetails[slug]) props.onLoadExerciseDetail(slug);
+    }
     setDays((prev) => prev.map((d, i) => {
       if (i !== target) return d;
       if (kind === 'exercise') {
@@ -464,7 +491,8 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
           sets: base?.sets ?? 3, reps: base?.reps ?? '10', weight: base?.weight ?? null, rest_seconds: base?.rest_seconds ?? 60, tempo: base?.tempo ?? null,
           notes: vo && vo.verdict === 'warn' ? vo.reasons.join('; ') : (base?.notes ?? null),
         };
-        return { ...d, kind: 'training' as const, training: [...d.training, ex] };
+        // Warm-ups open the day and cool-downs close it, whatever order they are picked in.
+        return { ...d, kind: 'training' as const, training: placeExercises(d.training, [ex], roles) };
       }
       const meal: WizardMeal = { id: newId('ml'), slot, ref: { kind: 'recipe', slug }, name, servings: 1, calories: null, protein_g: null, carbs_g: null, fat_g: null, cook_time_minutes: null, notes: null };
       return { ...d, meals: [...d.meals, meal] };
@@ -523,6 +551,22 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
 
   const warnings = days.flatMap((d) => d.training.filter((e) => e.ref?.slug && asVerdict(verdictOf(e.ref.slug))?.verdict === 'warn'));
   const unverified = [...new Set(days.flatMap((d) => d.meals.flatMap((m) => (m.ref?.slug ? asVerdict(verdictOf(m.ref.slug))?.unverified ?? [] : []))))];
+  // Advice, not a rule: it is their plan.
+  const missing = step === 5 ? missingBookends(days, roles) : [];
+  useEffect(() => {
+    if (step !== 5) return;
+    const need = new Set(days.flatMap((d) => d.training.map((e) => e.ref?.slug).filter((s): s is string => !!s && !props.exerciseDetails[s])));
+    need.forEach((s) => props.onLoadExerciseDetail(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const addMissing = (m: { day_index: number; warmup: boolean }) => {
+    setSel(days.findIndex((d) => d.day_index === m.day_index));
+    setTab('exercises');
+    setQ('');
+    exWays.setWays({ ...EVERYTHING, category: m.warmup ? 'warmup' : 'cooldown' });
+    setNotice(null);
+    setStep(4);
+  };
   const sessions = days.filter((d) => d.training.length).length;
   const mealCount = days.reduce((a, d) => a + d.meals.length, 0);
   const typeName = (x: PlanType) => (x === 'fitness' ? tt('health.wizard.type.fitness', 'Fitness') : x === 'meal' ? tt('health.wizard.type.meal', 'Meal') : tt('health.wizard.type.combined', 'Combined'));
@@ -768,6 +812,9 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
                       <label className="pw-sr" htmlFor="wizard-search">{tt('health.wizard.search', 'Search the library')}</label>
                       <input id="wizard-search" className="pw-input" value={q} onChange={(e) => setQ(e.target.value)}
                         placeholder={tab === 'recipes' ? tt('health.wizard.search.recipes', 'Search recipes') : tt('health.wizard.search.exercises', 'Search exercises')} />
+                      {tab === 'exercises'
+                        ? <LibraryWaysIn kind="exercise" ways={exWays.ways} onChange={exWays.setWays} profile={healthProfile} total={results.length} loading={props.catalogSearching} categories={ACTIVITIES} tucked />
+                        : <LibraryWaysIn kind="recipe" ways={recWays.ways} onChange={recWays.setWays} profile={healthProfile} total={results.length} loading={props.catalogSearching} meal={COURSE_FOR[slot]} />}
                       <span className="pw-muted" style={{ fontSize: 12 }}>{props.catalogSearching ? tt('health.wizard.searching', 'Searching…') : tt('health.wizard.lib_note', 'Checked against your rules. Anything that breaks one says why.')}</span>
                       <div className="pw-scroll">
                         {results.map((r) => {
@@ -923,9 +970,18 @@ export function PlanWizard<P extends WizardProfile>(props: PlanWizardProps<P>) {
                   </div>
                 ))}
               </div>
-              {(warnings.length > 0 || unverified.length > 0) && (
+              {(warnings.length > 0 || unverified.length > 0 || missing.length > 0) && (
                 <div className="pw-panel pw-col" style={{ gap: 6, padding: 16, borderColor: 'rgba(245,158,11,.3)' }}>
                   <span className="pw-warn" style={{ fontSize: 14, fontWeight: 600 }}>{tt('health.wizard.worth', 'Worth knowing')}</span>
+                  {missing.map((m) => (
+                    <span key={m.day_index} className="pw-sec" style={{ fontSize: 13 }}>
+                      {(m.warmup && m.cooldown ? tt('health.wizard.missing.both', '{day} has no warm-up or cool-down.')
+                        : m.warmup ? tt('health.wizard.missing.warmup', '{day} has no warm-up.')
+                        : tt('health.wizard.missing.cooldown', '{day} has no cool-down.'))
+                        .replace('{day}', addDays(startDate, m.day_index - 1).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}{' '}
+                      <button type="button" className="pw-link" style={{ fontSize: 13 }} onClick={() => addMissing(m)}>{tt('health.wizard.missing.add', 'Add one')}</button>
+                    </span>
+                  ))}
                   {warnings.map((e) => {
                     const vo = asVerdict(verdictOf(e.ref!.slug));
                     return <span key={e.id} className="pw-sec" style={{ fontSize: 13 }}>{e.name}: {vo?.reasons.join('; ')}{vo?.alternatives?.length ? `. ${tt('health.wizard.easier_version', 'Easier version')}: ${vo.alternatives.map((a) => a.name).join(', ')}` : ''}.</span>;

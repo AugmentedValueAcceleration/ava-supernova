@@ -139,6 +139,16 @@
       "require": "./dist/health/goals.js",
       "types": "./dist/health/goals.d.ts"
     },
+    "./health/session-roles": {
+      "import": "./dist/health/session-roles.js",
+      "require": "./dist/health/session-roles.js",
+      "types": "./dist/health/session-roles.d.ts"
+    },
+    "./health/ways-in": {
+      "import": "./dist/health/ways-in.js",
+      "require": "./dist/health/ways-in.js",
+      "types": "./dist/health/ways-in.d.ts"
+    },
     "./health/session-types": {
       "import": "./dist/health/session-types.js",
       "require": "./dist/health/session-types.js",

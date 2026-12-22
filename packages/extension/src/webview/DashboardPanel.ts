@@ -1933,6 +1933,8 @@ export class DashboardPanel {
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.workoutType === 'warmup' || msg.workoutType === 'cooldown') params.set('session_role', msg.workoutType);
         else if (msg.workoutType) params.set('workout_type', msg.workoutType);
+        if (msg.bodyPart) params.set('body_part', msg.bodyPart);
+        if (msg.shelf) params.set('shelf', msg.shelf);
         { const l = this.effectiveLocale(); if (l !== 'en') params.set('locale', l); }
         try {
           const res = await apiFetch(`/health/exercises?${params.toString()}`, { method: 'GET', timeoutMs: 8000 });
@@ -1949,6 +1951,8 @@ export class DashboardPanel {
         const params = new URLSearchParams({ limit: '24', offset: String(msg.offset ?? 0) });
         if (msg.q && msg.q.trim()) params.set('q', msg.q.trim());
         if (msg.course) params.set('course', msg.course);
+        if (msg.shelf) params.set('shelf', msg.shelf);
+        if (msg.cuisines?.length) params.set('cuisine', msg.cuisines.join(','));
         { const l = this.effectiveLocale(); if (l !== 'en') params.set('locale', l); }
         try {
           const res = await apiFetch(`/health/recipes?${params.toString()}`, { method: 'GET', timeoutMs: 8000 });

@@ -8,37 +8,18 @@
  * the check only makes sure she did.
  */
 import { fetchSafetyFacts } from './safety.js';
-import type { HealthPlanDay, HealthPlanExercise } from './types.js';
-
-type Role = 'warmup' | 'cooldown' | 'other';
-
-/** A move written in without a library link still counts when its name says
- *  what it is ("Warm-up: easy bike", "Cool-down walk", "Pigeon stretch"). */
-function roleFromName(name: string): Role {
-  if (/\bwarm[\s-]?up\b/i.test(name)) return 'warmup';
-  if (/\bcool[\s-]?down\b|\bwarm[\s-]?down\b|\bstretch/i.test(name)) return 'cooldown';
-  return 'other';
-}
-
-function toRole(r: string | null | undefined): Role | null {
-  if (r === 'warmup' || r === 'cooldown') return r;
-  return r ? 'other' : null;
-}
+import { sessionRoleOf, toSessionRole } from './session-roles.js';
+import type { HealthPlanDay } from './types.js';
 
 /** What is wrong with each training day, in plain words; empty when none. */
 export function bookendGaps(
   days: HealthPlanDay[],
   roleBySlug: Record<string, string | null | undefined>,
 ): string[] {
-  const roleOf = (e: HealthPlanExercise): Role =>
-    toRole(e.meta?.session_role)
-    ?? (e.ref?.slug ? toRole(roleBySlug[e.ref.slug]) : null)
-    ?? roleFromName(e.name);
-
   const gaps: string[] = [];
   for (const d of days) {
     if (d.kind !== 'training' || !d.training?.length) continue;
-    const roles = d.training.map(roleOf);
+    const roles = d.training.map((e) => sessionRoleOf(e, roleBySlug));
     // A day that is nothing but mobility/stretching is its own session.
     if (!roles.includes('other')) continue;
     const problems: string[] = [];
@@ -65,7 +46,7 @@ export async function checkSessionBookends(
   if (!training.length) return { ok: true, message: '' };
 
   const slugs = [...new Set(training.flatMap((d) => d.training
-    .filter((e) => !toRole(e.meta?.session_role) && e.ref?.slug)
+    .filter((e) => !toSessionRole(e.meta?.session_role) && e.ref?.slug)
     .map((e) => e.ref!.slug)))];
 
   let roles: Record<string, string | null | undefined> = {};

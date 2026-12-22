@@ -6,7 +6,7 @@ import { Select } from '../components/Select';
 // from a plan or the day view reads identically to the library, with the full
 // schema (skill levels, full nutrition, diets, equipment, per-step technique).
 import { ExerciseDetailBody, RecipeDetailBody, FitMark } from './Health';
-import { pickAnswer, notesAfterSwap, type FitState, type FitVerdict } from '../../../../core/dist/health/library-fit.js';
+import { pickAnswer, notesAfterSwap, orderByPreference, type FitState, type FitVerdict } from '../../../../core/dist/health/library-fit.js';
 import { PrepSheet } from '../components/PrepSheet';
 import { fillDayMeta } from '../lib/plan-meal-meta';
 import { DuplicateSheet } from '../components/DuplicateSheet';
@@ -16,6 +16,10 @@ import { SendWorkoutToPhone, GymButton, SendMealToPhone, KitchenButton } from '.
 import { AddFromPhoneButton } from '../components/ResultsImport';
 import { LastTimeLine } from '../components/NextTime';
 import type { ProgressionRow } from '../../../../core/dist/health/progression.js';
+import { LibraryWaysIn, useWaysIn } from '../components/LibraryWaysIn';
+import { searchFor, orderExercises, type LibrarySearch, type WaysIn } from '../../../../core/dist/health/ways-in.js';
+import { EXERCISE_WORKOUT_TYPES } from '../../../../core/dist/health/exercise-shelves.js';
+import { placeExercises, type RolesBySlug } from '../../../../core/dist/health/session-roles.js';
 import { PlanWizard, type PlanWizardSafety } from '../components/PlanWizard';
 import { post } from '../App';
 import type { GymSession, GymExercise } from '../../../../core/dist/health/session-types.js';
@@ -43,12 +47,12 @@ import type {
  */
 
 /** The picker's search call — query + page offset + category filter. */
-type PlanSearch = (o: { q: string; offset: number; category: string | null }) => void;
+type PlanSearch = (o: LibrarySearch) => void;
 
 /** Category chips — exercises filter by workout type, recipes by course. */
 // 'warmup' / 'cooldown' are session roles (the host sends them as session_role):
 // every training day has both, so the picker can find them directly.
-const EXERCISE_CATEGORIES = ['warmup', 'strength', 'hypertrophy', 'conditioning', 'mobility', 'hybrid', 'yoga', 'pilates', 'running', 'cycling', 'recovery', 'hiit', 'cooldown'];
+const EXERCISE_CATEGORIES = ['warmup', ...EXERCISE_WORKOUT_TYPES, 'cooldown'];
 const RECIPE_CATEGORIES = ['breakfast', 'starter', 'main', 'side', 'dessert', 'snack', 'beverage', 'sauce', 'bread'];
 const PICKER_PAGE_SIZE = 24;
 
@@ -56,7 +60,7 @@ const PICKER_PAGE_SIZE = 24;
  *  opens: their rules may have changed since (Ava saves them from the chat). */
 export type PlanSafety = PlanWizardSafety & { onFresh?: () => void };
 /** One library item chosen for a plan; `caution` goes into its notes. */
-type PickedItem = { slug: string; name: string; caution: string | null };
+type PickedItem = { slug: string; name: string; caution: string | null; role?: 'warmup' | 'cooldown' | null };
 
 export interface HealthPlansProps {
   plans: HealthPlanSummary[];
@@ -153,7 +157,7 @@ export function HealthPlans({
 
   return (
     <>
-      <BasePlansTab cookingLevel={healthProfile?.kitchen?.level ?? null} plans={plans} fullPlans={fullPlans} exerciseDetails={exerciseDetails} recipeDetails={recipeDetails} onLoadExerciseDetail={onLoadExerciseDetail} onLoadRecipeDetail={onLoadRecipeDetail} onNew={() => { safety?.onFresh?.(); setSetupOpen(true); }} onOpen={onOpenPlan} onDelete={onDeletePlan} onOpenShopping={onOpenShopping} trainingLog={trainingLog}
+      <BasePlansTab healthProfile={healthProfile} cookingLevel={healthProfile?.kitchen?.level ?? null} plans={plans} fullPlans={fullPlans} exerciseDetails={exerciseDetails} recipeDetails={recipeDetails} onLoadExerciseDetail={onLoadExerciseDetail} onLoadRecipeDetail={onLoadRecipeDetail} onNew={() => { safety?.onFresh?.(); setSetupOpen(true); }} onOpen={onOpenPlan} onDelete={onDeletePlan} onOpenShopping={onOpenShopping} trainingLog={trainingLog}
         onSavePlan={onSavePlan} safety={safety}
         exerciseResults={exerciseResults} recipeResults={recipeResults} catalogSearching={catalogSearching} onSearchExercises={onSearchExercises} onSearchRecipes={onSearchRecipes} />
       {/* New plan: the full-page wizard (11 Nov 2026). The old drawer's "Build
@@ -422,8 +426,9 @@ function dayTotals(day: HealthPlanDay, recipeDetails: Record<string, HealthRecip
 /** The Plans tab itself. Never an overlay. Two inner tabs: Calendar (a
  *  month grid sized to one page) and Programs (the plan list) — so the
  *  list is never stacked under the calendar forcing a scroll. */
-function BasePlansTab({ cookingLevel, plans, fullPlans, exerciseDetails, recipeDetails, onLoadExerciseDetail, onLoadRecipeDetail, onNew, onOpen, onDelete,
+function BasePlansTab({ healthProfile, cookingLevel, plans, fullPlans, exerciseDetails, recipeDetails, onLoadExerciseDetail, onLoadRecipeDetail, onNew, onOpen, onDelete,
   onSavePlan, safety, exerciseResults, recipeResults, catalogSearching, onSearchExercises, onSearchRecipes, onOpenShopping, trainingLog }: {
+  healthProfile: HealthProfile | null;
   safety?: PlanSafety;
   /** Their cooking level, so "Take it to the kitchen" opens a recipe at it. */
   cookingLevel?: string | null;
@@ -653,6 +658,7 @@ function BasePlansTab({ cookingLevel, plans, fullPlans, exerciseDetails, recipeD
 
       {dayKey && (
         <HealthDayView
+          healthProfile={healthProfile}
           cookingLevel={cookingLevel}
           dateKey={dayKey}
           plans={fullPlans ?? []}
@@ -705,8 +711,9 @@ function planDayForDate(plan: HealthPlan, dateKey: string): HealthPlanDay | null
 interface DayAgendaItem { id: string; kind: 'exercise' | 'recipe'; slug?: string; title: string; meta?: string; slot?: string; thumb?: string | null; planId: string; planTitle: string; itemId: string; dayIndex: number }
 interface DayAgendaSection { key: string; label: string; icon: React.ReactNode; accent: string; items: DayAgendaItem[] }
 
-function HealthDayView({ cookingLevel, dateKey, plans, exerciseDetails, recipeDetails, onLoadExerciseDetail, onLoadRecipeDetail, onClose, onNewPlan, trainingLog,
+function HealthDayView({ healthProfile, cookingLevel, dateKey, plans, exerciseDetails, recipeDetails, onLoadExerciseDetail, onLoadRecipeDetail, onClose, onNewPlan, trainingLog,
   onSavePlan, safety, exerciseResults, recipeResults, catalogSearching, onSearchExercises, onSearchRecipes }: {
+  healthProfile: HealthProfile | null;
   cookingLevel?: string | null;
   safety?: PlanSafety;
   dateKey: string;
@@ -967,7 +974,7 @@ function HealthDayView({ cookingLevel, dateKey, plans, exerciseDetails, recipeDe
     const { kind, mode, planId, dayIndex, itemId } = inlineSearch;
     if (kind === 'exercise') {
       onLoadExerciseDetail(it.slug);
-      if (mode === 'add') updatePlanDay(planId, dayIndex, day => ({ ...day, kind: day.kind === 'rest' ? 'training' : day.kind, training: [...day.training, { ...emptyExercise(), ref: { kind: 'exercise', slug: it.slug }, name: it.name, notes: it.caution }] }));
+      if (mode === 'add') updatePlanDay(planId, dayIndex, day => ({ ...day, kind: day.kind === 'rest' ? 'training' : day.kind, training: placeExercises(day.training, [{ ...emptyExercise(), ref: { kind: 'exercise', slug: it.slug }, name: it.name, notes: it.caution }], rolesFor([it], exerciseDetails)) }));
       else if (itemId) updatePlanDay(planId, dayIndex, day => ({ ...day, training: day.training.map(e => (e.id === itemId ? { ...e, ref: { kind: 'exercise', slug: it.slug }, name: it.name, notes: notesAfterSwap(e.notes, it.caution) } : e)) }));
     } else {
       onLoadRecipeDetail(it.slug);
@@ -1182,6 +1189,7 @@ function HealthDayView({ cookingLevel, dateKey, plans, exerciseDetails, recipeDe
                     searching={catalogSearching}
                     onSearch={inlineSearch.kind === 'exercise' ? onSearchExercises : onSearchRecipes}
                     onPick={handleInlinePick}
+                    profile={healthProfile}
                     onClose={() => setInlineSearch(null)}
                     safety={safety}
                   />
@@ -1361,9 +1369,21 @@ function PickNotice({ notice, unverified }: { notice: string | null; unverified:
   );
 }
 
+/** The Warm up and Cool down chips say what a move is before its page has loaded. */
+const roleOfChip = (category: string | null): PickedItem['role'] => (category === 'warmup' || category === 'cooldown' ? category : null);
+
+/** Which moves are warm-ups and cool-downs: the chip each was picked under, and the library. */
+function rolesFor(items: Array<PickedItem | null>, details: Record<string, HealthExerciseDetail>): RolesBySlug {
+  const out: RolesBySlug = {};
+  for (const [slug, d] of Object.entries(details)) out[slug] = d.session_role ?? null;
+  for (const it of items) if (it?.role) out[it.slug] = it.role;
+  return out;
+}
+
 /** Compact catalogue search that drops INLINE inside a section (no overlay).
  *  Picking a result adds it / swaps it in place. */
-function InlineCatalogSearch({ kind, mode, accent, results, searching, onSearch, onPick, onClose, safety }: {
+function InlineCatalogSearch({ kind, mode, accent, results, searching, onSearch, onPick, onClose, profile, safety }: {
+  profile: HealthProfile | null;
   safety?: PlanSafety;
   kind: 'exercise' | 'recipe';
   mode: 'add' | 'swap';
@@ -1376,11 +1396,14 @@ function InlineCatalogSearch({ kind, mode, accent, results, searching, onSearch,
 }) {
   const [query, setQuery] = useState('');
   const pick = usePickCheck(kind, results.map(r => r.slug), safety);
+  // A swap of an exercise opens on everything: it may be a warm-up going out.
+  const { ways, setWays } = useWaysIn(kind, profile, query, kind === 'recipe' || mode === 'add');
   useEffect(() => {
-    const tmr = window.setTimeout(() => onSearch({ q: query.trim(), offset: 0, category: null }), query ? 300 : 0);
+    const tmr = window.setTimeout(() => onSearch(searchFor(ways, profile, { q: query, offset: 0 })), query ? 300 : 0);
     return () => clearTimeout(tmr);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [query, ways]);
+  const ordered = kind === 'exercise' ? orderExercises(results, profile) : orderByPreference(results, profile);
   const icon = kind === 'exercise' ? <Icon.fitness size={14} /> : <Icon.meal size={14} />;
   return (
     <div className="mb-2 rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/[0.05] p-2">
@@ -1390,6 +1413,9 @@ function InlineCatalogSearch({ kind, mode, accent, results, searching, onSearch,
           className="flex-1 rounded-md border border-[var(--border)] bg-transparent px-2.5 py-1.5 text-[12px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none" />
         <button type="button" onClick={onClose} aria-label={t('health.plans.cancel')} className="shrink-0 rounded-md border-none bg-transparent px-1.5 py-1 text-[var(--text-muted)] hover:text-white cursor-pointer">✕</button>
       </div>
+      <div className="mb-2">
+        <LibraryWaysIn kind={kind} ways={ways} onChange={setWays} profile={profile} total={results.length} loading={searching} categories={kind === 'exercise' ? EXERCISE_CATEGORIES : RECIPE_CATEGORIES} tucked />
+      </div>
       {(pick.notice || pick.unverified.length > 0) && <div className="mb-2"><PickNotice notice={pick.notice} unverified={pick.unverified} /></div>}
       <div className="max-h-[230px] overflow-y-auto">
         {searching && results.length === 0 ? (
@@ -1398,12 +1424,12 @@ function InlineCatalogSearch({ kind, mode, accent, results, searching, onSearch,
           <div className="py-6 text-center text-[11px] text-[var(--text-muted)]">{kind === 'exercise' ? t('health.plans.picker.no_exercises') : t('health.plans.picker.no_recipes')}</div>
         ) : (
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {results.map(r => {
+            {ordered.map(r => {
               const slug = (r as HealthExerciseSummary | HealthRecipeSummary).slug;
               const name = (r as HealthExerciseSummary | HealthRecipeSummary).name;
               const thumb = kind === 'exercise' ? ((r as HealthExerciseSummary).thumbnail_url ?? null) : ((r as HealthRecipeSummary).hero_image_url ?? null);
               return (
-                <button key={slug} type="button" onClick={() => { const it = pick.tryPick(slug, name); if (it) onPick(it); }}
+                <button key={slug} type="button" onClick={() => { const it = pick.tryPick(slug, name); if (it) onPick({ ...it, role: roleOfChip(ways.category) }); }}
                   className="group flex items-center gap-2.5 rounded-md border border-[var(--border)] bg-[var(--bg-input)]/30 p-1.5 text-left transition hover:border-[var(--accent)]/50 hover:bg-[var(--accent)]/5 cursor-pointer">
                   <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded ring-1 ring-inset ring-white/[0.06]">
                     {thumb ? (
@@ -1626,7 +1652,7 @@ function PlanBuilder({
       it ? { ...emptyExercise(), ref: { kind: 'exercise', slug: it.slug }, name: it.name, notes: it.caution } : emptyExercise(),
     );
     for (const it of items) if (it) onLoadExerciseDetail(it.slug);
-    upsertDay({ ...day, kind: day.kind === 'rest' ? 'training' : day.kind, training: [...day.training, ...added] });
+    upsertDay({ ...day, kind: day.kind === 'rest' ? 'training' : day.kind, training: placeExercises(day.training, added, rolesFor(items, exerciseDetails)) });
     setPicker(null);
   };
   const addMeals = (items: Array<PickedItem | null>) => {
@@ -1652,6 +1678,7 @@ function PlanBuilder({
         onSearch={picker === 'exercise' ? onSearchExercises : onSearchRecipes}
         onConfirm={(items) => { if (picker === 'exercise') addExercises(items); else addMeals(items); }}
         onClose={() => setPicker(null)}
+        profile={healthProfile ?? null}
         safety={safety}
       />
     );
@@ -2637,7 +2664,8 @@ function NumInput({ label, value, onChange }: { label: string; value: number | n
 // ── Overlay phase: catalogue picker ──────────────────────────────────
 // Fills the overlay panel — same fixed size as the builder.
 
-function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfirm, onClose, safety }: {
+function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfirm, onClose, profile, safety }: {
+  profile: HealthProfile | null;
   safety?: PlanSafety;
   kind: 'exercise' | 'recipe';
   results: Array<HealthExerciseSummary | HealthRecipeSummary>;
@@ -2648,9 +2676,10 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
+  // Shelves, body parts, goals and "Close to home", opening on what suits them.
+  const { ways, setWays } = useWaysIn(kind, profile, query);
   const [page, setPage] = useState(0);
-  const [picked, setPicked] = useState<Map<string, { slug: string; name: string }>>(new Map());
+  const [picked, setPicked] = useState<Map<string, { slug: string; name: string; role: PickedItem['role'] }>>(new Map());
   const isEx = kind === 'exercise';
   const pick = usePickCheck(kind, results.map(r => r.slug), safety);
   const categories = isEx ? EXERCISE_CATEGORIES : RECIPE_CATEGORIES;
@@ -2659,23 +2688,24 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
   // category and page changes immediate.
   useEffect(() => {
     const timer = window.setTimeout(
-      () => onSearch({ q: query.trim(), offset: page * PICKER_PAGE_SIZE, category }),
+      () => onSearch(searchFor(ways, profile, { q: query, offset: page * PICKER_PAGE_SIZE })),
       query ? 300 : 0,
     );
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, category, page]);
+  }, [query, ways, page]);
+  const ordered = isEx ? orderExercises(results, profile) : orderByPreference(results, profile);
 
   // A new query or category always restarts at the first page.
   const changeQuery = (v: string) => { setQuery(v); setPage(0); };
-  const changeCategory = (c: string | null) => { setCategory(c); setPage(0); };
+  const changeWays = (w: WaysIn) => { setWays(w); setPage(0); };
 
   const toggle = (slug: string, name: string) => {
     if (!picked.has(slug) && !pick.tryPick(slug, name)) return;
     setPicked(prev => {
       const next = new Map(prev);
       if (next.has(slug)) next.delete(slug);
-      else next.set(slug, { slug, name });
+      else next.set(slug, { slug, name, role: roleOfChip(ways.category) });
       return next;
     });
   };
@@ -2690,7 +2720,7 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
         if (pick.fitOf(p.slug)?.verdict === 'blocked') setPicked(prev => { const next = new Map(prev); next.delete(p.slug); return next; });
         return;
       }
-      ok.push(it);
+      ok.push({ ...it, role: p.role });
     }
     onConfirm(ok);
   };
@@ -2712,23 +2742,6 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
       ? ((r as HealthExerciseSummary).thumbnail_url ?? null)
       : ((r as HealthRecipeSummary).hero_image_url ?? null);
 
-  const chip = (label: string, value: string | null) => {
-    const on = category === value;
-    return (
-      <button
-        key={label}
-        type="button"
-        onClick={() => changeCategory(value)}
-        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium capitalize transition cursor-pointer ${
-          on ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-             : 'border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]/40'
-        }`}
-      >
-        {label}
-      </button>
-    );
-  };
-
   const lastPage = Math.max(0, Math.ceil(total / PICKER_PAGE_SIZE) - 1);
   const fromN = total === 0 ? 0 : page * PICKER_PAGE_SIZE + 1;
   const toN = page * PICKER_PAGE_SIZE + results.length;
@@ -2749,10 +2762,7 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
           placeholder={isEx ? t('health.plans.picker.search_exercises') : t('health.plans.picker.search_recipes')}
           className={`${editInput} w-full`}
         />
-        <div className="flex flex-wrap gap-1.5">
-          {chip(t('health.plans.all'), null)}
-          {categories.map(c => chip(c === 'warmup' || c === 'cooldown' ? t(`health.browse.role.${c}`) : c, c))}
-        </div>
+        <LibraryWaysIn kind={kind} ways={ways} onChange={changeWays} profile={profile} total={total} loading={searching} categories={categories} />
         <PickNotice notice={pick.notice} unverified={pick.unverified} />
       </div>
 
@@ -2767,7 +2777,7 @@ function CatalogPickerPanel({ kind, results, total, searching, onSearch, onConfi
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {results.map(r => {
+            {ordered.map(r => {
               const on = picked.has(r.slug);
               const sub = subtitle(r);
               const img = imageUrl(r);
