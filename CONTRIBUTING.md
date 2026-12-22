@@ -35,7 +35,7 @@ A **pnpm monorepo**:
 | `@ava/core` | `packages/core` | The shared engine — agent loop, providers, tools, personas, memory, config, history, i18n |
 | `@ava/cli` | `packages/cli` | Terminal REPL |
 | `ava-supernova` | `packages/extension` | VS Code extension host |
-| `@ava/webview-ui` | `packages/extension/webview-ui` | The chat webview (React) — all 7 modes |
+| `@ava/webview-ui` | `packages/extension/webview-ui` | The chat webview (React) — all 6 modes |
 | `@ava/dashboard-ui` | `packages/extension/dashboard-ui` | The command-centre dashboard (React) |
 | IDE | `packages/ide` | Standalone desktop IDE (Tauri v2 + Rust + Node.js engine) — submodule |
 | Website | `packages/web` | avasupernova.com — submodule |
