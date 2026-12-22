@@ -250,6 +250,36 @@ const RELEASES = [
     ],
   },
   {
+    migration: 649,
+    version: '0.151.0',
+    platform: 'extension',
+    toolCount: 116,
+    publishedAt: '2026-12-22 01:52:36+00',
+    title: "Recipe shelves: 30-minute meals, budget and freezer-friendly",
+    body: "**Three new ways into the recipes.** The recipe tab has a row of shelves above the courses: 30-minute meals, Budget meals and Freezer-friendly. Each one shows how many recipes it holds, and one click narrows the list to it. Click it again to leave it. The same shelves are on the website.\n\n**They fill themselves.** A shelf is a rule, not a hand-picked list. A main meal whose beginner version is ready in 30 minutes or less is on 30-minute meals, one in our lowest cost tier is on Budget meals, and one that keeps in the freezer for a month or more is Freezer-friendly. New recipes appear on the shelves they belong to as soon as they are published.\n\n**Ask Ava for something quick.** In the Health room, Ava can now search a shelf or by cooking time, so asking for something quick tonight gets real recipes from the library.\n\n**Homemade Staples.** The collection of home-made versions of things usually bought ready-made, like burgers, sausages, nuggets and doughs, is now called Homemade Staples, and its badge on a recipe card says Homemade.\n\n**Smaller things.** The grid and list buttons now match the rest of the page and line up with the search box, and Refresh also updates the shelf counts. The Unreal connection card now says plainly that what Ava reads from your project goes only to the AI model you have chosen.",
+    highlights: [
+      "New recipe shelves: 30-minute meals, Budget meals and Freezer-friendly, each with its count.",
+      "The shelves fill themselves as new recipes are published.",
+      "In the Health room, Ava can find you something quick, cheap or good for the freezer from the real library.",
+      "Unprocessed is now called Homemade Staples."
+    ],
+  },
+  {
+    migration: 650,
+    version: '0.96.0',
+    platform: 'ide',
+    toolCount: 116,
+    publishedAt: '2026-12-22 01:52:36+00',
+    title: "Recipe shelves: 30-minute meals, budget and freezer-friendly",
+    body: "**Three new ways into the recipes.** The recipe tab has a row of shelves above the courses: 30-minute meals, Budget meals and Freezer-friendly. Each one shows how many recipes it holds, and one click narrows the list to it. Click it again to leave it. The same shelves are on the website.\n\n**They fill themselves.** A shelf is a rule, not a hand-picked list. A main meal whose beginner version is ready in 30 minutes or less is on 30-minute meals, one in our lowest cost tier is on Budget meals, and one that keeps in the freezer for a month or more is Freezer-friendly. New recipes appear on the shelves they belong to as soon as they are published.\n\n**Ask Ava for something quick.** In the Health room, Ava can now search a shelf or by cooking time, so asking for something quick tonight gets real recipes from the library.\n\n**Homemade Staples.** The collection of home-made versions of things usually bought ready-made, like burgers, sausages, nuggets and doughs, is now called Homemade Staples, and its badge on a recipe card says Homemade.\n\n**Smaller things.** The grid and list buttons now match the rest of the page and line up with the search box, and Refresh also updates the shelf counts. The Unreal connection card now says plainly that what Ava reads from your project goes only to the AI model you have chosen.",
+    highlights: [
+      "New recipe shelves: 30-minute meals, Budget meals and Freezer-friendly, each with its count.",
+      "The shelves fill themselves as new recipes are published.",
+      "In the Health room, Ava can find you something quick, cheap or good for the freezer from the real library.",
+      "Unprocessed is now called Homemade Staples."
+    ],
+  },
+  {
     migration: 531,
     version: '0.115.0',
     platform: 'extension',
