@@ -85,7 +85,7 @@ export class PostPerformanceTool implements Tool {
     }
 
     let posts: PostMetric[];
-    let months: Awaited<ReturnType<NonNullable<PostMetricsReader['marketplace']>>> = [];
+    let months: Awaited<ReturnType<NonNullable<PostMetricsReader['marketplace']>>>;
     try {
       posts = await reader.recent();
       months = (await reader.marketplace?.()) ?? [];
