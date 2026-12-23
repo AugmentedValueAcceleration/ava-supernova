@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, FIRST_REPLY_PLATFORMS, FIRST_REPLY_PARAM_DESCRIPTION, linkProblems, postMarker, postPurpose } from '../social/index.js';
+import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, FIRST_REPLY_PLATFORMS, FIRST_REPLY_PARAM_DESCRIPTION, linkProblems, postMarker, postPurpose, COMMUNITY_PARAM_DESCRIPTION, COMMUNITY_NOTE_DESCRIPTION, MAX_COMMUNITIES, communityKey, communityProblems, type PostCommunity } from '../social/index.js';
 
 /**
  * Emit a finished social post to the Social Studio canvas — one call per post.
@@ -40,6 +40,8 @@ export class WritePostTool implements Tool {
         daily: { type: 'string', description: DAILY_PARAM_DESCRIPTION },
         feature: { type: 'string', description: FEATURE_PARAM_DESCRIPTION },
         purpose: { type: 'string', enum: [...POST_PURPOSES], description: PURPOSE_PARAM_DESCRIPTION },
+        community: { type: 'string', description: COMMUNITY_PARAM_DESCRIPTION },
+        community_note: { type: 'string', description: COMMUNITY_NOTE_DESCRIPTION },
       },
       required: ['platform', 'content', 'purpose'],
     },
@@ -63,6 +65,35 @@ export class WritePostTool implements Tool {
     const content = ((args.content as string | undefined) || '').trim();
     if (!content || content.length < 2) {
       return { success: false, output: 'write_post requires non-empty content.' };
+    }
+
+    // A post for someone else's community. The host keeps what its rules reader
+    // found; with none (no reader here) the rules count as not read.
+    const communityName = postMarker(args.community, 80);
+    const rulesSeen = context.sharedState?.communityRules as Map<string, { name: string; url: string; status: PostCommunity['rules'] }> | undefined;
+    const written = (context.sharedState?.communityPosts as Map<string, string> | undefined) ?? new Map<string, string>();
+    let community: PostCommunity | null = null;
+    if (communityName) {
+      if (context.sharedState) context.sharedState.communityPosts = written;
+      const key = communityKey(communityName);
+      const rules = rulesSeen?.get(key);
+      if (rulesSeen && !rules) {
+        return { success: false, output: `Look at the rules first: call read_community_rules for ${communityName}, then write_post again with the same community name. Nothing was written.` };
+      }
+      if (!written.has(key) && written.size >= MAX_COMMUNITIES) {
+        return { success: false, output: `That is ${MAX_COMMUNITIES} communities already, which is the most at once. Nothing was written; tell him about this one in a line if it matters.` };
+      }
+      const same = content.replace(/\s+/g, ' ').toLowerCase();
+      if ([...written].some(([k, text]) => k !== key && text === same)) {
+        return { success: false, output: 'That is the same text you wrote for the other community. Write it for the people in this one. Nothing was written.' };
+      }
+      if (!postMarker(args.title)) return { success: false, output: 'A community post needs a title: a plain statement in the words someone there would search. Call write_post again with one.' };
+      community = {
+        name: rules?.name ?? communityName,
+        ...(rules?.url && { rulesUrl: rules.url }),
+        rules: rules?.status ?? 'unread',
+        ...(typeof args.community_note === 'string' && args.community_note.trim() && { note: args.community_note.trim().slice(0, 400) }),
+      };
     }
 
     // Deterministic char-limit enforcement — count by code point (emoji = 1),
@@ -126,7 +157,7 @@ export class WritePostTool implements Tool {
     // Tags written into the text count too, and are carried into the array so
     // the Library keeps them as tags rather than only as words in the body.
     const hashtags = tagsIn(declaredTags, content);
-    if (!UNTAGGED_PLATFORMS.has(platform) && hashtags.length === 0) {
+    if (!community && !UNTAGGED_PLATFORMS.has(platform) && hashtags.length === 0) {
       return {
         success: false,
         output:
@@ -137,7 +168,7 @@ export class WritePostTool implements Tool {
       };
     }
 
-    const problems = UNTAGGED_PLATFORMS.has(platform) ? [] : tagProblems(hashtags, content);
+    const problems = community || UNTAGGED_PLATFORMS.has(platform) ? [] : tagProblems(hashtags, content);
     if (problems.length) {
       return {
         success: false,
@@ -154,7 +185,7 @@ export class WritePostTool implements Tool {
     const variantArg = ((args.variant as string | undefined)?.trim()) || '';
     const recent = (context.sharedState?.recentPostWrites as Map<string, number> | undefined) ?? new Map<string, number>();
     if (context.sharedState) context.sharedState.recentPostWrites = recent;
-    const dupKey = `${platform}|${variantArg.toLowerCase()}`;
+    const dupKey = `${platform}|${variantArg.toLowerCase()}${community ? `|${communityKey(community.name)}` : ''}`;
     const last = recent.get(dupKey);
     if (last && Date.now() - last < 10 * 60_000) {
       return {
@@ -171,16 +202,18 @@ export class WritePostTool implements Tool {
     const about = { purpose, feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
     const nudged = (context.sharedState?.postNudges as Set<string> | undefined) ?? new Set<string>();
     if (context.sharedState) context.sharedState.postNudges = nudged;
+    const guest = community ? communityProblems(content) : [];
     const fixes = [
-      ...(missesOurName(platform, content, about) ? [{ kind: 'name', message: NAME_MISSING_MESSAGE }] : []),
+      ...guest,
+      ...(!community && missesOurName(platform, content, about) ? [{ kind: 'name', message: NAME_MISSING_MESSAGE }] : []),
       ...linkProblems(platform, content, firstReply || undefined, about),
-    ].filter(f => !nudged.has(`${dupKey}|${f.kind}`));
+    ].filter(f => ('soft' in f && !f.soft) || !nudged.has(`${dupKey}|${f.kind}`));
     if (fixes.length) {
       for (const f of fixes) nudged.add(`${dupKey}|${f.kind}`);
       return {
         success: false,
         output: `This ${platform} post ${fixes.map(f => f.message).join(' It also ')} Nothing was written: fix it and call write_post again. `
-          + 'If he asked for it exactly this way, call again with the same text.',
+          + (fixes.some(f => 'soft' in f && !f.soft) ? '' : 'If he asked for it exactly this way, call again with the same text.'),
       };
     }
 
@@ -196,16 +229,19 @@ export class WritePostTool implements Tool {
       feature: postMarker(args.feature) ?? null,
       purpose: purpose ?? null,
       firstReply: firstReply || null,
+      community,
     };
 
     try {
-      const written = await store.write(post);
+      const saved = await store.write(post);
       recent.set(dupKey, Date.now());
+      if (community) written.set(communityKey(community.name), content.replace(/\s+/g, ' ').toLowerCase());
       const label = post.variant ? ` (${post.variant})` : '';
       return {
         success: true,
-        output: `Posted a ${platform} card${label} to the canvas${written.assetId ? ' — saved to the Library' : ''}.`,
-        metadata: { id: written.id, platform, assetId: written.assetId ?? null },
+        output: `Posted a ${community ? community.name : platform} card${label} to the canvas${saved.assetId ? ' — saved to the Library' : ''}.`
+          + (community?.rules === 'unread' ? ` Its rules were NOT read: say so in your reply, and that he checks them before posting${community.rulesUrl ? ` (${community.rulesUrl})` : ''}.` : ''),
+        metadata: { id: saved.id, platform, assetId: saved.assetId ?? null },
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

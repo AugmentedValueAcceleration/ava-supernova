@@ -60,6 +60,17 @@ export interface SocialPostInput {
   /** X and Bluesky: the reply he posts straight under it, carrying the link.
    *  See FIRST_REPLY_PLATFORMS. */
   firstReply?: string | null;
+  /** Written for someone else's community, and whether its rules were read. */
+  community?: PostCommunity | null;
+}
+
+/** `rules` is set by the host's reader, never by the model. */
+export interface PostCommunity {
+  name: string;
+  rulesUrl?: string;
+  rules: 'read' | 'part' | 'unread';
+  /** Why it fits, and what its rules say about sharing your own work. */
+  note?: string;
 }
 
 /** What the store returns after a post is written. */
@@ -619,6 +630,8 @@ export type WebSearchFn = (
 export interface PostMetric {
   title: string;
   platform: string;
+  /** The community it was written for: r/blender is not r/vscode. */
+  community?: string;
   format: 'text' | 'video';
   /** Which kind of post it was (POST_PURPOSES). Absent on old posts. */
   purpose?: string;
@@ -889,6 +902,39 @@ export function linkProblems(
 export const NAME_MISSING_MESSAGE =
   'never says whose this is: a stranger would not know it is about Ava. Name her and say what she is in a few '
   + 'plain words that fit the subject ("I\'m Ava, a free AI agent for VS Code").';
+
+// ─── Someone else's community (23 Dec 2026) ─────────────────────────────────
+//
+// We are a guest there. What must hold is checked in code: the rules were
+// looked for first, we say it is ours, nobody is asked for votes, and no two
+// places get the same text.
+
+export const COMMUNITY_PARAM_DESCRIPTION =
+  'ONLY for a post written for someone else\'s community: its name exactly as you gave it to read_community_rules ("r/blender"). '
+  + 'Use platform "reddit" for a subreddit and "post" anywhere else, and always pass a title. It is posted under HIS name: '
+  + 'invent nothing he did, felt or found. Put [YOUR DETAIL: …] where his own words belong.';
+export const COMMUNITY_NOTE_DESCRIPTION =
+  'With `community`: one or two short sentences he reads on the card. Why this place fits, and what its rules say about sharing your own work. '
+  + 'If the rules were not read, only why it fits.';
+
+/** One answer never spreads a post wider than this. */
+export const MAX_COMMUNITIES = 2;
+
+export const communityKey = (name: string): string =>
+  (/(?:^|\/)(r\/[A-Za-z0-9_]{2,21})\b/i.exec(name)?.[1] ?? name).trim().toLowerCase().replace(/\s+/g, ' ');
+
+const ASKS_FOR_VOTES = /\b(?:up-?votes?|karma)\b|\b(?:vote|voting) (?:for|us|this|it)\b|\b(?:give|drop|leave) (?:us|me|it|this) a (?:vote|like)\b/i;
+/** "I'm building…", "our project", "a tool we made": someone owning up to it. */
+const OWNS_UP = /\b(?:I|we|I'm|I've|we're|we've|my|our)\b[^.!?\n]{0,80}\b(?:ma[dk]e|making|buil[dt]|building|develop(?:er|ed|ing)?|maintain(?:er)?|work(?:ing)? on|project|creat(?:ed|or)|wrote)\b/i;
+
+/** What a guest's post still needs. `soft` ones are raised once. */
+export function communityProblems(content: string): { kind: string; message: string; soft: boolean }[] {
+  const out: { kind: string; message: string; soft: boolean }[] = [];
+  if (ASKS_FOR_VOTES.test(content)) out.push({ kind: 'votes', message: 'asks for votes. Take that out; it gets posts removed.', soft: false });
+  if (/(^|\s)#[\p{L}][\p{L}\p{N}_]+/u.test(content)) out.push({ kind: 'tags', message: 'has hashtags. Communities do not use them.', soft: false });
+  if (!OWNS_UP.test(content.replace(/\u2019/g, "'"))) out.push({ kind: 'ours', message: 'does not say we made it. Say so plainly ("I\'m building Ava, …").', soft: true });
+  return out;
+}
 
 /** A marker as recorded: trimmed, non-empty, short — or nothing. */
 export function postMarker(v: unknown, max = 60): string | undefined {

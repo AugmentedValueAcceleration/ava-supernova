@@ -83,7 +83,7 @@ export type {
   PostImageInput, PostImageWritten, PostImageStore,
   HookOption, HookProposal, HookStore,
   WebSearchResult, WebSearchFn,
-  PostMetric, PostMetricsReader, MarketplaceMonth,
+  PostMetric, PostMetricsReader, MarketplaceMonth, PostCommunity,
   Beat, BeatKind, BeatStore, PostBrief, BriefStore, PlanningDay,
   // The day plan the Posts floor and Ava share.
   DayPlanRow, NewDayPlanItem, DayPlanStore,

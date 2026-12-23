@@ -116,7 +116,7 @@ export class PostPerformanceTool implements Tool {
       // different people in different places.
       const groups = new Map<string, PostMetric[]>();
       for (const p of measured) {
-        const key = `${PLATFORM_NAMES[p.platform] ?? p.platform}${p.format === 'video' ? ' video' : ''}`;
+        const key = `${p.community ?? PLATFORM_NAMES[p.platform] ?? p.platform}${p.format === 'video' ? ' video' : ''}`;
         groups.set(key, [...(groups.get(key) ?? []), p]);
       }
       for (const [name, list] of groups) {
