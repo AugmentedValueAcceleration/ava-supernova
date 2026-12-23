@@ -1,0 +1,214 @@
+// The one set of rules for playing, marking and finishing a lesson, and the
+// teaching tool that uses them. Everything here was broken for real learners
+// until 23 Dec 2026.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  countedSteps, finishLesson, isExactAnswer, isLibraryCourse, lessonScore, libraryPathToCurriculum,
+  recalculateProgress, recordStep, resumeIndex, stepMode, stepRubric, untouchedSteps, upNext,
+  checkCourse, formatLearnerContext, type Curriculum, type LibraryPathInput,
+} from '../src/learning/index.js';
+import { LearningCreateTool, LearningProgressTool, LearningTeachTool } from '../src/tools/learning.js';
+
+const pick = { teach: 'Subtract in order.', interaction: { kind: 'choice' as const, prompt: '5 less than n?', options: ['n - 5', '5 - n'], answer: 'n - 5' } };
+const typed = { teach: 'Group 2 is metals.', interaction: { kind: 'predict' as const, prompt: 'Metal or non-metal?', answer: 'metal' } };
+const broken = { teach: 'HEAD names your branch.', interaction: { kind: 'choice' as const, prompt: 'What is HEAD?', options: ['The remote', 'A tag'], answer: 'Your branch' } };
+const open = { teach: 'Now you.', interaction: { kind: 'free_text' as const, prompt: 'Write one of your own.', evaluation: 'Names the letter.' } };
+const lesson = (title: string, steps: unknown[] = [pick, open]) => ({ title, steps });
+const path = (over: Partial<LibraryPathInput> = {}): LibraryPathInput => ({
+  id: 'lib-1', title: 'Algebra', description: null, subject: 'Maths', level: 'beginner', goal: null, estimated_hours: 1,
+  content: { modules: [{ title: 'One', lessons: [lesson('A')] }, { title: 'Two', lessons: [lesson('B'), lesson('C')] }] } as LibraryPathInput['content'],
+  ...over,
+});
+
+describe('how a step is played', () => {
+  it('always gives the learner something to do', () => {
+    expect(stepMode(pick)).toBe('choose');
+    expect(stepMode(typed)).toBe('write');
+    expect(stepMode(open)).toBe('write');
+    expect(stepMode(broken)).toBe('faulty');
+    expect(stepMode({ interaction: { kind: 'choice', prompt: '?', options: ['A) n - 5', 'b) 5'], answer: 'n - 5' } })).toBe('choose');
+  });
+
+  it('marks a typed prediction against the answer, and never gives it away', () => {
+    expect(stepRubric(typed)).toContain('The right answer is: metal');
+    expect(stepRubric(typed)).toContain('do NOT state the right answer');
+    expect(stepRubric(open)).toBe('Names the letter.');
+    expect(isExactAnswer(' Metal. ', 'metal')).toBe(true);
+    expect(isExactAnswer('non-metal', 'metal')).toBe(false);
+    expect(isExactAnswer('', '')).toBe(false);
+  });
+
+  it('leaves our mistakes out of the score, and does not get stuck on them', () => {
+    const steps = [{ ...pick, status: 'mastered' as const }, { ...broken, status: 'attempted' as const }, { ...open, status: 'attempted' as const }];
+    expect(countedSteps(steps)).toHaveLength(2);
+    expect(lessonScore(steps)).toBe(50);
+    expect(resumeIndex(steps)).toBe(2);
+    expect(untouchedSteps(steps)).toHaveLength(0);
+    expect(lessonScore([{ ...broken, status: 'attempted' }])).toBeNull();
+  });
+});
+
+describe('what opens next', () => {
+  it('locks nothing, and reads old padlocks as open', () => {
+    const c = libraryPathToCurriculum(path());
+    expect(c.modules.map((m) => m.status)).toEqual(['available', 'available']);
+    c.modules[1].status = 'locked';
+    recalculateProgress(c);
+    expect(c.modules[1].status).toBe('available');
+  });
+
+  it('goes on to the next module when one is finished, and completes only at the end', () => {
+    const c = libraryPathToCurriculum(path());
+    const [a, b, last] = c.modules.flatMap((m) => m.lessons);
+    finishLesson(c, a, { score: 100, minutes: 900 });
+    expect(a.time_spent_minutes).toBe(120);
+    expect(c.modules[0].status).toBe('completed');
+    expect(upNext(c)?.lesson.title).toBe('B');
+    expect(formatLearnerContext({ curriculums: [c], streaks: { current: 0, longest: 0, lastActiveDate: null } })).toContain('Next lesson: B');
+    finishLesson(c, b, { score: 50 });
+    expect(c.status).toBe('active');
+    finishLesson(c, last, { score: null });
+    expect(last.score).toBeNull();
+    expect([c.status, c.progress_percent, upNext(c)]).toEqual(['completed', 100, null]);
+    expect(c.completed_at).toBeTruthy();
+  });
+
+  it('never calls a course complete by rounding up', () => {
+    const c = libraryPathToCurriculum(path({ content: { modules: [{ title: 'Big', lessons: Array.from({ length: 300 }, (_, i) => lesson(`L${i}`)) }] } as LibraryPathInput['content'] }));
+    c.modules[0].lessons.slice(1).forEach((l) => { l.status = 'completed'; });
+    recalculateProgress(c);
+    expect([c.status, c.progress_percent]).toEqual(['active', 99]);
+  });
+});
+
+describe('whose lesson it is', () => {
+  it('knows a library course, including ones saved before it was recorded', () => {
+    const c = libraryPathToCurriculum(path());
+    expect([c.source, c.library_path_id]).toEqual(['library', 'lib-1']);
+    delete c.source;
+    expect(isLibraryCourse(c)).toBe(true);
+    c.modules[1].lessons[1].steps = undefined;
+    expect(isLibraryCourse(c)).toBe(false);
+    expect(isLibraryCourse({ ...c, source: 'ava' })).toBe(false);
+  });
+});
+
+describe('teaching in chat', () => {
+  let dir: string;
+  const ctx = () => ({ cwd: dir, sharedState: { globalDir: dir } }) as never;
+  const teach = (args: Record<string, unknown>) => new LearningTeachTool().execute(args, ctx());
+  const progress = (args: Record<string, unknown>) => new LearningProgressTool().execute(args, ctx());
+  const stored = async (): Promise<Curriculum> => JSON.parse(await readFile(join(dir, 'learning.json'), 'utf-8')).curriculums[0];
+  const save = (c: Curriculum) => writeFile(join(dir, 'learning.json'), JSON.stringify({ curriculums: [c], streaks: { current: 0, longest: 0, lastActiveDate: null } }));
+  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'ava-lesson-')); });
+  afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
+
+  it('cannot write over a library lesson, and is told it is already written', async () => {
+    const c = libraryPathToCurriculum(path());
+    await save(c);
+    const ids = { curriculum_id: c.id, lesson_id: c.modules[0].lessons[0].id };
+    for (const body of [{ steps: [open, open, open] }, { steps: JSON.stringify([open]) }, { content: 'My own version of this lesson.' }]) {
+      const r = await teach({ action: 'write_content', ...ids, ...body });
+      expect(r.success).toBe(false);
+      expect(r.output).toContain('deliver');
+    }
+    expect((await stored()).modules[0].lessons[0].steps).toEqual(c.modules[0].lessons[0].steps);
+    expect((await progress({ action: 'detail', curriculum_id: c.id })).output).toContain('written, 2 steps');
+  });
+
+  it('ticks the steps, refuses to finish early, and scores what was really done', async () => {
+    const c = libraryPathToCurriculum(path());
+    await save(c);
+    const ids = { curriculum_id: c.id, lesson_id: c.modules[0].lessons[0].id };
+    expect((await teach({ action: 'feedback', ...ids, passed: true, score: 100 })).output).toContain('step 1, 2');
+    expect((await stored()).modules[0].lessons[0].status).not.toBe('completed');
+    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: 'n - 5' }] })).output).toContain('Still to do: step 2');
+    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 9, result: 'mastered' }] })).success).toBe(false);
+    await teach({ action: 'record_steps', ...ids, step_results: JSON.stringify([{ step: 2, result: 'attempted', answer: 'c = cake' }]) });
+    expect((await teach({ action: 'feedback', ...ids, passed: true, score: 100 })).success).toBe(true);
+    const done = (await stored()).modules[0].lessons[0];
+    expect([done.status, done.score]).toEqual(['completed', 50]);
+    expect(done.steps!.map((s) => [s.status, s.last_attempt])).toEqual([['mastered', 'n - 5'], ['attempted', 'c = cake']]);
+    const next = (await progress({ action: 'next_lesson', curriculum_id: c.id })).output;
+    expect(next).toContain('Lesson: B');
+    expect(next).not.toContain('complete!');
+  });
+
+  it('can still write lessons in a course she built, steps sent as text included', async () => {
+    await new LearningCreateTool().execute({ title: 'Budgeting', subject: 'Money', level: 'beginner', modules: [{ title: 'One', lessons: [{ title: 'Jobs', type: 'concept' }] }] }, ctx());
+    const c = await stored();
+    const ids = { curriculum_id: c.id, lesson_id: c.modules[0].lessons[0].id };
+    expect((await progress({ action: 'detail', curriculum_id: c.id })).output).toContain('not written yet');
+    expect((await teach({ action: 'write_content', ...ids, steps: JSON.stringify([pick, open, open]) })).success).toBe(true);
+    expect((await teach({ action: 'write_content', ...ids, steps: '[{"teach": "cut' })).output).toContain('cut off');
+    expect((await teach({ action: 'write_content', ...ids, steps: [pick, broken, open] })).output).toContain('Step 2 ("What is HEAD?") cannot be got right');
+    const noAnswer = { ...pick, interaction: { ...pick.interaction, answer: undefined } };
+    expect((await teach({ action: 'write_content', ...ids, steps: [noAnswer] })).output).toContain('has no `answer`');
+    expect((await stored()).modules[0].lessons[0].steps).toHaveLength(3);
+    const again = await teach({ action: 'write_content', ...ids, steps: [pick, typed, open] });
+    expect(again.success).toBe(true);
+    expect(again.output).toContain('fewer than two `options`');
+  });
+
+  it('reads steps that lost a bracket, keeps nested feedback, and keeps ticks when a lesson grows', async () => {
+    await new LearningCreateTool().execute({ title: 'Budgeting', subject: 'Money', level: 'beginner', modules: [{ title: 'One', lessons: [{ title: 'Jobs', type: 'concept' }] }] }, ctx());
+    const c = await stored();
+    const ids = { curriculum_id: 'budgeting', lesson_id: c.modules[0].lessons[0].id };
+    // One brace short after the first step, the way she really sent it.
+    const lost = '[{"teach": "A \\"budget\\" is {a plan}.", "interaction": {"kind": "choice", "prompt": "First?", "options": ["Rent", "Fun"], "answer": "Rent", "feedback": {"correct": "Yes.", "incorrect": "Rent."}}, {"teach": "Now yours.", "interaction": {"kind": "free_text", "prompt": "Your rent?", "evaluation": "A number."}]';
+    expect((await teach({ action: 'write_content', ...ids, steps: lost })).success).toBe(true);
+    const steps = (await stored()).modules[0].lessons[0].steps!;
+    expect(steps.map((s) => s.interaction.prompt)).toEqual(['First?', 'Your rent?']);
+    expect(steps[0].teach).toBe('A "budget" is {a plan}.');
+    expect(steps[0].feedback).toEqual({ correct: 'Yes.', incorrect: 'Rent.' });
+
+    await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: 'Rent' }] });
+    await teach({ action: 'write_content', ...ids, steps: [steps[0], steps[1], open] });
+    expect((await stored()).modules[0].lessons[0].steps!.map((s) => s.status)).toEqual(['mastered', 'not_started', 'not_started']);
+
+    // Cut off, or broken some other way, is still refused, and says which.
+    expect((await teach({ action: 'write_content', ...ids, steps: lost.slice(0, 200) })).output).toContain('cut off');
+    expect((await teach({ action: 'write_content', ...ids, steps: '[{"teach" "no colon", "interaction": {"kind": "choice", "prompt": "one long enough question"}}]' })).output).toContain('mistake at character');
+    expect((await teach({ action: 'write_content', ...ids, steps: [{ teach: 'Only teaching here.' }] })).output).toContain('Step 1 has nothing');
+    expect((await stored()).modules[0].lessons[0].steps).toHaveLength(3);
+  });
+
+  it('forgives spelling, never numbers or signs', async () => {
+    const cases: Array<[string, string, boolean, string[]?]> = [
+      ['15', '10', false], ['10', '10', true], ['35', '3.5', false], ['-4', '4', false], ['x + 5', 'x - 5', false],
+      ['x-5', 'x - 5', true], ['on', 'no', false], ['javascripts', 'JavaScript', true], ['node js', 'Node.js', true],
+      ['£3.50', '3.50', true], ['1954', '1945', false], ['well known', 'well-known', true],
+      ['Bottom', 'Button', false, ['Bottom', 'Button']],
+    ];
+    const c = libraryPathToCurriculum(path());
+    const l = c.modules[0].lessons[0];
+    l.type = 'quiz';
+    l.quiz_questions = cases.map(([, answer, , options], i) => ({ question: `q${i}`, correct_answer: answer, options }));
+    await save(c);
+    await teach({ action: 'quiz', curriculum_id: c.id, lesson_id: l.id, quiz_answers: cases.map(([typedAnswer]) => typedAnswer) });
+    const marked = (await stored()).modules[0].lessons[0].quiz_questions.map((q) => q.is_correct);
+    cases.forEach(([a, b, right], i) => expect(marked[i], `${a} for ${b}`).toBe(right));
+  });
+});
+
+describe('the course checker', () => {
+  it('refuses a prediction with nothing to pick, and one whose answer is missing', () => {
+    const findings = (s: unknown) => checkCourse({ title: 'T', modules: [{ title: 'M', lessons: [{ title: 'L', steps: [s] }] }] } as never, '2026-12-23T00:00:00.000Z')
+      .findings.filter((f) => f.kind === 'step_unchecked').length;
+    expect(findings(typed)).toBe(1);
+    expect(findings({ ...broken, interaction: { ...broken.interaction, kind: 'predict' } })).toBe(1);
+    expect(findings({ ...pick, interaction: { ...pick.interaction, kind: 'predict' } })).toBe(0);
+  });
+
+  it('records a second go as a second go', () => {
+    const l = libraryPathToCurriculum(path()).modules[0].lessons[0];
+    recordStep(l, l.steps![0].id, 'attempted', '5 - n');
+    recordStep(l, l.steps![0].id, 'mastered', 'n - 5');
+    expect(l.steps![0]).toMatchObject({ status: 'mastered', attempts: 2, last_attempt: 'n - 5' });
+    expect(l.status).toBe('in_progress');
+    expect(recordStep(l, 'nope', 'mastered', null)).toBe(false);
+  });
+});

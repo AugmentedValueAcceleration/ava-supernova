@@ -2060,6 +2060,10 @@ export const enStrings = {
   'ext.lesson.verdict_weak': 'Not yet',
   'ext.lesson.no_rubric': 'This step has no marking guide yet, so it cannot be graded. That is the course to fix, not your answer.',
   'ext.lesson.grade_failed': 'Grading did not come back. Your answer is untouched.',
+  'ext.lesson.faulty': 'The right answer is missing from these choices. That\'s our mistake, so this step doesn\'t count towards your score.',
+  'ext.lesson.the_answer': 'The answer',
+  'ext.lesson.show_answer': 'Show me the answer',
+  'ext.lesson.prediction_ph': 'Your prediction…',
   'ext.lesson.self_check': 'This step has no marking guide yet, so it is yours to judge. Read it back against what the step asked for.',
   // Said on the finish screen. A congratulations screen that cannot tell you
   // how you did is a participation trophy, and the lesson score is what a
@@ -2701,6 +2705,7 @@ export const enStrings = {
   'learning.progression.add_achievements': 'Your achievements (added by you)',
   'learning.progression.achievement_ph': 'Add an achievement — e.g. Shipped my first app',
   // Course manager + course-path sidebar
+  'learning.courses.up_next': 'Up next',
   'learning.courses.active': 'Active',
   'learning.courses.active_tag': 'Active',
   'learning.courses.in_progress': 'In progress',

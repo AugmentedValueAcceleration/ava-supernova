@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { tt, getLocale } from '../i18n';
 import { post } from '../App';
 import type { DashboardLearningLesson, DashboardLessonStep } from '../types/messages';
-import type { GradeResult } from '@ava/core/learning';
+import {
+  countedSteps, isExactAnswer, isTypedPrediction, lessonScore, resumeIndex, sameOption, stepMode, stepRubric,
+  type GradeResult,
+} from '@ava/core/learning';
 
 type StepResult = { status: 'attempted' | 'mastered'; lastAttempt: string | null };
 
@@ -31,8 +34,7 @@ interface Props {
 export function LessonPlayer({ lesson, curriculumId, onClose }: Props) {
   const steps = lesson.steps ?? [];
   // Resume at the first step not yet mastered — pick up where you left off.
-  const resumeAt = steps.findIndex(s => s.status !== 'mastered');
-  const [i, setI] = useState(resumeAt === -1 ? 0 : resumeAt);
+  const [i, setI] = useState(() => resumeIndex(steps));
   const [done, setDone] = useState(false);
   // When this sitting began. Nothing else measures lesson time: core's
   // trackTime needs `started_at`, which only the Ava-taught path sets, so a
@@ -113,11 +115,16 @@ export function LessonPlayer({ lesson, curriculumId, onClose }: Props) {
       // be graded weak on every open answer, press Move on each time, and
       // finish with a 100% certificate. The machinery was sound; the number
       // going into it was invented.
-      const mastered = steps.filter((s) => settled[s.id] === 'mastered').length;
-      const score = steps.length === 0 ? 0 : Math.round((mastered / steps.length) * 100);
+      //
+      // A step whose own choices are wrong is our mistake, so it is left out
+      // of both sides of the sum.
+      const played = steps.map((s) => ({ ...s, status: settled[s.id] ?? s.status }));
+      const counted = countedSteps(played);
+      const mastered = counted.filter((s) => s.status === 'mastered').length;
+      const score = lessonScore(played);
       const minutes = Math.round((Date.now() - openedAt) / 60000);
       if (curriculumId) post({ type: 'learning_lesson_complete', curriculumId, lessonId: lesson.id, score, minutes });
-      setResult({ mastered, total: steps.length });
+      setResult(counted.length > 0 ? { mastered, total: counted.length } : null);
       setDone(true);
     } else {
       setI(i + 1);
@@ -153,11 +160,22 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
 
-  const isDeterministic = kind === 'choice' || kind === 'predict';
+  const mode = stepMode(step);
+  // A choice or prediction that came with no options is typed instead, and
+  // marked against the course's own answer. Until 23 Dec 2026 it drew nothing
+  // to click or type and Continue never lit up, so the lesson was stuck.
+  const typed = isTypedPrediction(step);
+  // The course's own mistake: none of the choices is the answer. Played and
+  // explained, never marked wrong.
+  const faulty = mode === 'faulty';
+  const hasOptions = (step.interaction.options?.length ?? 0) > 0;
+  const [answerShown, setAnswerShown] = useState(false);
+  const isDeterministic = mode !== 'write';
   // No rubric means there is nothing to grade against. The step still plays,
   // self-checked, and no request is sent — spending a credit to be told the
   // course is missing something is the learner paying for our gap.
-  const gradable = !isDeterministic && !!step.interaction.evaluation?.trim();
+  const rubric = stepRubric(step);
+  const gradable = !isDeterministic && rubric.length > 0;
 
   // One listener per step card, matched on stepId. Only one step is ever on
   // screen, but matching means a late reply from a step already left behind
@@ -188,6 +206,14 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
   }, [step.id, gradable]);
 
   const askForGrade = () => {
+    // Right word for word needs no model, and neither does a single wrong
+    // character, which the grader would refuse as "no answer".
+    if (typed && (isExactAnswer(text, step.interaction.answer ?? '') || text.trim().length < 2)) {
+      const right = isExactAnswer(text, step.interaction.answer ?? '');
+      setGrade({ verdict: right ? 'strong' : 'weak', met: [], missing: [], feedback: right ? (step.feedback?.correct ?? '') : '', mastered: right });
+      setGradeError(null);
+      return;
+    }
     setGrading(true);
     setGrade(null);
     setGradeError(null);
@@ -196,14 +222,14 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
       stepId: step.id,
       kind: kind === 'code' ? 'code' : 'free_text',
       prompt: step.interaction.prompt,
-      rubric: step.interaction.evaluation ?? '',
+      rubric,
       answer: text,
       starter: step.interaction.starter,
       lessonTitle,
       locale: getLocale(),
     });
   };
-  const correct = isDeterministic && picked !== null && norm(picked) === norm(step.interaction.answer ?? '');
+  const correct = isDeterministic && picked !== null && sameOption(picked, step.interaction.answer ?? '');
 
   return (
     <div className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
@@ -215,11 +241,12 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         <p className="mb-2.5 text-xs font-medium text-[var(--text-secondary)]">{step.interaction.prompt}</p>
 
         {/* choice / predict — option buttons, checked locally */}
-        {isDeterministic && (step.interaction.options?.length ?? 0) > 0 && (
+        {isDeterministic && hasOptions && (
           <div className="flex flex-col gap-1.5">
             {step.interaction.options!.map((opt) => {
               const isPicked = picked === opt;
-              const showRight = picked !== null && norm(opt) === norm(step.interaction.answer ?? '');
+              const showRight = picked !== null && !faulty && sameOption(opt, step.interaction.answer ?? '');
+              const showWrong = isPicked && !correct && !faulty;
               return (
                 <button
                   key={opt}
@@ -227,8 +254,8 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
                   onClick={() => setPicked(opt)}
                   className="rounded-lg border px-3 py-2 text-left text-xs transition cursor-pointer disabled:cursor-default"
                   style={{
-                    borderColor: showRight ? '#34d399' : isPicked && !correct ? '#f87171' : 'var(--border-card)',
-                    background: showRight ? 'rgba(52,211,153,0.08)' : isPicked && !correct ? 'rgba(248,113,113,0.08)' : 'transparent',
+                    borderColor: showRight ? '#34d399' : showWrong ? '#f87171' : isPicked ? 'var(--accent)' : 'var(--border-card)',
+                    background: showRight ? 'rgba(52,211,153,0.08)' : showWrong ? 'rgba(248,113,113,0.08)' : 'transparent',
                     color: 'white',
                   }}
                 >
@@ -240,12 +267,13 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         )}
 
         {/* free_text — a real answer the learner writes */}
-        {kind === 'free_text' && (
+        {(kind === 'free_text' || typed) && (
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={tt('ext.lesson.answer_ph','Your answer…')}
-            rows={3}
+            placeholder={typed ? tt('ext.lesson.prediction_ph', 'Your prediction…') : tt('ext.lesson.answer_ph','Your answer…')}
+            rows={typed ? 2 : 3}
+            disabled={answerShown}
             className="w-full resize-y rounded-lg border border-[var(--border-card)] bg-[var(--bg-input)] p-2.5 text-xs text-white outline-none focus:border-[var(--accent)]/50"
           />
         )}
@@ -263,7 +291,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
       </div>
 
       {/* Feedback */}
-      {isDeterministic && picked !== null && (
+      {isDeterministic && !faulty && picked !== null && (
         <p className="mt-3 text-xs leading-relaxed" style={{ color: correct ? '#34d399' : '#f87171' }}>
           {correct
             ? (step.feedback?.correct || 'Right.')
@@ -294,7 +322,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
                 ? tt('ext.lesson.verdict_partial', 'Part of the way there')
                 : tt('ext.lesson.verdict_weak', 'Not yet')}
           </p>
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-white">{grade.feedback}</p>
+          {grade.feedback && <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-white">{grade.feedback}</p>}
           {grade.met.length > 0 && (
             <ul className="mt-2 list-none space-y-1 p-0">
               {grade.met.map((m, k) => (
@@ -325,10 +353,29 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
           {tt('ext.lesson.self_check', 'This step has no marking guide yet, so it is yours to judge. Read it back against what the step asked for.')}
         </p>
       )}
-      {!isDeterministic && (grade || gradeError) && step.interaction.evaluation && (
+      {/* Not for a typed prediction: its marking guide IS the answer. */}
+      {!isDeterministic && !typed && (grade || gradeError) && step.interaction.evaluation && (
         <div className="mt-3 rounded-lg border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">{tt('ext.lesson.strong_answer','What a strong answer has')}</p>
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{step.interaction.evaluation}</p>
+        </div>
+      )}
+
+      {/* Our mistake, said plainly, with what they came for: the answer. */}
+      {faulty && (picked !== null || !hasOptions) && (
+        <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {tt('ext.lesson.faulty', "The right answer is missing from these choices. That's our mistake, so this step doesn't count towards your score.")}
+        </p>
+      )}
+      {((faulty && (picked !== null || !hasOptions)) || answerShown) && step.interaction.answer?.trim() && (
+        <div className="mt-3 rounded-lg border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">{tt('ext.lesson.the_answer', 'The answer')}</p>
+          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-white">{step.interaction.answer}</p>
+          {(step.feedback?.correct || step.feedback?.incorrect) && (
+            <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+              {faulty ? step.feedback.correct || step.feedback.incorrect : step.feedback.incorrect || step.feedback.correct}
+            </p>
+          )}
         </div>
       )}
 
@@ -336,7 +383,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
       <div className="mt-4 flex justify-end">
         {isDeterministic ? (
           <button
-            disabled={picked === null}
+            disabled={picked === null && hasOptions}
             onClick={() => onDone({ status: correct ? 'mastered' : 'attempted', lastAttempt: picked })}
             className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition disabled:opacity-30 disabled:cursor-default"
           >
@@ -350,16 +397,24 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
           >
             {tt('ext.lesson.continue', 'Continue')}
           </button>
+        ) : answerShown ? (
+          /* They asked to see it, so it is not mastered yet. */
+          <button
+            onClick={() => onDone({ status: 'attempted', lastAttempt: text })}
+            className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition"
+          >
+            {tt('ext.lesson.continue', 'Continue')}
+          </button>
         ) : grade || gradeError ? (
           /* Graded short, or grading failed. Another go is the useful default,
              and moving on is still allowed — the step records what it was,
              which is attempted, so the course cannot complete on it. */
           <div className="flex gap-2">
             <button
-              onClick={() => onDone({ status: 'attempted', lastAttempt: text })}
+              onClick={() => (typed ? setAnswerShown(true) : onDone({ status: 'attempted', lastAttempt: text }))}
               className="rounded-lg border border-[var(--border-card)] bg-transparent px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer hover:text-white transition"
             >
-              {tt('ext.lesson.move_on', 'Move on')}
+              {typed ? tt('ext.lesson.show_answer', 'Show me the answer') : tt('ext.lesson.move_on', 'Move on')}
             </button>
             <button
               disabled={text.trim().length === 0}
@@ -404,8 +459,4 @@ function BackBar({ onClose, title, progress }: { onClose: () => void; title: str
       {progress && <span className="text-[10px] font-medium text-[var(--text-muted)]">{progress}</span>}
     </div>
   );
-}
-
-function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/^[a-d]\)\s*/, '');
 }

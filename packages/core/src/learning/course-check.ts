@@ -10,6 +10,7 @@
 // a thin page; it is a bad hour of teaching.
 
 import type { LessonStep } from '../tools/learning.js';
+import { sameOption } from './lesson-progress.js';
 
 /** The category slugs whose courses must say where competent DIY ends. */
 export const SAFETY_LINE_CATEGORIES: readonly string[] = ['trades_home', 'health_care'];
@@ -215,8 +216,10 @@ export function checkCourse(
               : `A ${it.kind} step with no evaluation rubric. Open input is graded against intent; without the rubric "complete" means they typed something.`,
           });
         }
-        if (it.kind === 'choice' && (it.options ?? []).length < 2) {
-          findings.push({ kind: 'step_unchecked', where: stepWhere, message: 'A choice step with fewer than two options is not a choice.' });
+        // Predict as well as choice (23 Dec 2026): 108 published predictions had
+        // no options, and the card showed nothing to click or type.
+        if (deterministic && (it.options ?? []).length < 2) {
+          findings.push({ kind: 'step_unchecked', where: stepWhere, message: `A ${it.kind} step with fewer than two options gives the learner nothing to pick. Add options, one of them the answer.` });
         }
         // The answer has to be one of the things the learner can actually
         // click. Two of these reached a finished course and only a READING
@@ -227,9 +230,8 @@ export function checkCourse(
         //
         // Compared leniently: case and surrounding space are not the learner's
         // mistake, and marking them wrong would be a second bug on top.
-        if (it.kind === 'choice' && (it.options ?? []).length >= 2 && (it.answer ?? '').trim()) {
-          const same = (x: string) => x.trim().toLowerCase();
-          if (!(it.options ?? []).some((o) => same(String(o)) === same(it.answer!))) {
+        if (deterministic && (it.options ?? []).length >= 2 && (it.answer ?? '').trim()) {
+          if (!(it.options ?? []).some((o) => sameOption(String(o), it.answer!))) {
             findings.push({
               kind: 'step_unchecked', where: stepWhere,
               message: `The answer is not one of the options, so no choice the learner can click is ever right. Answer: ${JSON.stringify(it.answer)}. Options: ${JSON.stringify(it.options)}.`,

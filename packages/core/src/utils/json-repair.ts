@@ -74,3 +74,45 @@ export function parseJsonForgivingly<T = unknown>(
     }
   }
 }
+
+/**
+ * Put back a closing brace that went missing between two items of a list.
+ *
+ * 23 Dec 2026: Ava wrote lesson steps as text and closed one brace too few,
+ * `[{"a":{"b":1}, {"a":...`, so a whole lesson was refused, twelve times in one
+ * sitting. An object cannot sit where a property name belongs, so there is only
+ * one reading: the item before it was meant to end. The same goes for a list
+ * that ends while an object is still open.
+ *
+ * Text that simply stops is left broken on purpose. That is a cut-off, and
+ * closing it would save half a lesson as though it were all of it.
+ */
+export function closeLostBraces(text: string): string {
+  let out = '';
+  const open: string[] = [];
+  let inString = false;
+  let last = ''; // the last character outside a string that was not a space
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (ch === '\\') { out += text[++i] ?? ''; continue; }
+      if (ch === '"') { inString = false; last = '"'; }
+      continue;
+    }
+    if (ch === '"') { inString = true; out += ch; continue; }
+    if (ch === '{' && last === ',' && open.at(-1) === '{') {
+      const comma = out.lastIndexOf(',');
+      let missing = '';
+      while (open.at(-1) === '{' && open.length > 1) { open.pop(); missing += '}'; }
+      out = out.slice(0, comma) + missing + out.slice(comma);
+    } else if (ch === ']') {
+      while (open.at(-1) === '{' && open.includes('[')) { open.pop(); out += '}'; }
+    }
+    if (ch === '{' || ch === '[') open.push(ch);
+    else if (ch === '}' || ch === ']') open.pop();
+    if (!/\s/.test(ch)) last = ch;
+    out += ch;
+  }
+  return out;
+}

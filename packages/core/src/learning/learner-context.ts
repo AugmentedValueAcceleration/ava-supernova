@@ -7,6 +7,7 @@
 //   IDE       → sidecar/index.mjs (reads ~/.ava/learning.json + learner.json)
 
 import type { LearningStore } from '../tools/learning.js';
+import { upNext } from './lesson-progress.js';
 import { deriveProgression, type SkillLevel } from './progression.js';
 
 /**
@@ -27,11 +28,11 @@ export function formatLearnerContext(
   // Active curriculums — what they're working through right now.
   const active = store.curriculums.filter((c) => c.status === 'active');
   const activeBlock = active.length === 0 ? '' : active.map((c) => {
-    const currentModule = c.modules.find((m) => m.status === 'in_progress' || m.status === 'available');
-    const nextLesson = currentModule?.lessons.find((l) => l.status === 'not_started' || l.status === 'in_progress');
+    const next = upNext(c);
     return `**${c.title}** (${c.subject}, ${c.level}, ${Math.round(c.progress_percent)}% complete)\n` +
-      (currentModule ? `  Current module: ${currentModule.title}\n` : '') +
-      (nextLesson ? `  Next lesson: ${nextLesson.title} (${nextLesson.type})` : '  All lessons in current module complete — ready to unlock next module');
+      (next
+        ? `  Current module: ${next.module.title}\n  Next lesson: ${next.lesson.title} (${next.lesson.type})`
+        : '  Every lesson is done.');
   }).join('\n\n');
 
   // Skills profile — what they've PROVEN (earned) + what they CLAIM (self-added).

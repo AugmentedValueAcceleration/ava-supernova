@@ -5,6 +5,7 @@ import type { DashboardLearningCurriculum } from '../types/messages';
 import { Skeleton } from '../components/Skeleton';
 import { Icon } from '../components/Icon';
 import { LessonPlayer } from './LessonPlayer';
+import { upNext } from '@ava/core/learning';
 
 
 const levelColors: Record<string, string> = {
@@ -38,6 +39,14 @@ interface Props {
   onGoToAva?: () => void;
 }
 
+function UpNextChip() {
+  return (
+    <span className="rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] px-2 py-0.5 text-[9px] font-semibold text-[var(--accent)]">
+      {tt('learning.courses.up_next', 'Up next')}
+    </span>
+  );
+}
+
 export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props) {
   useLocale();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -61,6 +70,8 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
 
   // Detail view
   if (selected) {
+    // Nothing is locked: this only points at what comes next.
+    const next = upNext(selected);
     // Playing a lesson — hand off to the interactive player.
     const playing = playingLessonId
       ? selected.modules.flatMap(m => m.lessons).find(l => l.id === playingLessonId)
@@ -131,7 +142,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
                 </div>
                 <div className="flex items-center gap-2">
                   {mod.status === 'completed' && <Icon.done size={13} className="text-emerald-400" />}
-                  {mod.status === 'locked' && <Icon.locked size={13} className="text-[var(--text-muted)]" />}
+                  {next?.module.id === mod.id && <UpNextChip />}
                   {mod.status === 'in_progress' && <span className="text-[10px] text-[var(--accent)]">{Math.round(mod.progress_percent)}%</span>}
                   <svg className={`w-3 h-3 text-[var(--text-muted)] transition ${expandedModules.has(mod.id) ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
@@ -153,6 +164,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
                         <span className={`flex-1 ${lesson.status === 'completed' ? 'line-through text-[var(--text-muted)]' : 'text-white'}`}>
                           {lesson.title}
                         </span>
+                        {next?.lesson.id === lesson.id && <UpNextChip />}
                         {interactive && <span className="text-[8px] font-bold uppercase tracking-wide text-[var(--accent)]">interactive</span>}
                         {lesson.status === 'completed' && <Icon.done size={13} className="text-emerald-400" />}
                         {lesson.score !== null && lesson.status !== 'completed' && <span className="text-[var(--text-muted)]">{lesson.score}%</span>}

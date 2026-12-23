@@ -258,7 +258,6 @@ export function CoursePath({ curriculum }: { curriculum: DashboardLearningCurric
                   <span className="w-3 text-[9px] text-[var(--text-muted)]">{mi + 1}</span>
                   <span className="flex-1 truncate">{mod.title}</span>
                   {mod.status === 'completed' && <Icon.done size={13} className="text-emerald-400" />}
-                  {mod.status === 'locked' && <Icon.locked size={13} className="text-[var(--text-muted)]" />}
                 </div>
                 {mod.lessons.map((lesson) => {
                   const isCurrent = lesson.id === currentLessonId;

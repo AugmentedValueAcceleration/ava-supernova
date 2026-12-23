@@ -14,6 +14,7 @@ import type { Curriculum, Module, Lesson, LessonStep, QuizQuestion } from '../to
 
 /** Minimal shape of a public library path detail (matches the /learning/library/:id payload). */
 export interface LibraryPathInput {
+  id?: string;
   title: string;
   description: string | null;
   subject: string;
@@ -82,9 +83,9 @@ function coerceDiff(d?: string): Lesson['difficulty'] {
 }
 
 /**
- * Build a local Curriculum from a public library path. The first module is
- * `available`, the rest `locked` — progression unlocks them as lessons complete
- * (same shape the core learning tools and the dashboard player expect).
+ * Build a local Curriculum from a public library path, in the shape the core
+ * learning tools and the lesson players expect. Marked as the library's, so its
+ * lessons are taught as written and never replaced.
  */
 /**
  * @param intent — `'start'` opens the course now, `'save'` parks it for later.
@@ -99,11 +100,11 @@ export function libraryPathToCurriculum(
 ): Curriculum {
   const now = nowIso ?? new Date().toISOString();
 
-  const modules: Module[] = (path.content?.modules ?? []).map((m, mi) => ({
+  const modules: Module[] = (path.content?.modules ?? []).map((m) => ({
     id: uid(),
     title: m.title,
     description: m.description ?? null,
-    status: mi === 0 ? 'available' : 'locked',
+    status: 'available',
     progress_percent: 0,
     estimated_minutes: null,
     learning_objectives: [],
@@ -138,6 +139,8 @@ export function libraryPathToCurriculum(
 
   return {
     id: uid(),
+    source: 'library',
+    ...(path.id ? { library_path_id: path.id } : {}),
     title: path.title,
     description: path.description,
     subject: path.subject,

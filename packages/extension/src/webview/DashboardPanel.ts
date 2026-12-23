@@ -108,7 +108,7 @@ import { catalogueNamesUrl, mergeCatalogueNames, emptyCatalogueNames, type Catal
 import { buildForYou, applyForYouAction } from '@ava/core/health/for-you';
 import { decodeResults, sessionFromResults } from '@ava/core/health/share-results';
 import { progressionAfterSession, lastTimesForDay, applyProgression } from '@ava/core/health/progression';
-import { deriveProgression, libraryPathToCurriculum, type LearningStore, type LibraryPathInput } from '@ava/core/learning';
+import { deriveProgression, finishLesson, libraryPathToCurriculum, recordStep, type LearningStore, type LibraryPathInput } from '@ava/core/learning';
 import { buildCertificateMarkdown, buildCvMarkdown, renderProgressionPdf } from '@ava/core/learning/export';
 import { optionalFontsStatus, downloadOptionalFonts, removeOptionalFonts } from '@ava/core/authoring/pdf-fonts';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
@@ -977,11 +977,11 @@ export class DashboardPanel {
       }
 
       case 'learning_step_progress':
-        await this.persistStepProgress(msg.curriculumId, msg.lessonId, msg.stepId, msg.status, msg.lastAttempt);
+        await this.learningInTurn(() => this.persistStepProgress(msg.curriculumId, msg.lessonId, msg.stepId, msg.status, msg.lastAttempt));
         break;
 
       case 'learning_lesson_complete':
-        await this.completeLessonInStore(msg.curriculumId, msg.lessonId, msg.score, msg.minutes);
+        await this.learningInTurn(() => this.completeLessonInStore(msg.curriculumId, msg.lessonId, msg.score, msg.minutes));
         break;
 
       // ─── Learning Library messages ─────────────────────────────────────
@@ -4135,6 +4135,16 @@ export class DashboardPanel {
   // learning tools read, so on her next turn Ava sees per-step progress + the
   // learner's last attempts and can resume them exactly where they left off.
 
+  // One write at a time. The player sends the last step and the finished
+  // lesson back to back, and two read-change-write passes over one file at
+  // once lose whichever finishes first.
+  private learningWrites: Promise<unknown> = Promise.resolve();
+  private learningInTurn(job: () => Promise<void>): Promise<void> {
+    const run = this.learningWrites.then(job, job);
+    this.learningWrites = run.catch(() => {});
+    return run;
+  }
+
   private async persistStepProgress(
     curriculumId: string,
     lessonId: string,
@@ -4147,20 +4157,15 @@ export class DashboardPanel {
       const learningPath = path.join(this.getUserDataDir(), 'learning.json');
       const store = JSON.parse(await fs.readFile(learningPath, 'utf-8'));
       const lesson = this.locateLesson(store, curriculumId, lessonId);
-      const step = lesson?.steps?.find((s: { id: string }) => s.id === stepId);
-      if (!step) return;
-      step.status = status;
-      step.attempts = (step.attempts ?? 0) + 1;
-      step.last_attempt = lastAttempt;
-      if (lesson.status === 'not_started') {
-        lesson.status = 'in_progress';
-        lesson.started_at = lesson.started_at ?? new Date().toISOString();
-      }
+      if (!lesson || !recordStep(lesson, stepId, status, lastAttempt)) return;
       await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
+      // The page keeps its own copy of the course, so without this a lesson
+      // closed half way opened again at the start.
+      this.post({ type: 'learning_loaded', curriculums: Array.isArray(store.curriculums) ? store.curriculums : [] });
     } catch { /* best-effort — local copy is the source of truth */ }
   }
 
-  private async completeLessonInStore(curriculumId: string, lessonId: string, score: number, minutes?: number): Promise<void> {
+  private async completeLessonInStore(curriculumId: string, lessonId: string, score: number | null, minutes?: number): Promise<void> {
     try {
       const fs = await import('node:fs/promises');
       const learningPath = path.join(this.getUserDataDir(), 'learning.json');
@@ -4168,42 +4173,7 @@ export class DashboardPanel {
       const curr = (store.curriculums ?? []).find((c: { id: string }) => c.id === curriculumId);
       const lesson = this.locateLesson(store, curriculumId, lessonId);
       if (!curr || !lesson) return;
-      lesson.status = 'completed';
-      lesson.score = score;
-      lesson.best_score = Math.max(lesson.best_score ?? 0, score);
-      lesson.completed_at = new Date().toISOString();
-      // Time the learner actually spent, measured by the player. Capped at
-      // two hours per lesson the same way core's trackTime caps it, so a
-      // tab left open overnight does not become a 14-hour lesson.
-      if (typeof minutes === 'number' && minutes > 0) {
-        lesson.time_spent_minutes = (lesson.time_spent_minutes ?? 0) + Math.min(minutes, 120);
-      }
-      // Recompute module + curriculum progress so the UI bars + ticks update.
-      for (const mod of curr.modules ?? []) {
-        const lessons = mod.lessons ?? [];
-        if (lessons.length === 0) continue;
-        const done = lessons.filter((l: { status: string }) => l.status === 'completed').length;
-        mod.progress_percent = Math.round((done / lessons.length) * 100);
-        if (mod.progress_percent === 100) mod.status = 'completed';
-        else if (done > 0 || lessons.some((l: { status: string }) => l.status === 'in_progress')) {
-          mod.status = mod.status === 'locked' ? 'locked' : 'in_progress';
-        }
-      }
-      const mods = curr.modules ?? [];
-      if (mods.length > 0) {
-        curr.progress_percent = Math.round(
-          mods.reduce((s: number, m: { progress_percent?: number }) => s + (m.progress_percent ?? 0), 0) / mods.length,
-        );
-        if (curr.progress_percent === 100) {
-          curr.status = 'completed';
-        // Stamp the finish. deriveCertificates dates the certificate from
-        // this and folds it into the verification hash, so a course that
-        // completed without it produced an undated certificate. Core
-        // backfills a missing value from updated_at on its next read, which
-        // hid this — the date was approximately right, by accident.
-          if (!curr.completed_at) curr.completed_at = new Date().toISOString();
-        }
-      }
+      finishLesson(curr, lesson, { score, minutes });
       await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
       this.post({ type: 'learning_loaded', curriculums: Array.isArray(store.curriculums) ? store.curriculums : [] });
     } catch { /* best-effort */ }

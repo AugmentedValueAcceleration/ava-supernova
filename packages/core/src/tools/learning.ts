@@ -107,6 +107,7 @@ export interface Module {
   id: string;
   title: string;
   description: string | null;
+  /** `locked` is only found in files saved before 23 Dec 2026; read it as `available`. */
   status: 'locked' | 'available' | 'in_progress' | 'completed';
   progress_percent: number;
   estimated_minutes: number | null;
@@ -116,6 +117,10 @@ export interface Module {
 
 export interface Curriculum {
   id: string;
+  /** Where it came from. A library course's written lessons are never
+   *  replaced. Missing on courses saved before 23 Dec 2026. */
+  source?: 'library' | 'ava';
+  library_path_id?: string;
   title: string;
   description: string | null;
   subject: string;
@@ -164,6 +169,8 @@ export interface LearningStore {
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { closeLostBraces, parseJsonForgivingly } from '../utils/json-repair.js';
+import { finishLesson, isLibraryCourse, isWritten, lessonScore, recalculateProgress, recordStep, stepMode, untouchedSteps, upNext } from '../learning/lesson-progress.js';
 
 const LEARNING_FILENAME = 'learning.json';
 
@@ -189,6 +196,7 @@ async function loadStore(globalDir: string): Promise<LearningStore> {
       if (!c.curriculum_prerequisites) c.curriculum_prerequisites = '';
       if (!c.target_audience) c.target_audience = '';
       for (const mod of c.modules) {
+        if (mod.status === 'locked') mod.status = 'available';
         for (const l of mod.lessons) {
           if (l.time_spent_minutes === undefined) l.time_spent_minutes = 0;
           if (l.started_at === undefined) l.started_at = null;
@@ -222,49 +230,6 @@ async function persist(
 
 function generateId(): string {
   return crypto.randomUUID();
-}
-
-function recalculateProgress(curriculum: Curriculum): void {
-  for (const mod of curriculum.modules) {
-    if (mod.lessons.length === 0) continue;
-    const completed = mod.lessons.filter(l => l.status === 'completed').length;
-    mod.progress_percent = Math.round((completed / mod.lessons.length) * 100);
-    mod.status = mod.progress_percent === 100 ? 'completed'
-      : completed > 0 || mod.lessons.some(l => l.status === 'in_progress') ? 'in_progress'
-      : mod.status === 'locked' ? 'locked' : 'available';
-
-    // Recalculate module estimated time from lessons
-    const lessonsWithTime = mod.lessons.filter(l => l.estimated_minutes);
-    if (lessonsWithTime.length > 0) {
-      mod.estimated_minutes = lessonsWithTime.reduce((sum, l) => sum + (l.estimated_minutes || 0), 0);
-    }
-  }
-
-  if (curriculum.modules.length === 0) return;
-  curriculum.progress_percent = Math.round(
-    curriculum.modules.reduce((sum, m) => sum + m.progress_percent, 0) / curriculum.modules.length
-  );
-  curriculum.status = curriculum.progress_percent === 100 ? 'completed' : 'active';
-
-  // Unlock next module when current completes — but only if the gate
-  // quiz (if present) has been passed. A module whose final lesson is a
-  // quiz uses that quiz as the unlock gate; a passing score (≥70) is
-  // required before the next module becomes available. Modules without
-  // a final quiz unlock on lesson-completion alone, as before.
-  for (let i = 0; i < curriculum.modules.length - 1; i++) {
-    const current = curriculum.modules[i];
-    const next = curriculum.modules[i + 1];
-    if (current.status !== 'completed' || next.status !== 'locked') continue;
-
-    const lastLesson = current.lessons[current.lessons.length - 1];
-    const hasGateQuiz = lastLesson && lastLesson.type === 'quiz';
-    if (hasGateQuiz && (lastLesson.best_score ?? 0) < 70) {
-      // Final quiz exists but hasn't been passed at threshold — keep the
-      // next module locked. The learner needs to retry the quiz first.
-      continue;
-    }
-    next.status = 'available';
-  }
 }
 
 /** Check milestones and return any newly reached ones */
@@ -432,16 +397,72 @@ function answersMatch(userAnswer: string, correctAnswer: string): boolean {
   const u = userAnswer.trim().toLowerCase();
   const c = correctAnswer.trim().toLowerCase();
   if (u === c) return true;
+  // Numbers and symbols are the answer, not spelling. "15" is one keystroke
+  // from "10", and "x - 5" from "x + 5", and both used to pass as typos.
+  const both = u + ' ' + c;
+  if (/[+−=*/^<>%]|(^|\s)-|-(\s|$)/.test(both) || (/\d/.test(both) && /-/.test(both))) {
+    const tidy = (s: string) => s.replace(/−/g, '-').replace(/\s+/g, '').replace(/[.!]+$/, '');
+    return tidy(u).length > 0 && tidy(u) === tidy(c);
+  }
+  if (/\d/.test(both)) {
+    const numbers = (s: string) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).join(' ');
+    const words = (s: string) => normalizeAnswer(s.replace(/\d+(?:[.,]\d+)*/g, ''));
+    return numbers(u) === numbers(c) && words(u) === words(c);
+  }
   const un = normalizeAnswer(userAnswer);
   const cn = normalizeAnswer(correctAnswer);
   if (un === cn && un.length > 0) return true;
   // Edit-distance forgiveness scaled by length so short-answer typos
-  // don't fail the learner but unrelated long answers don't pass.
-  if (un.length === 0 || cn.length === 0) return false;
+  // don't fail the learner but unrelated long answers don't pass. Very short
+  // words get none: one letter turns "no" into "on".
+  if (un.length < 4 || cn.length < 4) return false;
   const refLen = Math.max(un.length, cn.length);
   if (refLen > 20) return false;
   const allowed = refLen <= 6 ? 1 : refLen <= 12 ? 2 : 3;
   return levenshtein(un, cn) <= allowed;
+}
+
+/** Tool arguments sometimes arrive as JSON text. Read either; null when it is neither. */
+function readList<T>(value: unknown): T[] | null {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  for (const attempt of [text, closeLostBraces(text)]) {
+    const parsed = parseJsonForgivingly<unknown>(attempt);
+    if (parsed.ok) return Array.isArray(parsed.value) ? parsed.value as T[] : null;
+  }
+  return null;
+}
+
+/** Why a list could not be read, pointing at the exact spot when there is one. */
+function listProblem(field: string, value: unknown): string {
+  if (typeof value !== 'string') return `\`${field}\` must be a list, and it arrived as ${typeof value}.`;
+  const text = value.trim();
+  const parsed = parseJsonForgivingly<unknown>(text);
+  if (parsed.ok) return `\`${field}\` must be a list, and it arrived as something else. Send an array.`;
+  const at = parsed.position;
+  if (at === null || at >= text.length - 32) {
+    return `\`${field}\` was cut off after ${text.length} characters, so nothing was saved. Send fewer items in one call.`;
+  }
+  return `\`${field}\` arrived as text with a mistake at character ${at}, near: …${text.slice(Math.max(0, at - 60), at + 40)}… Nothing was saved. ` +
+    'Usually it is a bracket or a quote mark there. Send it as a real array rather than as text.';
+}
+
+/** A course by its id, or by its exact title when that is what was sent and only one has it. */
+function findCourse(store: LearningStore, ref: string): Curriculum | undefined {
+  const byId = store.curriculums.find((c) => c.id === ref);
+  if (byId) return byId;
+  const wanted = ref.trim().toLowerCase();
+  const byTitle = store.curriculums.filter((c) => c.title.trim().toLowerCase() === wanted);
+  return byTitle.length === 1 ? byTitle[0] : undefined;
+}
+
+/** How far a lesson is written and done, for the views Ava reads before teaching. */
+function lessonState(lesson: Lesson): string {
+  if (!isWritten(lesson)) return 'not written yet';
+  if (!lesson.steps?.length) return 'written';
+  const done = lesson.steps.filter((s) => s.status === 'mastered').length;
+  return `written, ${lesson.steps.length} steps${done ? `, ${done} mastered` : ''}`;
 }
 
 // Find lessons due for spaced repetition review
@@ -586,6 +607,7 @@ export class LearningCreateTool implements Tool {
 
     const curriculum: Curriculum = {
       id: generateId(),
+      source: 'ava',
       title: args.title as string,
       description: (args.description as string) ?? null,
       subject: args.subject as string,
@@ -603,11 +625,11 @@ export class LearningCreateTool implements Tool {
       curriculum_learning_objectives: (args.learning_objectives as string[]) ?? [],
       curriculum_prerequisites: (args.prerequisites as string) ?? '',
       target_audience: (args.target_audience as string) ?? '',
-      modules: ((args.modules as Array<Record<string, unknown>>) || []).map((mod, mi) => ({
+      modules: ((args.modules as Array<Record<string, unknown>>) || []).map((mod) => ({
         id: generateId(),
         title: mod.title as string,
         description: (mod.description as string) ?? null,
-        status: mi === 0 ? 'available' as const : 'locked' as const,
+        status: 'available' as const,
         progress_percent: 0,
         estimated_minutes: null,
         learning_objectives: (mod.learning_objectives as string[]) ?? [],
@@ -709,7 +731,7 @@ export class LearningCreateTool implements Tool {
           const time = m.estimated_minutes ? ` (~${m.estimated_minutes}m)` : '';
           return `  ${i + 1}. ${m.title} (${m.lessons.length} lessons${time})`;
         }).join('\n')}` +
-        `\n\nThe first module is unlocked. Now use learning_teach with action "write_content" to add ` +
+        `\n\nNow use learning_teach with action "write_content" to add ` +
         `teaching content to the first lesson, then deliver it. Build content as the user progresses — ` +
         `don't try to write all lessons at once.`,
       metadata: { id: curriculum.id, modules: curriculum.modules.length, lessons: totalLessons },
@@ -734,6 +756,7 @@ export class LearningTeachTool implements Tool {
       'Teach the user by delivering lesson content, providing feedback, running quizzes, or triggering reviews. ' +
       'Use this after the user says they want to continue learning or asks about a specific topic. ' +
       'Actions: assess (diagnostic before creating curriculum — pass subject + assessment_level only, no curriculum_id needed), deliver (present lesson), write_content (author the lesson — pass `steps` for the interactive teach→do→check loop (preferred), following the step template returned for the lesson type), ' +
+      'record_steps (tick off steps as the learner does them, so their lesson cards agree with the chat), ' +
       'set_quiz (persist quiz questions on a lesson — call this when you generate quiz questions so they survive restarts), ' +
       'feedback (give feedback — pass or fail), quiz (run quiz questions and grade), review (spaced repetition review of completed lessons).',
     parameters: {
@@ -743,14 +766,27 @@ export class LearningTeachTool implements Tool {
         lesson_id: { type: 'string', description: 'ID of the lesson to teach or update' },
         action: {
           type: 'string',
-          enum: ['assess', 'set_active', 'deliver', 'feedback', 'write_content', 'set_quiz', 'quiz', 'review'],
-          description: 'assess = diagnostic before curriculum creation (pass subject+assessment_level, no curriculum_id required), set_active = make this the ONE active course Ava is teaching (pass curriculum_id only — pauses the others, keeps their progress; use when the learner wants to switch courses), deliver = present lesson, feedback = pass/fail, write_content = author the lesson as interactive `steps` (preferred) or legacy `content`, set_quiz = persist quiz questions on a lesson, quiz = run quiz, review = spaced repetition',
+          enum: ['assess', 'set_active', 'deliver', 'record_steps', 'feedback', 'write_content', 'set_quiz', 'quiz', 'review'],
+          description: 'assess = diagnostic before curriculum creation (pass subject+assessment_level, no curriculum_id required), set_active = make this the ONE active course Ava is teaching (pass curriculum_id only — pauses the others, keeps their progress; use when the learner wants to switch courses), deliver = open a written lesson and teach it, record_steps = tick off the steps the learner has just done (pass step_results), feedback = pass/fail once every step is recorded, write_content = author a lesson that is not written yet, as interactive `steps` (preferred) or legacy `content` (refused on a library lesson that is already written), set_quiz = persist quiz questions on a lesson, quiz = run quiz, review = spaced repetition',
         },
         subject: { type: 'string', description: 'For assess: the subject to assess knowledge in' },
         assessment_level: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'], description: 'For assess: claimed level to verify' },
         content: { type: 'string', description: 'For write_content (legacy fallback — prefer `steps`): markdown teaching content. For feedback: Ava\'s feedback text.' },
         passed: { type: 'boolean', description: 'For feedback: did the user pass? true = completed, false = needs_review (retry)' },
-        score: { type: 'number', description: 'For feedback/quiz: score 0-100' },
+        score: { type: 'number', description: 'For feedback/quiz: score 0-100. Ignored on a lesson with steps, which is scored from its recorded steps.' },
+        step_results: {
+          type: 'array',
+          description: 'For record_steps: what the learner did on each step, one entry per step they have just worked through.',
+          items: {
+            type: 'object',
+            properties: {
+              step: { type: 'number', description: 'The step number as deliver listed it, starting at 1' },
+              result: { type: 'string', enum: ['mastered', 'attempted'], description: 'mastered = they got there themselves, a second go after a hint included. attempted = they tried and did not get there, or were shown the answer.' },
+              answer: { type: 'string', description: 'What the learner actually answered, in their words' },
+            },
+            required: ['step', 'result'],
+          },
+        },
         quiz_answers: {
           type: 'array',
           items: { type: 'string' },
@@ -782,7 +818,7 @@ export class LearningTeachTool implements Tool {
                 properties: {
                   kind: { type: 'string', enum: ['choice', 'free_text', 'code', 'predict'], description: 'choice = pick an option; free_text = type an answer Ava grades; code = write + run real code; predict = guess an outcome, then see it.' },
                   prompt: { type: 'string', description: 'What you ask the learner to DO — concrete and small.' },
-                  options: { type: 'array', items: { type: 'string' }, description: 'For kind=choice: the options shown.' },
+                  options: { type: 'array', items: { type: 'string' }, description: 'For kind=choice and kind=predict: the options shown. One of them must be the answer, word for word.' },
                   answer: { type: 'string', description: 'For choice/predict: the canonical correct answer (deterministic check).' },
                   evaluation: { type: 'string', description: 'For free_text/code where there is no single right answer: the rubric you grade the learner\'s REAL attempt against, e.g. "has context + a task + a constraint, applied to a situation of their own". This is what lets Ava tutor open answers — always set it on free_text/code steps.' },
                   starter: { type: 'string', description: 'For kind=code: starter code placed in the sandbox.' },
@@ -815,15 +851,14 @@ export class LearningTeachTool implements Tool {
     const action = args.action as string;
     const content = args.content as string | undefined;
     const passed = args.passed as boolean | undefined;
-    const score = args.score as number | undefined;
-    const quizAnswers = args.quiz_answers as string[] | undefined;
-    const questions = args.questions as Array<{
+    const quizAnswers = readList<string>(args.quiz_answers) ?? undefined;
+    const questions = readList(args.questions) as Array<{
       question: string;
       options?: string[];
       correct_answer: string;
       explanation?: string;
-    }> | undefined;
-    const steps = args.steps as Array<{
+    }> | null;
+    const steps = readList(args.steps) as Array<{
       teach: string;
       interaction: {
         kind: 'choice' | 'free_text' | 'code' | 'predict';
@@ -832,9 +867,10 @@ export class LearningTeachTool implements Tool {
         answer?: string;
         evaluation?: string;
         starter?: string;
+        feedback?: { correct?: string; incorrect?: string };
       };
       feedback?: { correct?: string; incorrect?: string };
-    }> | undefined;
+    }> | null;
 
     // The 'assess' action runs BEFORE a curriculum exists — it generates
     // diagnostic questions for a subject the learner is about to start.
@@ -850,15 +886,15 @@ export class LearningTeachTool implements Tool {
     // lesson lookup. Completed courses stay completed.
     if (action === 'set_active') {
       if (!currId) return { success: false, output: 'curriculum_id is required for set_active' };
-      const target = store.curriculums.find(c => c.id === currId);
+      const target = findCourse(store, currId);
       if (!target) return { success: false, output: `Curriculum not found: ${currId}` };
       for (const c of store.curriculums) {
         if (c.status === 'completed') continue;
         // A course saved for later is left alone unless it IS the target.
         // Pausing something never opened would turn every saved course into
         // an abandoned one the first time the learner switched courses.
-        if (c.status === 'not_started' && c.id !== currId) continue;
-        c.status = c.id === currId ? 'active' : 'paused';
+        if (c.status === 'not_started' && c.id !== target.id) continue;
+        c.status = c.id === target.id ? 'active' : 'paused';
       }
       if (target.status === 'completed') target.status = 'active'; // re-activating a finished course to revisit
       await persist(globalDir, store, context);
@@ -869,7 +905,7 @@ export class LearningTeachTool implements Tool {
       return { success: false, output: `curriculum_id and lesson_id are required for action "${action}"` };
     }
 
-    const curriculum = store.curriculums.find(c => c.id === currId);
+    const curriculum = findCourse(store, currId);
     if (!curriculum) return { success: false, output: `Curriculum not found: ${currId}` };
 
     let lesson: Lesson | undefined;
@@ -929,18 +965,20 @@ export class LearningTeachTool implements Tool {
           out += '\n**This is an interactive lesson — run it as a loop, ONE step at a time. Do NOT dump all the steps at once.**\n';
           out += '\nFor each step: present its `teach` (a bite), then its `do` prompt, and STOP — wait for the learner\'s real answer before the next step.\n';
           out += '\nGrading:\n';
-          out += '- `choice`/`predict`: check against `answer`; use the step\'s feedback if present.\n';
+          out += '- `choice`/`predict`: check against `answer`; use the step\'s feedback if present. With no options listed, they answer in their own words: judge the meaning.\n';
+          out += '- A step marked FAULTY is the course\'s own mistake: tell them so, teach the point, and never mark them on it.\n';
           out += '- `free_text`/`code`: there is no single right answer — judge the learner\'s ACTUAL attempt against `evaluation`. ';
           out += 'Be firm on the outcome but soft on the path: if they fall short, do NOT just say "wrong" — scaffold down (a smaller hint, a simpler sub-step, break it in half) and let them try again. ';
           out += 'Push harder when they\'re cruising, give more support when they struggle. Move on once they\'ve shown it once.\n';
-          out += '\nWhen every step is done, call learning_teach action "feedback" with passed:true (and a score) — mastery earned because you watched them do it, not because they scrolled.\n';
+          out += '\nAs each step is done, call learning_teach action "record_steps" with its number, the result and what they answered. That is what ticks it off on their lesson cards.\n';
+          out += '\nWhen every step is recorded, call learning_teach action "feedback" with passed:true; the score comes from the steps — mastery earned because you watched them do it, not because they scrolled.\n';
           const masteredCount = lesson.steps.filter(s => s.status === 'mastered').length;
           if (masteredCount > 0) {
             out += `\n_Returning learner: ${masteredCount}/${lesson.steps.length} steps already mastered. Pick up at the first un-mastered step — acknowledge what they've done, don't re-teach it. Their last attempts are shown below so you can reference them naturally ("last time you wrote …")._\n`;
           }
           out += '\n**Steps:**';
           out += lesson.steps.map((s, i) => {
-            let str = `\n\n${i + 1}. teach: ${s.teach}\n   do (${s.interaction.kind}): ${s.interaction.prompt}`;
+            let str = `\n\n${i + 1}.${stepMode(s) === 'faulty' ? ' FAULTY (its answer is not among its options)' : ''} teach: ${s.teach}\n   do (${s.interaction.kind}): ${s.interaction.prompt}`;
             if (s.interaction.options?.length) str += `\n   options: ${s.interaction.options.join(' | ')}`;
             if (s.interaction.answer) str += `\n   answer: ${s.interaction.answer}`;
             if (s.interaction.evaluation) str += `\n   evaluation (grade their real answer against this): ${s.interaction.evaluation}`;
@@ -994,20 +1032,56 @@ export class LearningTeachTool implements Tool {
           quiz: '**Quiz lessons** use action "set_quiz" for the questions; `write_content` only sets a short intro shown above them.',
         };
 
+        // A library lesson is the course the learner chose, translated and
+        // reviewed, with their progress on its steps. Until 23 Dec 2026 nothing
+        // said it was already written and nothing stopped her writing over it.
+        if (isLibraryCourse(curriculum) && isWritten(lesson)) {
+          return {
+            success: false,
+            output: `"${lesson.title}" is already written (${lessonState(lesson)}) and belongs to a library course, so it stays as it is. ` +
+              'Teach it with action "deliver". Explain it your own way, add examples or slow down in the conversation: that never needs the lesson rewritten.',
+          };
+        }
+        if (args.steps !== undefined && !steps) {
+          return { success: false, output: listProblem('steps', args.steps) };
+        }
+        const shapeless = (steps ?? []).findIndex((s) => !s?.interaction?.kind || !s.interaction.prompt?.trim());
+        if (shapeless !== -1) {
+          return { success: false, output: `Step ${shapeless + 1} has nothing for the learner to do, so nothing was saved. Every step needs \`teach\` and an \`interaction\` with a \`kind\` and a \`prompt\`.` };
+        }
+
+        // A question nobody can get right is refused, not warned about: she
+        // saved them past the warning, and the learner was marked wrong.
+        const unanswerable = (steps ?? []).findIndex((s) => stepMode(s as LessonStep) === 'faulty');
+        if (unanswerable !== -1) {
+          const it = steps![unanswerable].interaction;
+          return {
+            success: false,
+            output: `Step ${unanswerable + 1} ("${it.prompt.trim().slice(0, 80)}") cannot be got right, so nothing was saved: ` +
+              (it.answer?.trim() ? `its answer "${it.answer.trim().slice(0, 80)}" is not one of its options. Make one option match the answer word for word.` : 'it has no `answer`. Say which option is right, word for word, or make it a free_text step with an `evaluation`.'),
+          };
+        }
+
         // ── Preferred path: interactive steps (teach→do→check) ──
         if (steps && steps.length > 0) {
           const w: string[] = [];
           if (steps.length < 3 && lesson.type !== 'quiz') w.push('A lesson is a loop, not a card or two — aim for 3-6 steps that build to the learner doing the whole skill.');
           if (steps.some(s => !s.teach || s.teach.trim().length < 8)) w.push('Every step should teach a bite before it asks the learner to act.');
-          if (steps.some(s => !s.interaction?.kind || !s.interaction?.prompt)) w.push('Every step needs an interaction (kind + prompt) — that is the "do" in teach→do→check.');
           const openNoRubric = steps.filter(s => (s.interaction?.kind === 'free_text' || s.interaction?.kind === 'code') && !s.interaction?.evaluation?.trim());
           if (openNoRubric.length) w.push(`${openNoRubric.length} open step(s) have no \`evaluation\` rubric — without it you can't grade the learner's real answer. That is the whole point; add one to each.`);
-          const detNoAnswer = steps.filter(s => (s.interaction?.kind === 'choice' || s.interaction?.kind === 'predict') && !s.interaction?.answer?.trim());
-          if (detNoAnswer.length) w.push(`${detNoAnswer.length} choice/predict step(s) have no \`answer\` for the check — add it.`);
+          const typedOnly = steps.filter(s => (s.interaction.kind === 'choice' || s.interaction.kind === 'predict') && (s.interaction.options ?? []).length < 2);
+          if (typedOnly.length) w.push(`${typedOnly.length} choice/predict step(s) have fewer than two \`options\`, so the learner has little to pick from. Give at least three, one of them the \`answer\` word for word.`);
           if (!steps.some(s => s.interaction?.kind === 'free_text' || s.interaction?.kind === 'code')) w.push('No open step where the learner applies the skill to their OWN example — add at least one free_text/code step with an evaluation rubric. That is what makes it more than a clickthrough.');
 
-          lesson.steps = steps.map(s => ({
-            id: generateId(),
+          // Adding to a lesson she is half way through must not untick what the
+          // learner has already done.
+          const before = lesson.steps ?? [];
+          lesson.steps = steps.map(s => {
+            const kept = before.find((b) => b.interaction.prompt.trim() === s.interaction.prompt.trim());
+            // Often sent one level too deep, where it used to be dropped.
+            const feedback = s.feedback ?? s.interaction.feedback;
+            return {
+            id: kept?.id ?? generateId(),
             teach: s.teach,
             interaction: {
               kind: s.interaction.kind,
@@ -1017,13 +1091,14 @@ export class LearningTeachTool implements Tool {
               evaluation: s.interaction.evaluation,
               starter: s.interaction.starter,
             },
-            feedback: s.feedback && (s.feedback.correct || s.feedback.incorrect)
-              ? { correct: s.feedback.correct ?? '', incorrect: s.feedback.incorrect ?? '' }
+            feedback: feedback && (feedback.correct || feedback.incorrect)
+              ? { correct: feedback.correct ?? '', incorrect: feedback.incorrect ?? '' }
               : undefined,
-            status: 'not_started' as const,
-            attempts: 0,
-            last_attempt: null,
-          }));
+            status: kept?.status ?? 'not_started' as const,
+            attempts: kept?.attempts ?? 0,
+            last_attempt: kept?.last_attempt ?? null,
+            };
+          });
           curriculum.updated_at = new Date().toISOString();
           await persist(globalDir, store, context);
 
@@ -1057,7 +1132,37 @@ export class LearningTeachTool implements Tool {
         return { success: true, output: out };
       }
 
+      case 'record_steps': {
+        const results = readList<{ step?: number; result?: string; answer?: string }>(args.step_results);
+        if (!results?.length) return { success: false, output: 'record_steps needs `step_results`: a list of { step, result, answer }.' };
+        const lessonSteps = lesson.steps ?? [];
+        if (lessonSteps.length === 0) return { success: false, output: `"${lesson.title}" has no steps to record.` };
+        const problems: string[] = [];
+        for (const r of results) {
+          const at = Number(r.step);
+          const target = lessonSteps[at - 1];
+          if (!target) { problems.push(`There is no step ${r.step}; this lesson has ${lessonSteps.length}.`); continue; }
+          if (r.result !== 'mastered' && r.result !== 'attempted') { problems.push(`Step ${at}: result must be mastered or attempted.`); continue; }
+          recordStep(lesson, target.id, r.result, typeof r.answer === 'string' ? r.answer : null);
+        }
+        curriculum.updated_at = new Date().toISOString();
+        updateStreak(store);
+        recalculateProgress(curriculum);
+        await persist(globalDir, store, context);
+        const left = untouchedSteps(lessonSteps).map((s) => lessonSteps.indexOf(s) + 1);
+        return {
+          success: problems.length < results.length,
+          output: [
+            ...problems,
+            left.length ? `Recorded. Still to do: step ${left.join(', ')}.` : 'Recorded. Every step has been worked through: finish with action "feedback".',
+          ].join('\n'),
+        };
+      }
+
       case 'set_quiz': {
+        if (isLibraryCourse(curriculum) && lesson.quiz_questions.length > 0) {
+          return { success: false, output: `"${lesson.title}" already has its quiz, from the library. Run it with action "quiz".` };
+        }
         if (!questions || questions.length === 0) {
           return { success: false, output: 'set_quiz requires at least one question. Pass `questions` as a non-empty array.' };
         }
@@ -1086,6 +1191,21 @@ export class LearningTeachTool implements Tool {
       }
 
       case 'feedback': {
+        // A lesson with steps is finished by doing them, not by saying so. The
+        // cards read the same steps, so finishing over untouched ones left the
+        // learner with a completed lesson and nothing ticked.
+        const hasSteps = (lesson.steps?.length ?? 0) > 0;
+        if (hasSteps && passed !== false) {
+          const left = untouchedSteps(lesson.steps!).map((s) => lesson!.steps!.indexOf(s) + 1);
+          if (left.length) {
+            return {
+              success: false,
+              output: `Not finished yet: step ${left.join(', ')} of "${lesson.title}" ${left.length === 1 ? 'has' : 'have'} no result. ` +
+                'If the learner has done them here, record them with action "record_steps". If not, do them together first.',
+            };
+          }
+        }
+        const score = hasSteps ? lessonScore(lesson.steps!) ?? undefined : args.score as number | undefined;
         if (content) lesson.ava_feedback = content;
         if (score !== undefined) {
           lesson.score = score;
@@ -1113,16 +1233,9 @@ export class LearningTeachTool implements Tool {
         }
 
         // Passed
-        lesson.status = 'completed';
-        lesson.completed_at = new Date().toISOString();
-        curriculum.updated_at = new Date().toISOString();
+        finishLesson(curriculum, lesson, { score: score ?? null });
         curriculum.adaptive_level = getAdaptiveDifficulty(curriculum);
-        recalculateProgress(curriculum);
         const newMilestones = checkMilestones(curriculum);
-        if (curriculum.progress_percent === 100 && !curriculum.completed_at) {
-          curriculum.completed_at = new Date().toISOString();
-          curriculum.status = 'completed';
-        }
         await persist(globalDir, store, context);
 
         let feedbackOut = `"${lesson.title}" — completed!` +
@@ -1167,6 +1280,7 @@ export class LearningTeachTool implements Tool {
           // Multiple-choice: user can answer with the letter (A/B/C/D)
           // or the option text. Stays strict on the letter mapping.
           let isCorrect = false;
+          const typedOption = q.options?.find((o) => o.trim().toLowerCase() === userAnswer.trim().toLowerCase());
           if (q.options && /^[a-d]$/i.test(userAnswer.trim())) {
             const idx = userAnswer.trim().toUpperCase().charCodeAt(0) - 65;
             if (idx >= 0 && idx < q.options.length) {
@@ -1177,7 +1291,8 @@ export class LearningTeachTool implements Tool {
           // case / punctuation / whitespace insensitive plus a small
           // edit-distance budget for typos on short answers. See
           // answersMatch above for the strategy.
-          if (!isCorrect) {
+          // Someone who typed a WRONG option in full made a choice, not a typo.
+          if (!isCorrect && !(typedOption && !answersMatch(typedOption, q.correct_answer))) {
             isCorrect = answersMatch(userAnswer, q.correct_answer);
           }
 
@@ -1316,17 +1431,18 @@ export class LearningProgressTool implements Tool {
 
       case 'detail': {
         if (!currId) return { success: false, output: 'curriculum_id is required for detail action' };
-        const curriculum = store.curriculums.find(c => c.id === currId);
+        const curriculum = findCourse(store, currId);
         if (!curriculum) return { success: false, output: `Curriculum not found: ${currId}` };
 
         let out = `# ${curriculum.title}\n`;
         out += `Subject: ${curriculum.subject} | Level: ${curriculum.level} | Progress: ${Math.round(curriculum.progress_percent)}%\n`;
         if (curriculum.goal) out += `Goal: ${curriculum.goal}\n`;
         if (curriculum.tags.length > 0) out += `Tags: ${curriculum.tags.join(', ')}\n`;
+        if (isLibraryCourse(curriculum)) out += 'From the library: its written lessons are taught as they are, with action "deliver".\n';
         out += '\n';
 
         for (const mod of curriculum.modules) {
-          const icon = mod.status === 'completed' ? '✓' : mod.status === 'locked' ? '🔒' : '▶';
+          const icon = mod.status === 'completed' ? '✓' : '▶';
           const time = mod.estimated_minutes ? ` (~${mod.estimated_minutes}m)` : '';
           out += `${icon} **${mod.title}** (${Math.round(mod.progress_percent)}%${time})\n`;
           if (mod.learning_objectives.length > 0) {
@@ -1338,7 +1454,7 @@ export class LearningProgressTool implements Tool {
               : lesson.status === 'in_progress' ? '  ▶' : '  ○';
             const scoreStr = lesson.best_score !== null ? ` (best: ${lesson.best_score}%)` : '';
             const timeStr = lesson.estimated_minutes ? ` ~${lesson.estimated_minutes}m` : '';
-            out += `${lIcon} ${lesson.title} [${lesson.type}·${lesson.difficulty}${timeStr}]${scoreStr} [id: ${lesson.id}]\n`;
+            out += `${lIcon} ${lesson.title} [${lesson.type}·${lesson.difficulty}${timeStr}]${scoreStr} — ${lessonState(lesson)} [id: ${lesson.id}]\n`;
           }
           out += '\n';
         }
@@ -1348,7 +1464,7 @@ export class LearningProgressTool implements Tool {
 
       case 'next_lesson': {
         const curriculum = currId
-          ? store.curriculums.find(c => c.id === currId)
+          ? findCourse(store, currId)
           : store.curriculums.find(c => c.status === 'active');
 
         if (!curriculum) return { success: true, output: 'No active curriculum found.' };
@@ -1368,27 +1484,24 @@ export class LearningProgressTool implements Tool {
           };
         }
 
-        // Find next incomplete lesson
-        for (const mod of curriculum.modules) {
-          if (mod.status === 'locked') continue;
-          const next = mod.lessons.find(l => l.status !== 'completed');
-          if (next) {
-            return {
-              success: true,
-              output: `Next lesson in "${curriculum.title}":\n` +
-                `Module: ${mod.title}\n` +
-                `Lesson: ${next.title} (${next.type} · ${next.difficulty})` +
-                (next.estimated_minutes ? ` ~${next.estimated_minutes}m` : '') +
-                (next.status === 'needs_review' ? ' ⟳ RETRY' : '') +
-                `\n[curriculum_id: ${curriculum.id}, lesson_id: ${next.id}]\n` +
-                // `steps` OR `content` — a steps lesson was being reported to
-                // the learner as having nothing in it.
-                (next.steps?.length || next.content
-                  ? `\n\nReady to start? Use learning_teach with action "deliver".`
-                  : '\nNo content yet — use learning_teach with action "write_content" first.'),
-              metadata: { curriculum_id: curriculum.id, lesson_id: next.id, type: next.type },
-            };
-          }
+        const found = upNext(curriculum);
+        if (found) {
+          const { module: mod, lesson: next } = found;
+          return {
+            success: true,
+            output: `Next lesson in "${curriculum.title}":\n` +
+              `Module: ${mod.title}\n` +
+              `Lesson: ${next.title} (${next.type} · ${next.difficulty})` +
+              (next.estimated_minutes ? ` ~${next.estimated_minutes}m` : '') +
+              (next.status === 'needs_review' ? ' ⟳ RETRY' : '') +
+              `\n[curriculum_id: ${curriculum.id}, lesson_id: ${next.id}]\n` +
+              // `steps` OR `content` — a steps lesson was being reported to
+              // the learner as having nothing in it.
+              (isWritten(next)
+                ? `\n\nReady to start? It is ${lessonState(next)}: use learning_teach with action "deliver".`
+                : '\nNo content yet — use learning_teach with action "write_content" first.'),
+            metadata: { curriculum_id: curriculum.id, lesson_id: next.id, type: next.type },
+          };
         }
 
         return { success: true, output: `"${curriculum.title}" is complete! 🎉 Congratulations to the user.` };
@@ -1504,7 +1617,7 @@ export class LearningProgressTool implements Tool {
 
       case 'certificate': {
         if (!currId) return { success: false, output: 'curriculum_id is required for certificate action' };
-        const cert = store.curriculums.find(c => c.id === currId);
+        const cert = findCourse(store, currId);
         if (!cert) return { success: false, output: `Curriculum not found: ${currId}` };
         if (cert.progress_percent < 100) {
           return { success: false, output: `Curriculum is ${Math.round(cert.progress_percent)}% complete. Finish all lessons to earn your certificate.` };
