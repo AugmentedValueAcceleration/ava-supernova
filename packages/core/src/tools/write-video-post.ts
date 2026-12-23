@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose } from '../social/index.js';
+import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose, RECORDING_PARAM, parseRecordingPlan, type RecordingContext, type RecordingPlan } from '../social/index.js';
 
 /** Every video carries the link. Lower-case for the idempotency check; the
  *  appended form is the same string, so it reads as written. */
@@ -137,14 +137,14 @@ export function maxWordsFor(seconds: number): number {
 export class WriteVideoPostTool implements Tool {
   readonly name = 'write_video_post';
   readonly description =
-    'Emit a short-form video post as its parts — a storyboard of stills, your voiceover, and the caption. One call per video.';
+    'Emit a short-form video post as its parts — a clip or an edit plan for his own recording, your voiceover, and the captions. One call per video.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
   readonly schema: FunctionSchema = {
     name: 'write_video_post',
     description:
-      MODERATION_GUIDANCE + ' Emit a finished SHORT-FORM VIDEO POST as the PARTS a person assembles: ONE CLIP that actually moves, the voiceover in your own voice, and the caption. We generate video again as of 2026-10-15 — a strip of stills was ruled low-quality STATIC IMAGES by TikTok and made ineligible for the feed entirely, which is zero views however well it is written. The clip arrives with its own soundtrack; the operator mutes it in Canva, lays your voiceover over the top and overlays the text by hand. Use it when the idea wants to be a video rather than text (Shorts, Reels, TikTok). Call it ONCE PER VIDEO and list EVERY platform it is going to in `posts` — the clip and the voiceover are generated once and shared, and each platform gets its own caption and tags. Calling it four times for one video pays for four identical renders and four identical reads. Do not write the script or the caption in your narration — only call this tool. The clip and the voice are made after your turn, so say what you made and why that shot; never claim you have seen it.',
+      MODERATION_GUIDANCE + ' Emit a finished SHORT-FORM VIDEO POST as the PARTS a person assembles: ONE CLIP that actually moves, the voiceover in your own voice, and the caption. We generate video again as of 2026-10-15 — a strip of stills was ruled low-quality STATIC IMAGES by TikTok and made ineligible for the feed entirely, which is zero views however well it is written. The clip arrives with its own soundtrack; the operator mutes it in Canva, lays your voiceover over the top and overlays the text by hand. Use it when the idea wants to be a video rather than text (Shorts, Reels, TikTok). Call it ONCE PER VIDEO and list EVERY platform it is going to in `posts` — the clip and the voiceover are generated once and shared, and each platform gets its own caption and tags. Calling it four times for one video pays for four identical renders and four identical reads. Do not write the script or the caption in your narration — only call this tool. The clip and the voice are made after your turn, so say what you made and why that shot; never claim you have seen it. WHEN HE HAS A SCREEN RECORDING, pass `recording` instead of `shot`: his recording is the picture and no clip is made.',
     parameters: {
       type: 'object',
       properties: {
@@ -196,9 +196,10 @@ export class WriteVideoPostTool implements Tool {
             + 'This is not a title and nobody sees it: it is the anchor the shot and the script are both '
             + 'held against. Write it FIRST, then write a shot that shows it.',
         },
+        recording: RECORDING_PARAM,
         shot: {
           type: 'string',
-          description: 'THE SHOT — one continuous video clip, and it is ALWAYS A SPACE SCENE (decided 23 Oct 2026). '
+          description: 'THE SHOT, for a GENERATED clip (leave it out when you pass `recording`) — one continuous video clip, and it is ALWAYS A SPACE SCENE (decided 23 Oct 2026). '
             + 'The voice carries the message; the picture is the backdrop that keeps eyes on it. So every clip is '
             + 'cosmic: a supernova blooming, a drift through a nebula, a comet trail crossing a starfield, a slow '
             + 'galaxy turning, aurora over the edge of a planet, light racing past as you travel between stars. '
@@ -220,7 +221,7 @@ export class WriteVideoPostTool implements Tool {
         },
         script: {
           type: 'string',
-          description: 'What YOU SAY over the clip, spoken in your own voice. Written to be heard, not read — short sentences, no hashtags, no emoji, no "link in bio". THE OPENING LINE IS A DISCOVERY SURFACE, not just a hook: TikTok and Instagram both index the spoken words and the on-screen text of a short, so the plain term a person would SEARCH for belongs in the first sentence, said out loud. "A coding agent that runs offline" is findable; "wifi off, still coding" is only clever to someone already watching. Say the thing, then be clever. THE LENGTH IS DECIDED FIRST and you write to fill it. A video is 15 SECONDS — write 16-20 words. Both bounds are enforced, so a one-line hook is REFUSED rather than quietly becoming a shorter clip, and an essay is refused rather than overrunning the picture. Fifteen seconds is one clear thought said properly: a claim and its turn, not a list. If an idea genuinely needs longer, set `duration` yourself and write to THAT length — the band moves with it (30s is 33-42 words). Reach for it because the idea earns the room, not out of habit. There is air at each end so your voice does not start on the first frame or stop on the last. Timed against the real voice at about 1.5 words a second, which is the SLOWEST measured take rather than the average — the budget multiplies by it, so an average would let a slow read run past the end of the picture. The ceiling keeps the voice inside the picture: a voice still talking after the clip stops is the most obviously broken thing a short can do. The floor keeps the picture from running on alone, and under 3 seconds Wan refuses the audio outright so nothing renders. A voiced clip is never 5 seconds — ask for 10 or more. Thirty seconds is a different KIND of writing, not a longer version of the same one: it is a walkthrough or a demonstration, and padding fifteen seconds of idea to fill it is worse than keeping it short. Omit the script entirely for a silent clip — the model scores its own audio, and a picture carried by that soundtrack is a real choice rather than a fallback.',
+          description: 'What YOU SAY over the clip, spoken in your own voice. (Over his `recording` it is optional, and only the upper limit applies: 20 words for a 15s cut, 27 for 20s, 42 for 30s.) Written to be heard, not read — short sentences, no hashtags, no emoji, no "link in bio". THE OPENING LINE IS A DISCOVERY SURFACE, not just a hook: TikTok and Instagram both index the spoken words and the on-screen text of a short, so the plain term a person would SEARCH for belongs in the first sentence, said out loud. "A coding agent that runs offline" is findable; "wifi off, still coding" is only clever to someone already watching. Say the thing, then be clever. THE LENGTH IS DECIDED FIRST and you write to fill it. A video is 15 SECONDS — write 16-20 words. Both bounds are enforced, so a one-line hook is REFUSED rather than quietly becoming a shorter clip, and an essay is refused rather than overrunning the picture. Fifteen seconds is one clear thought said properly: a claim and its turn, not a list. If an idea genuinely needs longer, set `duration` yourself and write to THAT length — the band moves with it (30s is 33-42 words). Reach for it because the idea earns the room, not out of habit. There is air at each end so your voice does not start on the first frame or stop on the last. Timed against the real voice at about 1.5 words a second, which is the SLOWEST measured take rather than the average — the budget multiplies by it, so an average would let a slow read run past the end of the picture. The ceiling keeps the voice inside the picture: a voice still talking after the clip stops is the most obviously broken thing a short can do. The floor keeps the picture from running on alone, and under 3 seconds Wan refuses the audio outright so nothing renders. A voiced clip is never 5 seconds — ask for 10 or more. Thirty seconds is a different KIND of writing, not a longer version of the same one: it is a walkthrough or a demonstration, and padding fifteen seconds of idea to fill it is worse than keeping it short. Omit the script entirely for a silent clip — the model scores its own audio, and a picture carried by that soundtrack is a real choice rather than a fallback.',
         },
         caption: {
           type: 'string',
@@ -232,7 +233,7 @@ export class WriteVideoPostTool implements Tool {
         },
         on_screen_captions: {
           type: 'array',
-          description: 'The words the operator lays over the clip in Canva — REQUIRED whenever there is a script. '
+          description: 'The words the operator lays over the clip in Canva — REQUIRED whenever there is a script, and always with his `recording`. '
             + 'Most of the feed watches muted, and the message is in the voice, so these carry it for anyone '
             + 'without sound. One entry per beat of the voiceover, in order, each with the second it appears and '
             + 'the second it goes. 3-8 words a line — read in a glance on a phone. The KEY LINE of that beat, not '
@@ -264,7 +265,7 @@ export class WriteVideoPostTool implements Tool {
         feature: { type: 'string', description: FEATURE_PARAM_DESCRIPTION },
         purpose: { type: 'string', enum: [...POST_PURPOSES], description: PURPOSE_PARAM_DESCRIPTION },
       },
-      required: ['posts', 'subject', 'shot'],
+      required: ['posts', 'subject'],
     },
   };
 
@@ -346,7 +347,37 @@ export class WriteVideoPostTool implements Tool {
     const shot = ((args.shot as string | undefined) || '').trim();
     const script = ((args.script as string | undefined) || '').trim();
 
-    if (!shot) {
+    // ── His own recording ────────────────────────────────────────────────
+    const recCtx = context.sharedState?.recording as RecordingContext | undefined;
+    const wantsRecording = !!args.recording && typeof args.recording === 'object';
+    if (recCtx && !wantsRecording && !context.sharedState?.recordingNudged) {
+      context.sharedState!.recordingNudged = true;
+      return {
+        success: false,
+        output: 'He added his own screen recording for this, so the picture is that, not a generated clip. Call again with '
+          + '`recording` (the pieces to keep, opening first) and no `shot`. Nothing was rendered. If he asked for a generated '
+          + 'clip as well, call again with the same `shot`.',
+      };
+    }
+    let recording: RecordingPlan | undefined;
+    let recordingLength = 0;
+    if (wantsRecording) {
+      // One recording is one edit. A second plan with a word changed got past
+      // the store's exact-match check and left two near-identical cards.
+      const done = (context.sharedState?.recordingPlatforms as string[] | undefined) ?? [];
+      const again = parsed.map((v) => v.platform).filter((p) => done.includes(p));
+      if (again.length) {
+        return { success: false, output: `The edit plan for ${again.join(', ')} is already on the card this turn. Do not write it again: finish your reply. If he wants it changed he will say so.` };
+      }
+      const parsedPlan = parseRecordingPlan(args.recording, recCtx);
+      if ('problems' in parsedPlan) {
+        return { success: false, output: `The edit plan needs fixing: ${parsedPlan.problems.join('; ')}. Correct it and call write_video_post again.` };
+      }
+      recording = parsedPlan.plan;
+      recordingLength = parsedPlan.length;
+    }
+
+    if (!shot && !recording) {
       return {
         success: false,
         output:
@@ -393,7 +424,7 @@ export class WriteVideoPostTool implements Tool {
     // Recipe clips only, since 23 Oct 2026: every other clip is a space scene
     // by design (the voice carries the subject), so it would fail this every
     // time. A recipe clip opens on our photograph and must show that food.
-    const isRecipe = !!((args.recipe as string | undefined)?.trim());
+    const isRecipe = !recording && !!((args.recipe as string | undefined)?.trim());
     if (isRecipe && subjectWords.size > 0 && shared.length === 0) {
       return {
         success: false,
@@ -664,7 +695,10 @@ export class WriteVideoPostTool implements Tool {
      */
     const DEFAULT_SECONDS = 15;
     const requested = typeof args.duration === 'number' ? args.duration : undefined;
-    const plannedDuration = requested === undefined
+    const plannedDuration = recording
+      // The pieces he keeps ARE the length; there is no clip to size.
+      ? recordingLength
+      : requested === undefined
       ? DEFAULT_SECONDS
       : (wantsVoice
           ? Math.max(MIN_VOICED_SECONDS, Math.min(maxDuration, Math.round(requested)))
@@ -686,7 +720,8 @@ export class WriteVideoPostTool implements Tool {
             `still talking after the picture stops is the most obviously broken thing a short can do.`,
         };
       }
-      if (words < floor) {
+      // A demo may have quiet stretches: the screen is doing the talking.
+      if (words < floor && !recording) {
         return {
           success: false,
           output:
@@ -726,10 +761,10 @@ export class WriteVideoPostTool implements Tool {
     const onScreenCaptions = rawCaptions
       .map((c) => c as { start?: unknown; end?: unknown; text?: unknown })
       .map((c) => ({ start: Number(c.start), end: Number(c.end), text: String(c.text ?? '').trim() }));
-    if (voicedScript && onScreenCaptions.length < 2) {
+    if ((voicedScript || recording) && onScreenCaptions.length < 2) {
       return {
         success: false,
-        output: 'write_video_post needs `on_screen_captions` — at least two timed lines — whenever there is a script. '
+        output: 'write_video_post needs `on_screen_captions` — at least two timed lines — whenever there is a script or a recording. '
           + 'Most viewers have the sound off, and the message is in the voice, so the captions carry it for them. '
           + 'One line per beat of the voiceover, 3-8 words each, with the second it appears and goes.',
       };
@@ -754,7 +789,7 @@ export class WriteVideoPostTool implements Tool {
     }
 
     // The same check text posts get, before anything is rendered or charged.
-    const about = { purpose: postPurpose(args.purpose), feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
+    const about = { purpose: postPurpose(args.purpose) ?? (recording ? 'show' as const : undefined), feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
     const nameless = finished.filter((v) => missesOurName(v.platform, v.caption, about)).map((v) => v.platform);
     if (nameless.length && !context.sharedState?.videoNameNudged) {
       if (context.sharedState) context.sharedState.videoNameNudged = true;
@@ -771,13 +806,14 @@ export class WriteVideoPostTool implements Tool {
         hashtags: v.hashtags,
         tagNote: v.tagNote,
       })),
-      shot,
+      shot: recording ? '' : shot,
+      ...(recording ? { recording } : {}),
       script: voicedScript || undefined,
       // Covers the WHOLE read — the script the model wrote plus the sign-off
       // appended above. If this diverges from the audio the voice overruns the
       // picture, which is the most obviously broken thing a short can do.
       duration: clipDuration,
-      recipe: ((args.recipe as string | undefined)?.trim()) || undefined,
+      recipe: isRecipe ? (args.recipe as string).trim() : undefined,
       subject,
       ...(postMarker(args.daily, 40) ? { daily: postMarker(args.daily, 40) } : {}),
       ...(postMarker(args.feature) ? { feature: postMarker(args.feature) } : {}),
@@ -802,6 +838,25 @@ export class WriteVideoPostTool implements Tool {
           ? ` The voiceover is in your voice${typeof written.voiceSeconds === 'number' ? `, ${written.voiceSeconds.toFixed(1)}s long` : ''}.`
           : ` The VOICEOVER FAILED${written.voiceError ? ` (${written.voiceError})` : ''} — there is NO narration, so this is the clip and a caption only. Say so plainly.`
         : '';
+      if (recording) {
+        if (context.sharedState) {
+          context.sharedState.recordingPlatforms = [
+            ...((context.sharedState.recordingPlatforms as string[] | undefined) ?? []), ...finished.map((v) => v.platform),
+          ];
+        }
+        const seen = recording.stillsSeen
+          ? `You have seen ${recording.stillsSeen} stills and his description, never the recording itself`
+          : 'You have only his description: you have not seen the recording';
+        return {
+          success: true,
+          output: `Edit plan ready for ${finished.map((v) => v.platform).join(', ')}: ${recording.keep.length} pieces, about ${recordingLength}s, `
+            + `with ${onScreenCaptions.length} on-screen captions and a caption for each platform, on the card and in the Library. No clip was made: he cuts his own recording in Canva.`
+            + (outroSeconds > 0 ? ` The voiceover ends with the sign-off, about ${outroSeconds}s more, so the last frame holds through it.` : '')
+            + `${voiceLine} ${seen}, so never say you watched it or describe what the stills do not show. `
+            + (recording.hide?.length ? `Tell him plainly what to blur or cut before posting: ${recording.hide.join('; ')}. ` : '')
+            + 'He can read the card, so your whole reply is under 80 words: what it opens on and why, then the one or two things only he can check. No list of cuts, captions, tags or links.',
+        };
+      }
       // A hole in the storyboard is reported, never hidden: she is about to
       // tell the operator it is ready, and a missing frame is the one thing
       // they cannot work around in Canva without knowing.

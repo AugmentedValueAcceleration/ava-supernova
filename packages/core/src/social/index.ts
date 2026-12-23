@@ -10,6 +10,9 @@
 
 // The day plan's contract lives in its own file — the store the hub injects so
 // Ava can read the day she and the operator agreed, and add to it.
+import type { RecordingPlan } from './recording.js';
+export * from './recording.js';
+
 export type { DayPlanItem as DayPlanRow, NewDayPlanItem, DayPlanStore } from './day-plan.js';
 
 /** A finished post the model emitted via write_post, normalised. */
@@ -215,6 +218,9 @@ export interface VideoPostInput {
   feature?: string;
   /** Which kind of post it is. See POST_PURPOSES. */
   purpose?: PostPurpose;
+  /** His own screen recording is the picture: `shot` is empty and nothing is
+   *  rendered but the voiceover. */
+  recording?: RecordingPlan;
 }
 
 /** What the surface reports back — the finished parts, not a job to poll. */

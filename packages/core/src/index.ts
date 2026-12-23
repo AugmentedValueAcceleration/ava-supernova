@@ -78,7 +78,7 @@ export { findPhantomIngredients, checkRecipeShoppingList, applyDismissals, flagK
 // (write_post, propose_hooks) write through, plus the shared char-limit map.
 export type {
   SocialPostInput, SocialPostWritten, PostStore, ExistingPost,
-  VideoPostInput, VideoPostVariant, OnScreenCaption, VideoPostWritten, VideoPostStore,
+  RecordingPlan, RecordingPiece, VideoPostInput, VideoPostVariant, OnScreenCaption, VideoPostWritten, VideoPostStore,
   VoiceoverInput, VoiceoverWritten, VoiceoverStore,
   PostImageInput, PostImageWritten, PostImageStore,
   HookOption, HookProposal, HookStore,
