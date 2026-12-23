@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import { t, useLocale } from '../i18n';
 import { Skeleton } from '../components/Skeleton';
 import { Select } from '../components/Select';
@@ -41,7 +42,7 @@ const KIND_COLORS = ['#a855f7', '#34d399', '#f59e0b', '#3b82f6', '#ef4444', '#ec
 const LAST_KIND_KEY = 'ava-journal-last-kind';
 const readLastKind = () => { try { return localStorage.getItem(LAST_KIND_KEY) || 'personal'; } catch { return 'personal'; } };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = todayLocal;
 const monthName = (year: number, month: number) => new Date(year, month - 1, 1).toLocaleString(undefined, { month: 'short' });
 const dayNum = (iso: string) => iso.split('-')[2] ?? '';
 const formatDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };

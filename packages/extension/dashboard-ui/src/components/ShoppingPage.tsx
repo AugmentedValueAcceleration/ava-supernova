@@ -14,6 +14,7 @@
 // This file is identical in the extension and the IDE apart from its imports.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import qrcode from 'qrcode-generator';
 import { t, tt, useLocale } from '../i18n';
 import {
@@ -64,7 +65,7 @@ export function ShoppingPage({ plans, profile, recipeDetails, onLoadRecipeDetail
 
   const [week, setWeek] = useState(0);
   useEffect(() => { setWeek(0); }, [planId]);
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(todayLocal, []);
   const bounds = useMemo(() => shiftWeek(weekBounds(todayIso), week), [todayIso, week]);
   const planWeeks = single ? Math.max(1, Math.ceil((single.duration_days || 1) / 7)) : 0;
   const scopeKey = single ? `plan-${single.id}${planWeeks > 1 ? `-w${week}` : ''}` : `week-${bounds.from}`;

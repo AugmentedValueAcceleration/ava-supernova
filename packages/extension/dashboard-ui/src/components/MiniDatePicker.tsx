@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import { tt } from '../i18n';
 
 /**
@@ -17,7 +18,7 @@ export function MiniDatePicker({ value, onChange }: MiniDatePickerProps) {
   const base = value ? new Date(`${value}T00:00:00`) : new Date();
   const [view, setView] = useState({ y: base.getFullYear(), m: base.getMonth() }); // m: 0-11
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayLocal();
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const firstDay = new Date(view.y, view.m, 1).getDay();
   const label = new Date(view.y, view.m, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });

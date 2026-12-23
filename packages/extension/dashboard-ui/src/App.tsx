@@ -1,4 +1,5 @@
 import type { ProjectsUsage } from '@ava/core/projects/storage';
+import { todayLocal } from '@ava/core/dates';
 import type { LibrarySearch } from '../../../core/dist/health/ways-in.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initLocale, useLocale, getLocale, loadStrings, pendingLocaleRequest, t } from './i18n';
@@ -289,7 +290,7 @@ export function App() {
   const [journalKinds, setJournalKinds] = useState<DashboardJournalKind[]>([]);
   const [journalSearchHits, setJournalSearchHits] = useState<DashboardJournalSearchHit[] | null>(null);
   const [journalYearSummaries, setJournalYearSummaries] = useState<DashboardJournalDaySummary[]>([]);
-  const [selectedJournalDate, setSelectedJournalDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedJournalDate, setSelectedJournalDate] = useState(todayLocal);
   // When the user picks a day on the sidebar mini-calendar, we navigate
   // to the Planner AND want it to land on the Journal tab (not Tasks,
   // which is Planner's default). This counter ticks on every calendar
@@ -1646,7 +1647,7 @@ export function App() {
       const last = new Date(y, m + 1, 0).getDate();
       const to = `${y}-${String(m + 1).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
       post({ type: 'load_journal_summaries', from, to });
-      post({ type: 'load_journal_day', date: now.toISOString().slice(0, 10) });
+      post({ type: 'load_journal_day', date: todayLocal() });
       post({ type: 'load_journal_month', year: journalYear, month: journalMonth });
       post({ type: 'load_journal_kinds' });
       post({ type: 'load_journal_year', year: journalYear });
@@ -1655,7 +1656,7 @@ export function App() {
     if (page === 'overview') {
       post({ type: 'load_tasks' });
       post({ type: 'load_learning' });
-      post({ type: 'load_journal_day', date: new Date().toISOString().slice(0, 10) });
+      post({ type: 'load_journal_day', date: todayLocal() });
       post({ type: 'load_weather' });
       post({ type: 'load_news' });
       post({ type: 'load_latest_release' });

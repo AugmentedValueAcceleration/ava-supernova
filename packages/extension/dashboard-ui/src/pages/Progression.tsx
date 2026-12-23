@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { localYmd } from '@ava/core/dates';
 import { tt, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import { Icon } from '../components/Icon';
@@ -225,7 +226,8 @@ function Heatmap({ activity }: { activity: Record<string, number> }) {
   const today = new Date();
   for (let i = 118; i >= 0; i--) {
     const d = new Date(today.getTime() - i * 86_400_000);
-    const key = d.toISOString().slice(0, 10);
+    // The LOCAL day, to match how core counts activity.
+    const key = localYmd(d);
     days.push({ date: key, count: activity[key] ?? 0 });
   }
   const intensity = (n: number) => n === 0 ? 'rgba(148,163,184,0.10)' : n < 2 ? 'color-mix(in srgb, var(--accent) 30%, transparent)' : n < 4 ? 'color-mix(in srgb, var(--accent) 55%, transparent)' : 'var(--accent)';

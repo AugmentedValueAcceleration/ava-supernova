@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import { t, tt, useLocale, dateLocale } from '../i18n';
 import { post } from '../App';
 import type { Page, DashboardJournalDaySummary, HealthPlanSummary, ProviderKeyStatus } from '../types/messages';
@@ -771,7 +772,7 @@ function TaskCalendar({
   useEffect(() => { if (!collapsed) onRefresh?.(); }, [monthOffset, collapsed]);
 
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = todayLocal();
 
   // Collapsed — just today's date with a chevron to expand.
   if (collapsed) {

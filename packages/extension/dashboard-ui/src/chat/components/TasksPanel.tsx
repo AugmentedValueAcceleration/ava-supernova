@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import { t, tt, useLocale } from '../../i18n';
 import { Icon } from '../../components/Icon';
 import type { TodayTaskUI, PlanRecordUI } from '../../types/messages';
@@ -388,7 +389,7 @@ function QuickAdd({
     if (!trimmed) return;
     // "Today" view implies the task belongs to today unless a date is picked,
     // so it shows up where the user added it. The "All" view stays date-free.
-    const due = dueDate || (defaultDueToday ? new Date().toISOString().slice(0, 10) : undefined);
+    const due = dueDate || (defaultDueToday ? todayLocal() : undefined);
     onCreate({
       title: trimmed,
       priority,
@@ -811,7 +812,7 @@ function TaskItem({
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const style = PRIORITY_STYLES[task.priority];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const overdue = !!task.dueDate && !done && task.dueDate < today;
   const dueToday = !!task.dueDate && !done && task.dueDate === today;
   const subs = task.subtasks ?? [];

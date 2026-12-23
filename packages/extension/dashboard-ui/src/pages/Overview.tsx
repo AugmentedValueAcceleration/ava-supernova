@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps } from 'react';
+import { todayBox } from '@ava/core/tasks/today-box';
+import { todayLocal } from '@ava/core/dates';
 import { t, tt, useLocale, dateLocale } from '../i18n';
 import { Skeleton } from '../components/Skeleton';
 import { Icon } from '../components/Icon';
@@ -861,27 +863,45 @@ function NewsWidget({ articles: rawArticles, articleLoading, onOpenArticle }: { 
 
 function TasksWidget({ tasks: rawTasks, loaded, onNavigate }: { tasks: DashboardTaskEntry[]; loaded: boolean; onNavigate: (p: Page) => void }) {
   const tasks = Array.isArray(rawTasks) ? rawTasks : [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
 
-  const todayTasks = useMemo(() => {
-    return tasks.filter(tk => {
-      if (tk.status === 'done' || tk.status === 'archived') return false;
-      // Overdue or due today
-      if (tk.due_date && tk.due_date <= today) return true;
-      // In-progress tasks
-      if (tk.status === 'in-progress') return true;
-      // No due date but active today
-      if (!tk.due_date && tk.status === 'todo') return false;
-      return false;
-    }).sort((a, b) => {
-      // Overdue first, then by priority
-      const priorityOrder: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
-      const aOverdue = a.due_date && a.due_date < today ? -1 : 0;
-      const bOverdue = b.due_date && b.due_date < today ? -1 : 0;
-      if (aOverdue !== bOverdue) return aOverdue - bOverdue;
-      return (priorityOrder[a.priority] ?? 2) - (priorityOrder[b.priority] ?? 2);
-    }).slice(0, 6);
-  }, [tasks, today]);
+  const box = useMemo(() => todayBox(tasks, today), [tasks, today]);
+
+  const row = (task: DashboardTaskEntry) => {
+    const isOverdue = task.due_date && task.due_date < today;
+    return (
+      <div
+        key={task.id}
+        className={`group flex items-center gap-2.5 rounded-lg border p-2.5 transition ${
+          isOverdue
+            ? 'border-red-500/20 bg-red-500/5'
+            : 'border-[var(--border-card)] bg-[var(--bg-input)]/30 hover:border-[var(--accent)]/20'
+        }`}
+      >
+        {/* Complete button */}
+        <button
+          onClick={() => post({ type: 'complete_task', id: task.id })}
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-card)] text-[var(--text-muted)] transition hover:border-emerald-500 hover:text-emerald-400"
+          title={t('dash.cc.complete_task')}
+        >
+          <span className="text-[10px]">{task.status === 'in-progress' ? '\u27F3' : '\u25CB'}</span>
+        </button>
+
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium text-white truncate">{task.title}</p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[task.priority] ?? 'bg-blue-400'}`} />
+            <span className="text-[9px] text-[var(--text-muted)]">
+              {task.priority}
+            </span>
+            {isOverdue && (
+              <span className="text-[9px] font-medium text-red-400">{t('dash.tasks.overdue')}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <WidgetCard
@@ -894,48 +914,18 @@ function TasksWidget({ tasks: rawTasks, loaded, onNavigate }: { tasks: Dashboard
         <div className="space-y-1.5">
           {[0, 1, 2].map(i => <Skeleton key={i} height={46} radius={8} />)}
         </div>
-      ) : todayTasks.length === 0 ? (
+      ) : box.today.length + box.undated.length === 0 ? (
         <div className="flex flex-col items-center py-6 text-center">
           <span className="mb-2 opacity-30"><Icon.party size={24} /></span>
-          <p className="text-xs text-[var(--text-muted)]">{t('dash.cc.no_tasks').replace('\n', ' ')}</p>
+          <p className="text-xs text-[var(--text-muted)]">{box.clear ? t('dash.cc.no_tasks').replace('\n', ' ') : t('tasks.no_tasks_today')}</p>
         </div>
       ) : (
         <div className="space-y-1.5">
-          {todayTasks.map(task => {
-            const isOverdue = task.due_date && task.due_date < today;
-            return (
-              <div
-                key={task.id}
-                className={`group flex items-center gap-2.5 rounded-lg border p-2.5 transition ${
-                  isOverdue
-                    ? 'border-red-500/20 bg-red-500/5'
-                    : 'border-[var(--border-card)] bg-[var(--bg-input)]/30 hover:border-[var(--accent)]/20'
-                }`}
-              >
-                {/* Complete button */}
-                <button
-                  onClick={() => post({ type: 'complete_task', id: task.id })}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-card)] text-[var(--text-muted)] transition hover:border-emerald-500 hover:text-emerald-400"
-                  title={t('dash.cc.complete_task')}
-                >
-                  <span className="text-[10px]">{task.status === 'in-progress' ? '\u27F3' : '\u25CB'}</span>
-                </button>
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-white truncate">{task.title}</p>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[task.priority] ?? 'bg-blue-400'}`} />
-                    <span className="text-[9px] text-[var(--text-muted)]">
-                      {task.priority}
-                    </span>
-                    {isOverdue && (
-                      <span className="text-[9px] font-medium text-red-400">{t('dash.tasks.overdue')}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {box.today.map(row)}
+          {box.undated.length > 0 && (
+            <p className="px-0.5 pt-1 text-[11px] text-[var(--text-muted)]">{t('dash.tasks.due_none')}</p>
+          )}
+          {box.undated.map(row)}
         </div>
       )}
     </WidgetCard>
@@ -955,7 +945,7 @@ function JournalWidget({ journalDay, loaded, onNavigate }: { journalDay: Dashboa
       title={t('dash.cc.todays_journal')}
       icon={<Icon.note size={16} />}
       action={{ label: hasContent ? t('dash.cc.open_journal') : t('dash.cc.write_entry'), onClick: () => onNavigate('journal') }}
-      onRefresh={() => post({ type: 'load_journal_day', date: new Date().toISOString().slice(0, 10) })}
+      onRefresh={() => post({ type: 'load_journal_day', date: todayLocal() })}
     >
       {!loaded ? (
         <div className="space-y-2.5">

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, createContext, useContext, type ReactNode, type ComponentProps } from 'react';
+import { todayLocal } from '@ava/core/dates';
 import { ShoppingPage } from '../components/ShoppingPage';
 import { PlanReview, type PlanReviewData } from '../components/PlanReview';
 import { useTabTransition } from '../lib/useTabTransition';
@@ -590,7 +591,7 @@ export function Health({
                       const plan = planFromCurated(detail, {
                         id: `plan${Date.now()}${Math.floor(Math.random() * 1000)}`,
                         // start_date comes from the earliest placement.
-                        startDate: placements[0]?.date ?? new Date().toISOString().slice(0, 10),
+                        startDate: placements[0]?.date ?? todayLocal(),
                         placements,
                       });
                       curated.onStart(plan as unknown as HealthPlan, detail.id);

@@ -59,6 +59,11 @@
       "require": "./dist/core/dates.js",
       "types": "./dist/core/dates.d.ts"
     },
+    "./tasks/today-box": {
+      "import": "./dist/tasks/today-box.js",
+      "require": "./dist/tasks/today-box.js",
+      "types": "./dist/tasks/today-box.d.ts"
+    },
     "./request-shaping": {
       "import": "./dist/providers/request-shaping/index.js",
       "require": "./dist/providers/request-shaping/index.js",
