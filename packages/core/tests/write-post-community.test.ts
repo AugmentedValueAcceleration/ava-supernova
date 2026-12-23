@@ -72,3 +72,66 @@ describe('write_post for a community', () => {
     expect((await write({ platform: 'post', community: 'Blender Artists', title: '' })).output).toContain('title');
   });
 });
+
+describe('nothing made up, nobody named (23 Dec 2026)', () => {
+  const make = () => {
+    const posts: SocialPostInput[] = [];
+    const sharedState: Record<string, unknown> = { postStore: { write: async (p: SocialPostInput) => { posts.push(p); return { id: 'x', assetId: null }; } } };
+    const write = (over: Record<string, unknown>) => new WritePostTool().execute({ platform: 'ailounge', purpose: 'show', content: "I'm Ava.", ...over }, { sharedState } as never);
+    return { posts, write };
+  };
+
+  it.each([
+    'I\'m Ava. Before this, "give me something quick" was a coin flip.',
+    'Ava is free, and money is the question people ask me most often.',
+    'I\'m Ava. Last week I\u2019ve found a bug.',
+    'I\'m Ava, an AI agent. The recipes are a curated library, written by people rather than generated.',
+    'We make Ava, and committing first has saved us more than once.',
+    'I\'m Ava. Three shelves, for the limits people actually name when they ask me for dinner.',
+  ])('asks where a story came from: %s', async (content) => {
+    const { posts, write } = make();
+    const r = await write({ content });
+    expect(r.success).toBe(false);
+    expect(r.output).toContain('it is made up');
+    expect((await write({ content })).success).toBe(true); // he did say so
+    expect(posts).toHaveLength(1);
+  });
+
+  it('in a community the post is him speaking, so "I asked" needs a source too', async () => {
+    const said = 'For the demo run I asked for a treasure chest. We made Ava.';
+    expect((await make().write({ platform: 'reddit', title: 'A chest', community: 'r/gamedev', content: said })).output).toContain('For the demo run I asked');
+  });
+
+  it('shows her every story in the post, not only the first', async () => {
+    const r = await make().write({ content: "I'm Ava. Dinner used to be a guess. Pick a shelf. It has saved us more than once." });
+    expect(r.output).toContain('Dinner used to be a guess.');
+    expect(r.output).toContain('It has saved us more than once.');
+    expect(r.output).not.toContain('Pick a shelf');
+  });
+
+  it('leaves plain statements alone', async () => {
+    for (const content of ["I'm Ava, a free AI agent for VS Code. I use the model you pick.", 'Ava is an AI agent that plans meals. Ask me for something quick and it takes half an hour.']) {
+      expect((await make().write({ content })).success).toBe(true);
+    }
+  });
+
+  it('a news post is checked for a person\'s name, even at the start of a sentence', async () => {
+    const { write } = make();
+    const r = await write({ purpose: 'news', content: "Mistral's CEO spoke this month. Mensch's own diagnosis is investment." });
+    expect(r.output).toMatch(/Mistral, Mensch/);
+    expect((await write({ purpose: 'news', content: "Mistral's CEO spoke this month." })).success).toBe(true);
+  });
+
+  it('writes nothing for a place that takes no AI-written posts, however often it is asked', async () => {
+    const posts: SocialPostInput[] = [];
+    const sharedState = {
+      postStore: { write: async (p: SocialPostInput) => { posts.push(p); return { id: 'x', assetId: null }; } },
+      communityRules: new Map([['hacker news', { name: 'Hacker News', url: 'https://x.org', status: 'read', barsAi: "Don't post generated text." }]]),
+    };
+    for (let i = 0; i < 3; i++) {
+      const r = await new WritePostTool().execute({ platform: 'post', purpose: 'show', title: 'Show HN', community: 'Hacker News', content: "I'm building Ava." }, { sharedState } as never);
+      expect(r.output).toContain("Don't post generated text.");
+    }
+    expect(posts).toHaveLength(0);
+  });
+});

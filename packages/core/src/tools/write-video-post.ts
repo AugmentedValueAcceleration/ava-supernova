@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose, RECORDING_PARAM, parseRecordingPlan, type RecordingContext, type RecordingPlan } from '../social/index.js';
+import { VIDEO_CAPTION_LIMITS, type VideoPostStore, type VideoPostInput, MODERATION_GUIDANCE, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose, RECORDING_PARAM, parseRecordingPlan, type RecordingContext, type RecordingPlan, LINK_IN_BIO_PLATFORMS, SAYS_LINK_IN_BIO, WEB_ADDRESS, toldStory, storyMessage, possibleNames, namesMessage } from '../social/index.js';
 
 /** Every video carries the link. Lower-case for the idempotency check; the
  *  appended form is the same string, so it reads as written. */
@@ -161,7 +161,7 @@ export class WriteVideoPostTool implements Tool {
               },
               caption: {
                 type: 'string',
-                description: 'The post copy for THIS platform, ready to paste. The first line is the hook that decides whether anyone watches. It must NOT restate the voiceover — the script is heard and the caption is read, so saying the same thing twice wastes one of them. Write it to be SEARCHED: caption keywords now do more for discovery than hashtags. Genuinely rewritten per room, not the same words with the tags swapped — Facebook is a mixed crowd who want plain language and a story, TikTok is watched muted in two seconds. The tagline and the link to avasupernova.com are appended automatically — never write either yourself, and never write "link in bio".',
+                description: 'The post copy for THIS platform, ready to paste. The first line is the hook that decides whether anyone watches. It must NOT restate the voiceover — the script is heard and the caption is read, so saying the same thing twice wastes one of them. Write it to be SEARCHED: caption keywords now do more for discovery than hashtags. Genuinely rewritten per room, not the same words with the tags swapped — Facebook is a mixed crowd who want plain language and a story, TikTok is watched muted in two seconds. The tagline is appended automatically, and so is where the link is: "Link in bio" on TikTok, Instagram and YouTube, the address on Facebook. Never write a web address yourself.',
               },
               hashtags: {
                 type: 'array',
@@ -225,7 +225,7 @@ export class WriteVideoPostTool implements Tool {
         },
         caption: {
           type: 'string',
-          description: 'The post copy that goes in the caption box, ready to paste. The first line is the hook that decides whether anyone watches. It must NOT restate the voiceover — the script is heard and the caption is read, so saying the same thing twice wastes one of them; the caption carries what the voice cannot (the dish or movement by NAME, the concrete detail, why it exists). Write it to be SEARCHED: caption keywords now do more for discovery than hashtags, so the subject belongs in the words and not only in the tags. A one-liner plus two tags is not a caption. Hashtags inline per the platform tag policy. The tagline and the link to avasupernova.com are both appended automatically — do not write either yourself, and never write "link in bio".',
+          description: 'The post copy that goes in the caption box, ready to paste. The first line is the hook that decides whether anyone watches. It must NOT restate the voiceover — the script is heard and the caption is read, so saying the same thing twice wastes one of them; the caption carries what the voice cannot (the dish or movement by NAME, the concrete detail, why it exists). Write it to be SEARCHED: caption keywords now do more for discovery than hashtags, so the subject belongs in the words and not only in the tags. A one-liner plus two tags is not a caption. Hashtags inline per the platform tag policy. The tagline is appended automatically, and so is where the link is: "Link in bio" on TikTok, Instagram and YouTube, the address on Facebook. Never write a web address yourself.',
         },
         duration: {
           type: 'number',
@@ -457,11 +457,21 @@ export class WriteVideoPostTool implements Tool {
     // on Instagram against 63,206 on Facebook. Enforced AFTER the link,
     // because the link is not optional: if adding it breaks the cap then the
     // caption is what gives.
+    const linked = parsed.filter((v) => LINK_IN_BIO_PLATFORMS.has(v.platform) && WEB_ADDRESS.test(v.caption));
+    if (linked.length) {
+      return {
+        success: false,
+        output: `The caption for ${linked.map((v) => v.platform).join(', ')} has a web address in it, and nobody can tap one there. Take it out; "Link in bio" is added for you. Nothing was made: call write_video_post again.`,
+      };
+    }
     const finished = parsed.map((v) => {
       const withTagline = v.caption.includes(TAGLINE) ? v.caption : `${v.caption}\n\n${TAGLINE}`;
-      const withLink = withTagline.toLowerCase().includes(AVA_URL)
-        ? withTagline
-        : `${withTagline}\n\n${AVA_URL}`;
+      // Where the link is depends on the room (his rule, 22 Dec 2026). Until
+      // the 23rd this added the address everywhere, YouTube included, and told
+      // her never to say "link in bio": July's rule, outliving its replacement.
+      const has = LINK_IN_BIO_PLATFORMS.has(v.platform) ? SAYS_LINK_IN_BIO.test(withTagline) : WEB_ADDRESS.test(withTagline);
+      const withLink = has ? withTagline
+        : `${withTagline}\n\n${LINK_IN_BIO_PLATFORMS.has(v.platform) ? 'Link in bio.' : AVA_URL}`;
       return { ...v, caption: withLink };
     });
     // YouTube without a title is a Short nobody can find. The field was
@@ -537,7 +547,7 @@ export class WriteVideoPostTool implements Tool {
         output:
           tooLong
             .map((x) =>
-              `The ${x.v.platform} caption is ${x.len} characters with the tagline and ${AVA_URL} appended — ` +
+              `The ${x.v.platform} caption is ${x.len} characters with the tagline and the link line added — ` +
               `${x.len - x.limit} over the ${x.limit} limit.`)
             .join(' ')
           + ' Trim those captions and call write_video_post again. The link is not optional; the words are what give.',
@@ -794,6 +804,19 @@ export class WriteVideoPostTool implements Tool {
     if (nameless.length && !context.sharedState?.videoNameNudged) {
       if (context.sharedState) context.sharedState.videoNameNudged = true;
       return { success: false, output: `The caption for ${nameless.join(', ')} ${NAME_MISSING_MESSAGE} Nothing was rendered: fix it and call again. If he asked for it without the name, call again with the same text.` };
+    }
+
+    // The caption and the voice are read as fact too. Asked once.
+    const said = [...parsed.map((v) => v.caption), String(args.script ?? '')].join('\n');
+    const told = about.purpose === 'news' ? [] : toldStory(said);
+    const names = about.purpose === 'news' ? possibleNames(said) : [];
+    if (names.length && !context.sharedState?.videoNamesNudged) {
+      if (context.sharedState) context.sharedState.videoNamesNudged = true;
+      return { success: false, output: `This video post ${namesMessage(names)} Nothing was rendered.` };
+    }
+    if (told.length && !context.sharedState?.videoStoryNudged) {
+      if (context.sharedState) context.sharedState.videoStoryNudged = true;
+      return { success: false, output: `This video post ${storyMessage(told)} Nothing was rendered.` };
     }
 
     const post: VideoPostInput = {

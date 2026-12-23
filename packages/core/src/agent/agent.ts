@@ -3650,7 +3650,10 @@ export class Agent {
         this.loopPreventionEnabled &&
         !this.honestyVerifyAttempted &&
         (audit.tier === 'high' || audit.tier === 'critical');
-      if (audit.flagged && audit.caveat && !willReRun) {
+      // Not shown in Posts (his call, 23 Dec 2026): "the card is up" is not a
+      // code change, and there is no test to run. The silent re-check stays,
+      // and the hub checks for itself that a post she says she made exists.
+      if (audit.flagged && audit.caveat && !willReRun && this.runRoom !== 'social') {
         const caveatText = `\n\n${audit.caveat}`;
         onEvent({ type: 'stream_delta', content: caveatText });
         finalContent = finalContent + caveatText;

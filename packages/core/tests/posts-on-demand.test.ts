@@ -123,6 +123,12 @@ describe('a post about us names Ava', () => {
     expect((await new WritePostTool().execute(args, c)).success).toBe(true);
   });
 
+  it('the name alone is not enough: she says what she is', async () => {
+    const { c } = store();
+    const r = await new WritePostTool().execute({ ...base, purpose: 'show', content: "I'm Ava, free and open source. #MealPrep", first_reply: LINK }, c);
+    expect(r.output).toMatch(/never says what she is/);
+  });
+
   it('a link or a tag is not a name', async () => {
     const { c } = store();
     const r = await new WritePostTool().execute({ ...base, purpose: 'join', content: 'Star it: https://x.com/Ava #Ava', first_reply: LINK }, c);

@@ -859,7 +859,9 @@ export function missesOurName(platform: string, text: string, about: { purpose?:
   const ours = about.purpose === 'show' || about.purpose === 'building' || about.purpose === 'join'
     || (!about.purpose && !!(about.feature || about.daily));
   if (!ours) return false;
-  return !/\bAva\b/.test(text.replace(/https?:\/\/\S+/g, ' ').replace(/#\S+/g, ' '));
+  const words = text.replace(/https?:\/\/\S+/g, ' ').replace(/#\S+/g, ' ');
+  // "Ava, free and open source" still leaves a stranger guessing at what.
+  return !/\bAva\b/.test(words) || !/\b(?:AI|agent|assistant)\b/i.test(words);
 }
 
 /** Where the link goes in the first reply, never in the post (22 Dec 2026). */
@@ -899,8 +901,61 @@ export function linkProblems(
   return out;
 }
 
+// ─── Things she was not told (23 Dec 2026) ──────────────────────────────────
+//
+// A LinkedIn post about the recipe shelves said that asking for a quick meal
+// "was a coin flip" before them, and a donation post that money is what people
+// "ask me most often". Nobody had said either. The words that open a made-up
+// story are few, so they are looked for, and she is asked where it came from.
+const STORY = new RegExp([
+  'used to (?:be|mean|take|have|give|get)', 'before this(?: release| update)?,', 'was a coin flip',
+  '(?:people|everyone|users?|folks|someone|developers) (?:(?:keeps?|always|often|usually|actually|really|mostly|have|has) )?(?:ask|asks|asked|asking|tell|tells|told|name|say|said)(?: (?:me|us|for|when|about|that))?',
+  '(?:ask|asks|asked|asking) (?:me|us) (?:most|a lot|all the time)', '(?:they|people) (?:ask|asked) (?:me|us) for', 'question (?:I|we) (?:get|hear)',
+  '(?:last|the other|this) (?:week|month|night|weekend)', 'yesterday', 'surpris(?:ed|es) (?:me|us)', 'more than once', 'every time (?:I|we)',
+  "(?:has|have|had|'s|'ve) (?:already )?(?:saved|cost|burned|caught|bitten)", '(?:workflow|habit|setup|way|rule) (?:I|we) (?:use|work|follow)', 'used on this project',
+  '(?:I|we) (?:spent|lost|struggled|realised|realized|noticed|learned|kept (?:hitting|losing))',
+  // Our recipes, exercises and courses are made with her help.
+  '(?:written|made|created|cooked|tested|checked|built|curated) by (?:people|humans?|real|hand|chefs?|cooks|experts?|professionals?|a person)', 'hand-?(?:written|made|picked)', '(?:not|never|rather than|instead of|without) (?:AI[- ])?(?:generated|AI)',
+].map((p) => `(?<!\\w)${p}(?!\\w)`).join('|'), 'i');
+
+/** In someone else's community the post goes out as him, so "I asked" is his. */
+const SPEAKS_FOR_HIM = /\bI (?:tried|asked|ran|picked|wanted|tested|expected|caught|found|always|never)\b|\bI(?:'ve| have) been\b/i;
+
+/** Every sentence that tells a story, not just the first: she fixes what she
+ *  is shown, and the second one went out (23 Dec 2026). */
+export function toldStory(text: string, asHim = false): string[] {
+  return text.replace(/\u2019/g, "'").replace(/\[YOUR DETAIL[^\]]*\]/gi, ' ').split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim()).filter((s) => STORY.test(s) || (asHim && SPEAKS_FOR_HIM.test(s))).slice(0, 5).map((s) => (s.length > 160 ? `${s.slice(0, 157)}...` : s));
+}
+export const storyMessage = (said: string[]): string =>
+  `says things that need a source: ${said.map((s) => `"${s}"`).join(' ')} For each one: did he say it happened, or is it in the release notes or docs you opened? If not, it is made up: take that part out and say what is true now. If all of them are sourced, call again with the same text.`;
+
+/**
+ * News only: the words that could be somebody's name. His rule is no real
+ * names in public content, and on 23 Dec 2026 she told him she had left a name
+ * out that was still in the LinkedIn version.
+ */
+export function possibleNames(text: string): string[] {
+  const words = text.replace(/https?:\/\/\S+|#\S+/g, ' ').match(/(?<!\p{L})\p{Lu}\p{Ll}{2,}(?!\p{L})/gu) ?? [];
+  return [...new Set(words)].filter((w) => !OPENERS.has(w)).slice(0, 25);
+}
+/** Capitalised words that are not somebody's name. */
+const OPENERS = new Set(('The This That These Those There They Their Then Than His Her She Our Your You What When Where Which While Who Why How And But For '
+  + 'From With Not Now New One Two Both All Any Can Could Would Should Does Did Has Have Had Was Were Are Its Into Only Every Most More Some Same Read Watch '
+  + 'First Second Third Independent After Before Because Power Someone Nobody Everyone Here '
+  // Places and things that are never a person.
+  + 'Ava Supernova Visual Studio Code Blender Discord Europe European America American China Chinese Britain British Bluesky Marketplace Monday Tuesday Wednesday Thursday Friday Saturday Sunday').split(' '));
+
+export const namesMessage = (names: string[]): string =>
+  `needs checking for people's names, which never go in our posts: ${names.join(', ')}. If one is a person, write their role instead ("Mistral's CEO"), unless he asked for the name. If none is, call again with the same text.`;
+
+/** The video rooms where a link cannot be tapped (his rule, 22 Dec 2026). */
+export const LINK_IN_BIO_PLATFORMS: ReadonlySet<string> = new Set(['tiktok', 'instagram', 'youtube']);
+export const SAYS_LINK_IN_BIO = /\blinks? (?:is |are )?in (?:the |my |our )?bio\b/i;
+export const WEB_ADDRESS = /https?:\/\/\S+|\bwww\.\S+|\bavasupernova\.com\S*|\bgithub\.com\/\S+|\bdiscord\.gg\/\S+/i;
+
 export const NAME_MISSING_MESSAGE =
-  'never says whose this is: a stranger would not know it is about Ava. Name her and say what she is in a few '
+  'never says whose this is, or never says what she is, so a stranger would be lost. Name her and say what she is in a few '
   + 'plain words that fit the subject ("I\'m Ava, a free AI agent for VS Code").';
 
 // ─── Someone else's community (23 Dec 2026) ─────────────────────────────────

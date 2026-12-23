@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, FIRST_REPLY_PLATFORMS, FIRST_REPLY_PARAM_DESCRIPTION, linkProblems, postMarker, postPurpose, COMMUNITY_PARAM_DESCRIPTION, COMMUNITY_NOTE_DESCRIPTION, MAX_COMMUNITIES, communityKey, communityProblems, type PostCommunity } from '../social/index.js';
+import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, FIRST_REPLY_PLATFORMS, FIRST_REPLY_PARAM_DESCRIPTION, linkProblems, postMarker, postPurpose, COMMUNITY_PARAM_DESCRIPTION, COMMUNITY_NOTE_DESCRIPTION, MAX_COMMUNITIES, communityKey, communityProblems, toldStory, storyMessage, possibleNames, namesMessage, type PostCommunity } from '../social/index.js';
 
 /**
  * Emit a finished social post to the Social Studio canvas — one call per post.
@@ -70,7 +70,7 @@ export class WritePostTool implements Tool {
     // A post for someone else's community. The host keeps what its rules reader
     // found; with none (no reader here) the rules count as not read.
     const communityName = postMarker(args.community, 80);
-    const rulesSeen = context.sharedState?.communityRules as Map<string, { name: string; url: string; status: PostCommunity['rules'] }> | undefined;
+    const rulesSeen = context.sharedState?.communityRules as Map<string, { name: string; url: string; status: PostCommunity['rules']; barsAi?: string }> | undefined;
     const written = (context.sharedState?.communityPosts as Map<string, string> | undefined) ?? new Map<string, string>();
     let community: PostCommunity | null = null;
     if (communityName) {
@@ -79,6 +79,9 @@ export class WritePostTool implements Tool {
       const rules = rulesSeen?.get(key);
       if (rulesSeen && !rules) {
         return { success: false, output: `Look at the rules first: call read_community_rules for ${communityName}, then write_post again with the same community name. Nothing was written.` };
+      }
+      if (rules?.barsAi) {
+        return { success: false, output: `${rules.name} does not take posts written with AI. Its own page says: "${rules.barsAi}" So nothing was written, and nothing should be. Tell him that in a line, and that he can write one himself. If he asked for this place by name, write nothing in its stead: offer one other place and let him choose.` };
       }
       if (!written.has(key) && written.size >= MAX_COMMUNITIES) {
         return { success: false, output: `That is ${MAX_COMMUNITIES} communities already, which is the most at once. Nothing was written; tell him about this one in a line if it matters.` };
@@ -202,11 +205,15 @@ export class WritePostTool implements Tool {
     const about = { purpose, feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
     const nudged = (context.sharedState?.postNudges as Set<string> | undefined) ?? new Set<string>();
     if (context.sharedState) context.sharedState.postNudges = nudged;
+    const story = purpose === 'news' ? [] : toldStory(`${content}\n${firstReply}`, !!community);
+    const names = purpose === 'news' ? possibleNames(`${content}\n${firstReply}`) : [];
     const guest = community ? communityProblems(content) : [];
     const fixes = [
       ...guest,
       ...(!community && missesOurName(platform, content, about) ? [{ kind: 'name', message: NAME_MISSING_MESSAGE }] : []),
       ...linkProblems(platform, content, firstReply || undefined, about),
+      ...(story.length ? [{ kind: 'story', message: storyMessage(story) }] : []),
+      ...(names.length ? [{ kind: 'names', message: namesMessage(names) }] : []),
     ].filter(f => ('soft' in f && !f.soft) || !nudged.has(`${dupKey}|${f.kind}`));
     if (fixes.length) {
       for (const f of fixes) nudged.add(`${dupKey}|${f.kind}`);
@@ -240,7 +247,7 @@ export class WritePostTool implements Tool {
       return {
         success: true,
         output: `Posted a ${community ? community.name : platform} card${label} to the canvas${saved.assetId ? ' — saved to the Library' : ''}.`
-          + (community?.rules === 'unread' ? ` Its rules were NOT read: say so in your reply, and that he checks them before posting${community.rulesUrl ? ` (${community.rulesUrl})` : ''}.` : ''),
+          + (community?.rules === 'unread' ? ` Its rules were NOT read: say so in your reply, and that he checks them before posting. The card has the button that opens them, so do not write the address.` : ''),
         metadata: { id: saved.id, platform, assetId: saved.assetId ?? null },
       };
     } catch (err) {

@@ -90,7 +90,7 @@ describe('one video, one generation, a caption per platform', () => {
     expect(written!.script).toContain('Ava runs in your terminal now');
   });
 
-  it('appends the tagline and the link to EVERY caption, not just the first', async () => {
+  it('appends the tagline and "link in bio" to EVERY caption, not just the first', async () => {
     await run({
       posts: [
         { platform: 'tiktok', caption: 'one', hashtags: ['t'] },
@@ -98,7 +98,8 @@ describe('one video, one generation, a caption per platform', () => {
       ],
     });
     for (const v of written!.variants) {
-      expect(v.caption).toContain('avasupernova.com');
+      expect(v.caption).toContain('Link in bio.');
+      expect(v.caption).not.toContain('avasupernova.com');
       expect(v.caption).toContain('Your keys. Your machine. Your work.');
     }
   });

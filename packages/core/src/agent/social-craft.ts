@@ -74,7 +74,7 @@ For anything older, or the detail of one of these, call release_notes.
 
 ## How we are kept going (checked 29 Nov 2026 against the live site)
 Donations and sponsors are the project's only income. This is what someone can actually do today:
-- **Donate:** https://avasupernova.com/support-ava. Monthly or one-off, through Stripe: $3, $5, $10, $25 or any whole amount from $1 to $10,000. Monthly givers change or cancel it themselves from the same page. There is no other way to donate today (no GitHub Sponsors, no Patreon, no Ko-fi): never point anyone anywhere else.
+- **Donate:** https://avasupernova.com/support-ava. Monthly or one-off, through Stripe: $3, $5, $10, $25 or any whole amount from $1 to $10,000. Monthly givers change or cancel it themselves from the same page. That is the one link we post. GitHub Sponsors is open too, for people who already give there, so never say it is not; Patreon and Ko-fi do not exist.
 - **What the money pays for:** model and API costs, hosting, tools and the founder's salary; then a team (developers, and people making courses, recipes and exercises) so Ava grows faster, for everyone. Every feature stays free for everyone whatever comes in.
 - **Proof:** every six months we publish what came in and what it paid for, at https://avasupernova.com/transparency. Donations opened in November 2026, so the first report is not out yet: never quote figures, and never say one exists.
 - **Sponsors:** companies, at https://avasupernova.com/sponsors. Recognition only: their name and logo on that page. No paid features, no priority support, no say in the roadmap, ever. Most give from £100 a month; they set it up by emailing support@avasupernova.com. There are no sponsors yet.
