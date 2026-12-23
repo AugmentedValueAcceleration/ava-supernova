@@ -4627,7 +4627,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'library.folders.whole': '모든 {total}개 디자인',
   'library.folders.start_title': '내 폴더',
   'library.folders.start_body': '폴더 이름을 정하고, 카드의 폴더 버튼을 클릭하거나 드래그하여 어떤 탭에서든 작업을 추가하세요. 직접 파일도 업로드할 수 있습니다.',
-  'dash.chat.tab.health': '상태',
+  'dash.chat.tab.health': '건강',
   'dash.settings.blender': '블렌더 (3D 모델)',
   'dash.settings.gimp': '짐프 (2D 이미지)',
   'dash.settings.blender_chosen': '(사용자가 선택)',

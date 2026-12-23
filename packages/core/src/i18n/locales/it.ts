@@ -4627,7 +4627,7 @@ export const itStrings: Partial<Record<StringKey, string>> = {
   'library.folders.whole': 'Tutti i {total} progetti',
   'library.folders.start_title': 'Le tue cartelle',
   'library.folders.start_body': 'Assegna un nome a una cartella, poi aggiungi contenuti da qualsiasi scheda con il pulsante cartella sulla sua scheda, o trascinandola. Carica anche i tuoi file.',
-  'dash.chat.tab.health': 'Stato',
+  'dash.chat.tab.health': 'Salute',
   'dash.settings.blender': 'Blender (modelli 3D)',
   'dash.settings.gimp': 'GIMP (immagini 2D)',
   'dash.settings.blender_chosen': '(scelto da te)',

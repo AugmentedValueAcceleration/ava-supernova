@@ -4628,7 +4628,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'library.folders.whole': '所有 {total} 個設計',
   'library.folders.start_title': '您的資料夾',
   'library.folders.start_body': '命名一個資料夾，然後透過其卡片上的資料夾按鈕或拖曳方式，從任何標籤頁加入工作。您也可以上傳自己的檔案。',
-  'dash.chat.tab.health': '健康狀態',
+  'dash.chat.tab.health': '健康',
   'dash.settings.blender': 'Blender (3D 模型)',
   'dash.settings.gimp': 'GIMP (2D 影像)',
   'dash.settings.blender_chosen': '（您選擇的）',

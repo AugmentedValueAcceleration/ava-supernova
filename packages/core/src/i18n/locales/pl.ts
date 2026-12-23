@@ -5045,7 +5045,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'memory.v4.noticed': 'Ava zauważyła',
   'memory.v4.older_days': 'Starsze dni',
   'memory.v4.projects_intro': 'Fakty należące do jednego projektu. Ava używa ich tylko wtedy, gdy ten projekt jest otwarty, lub gdy zapytasz o niego po nazwie.',
-  'memory.v4.said': 'powiedziałeś to',
+  'memory.v4.said': 'od ciebie',
   'memory.v4.save': 'Zapisz',
   'memory.v4.search': 'Szukaj wszystkiego, co zna Ava…',
   'memory.v4.seen_in': 'Pojawia się w {projects}. Czy tak zawsze pracujesz?',

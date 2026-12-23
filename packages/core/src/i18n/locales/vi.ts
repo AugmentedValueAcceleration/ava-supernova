@@ -4627,7 +4627,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'library.folders.whole': 'Tất cả {total} thiết kế',
   'library.folders.start_title': 'Thư mục của bạn',
   'library.folders.start_body': 'Đặt tên cho thư mục, sau đó thêm công việc từ bất kỳ tab nào bằng nút thư mục trên thẻ của nó, hoặc bằng cách kéo thả. Bạn cũng có thể tải lên tệp của riêng mình.',
-  'dash.chat.tab.health': 'Tình trạng',
+  'dash.chat.tab.health': 'Sức khỏe',
   'dash.settings.blender': 'Blender (mô hình 3D)',
   'dash.settings.gimp': 'GIMP (hình ảnh 2D)',
   'dash.settings.blender_chosen': '(bạn đã chọn)',

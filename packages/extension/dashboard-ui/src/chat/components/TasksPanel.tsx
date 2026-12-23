@@ -854,7 +854,7 @@ function TaskItem({
                 className="text-[9px] px-1.5 py-0 rounded-full font-medium flex-shrink-0"
                 style={{ backgroundColor: style.bg, color: style.text }}
               >
-                {task.priority}
+                {t(`dash.tasks.priority_${task.priority}`)}
               </span>
             )}
           </div>

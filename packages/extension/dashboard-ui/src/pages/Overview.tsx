@@ -892,7 +892,7 @@ function TasksWidget({ tasks: rawTasks, loaded, onNavigate }: { tasks: Dashboard
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[task.priority] ?? 'bg-blue-400'}`} />
             <span className="text-[9px] text-[var(--text-muted)]">
-              {task.priority}
+              {t(`dash.tasks.priority_${task.priority}`)}
             </span>
             {isOverdue && (
               <span className="text-[9px] font-medium text-red-400">{t('dash.tasks.overdue')}</span>
