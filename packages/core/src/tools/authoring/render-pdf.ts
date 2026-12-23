@@ -119,8 +119,9 @@ function renderBlock(block: Block, ctx: PdfCtx, images: Map<string, Buffer>, ind
     case 'blockquote': {
       const x0 = doc.page.margins.left + indent;
       const yStart = doc.y;
+      const page = lastPage(doc);
       for (const b of block.blocks) renderBlock(b, ctx, images, indent + 18);
-      doc.save().strokeColor('#D0D0D0').lineWidth(2).moveTo(x0 + 4, yStart).lineTo(x0 + 4, doc.y - 4).stroke().restore();
+      sideBar(doc, x0 + 4, page, yStart, 2, '#D0D0D0');
       break;
     }
 
@@ -136,6 +137,7 @@ function renderBlock(block: Block, ctx: PdfCtx, images: Map<string, Buffer>, ind
       doc.moveDown(0.2);
       doc.font('Courier').fontSize(AVA_BODY_SIZE_PDF - 1).fillColor('#24292F')
         .text(block.text, doc.page.margins.left + indent + 8, doc.y, { width: usableWidth(doc) - indent - 16 });
+      doc.x = doc.page.margins.left;
       doc.moveDown(0.5);
       break;
 
@@ -162,8 +164,13 @@ function renderList(items: ListItem[], ordered: boolean, ctx: PdfCtx, images: Ma
   items.forEach((item, i) => {
     const marker = ordered ? `${i + 1}.` : '•';
     const x = doc.page.margins.left + indent + 16;
-    doc.font('Helvetica').fontSize(AVA_BODY_SIZE_PDF).fillColor('#666666').text(marker, x - 14, doc.y, { continued: false, width: 14 });
-    // Move cursor back up to render the item text beside the marker.
+    doc.font('Helvetica').fontSize(AVA_BODY_SIZE_PDF).fillColor('#666666');
+    // The marker and its first line stay together, side by side.
+    if (doc.y + doc.currentLineHeight(true) > doc.page.height - doc.page.margins.bottom) doc.addPage();
+    const y = doc.y;
+    const room = Math.max(14, doc.widthOfString(marker) + 4);
+    doc.text(marker, x - room, y, { lineBreak: false });
+    doc.y = y;
     pdfInline(ctx, item.inlines, { indent: indent + 16 });
     doc.moveDown(0.2);
     if (item.children?.length) {
@@ -266,6 +273,7 @@ function renderCallout(block: Extract<Block, { type: 'callout' }>, ctx: PdfCtx, 
   const x0 = doc.page.margins.left + indent;
   doc.moveDown(0.2);
   const yStart = doc.y;
+  const page = lastPage(doc);
   const label = block.title ?? pal.label;
   if (label) {
     doc.font('Helvetica-Bold').fontSize(AVA_BODY_SIZE_PDF).fillColor(`#${pal.bar}`).text(label, x0 + 12, doc.y);
@@ -273,7 +281,8 @@ function renderCallout(block: Extract<Block, { type: 'callout' }>, ctx: PdfCtx, 
   }
   for (const b of block.blocks) renderBlock(b, ctx, images, indent + 12);
   // Accent bar down the left edge of the callout.
-  doc.save().strokeColor(`#${pal.bar}`).lineWidth(3).moveTo(x0 + 1.5, yStart).lineTo(x0 + 1.5, doc.y - 4).stroke().restore();
+  sideBar(doc, x0 + 1.5, page, yStart, 3, `#${pal.bar}`);
+  doc.x = doc.page.margins.left;
   doc.moveDown(0.3);
 }
 
@@ -325,26 +334,45 @@ interface PdfInlineOpts { size?: number; color?: string; bold?: boolean; indent?
 function pdfInline(ctx: PdfCtx, inlines: Inline[], opts?: PdfInlineOpts): void {
   const { doc } = ctx;
   const segs = flattenInline(inlines, ctx);
-  if (!segs.length) { doc.text(''); return; }
+  const left = doc.page.margins.left + (opts?.indent ?? 0);
+  if (!segs.length) { doc.text('', left, doc.y); doc.x = doc.page.margins.left; return; }
   const size = opts?.size ?? AVA_BODY_SIZE_PDF;
   const baseColor = opts?.color ?? ctx.brand.bodyColor;
   // An Arabic paragraph reads from the right.
   const align = opts?.align ?? (isMostlyRtl(segs.map((x) => x.text).join('')) ? 'right' : undefined);
 
-  segs.forEach((s, i) => {
-    const last = i === segs.length - 1;
-    doc.font(s.code ? 'Courier' : pdfFont(!!opts?.bold || !!s.bold, !!s.italic))
-      .fontSize(s.foot ? size - 3 : size)
-      .fillColor(s.link ? `#${AVA_LINK_COLOR}` : `#${baseColor}`);
-    const o: any = { continued: !last };
-    if (opts?.indent != null && i === 0) o.indent = opts.indent;
-    if (align && i === 0) o.align = align;
-    if (s.link) { o.link = s.link; o.underline = true; } else { o.link = null; o.underline = false; }
-    doc.text(s.text, o);
-  });
+  const width = usableWidth(doc) - (opts?.indent ?? 0);
+  // Everything on a line sits on the body font's baseline, whatever its own.
+  doc.font(pdfFont(!!opts?.bold, false)).fontSize(size);
+  const baseline = -((doc._font?.ascender ?? 0) / 1000) * size;
+
+  // A deliberate break ends the line. Passed through as a newline between
+  // continued runs, pdfkit drew it as a space.
+  const lines: Seg[][] = [[]];
+  for (const s of segs) { if (s.br) lines.push([]); else lines[lines.length - 1].push(s); }
+
+  for (const line of lines) {
+    if (!line.length) { doc.moveDown(1); continue; }
+    line.forEach((s, i) => {
+      doc.font(s.code ? 'Courier' : pdfFont(!!opts?.bold || !!s.bold, !!s.italic))
+        .fontSize(s.foot ? size - 3 : size)
+        .fillColor(s.link ? `#${AVA_LINK_COLOR}` : `#${baseColor}`);
+      const o: any = { continued: i < line.length - 1 };
+      if (baseline && !s.foot) o.baseline = baseline; else o.baseline = 'top';
+      if (align && i === 0) o.align = align;
+      if (s.link) { o.link = s.link; o.underline = true; } else { o.link = null; o.underline = false; }
+      // Every line of an indented block starts at its indent. pdfkit's own
+      // `indent` moves only the first line, so notes and list items wrapped back
+      // to the margin. Position and width are set once; the rest continues.
+      if (i === 0) doc.text(s.text, left, doc.y, { ...o, width });
+      else doc.text(s.text, o);
+    });
+  }
+  // Leave the cursor at the margin, or whatever follows is drawn indented.
+  doc.x = doc.page.margins.left;
 }
 
-interface Seg { text: string; bold?: boolean; italic?: boolean; code?: boolean; link?: string; foot?: boolean; }
+interface Seg { text: string; bold?: boolean; italic?: boolean; code?: boolean; link?: string; foot?: boolean; br?: boolean; }
 
 function flattenInline(nodes: Inline[], ctx: PdfCtx, bold = false, italic = false, link?: string, out: Seg[] = []): Seg[] {
   for (const n of nodes) {
@@ -359,13 +387,30 @@ function flattenInline(nodes: Inline[], ctx: PdfCtx, bold = false, italic = fals
         if (num != null) out.push({ text: `[${num}]`, foot: true, bold, italic });
         break;
       }
-      case 'break': out.push({ text: '\n', bold, italic }); break;
+      case 'break': out.push({ text: '\n', br: true }); break;
     }
   }
   return out;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+function lastPage(doc: any): number {
+  const r = doc.bufferedPageRange();
+  return r.start + r.count - 1;
+}
+
+/** The line down the left of a quote or note, on every page it runs across. */
+function sideBar(doc: any, x: number, fromPage: number, yStart: number, width: number, color: string): void {
+  const end = lastPage(doc);
+  const yEnd = doc.y - 4;
+  for (let p = fromPage; p <= end; p++) {
+    doc.switchToPage(p);
+    const top = p === fromPage ? yStart : doc.page.margins.top;
+    const bottom = p === end ? yEnd : doc.page.height - doc.page.margins.bottom;
+    if (bottom > top) doc.save().strokeColor(color).lineWidth(width).moveTo(x, top).lineTo(x, bottom).stroke().restore();
+  }
+}
 
 /** All the words in a document, to know which scripts' fonts it needs. */
 function documentText(model: DocModel): string {

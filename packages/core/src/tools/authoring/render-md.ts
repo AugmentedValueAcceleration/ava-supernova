@@ -102,8 +102,10 @@ function renderList(items: ListItem[], ordered: boolean, indent: string): string
 }
 
 function renderTable(block: Extract<Block, { type: 'table' }>): string {
-  const headers = block.headers.map(h => renderInlines(h));
-  const sep = block.headers.map((_, i) => {
+  // Markdown can't leave the heading row out, so "no headings" is a blank one.
+  const cols = Math.max(block.headers.length, ...block.rows.map(r => r.length), 1);
+  const headers = Array.from({ length: cols }, (_, i) => renderInlines(block.headers[i] ?? []));
+  const sep = headers.map((_, i) => {
     const a = block.align?.[i];
     if (a === 'center') return ':---:';
     if (a === 'right') return '---:';

@@ -5,8 +5,8 @@
  * footnotes, so we layer a deliberately small extended syntax on top (the
  * pandoc/MyST playbook) and strip it here BEFORE `marked` sees the body:
  *
- *   ---                         YAML-lite front-matter (flat keys + one inline
- *   title: Q3 Proposal            map for `brand`). No js-yaml dependency.
+ *   ---                         YAML-lite front-matter (flat keys + one map,
+ *   title: Q3 Proposal            `brand`, inline or indented). No js-yaml.
  *   style: proposal
  *   ---
  *
@@ -44,8 +44,9 @@ function stripBom(s: string): string {
 
 function parseYamlLite(src: string): DocMeta {
   const meta: DocMeta = {};
-  for (const rawLine of src.split(/\r?\n/)) {
-    const line = rawLine.trim();
+  const lines = src.split(/\r?\n/);
+  for (let at = 0; at < lines.length; at++) {
+    const line = lines[at].trim();
     if (!line || line.startsWith('#')) continue;
     const idx = line.indexOf(':');
     if (idx === -1) continue;
@@ -59,7 +60,14 @@ function parseYamlLite(src: string): DocMeta {
       case 'style':
       case 'styleprofile': meta.styleProfile = unquote(val); break;
       case 'toc': meta.toc = parseBool(val); break;
-      case 'brand': { const b = parseBrand(val); if (b) meta.brand = b; break; }
+      case 'brand': {
+        // Either `brand: { … }` or the ordinary YAML form, one per indented line.
+        const pairs: string[] = [];
+        while (!val && at + 1 < lines.length && /^\s+\S/.test(lines[at + 1])) pairs.push(lines[++at].trim());
+        const b = parseBrand(val || `{ ${pairs.join(', ')} }`);
+        if (b) meta.brand = b;
+        break;
+      }
     }
   }
   return meta;

@@ -245,7 +245,7 @@ function buildListItems(items: ListItem[], ordered: boolean, level: number, ctx:
 function buildTable(block: Extract<Block, { type: 'table' }>, ctx: BuildCtx): any {
   const { docx, brand } = ctx;
   const { Paragraph, Table, TableRow, TableCell, WidthType, BorderStyle, AlignmentType } = docx;
-  const ncol = block.headers.length || 1;
+  const ncol = Math.max(block.headers.length, ...block.rows.map((r) => r.length), 1);
   const width = Math.floor(100 / ncol);
   const b = { style: BorderStyle.SINGLE, size: 4, color: 'D0D0D0' };
   const cellBorders = { top: b, bottom: b, left: b, right: b };
@@ -266,7 +266,7 @@ function buildTable(block: Extract<Block, { type: 'table' }>, ctx: BuildCtx): an
       shading: r % 2 === 1 ? { fill: 'F5F3FF' } : undefined, width: { size: width, type: WidthType.PERCENTAGE }, borders: cellBorders,
     })),
   }));
-  return new Table({ rows: [headerRow, ...dataRows], width: { size: 100, type: WidthType.PERCENTAGE } });
+  return new Table({ rows: block.headers.length ? [headerRow, ...dataRows] : dataRows, width: { size: 100, type: WidthType.PERCENTAGE } });
 }
 
 async function buildCallout(block: Extract<Block, { type: 'callout' }>, ctx: BuildCtx): Promise<any> {

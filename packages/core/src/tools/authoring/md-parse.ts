@@ -79,7 +79,7 @@ function blockFromToken(t: any): Block | Block[] | null {
       if (img) return img;
       // [[toc]] / [toc] marker → table of contents.
       if (isTocMarker(t.text)) return { type: 'toc' };
-      return { type: 'paragraph', inlines: inlinesFrom(t.tokens) };
+      return { type: 'paragraph', inlines: wrappedInlines(t.text ?? '', t.tokens) };
     }
 
     case 'list':
@@ -92,7 +92,9 @@ function blockFromToken(t: any): Block | Block[] | null {
     case 'table':
       return {
         type: 'table',
-        headers: (t.header ?? []).map((c: any) => inlinesFrom(c.tokens)),
+        // `| | |` is how Markdown says "no headings": drop them, or every
+        // format draws an empty coloured bar across the top.
+        headers: (t.header ?? []).some((c: any) => (c.text ?? '').trim()) ? t.header.map((c: any) => inlinesFrom(c.tokens)) : [],
         rows: (t.rows ?? []).map((row: any[]) => row.map((c: any) => inlinesFrom(c.tokens))),
         align: (t.align ?? []).map((a: string | null): Align => (a as Align) ?? 'left'),
       };
@@ -130,7 +132,7 @@ function mapListItem(item: any): ListItem {
   for (const child of (item.tokens ?? []) as any[]) {
     if (child.type === 'text') {
       // The item's own text line — may carry nested inline tokens.
-      inlines.push(...(child.tokens ? inlinesFrom(child.tokens) : splitText(child.text ?? '')));
+      inlines.push(...(child.tokens ? wrappedInlines(child.text ?? '', child.tokens) : splitText(child.text ?? '')));
     } else {
       const block = blockFromToken(child);
       if (block) children.push(...(Array.isArray(block) ? block : [block]));
@@ -181,8 +183,43 @@ function inlinesFrom(tokens: any[] | undefined): Inline[] {
   return out;
 }
 
+/**
+ * Lines inside one paragraph (23 Dec 2026). A model wraps its Markdown at 90
+ * characters or so, and those line ends mean nothing: they are spaces. They
+ * used to reach the PDF as real breaks, leaving "with" alone on a line. But a
+ * letter's "Kind regards," above a name, or an address, is broken on purpose
+ * with no Markdown marker. A SHORT line, or one followed by a "**Label:**"
+ * line, was ended on purpose and stays; a long one was only wrapped.
+ */
+const SHORT_LINE = 48;
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60]/g;
+
+function endedOnPurpose(line: string, next: string): boolean {
+  if (/^\s*\*\*[^*]+(:\*\*|\*\*\s*:)/.test(next)) return true;
+  const seen = line.replace(/\]\([^)]*\)/g, ']').replace(/[*_`[\]]/g, '').trim();
+  return seen.length + (seen.match(WIDE)?.length ?? 0) < SHORT_LINE;
+}
+
+function wrappedInlines(text: string, tokens: any[] | undefined): Inline[] {
+  const lines = text.split('\n');
+  const ends = lines.map((l, i) => (i < lines.length - 1 && !/( {2}|\\)$/.test(l) && endedOnPurpose(l, lines[i + 1]) ? `${l}  ` : l));
+  if (ends.every((l, i) => l === lines[i])) return inlinesFrom(tokens);
+  return inlinesFrom(marked.Lexer.lexInline(ends.join('\n')) as any[]);
+}
+
+/** Scripts written without spaces between words: a wrapped line rejoins with none. */
+const NO_SPACE = /[\u0e00-\u0e7f\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
+
+function joinWrapped(text: string): string {
+  return text.replace(/[ \t]*\r?\n[ \t]*/g, (m, at: number) => {
+    const before = text[at - 1], after = text[at + m.length];
+    return before && NO_SPACE.test(before) && (!after || NO_SPACE.test(after)) ? '' : ' ';
+  });
+}
+
 /** Split a raw text string on footnote references `[^id]`. */
-function splitText(text: string): Inline[] {
+function splitText(raw: string): Inline[] {
+  const text = joinWrapped(raw);
   if (!text.includes('[^')) return text ? [{ type: 'text', text }] : [];
   const out: Inline[] = [];
   const re = /\[\^([^\]]+)\]/g;
