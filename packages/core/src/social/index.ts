@@ -615,22 +615,41 @@ export type WebSearchFn = (
   freshness?: 'pd' | 'pw' | 'pm' | 'py',
 ) => Promise<WebSearchResult[]>;
 
-/** One tracked post's engagement (Bluesky — the platform we auto-track). */
+/** One posted post and the numbers read for it. null = unknown, never zero. */
 export interface PostMetric {
-  content: string;
+  title: string;
+  platform: string;
+  format: 'text' | 'video';
+  /** Which kind of post it was (POST_PURPOSES). Absent on old posts. */
+  purpose?: string;
+  /** ISO: when he marked it posted. */
+  postedAt?: string;
+  /** ISO: when the numbers were last read. */
+  numbersAt?: string;
+  views: number | null;
   likes: number | null;
-  reposts: number | null;
   replies: number | null;
-  quotes: number | null;
+  reposts: number | null;
+}
+
+/** The Marketplace page, entered by hand once a month. */
+export interface MarketplaceMonth {
+  /** YYYY-MM-DD, the first of the month. */
+  month: string;
+  /** Page views in the last 30 days. */
+  pageViews: number | null;
+  /** The running total. */
+  installs: number | null;
 }
 
 /**
- * Surface-injected reader for post performance. The web/hub implementation binds
- * the user + queries `scheduled_posts` (Bluesky, posted, metrics synced); core
- * does the sort/format. Returns up to ~50 recent tracked posts, newest first.
+ * Surface-injected reader for how posts did. The web implementation binds the
+ * user and reads `post_outcomes`; core does the comparing and the wording.
+ * Newest first, and only posts he marked as posted.
  */
 export interface PostMetricsReader {
   recent(): Promise<PostMetric[]>;
+  marketplace?(): Promise<MarketplaceMonth[]>;
 }
 
 /**
