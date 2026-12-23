@@ -758,7 +758,7 @@ export class WriteVideoPostTool implements Tool {
     const nameless = finished.filter((v) => missesOurName(v.platform, v.caption, about)).map((v) => v.platform);
     if (nameless.length && !context.sharedState?.videoNameNudged) {
       if (context.sharedState) context.sharedState.videoNameNudged = true;
-      return { success: false, output: `The caption for ${nameless.join(', ')} ${NAME_MISSING_MESSAGE} Nothing was rendered.` };
+      return { success: false, output: `The caption for ${nameless.join(', ')} ${NAME_MISSING_MESSAGE} Nothing was rendered: fix it and call again. If he asked for it without the name, call again with the same text.` };
     }
 
     const post: VideoPostInput = {

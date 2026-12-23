@@ -111,10 +111,11 @@ describe('a post about us names Ava', () => {
     return { got, c: ctx({ write: async (p) => { got.push(p); return { id: 'p1' }; } }) };
   };
   const base = { platform: 'tweet', hashtags: ['MealPrep'] };
+  const LINK = 'Install her free: https://marketplace.visualstudio.com/items?itemName=augmentedvalueacceleration.ava-supernova';
 
   it('sends a nameless one back once, then lets his choice through', async () => {
     const { got, c } = store();
-    const args = { ...base, purpose: 'show', content: 'A shelf is a test, not a list. #MealPrep' };
+    const args = { ...base, purpose: 'show', content: 'A shelf is a test, not a list. #MealPrep', first_reply: LINK };
     const first = await new WritePostTool().execute(args, c);
     expect(first.success).toBe(false);
     expect(first.output).toMatch(/never says whose this is/);
@@ -124,13 +125,13 @@ describe('a post about us names Ava', () => {
 
   it('a link or a tag is not a name', async () => {
     const { c } = store();
-    const r = await new WritePostTool().execute({ ...base, purpose: 'join', content: 'Star it: https://x.com/Ava #Ava' }, c);
-    expect(r.success).toBe(false);
+    const r = await new WritePostTool().execute({ ...base, purpose: 'join', content: 'Star it: https://x.com/Ava #Ava', first_reply: LINK }, c);
+    expect(r.output).toMatch(/never says whose this is/);
   });
 
   it('records the kind, and catches a missing kind through the feature', async () => {
     const { got, c } = store();
-    expect((await new WritePostTool().execute({ ...base, purpose: 'show', content: "I'm Ava, a free AI agent for VS Code. #MealPrep" }, c)).success).toBe(true);
+    expect((await new WritePostTool().execute({ ...base, purpose: 'show', content: "I'm Ava, a free AI agent for VS Code. #MealPrep", first_reply: LINK }, c)).success).toBe(true);
     expect(got[0].purpose).toBe('show');
     const r = await new WritePostTool().execute({ ...base, platform: 'bluesky', feature: 'Recipe shelves', content: 'Shelves fill themselves. #MealPrep' }, c);
     expect(r.success).toBe(false);
@@ -157,5 +158,65 @@ describe('no tool is open in every mode by accident', () => {
     const open = registry.getSchemas().map(s => s.function.name)
       .filter(n => toolPassesModeGate(n, new Set(), 'social')).sort();
     expect(open).toEqual(['conversation_recall', 'memory_delete', 'profile_lookup', 'self_inspect']);
+  });
+});
+
+// Where the link goes (22 Dec 2026): in the first reply on X and Bluesky, in
+// the post on LinkedIn and Facebook.
+describe('the link is where it belongs', () => {
+  const LINK = 'Install her free: https://marketplace.visualstudio.com/items?itemName=augmentedvalueacceleration.ava-supernova';
+  const run = async (args: Record<string, unknown>, twice = false) => {
+    const got: SocialPostInput[] = [];
+    const c = ctx({ write: async (p) => { got.push(p); return { id: 'p1' }; } });
+    let r = await new WritePostTool().execute({ hashtags: ['AI'], purpose: 'show', ...args }, c);
+    const first = r;
+    if (twice) r = await new WritePostTool().execute({ hashtags: ['AI'], purpose: 'show', ...args }, c);
+    return { first, r, got };
+  };
+  const body = "I'm Ava, a free AI agent for VS Code. #AI";
+
+  it('X and Bluesky: a reply with a link goes through and is saved', async () => {
+    for (const platform of ['tweet', 'bluesky']) {
+      const { r, got } = await run({ platform, content: body, first_reply: LINK });
+      expect(r.success).toBe(true);
+      expect(got[0].firstReply).toBe(LINK);
+    }
+  });
+
+  it('sends back a missing reply, a link in the post and "link in bio", in one go', async () => {
+    const { first, got } = await run({ platform: 'tweet', content: `${body} Link in bio. avasupernova.com` });
+    expect(first.success).toBe(false);
+    expect(first.output).toMatch(/link in the post/);
+    expect(first.output).toMatch(/link in bio/);
+    expect(first.output).toMatch(/needs a `first_reply`/);
+    expect(got).toHaveLength(0);
+  });
+
+  it('raises each thing once, then his word wins', async () => {
+    const { r, got } = await run({ platform: 'tweet', content: body }, true);
+    expect(r.success).toBe(true);
+    expect(got[0].firstReply).toBeNull();
+  });
+
+  it('a marked gap counts as a link; a reply without one does not', async () => {
+    expect((await run({ platform: 'bluesky', content: body, first_reply: 'Watch here: [STREAM LINK]' })).r.success).toBe(true);
+    expect((await run({ platform: 'bluesky', content: body, first_reply: 'Watch here' })).r.success).toBe(false);
+  });
+
+  it('a reply over the limit is always refused', async () => {
+    expect((await run({ platform: 'tweet', content: body, first_reply: `${LINK} ${'x'.repeat(280)}` }, true)).r.success).toBe(false);
+  });
+
+  it('LinkedIn and Facebook need it in the post, and never keep a reply', async () => {
+    expect((await run({ platform: 'linkedin', content: body })).r.success).toBe(false);
+    const { r, got } = await run({ platform: 'facebook', content: `${body} ${LINK}`, first_reply: LINK });
+    expect(r.success).toBe(true);
+    expect(got[0].firstReply).toBeNull();
+  });
+
+  it('useful posts, building posts and news need no link', async () => {
+    for (const purpose of ['useful', 'building', 'news']) {
+      expect((await run({ platform: 'tweet', purpose, content: body })).r.success).toBe(true);
+    }
   });
 });

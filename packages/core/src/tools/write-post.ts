@@ -1,6 +1,6 @@
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, postMarker, postPurpose } from '../social/index.js';
+import { POST_HARD_LIMITS, REDDIT_TITLE_LIMIT, type PostStore, type SocialPostInput, MODERATION_GUIDANCE, UNTAGGED_PLATFORMS, tagsIn, tagProblems, DAILY_PARAM_DESCRIPTION, FEATURE_PARAM_DESCRIPTION, PURPOSE_PARAM_DESCRIPTION, POST_PURPOSES, NAME_MISSING_MESSAGE, missesOurName, FIRST_REPLY_PLATFORMS, FIRST_REPLY_PARAM_DESCRIPTION, linkProblems, postMarker, postPurpose } from '../social/index.js';
 
 /**
  * Emit a finished social post to the Social Studio canvas — one call per post.
@@ -30,9 +30,10 @@ export class WritePostTool implements Tool {
           enum: ['tweet', 'linkedin', 'thread', 'facebook', 'instagram', 'bluesky', 'eurosky', 'reddit', 'discord', 'ailounge', 'youtube', 'tiktok', 'producthunt', 'blog', 'post'],
           description: 'Target platform. "tweet" for X, "bluesky" for Bluesky (300 char cap), "tiktok" for TikTok, "youtube" for YouTube Shorts, "ailounge" for AI Lounge (body only, no tags). "post" only if none of the above fit.',
         },
-        content: { type: 'string', description: 'The finalized post content, ready to publish. Include the hashtags and link inline per the platform tag policy — content must be copy-paste ready.' },
+        content: { type: 'string', description: 'The finalized post content, ready to publish. Include the hashtags inline per the platform tag policy, and the link inline on LinkedIn and Facebook; on X and Bluesky the link goes in first_reply — content must be copy-paste ready.' },
         title: { type: 'string', description: 'Short title for the library (e.g. "Monday Motivation v1"). Auto-generated if omitted — EXCEPT on Reddit, where the title is published content, is REQUIRED, caps at 300 characters, and does most of the work of the post.' },
         subject: { type: 'string', description: 'What this post is ABOUT, in 2-5 words — the STORY, not the platform and not the format. "recipe shelves", "Blender model checks", "Unreal stream tonight". ALWAYS set it. It is how you find out later whether we have already covered something: a subject you did not record is a story you will offer again in a fortnight as though it were new. The SAME story going to four platforms takes the SAME subject — that is the point, it is one story.' },
+        first_reply: { type: 'string', description: FIRST_REPLY_PARAM_DESCRIPTION },
         variant: { type: 'string', description: 'Optional variant label when writing multiple versions of the same post (e.g. "punchy", "deeper", "hopeful").' },
         hashtags: { type: 'array', items: { type: 'string' }, description: 'The hashtags you chose for this post (the same ones present in content), so the UI can show them as an editable chip row. Pulled from research_post and kept within the platform tag policy. Omit for platforms that take no tags (e.g. blog).' },
         tag_note: { type: 'string', description: 'One short line on why these tags — e.g. "#buildinpublic + #aitools for reach, #localfirst niche". Shown under the chips.' },
@@ -79,6 +80,18 @@ export class WritePostTool implements Tool {
             `filler, not substance. (Hashtags and any link count toward the limit.)`,
         };
       }
+    }
+
+    // The first reply is its own post, with the same cap. Only X and Bluesky
+    // have one: anywhere else it is dropped, because the link is in the post.
+    const firstReply = FIRST_REPLY_PLATFORMS.has(platform) && typeof args.first_reply === 'string'
+      ? args.first_reply.trim() : '';
+    const replyLimit = POST_HARD_LIMITS[platform === 'thread' ? 'tweet' : platform];
+    if (firstReply && replyLimit && Array.from(firstReply).length > replyLimit) {
+      return {
+        success: false,
+        output: `The first_reply is ${Array.from(firstReply).length} characters, over the ${replyLimit} limit. One short line and the link; call write_post again.`,
+      };
     }
 
     // Reddit's title is not a library label — it is the headline people vote on,
@@ -151,16 +164,24 @@ export class WritePostTool implements Tool {
       };
     }
 
-    // A post about us that never names us (22 Dec 2026). Sent back ONCE: if he
-    // wants it without the name, the second call goes through. His word wins.
+    // A post about us that never names us, or with its link in the wrong place
+    // (22 Dec 2026). Each is sent back ONCE: if he wants it that way, the
+    // second call goes through. His word wins.
     const purpose = postPurpose(args.purpose);
-    const nudged = (context.sharedState?.nameNudges as Set<string> | undefined) ?? new Set<string>();
-    if (context.sharedState) context.sharedState.nameNudges = nudged;
-    if (!nudged.has(dupKey) && missesOurName(platform, content, {
-      purpose, feature: postMarker(args.feature), daily: postMarker(args.daily, 40),
-    })) {
-      nudged.add(dupKey);
-      return { success: false, output: `This ${platform} post ${NAME_MISSING_MESSAGE}` };
+    const about = { purpose, feature: postMarker(args.feature), daily: postMarker(args.daily, 40) };
+    const nudged = (context.sharedState?.postNudges as Set<string> | undefined) ?? new Set<string>();
+    if (context.sharedState) context.sharedState.postNudges = nudged;
+    const fixes = [
+      ...(missesOurName(platform, content, about) ? [{ kind: 'name', message: NAME_MISSING_MESSAGE }] : []),
+      ...linkProblems(platform, content, firstReply || undefined, about),
+    ].filter(f => !nudged.has(`${dupKey}|${f.kind}`));
+    if (fixes.length) {
+      for (const f of fixes) nudged.add(`${dupKey}|${f.kind}`);
+      return {
+        success: false,
+        output: `This ${platform} post ${fixes.map(f => f.message).join(' It also ')} Nothing was written: fix it and call write_post again. `
+          + 'If he asked for it exactly this way, call again with the same text.',
+      };
     }
 
     const post: SocialPostInput = {
@@ -174,6 +195,7 @@ export class WritePostTool implements Tool {
       daily: postMarker(args.daily, 40) ?? null,
       feature: postMarker(args.feature) ?? null,
       purpose: purpose ?? null,
+      firstReply: firstReply || null,
     };
 
     try {
