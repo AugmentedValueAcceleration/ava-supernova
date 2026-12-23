@@ -264,6 +264,8 @@ export interface VideoPostWritten {
    *  a failed read means the piece is silent, and she must say so. */
   voiced: boolean;
   voiceError?: string | null;
+  /** His recording: the finished length once each piece fits its audio. */
+  finishedSeconds?: number;
 }
 
 /**

@@ -6,8 +6,19 @@
  * writes is an EDIT PLAN he follows in Canva: nothing here is rendered.
  */
 
-/** One piece of the finished video, in the order it plays. */
-export interface RecordingPiece {
+/** One spoken line, as its own audio file. */
+export interface SpokenLine {
+  say?: string;
+  /** Filled in by the host once it has been read out. */
+  voiceUrl?: string;
+  voiceSeconds?: number;
+  voiceError?: string;
+}
+
+/** One piece of the finished video, in the order it plays. `say` is what she
+ *  says over it: a file per piece, so he drops each one on its part in Canva
+ *  (his idea, 23 Dec 2026). */
+export interface RecordingPiece extends SpokenLine {
   /** Seconds into HIS recording. Absent when he only described it. */
   from?: number;
   to?: number;
@@ -29,7 +40,14 @@ export interface RecordingPlan {
   sourceSeconds?: number;
   /** How many stills she was shown. 0 = his description only. */
   stillsSeen: number;
+  /** The tagline, read last, over the final frame. */
+  signOff?: SpokenLine;
 }
+
+/** Words that fit a piece at her usual pace. The host then measures the real
+ *  audio and gives a piece longer when she needs it. */
+export const pieceWords = (seconds: number): number => Math.max(3, Math.floor(seconds * 1.9));
+const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 /** What the host knows about the recording on this turn (sharedState.recording). */
 export interface RecordingContext {
@@ -55,6 +73,8 @@ export function parseRecordingPlan(
   if (!pieces.length) return { problems: ['`recording.keep` is empty: list the pieces to keep, the opening moment first'] };
 
   const problems: string[] = [];
+  // Always voiced, unless he said he does not want it.
+  const quiet = r.voiceover === false || r.voiceover === 'false';
   const keep: RecordingPiece[] = pieces.map((p, i) => {
     const n = `piece ${i + 1}`;
     const from = num(p?.from);
@@ -72,9 +92,16 @@ export function parseRecordingPlan(
     const seconds = num(p?.seconds) ?? (timed ? to - from : undefined);
     if (seconds === undefined || seconds <= 0) problems.push(`${n} needs \`seconds\`: how long it runs in the finished video`);
     else if (timed && to > from && seconds > to - from + 0.5) problems.push(`${n} runs ${seconds}s but only ${round(to - from)}s of recording is kept for it`);
+    const say = quiet ? '' : String(p?.say ?? '').trim();
+    if (!quiet) {
+      if (!say) problems.push(`${n} has no \`say\`: write what you say over it`);
+      else if (seconds && count(say) > pieceWords(seconds)) {
+        problems.push(`${n} says ${count(say)} words but runs ${round(seconds)}s, which holds about ${pieceWords(seconds)}: use fewer words, or let it run longer`);
+      }
+    }
     return {
       ...(timed ? { from: round(from), to: round(to) } : {}),
-      seconds: round(seconds ?? 0), what, ...(focus ? { focus } : {}),
+      seconds: round(seconds ?? 0), what, ...(focus ? { focus } : {}), ...(say ? { say } : {}),
     };
   });
   const length = round(keep.reduce((sum, p) => sum + p.seconds, 0));
@@ -118,11 +145,15 @@ export const RECORDING_PARAM = {
           to: { type: 'number', description: 'Second it ends in HIS recording.' },
           seconds: { type: 'number', description: 'How long it runs in the finished video. Shorter than from-to means sped up: do that for waiting and typing.' },
           what: { type: 'string', description: 'What is on screen, in a few words.' },
+          say: { type: 'string', description: 'What YOU SAY over this piece, in your own voice. It becomes its own audio file, which he drops on this part in Canva. '
+            + 'About 2 words a second: 3s holds 5 words, 5s holds 9, 10s holds 19. Heard, not read: one short, whole sentence that makes sense on its own, about what is on screen. '
+            + 'The first one says what this is, in words people search. If he told you what it needs to say, say that. No hashtags, no "link in bio", no tagline (it is added at the end).' },
           focus: { type: 'string', description: 'What to zoom in on. A desktop screen is unreadable on a phone, so name the part that matters.' },
         },
-        required: ['what'],
+        required: ['what', 'say'],
       },
     },
+    voiceover: { type: 'boolean', description: 'Leave out: every piece is voiced. false ONLY when he said he does not want a voiceover.' },
     opening_why: { type: 'string', description: 'One line: why a stranger stops on that opening.' },
     hide: {
       type: 'array', items: { type: 'string' },

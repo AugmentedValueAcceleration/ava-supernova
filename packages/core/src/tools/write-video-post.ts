@@ -221,7 +221,7 @@ export class WriteVideoPostTool implements Tool {
         },
         script: {
           type: 'string',
-          description: 'What YOU SAY over the clip, spoken in your own voice. (Over his `recording` it is optional, and only the upper limit applies: 20 words for a 15s cut, 27 for 20s, 42 for 30s.) Written to be heard, not read — short sentences, no hashtags, no emoji, no "link in bio". THE OPENING LINE IS A DISCOVERY SURFACE, not just a hook: TikTok and Instagram both index the spoken words and the on-screen text of a short, so the plain term a person would SEARCH for belongs in the first sentence, said out loud. "A coding agent that runs offline" is findable; "wifi off, still coding" is only clever to someone already watching. Say the thing, then be clever. THE LENGTH IS DECIDED FIRST and you write to fill it. A video is 15 SECONDS — write 16-20 words. Both bounds are enforced, so a one-line hook is REFUSED rather than quietly becoming a shorter clip, and an essay is refused rather than overrunning the picture. Fifteen seconds is one clear thought said properly: a claim and its turn, not a list. If an idea genuinely needs longer, set `duration` yourself and write to THAT length — the band moves with it (30s is 33-42 words). Reach for it because the idea earns the room, not out of habit. There is air at each end so your voice does not start on the first frame or stop on the last. Timed against the real voice at about 1.5 words a second, which is the SLOWEST measured take rather than the average — the budget multiplies by it, so an average would let a slow read run past the end of the picture. The ceiling keeps the voice inside the picture: a voice still talking after the clip stops is the most obviously broken thing a short can do. The floor keeps the picture from running on alone, and under 3 seconds Wan refuses the audio outright so nothing renders. A voiced clip is never 5 seconds — ask for 10 or more. Thirty seconds is a different KIND of writing, not a longer version of the same one: it is a walkthrough or a demonstration, and padding fifteen seconds of idea to fill it is worse than keeping it short. Omit the script entirely for a silent clip — the model scores its own audio, and a picture carried by that soundtrack is a real choice rather than a fallback.',
+          description: 'What YOU SAY over the clip, spoken in your own voice. (Not for his `recording`: there you write `say` on each piece.) Written to be heard, not read — short sentences, no hashtags, no emoji, no "link in bio". THE OPENING LINE IS A DISCOVERY SURFACE, not just a hook: TikTok and Instagram both index the spoken words and the on-screen text of a short, so the plain term a person would SEARCH for belongs in the first sentence, said out loud. "A coding agent that runs offline" is findable; "wifi off, still coding" is only clever to someone already watching. Say the thing, then be clever. THE LENGTH IS DECIDED FIRST and you write to fill it. A video is 15 SECONDS — write 16-20 words. Both bounds are enforced, so a one-line hook is REFUSED rather than quietly becoming a shorter clip, and an essay is refused rather than overrunning the picture. Fifteen seconds is one clear thought said properly: a claim and its turn, not a list. If an idea genuinely needs longer, set `duration` yourself and write to THAT length — the band moves with it (30s is 33-42 words). Reach for it because the idea earns the room, not out of habit. There is air at each end so your voice does not start on the first frame or stop on the last. Timed against the real voice at about 1.5 words a second, which is the SLOWEST measured take rather than the average — the budget multiplies by it, so an average would let a slow read run past the end of the picture. The ceiling keeps the voice inside the picture: a voice still talking after the clip stops is the most obviously broken thing a short can do. The floor keeps the picture from running on alone, and under 3 seconds Wan refuses the audio outright so nothing renders. A voiced clip is never 5 seconds — ask for 10 or more. Thirty seconds is a different KIND of writing, not a longer version of the same one: it is a walkthrough or a demonstration, and padding fifteen seconds of idea to fill it is worse than keeping it short. Omit the script entirely for a silent clip — the model scores its own audio, and a picture carried by that soundtrack is a real choice rather than a fallback.',
         },
         caption: {
           type: 'string',
@@ -345,7 +345,7 @@ export class WriteVideoPostTool implements Tool {
     // Named for the messages below; the picture size is the same for all four.
     const platform = parsed[0].platform;
     const shot = ((args.shot as string | undefined) || '').trim();
-    const script = ((args.script as string | undefined) || '').trim();
+    let script = ((args.script as string | undefined) || '').trim();
 
     // ── His own recording ────────────────────────────────────────────────
     const recCtx = context.sharedState?.recording as RecordingContext | undefined;
@@ -361,6 +361,7 @@ export class WriteVideoPostTool implements Tool {
     }
     let recording: RecordingPlan | undefined;
     let recordingLength = 0;
+    let spoken: string[] = [];
     if (wantsRecording) {
       // One recording is one edit. A second plan with a word changed got past
       // the store's exact-match check and left two near-identical cards.
@@ -375,6 +376,10 @@ export class WriteVideoPostTool implements Tool {
       }
       recording = parsedPlan.plan;
       recordingLength = parsedPlan.length;
+      // A recording is voiced piece by piece, so `script` has no place in it.
+      script = '';
+      spoken = recording.keep.map((k) => k.say ?? '').filter(Boolean);
+      if (spoken.length && !spoken.join(' ').includes(TAGLINE)) recording.signOff = { say: TAGLINE };
     }
 
     if (!shot && !recording) {
@@ -730,8 +735,7 @@ export class WriteVideoPostTool implements Tool {
             `still talking after the picture stops is the most obviously broken thing a short can do.`,
         };
       }
-      // A demo may have quiet stretches: the screen is doing the talking.
-      if (words < floor && !recording) {
+      if (words < floor) {
         return {
           success: false,
           output:
@@ -761,7 +765,7 @@ export class WriteVideoPostTool implements Tool {
     const voicedScript = script
       ? (script.includes(TAGLINE) ? script : `${script} ${TAGLINE}`)
       : script;
-    const outroSeconds = script ? VOICED_OUTRO_SECONDS : 0;
+    const outroSeconds = script || recording?.signOff ? VOICED_OUTRO_SECONDS : 0;
     const clipDuration = plannedDuration + outroSeconds;
 
     // ── On-screen captions — checked, not hoped for ──────────────────────
@@ -807,7 +811,7 @@ export class WriteVideoPostTool implements Tool {
     }
 
     // The caption and the voice are read as fact too. Asked once.
-    const said = [...parsed.map((v) => v.caption), String(args.script ?? '')].join('\n');
+    const said = [...parsed.map((v) => v.caption), script, ...spoken].join('\n');
     const told = about.purpose === 'news' ? [] : toldStory(said);
     const names = about.purpose === 'news' ? possibleNames(said) : [];
     if (names.length && !context.sharedState?.videoNamesNudged) {
@@ -831,7 +835,7 @@ export class WriteVideoPostTool implements Tool {
       })),
       shot: recording ? '' : shot,
       ...(recording ? { recording } : {}),
-      script: voicedScript || undefined,
+      script: voicedScript || spoken.join(' ') || undefined,
       // Covers the WHOLE read — the script the model wrote plus the sign-off
       // appended above. If this diverges from the audio the voice overruns the
       // picture, which is the most obviously broken thing a short can do.
@@ -867,15 +871,18 @@ export class WriteVideoPostTool implements Tool {
             ...((context.sharedState.recordingPlatforms as string[] | undefined) ?? []), ...finished.map((v) => v.platform),
           ];
         }
+        const pieces = spoken.length + (recording.signOff ? 1 : 0);
+        const read = !pieces ? 'No voiceover, as he asked. '
+          : written.voiced ? `Your voiceover is ${pieces} separate files, each on its own part of the plan with play and download, the last one the sign-off. `
+          : `PART OF THE VOICEOVER FAILED (${written.voiceError ?? 'no audio came back'}): tell him, and that Redo on that line in the plan tries again. `;
         const seen = recording.stillsSeen
           ? `You have seen ${recording.stillsSeen} stills and his description, never the recording itself`
           : 'You have only his description: you have not seen the recording';
         return {
           success: true,
-          output: `Edit plan ready for ${finished.map((v) => v.platform).join(', ')}: ${recording.keep.length} pieces, about ${recordingLength}s, `
+          output: `Edit plan ready for ${finished.map((v) => v.platform).join(', ')}: ${recording.keep.length} pieces, about ${written.finishedSeconds ?? recordingLength}s, `
             + `with ${onScreenCaptions.length} on-screen captions and a caption for each platform, on the card and in the Library. No clip was made: he cuts his own recording in Canva.`
-            + (outroSeconds > 0 ? ` The voiceover ends with the sign-off, about ${outroSeconds}s more, so the last frame holds through it.` : '')
-            + `${voiceLine} ${seen}, so never say you watched it or describe what the stills do not show. `
+            + ` ${read}${seen}, so never say you watched it or describe what the stills do not show. `
             + (recording.hide?.length ? `Tell him plainly what to blur or cut before posting: ${recording.hide.join('; ')}. ` : '')
             + 'He can read the card, so your whole reply is under 80 words: what it opens on and why, then the one or two things only he can check. No list of cuts, captions, tags or links.',
         };

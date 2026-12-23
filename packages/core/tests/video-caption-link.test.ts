@@ -10,7 +10,7 @@ async function write(platforms: string[], caption = "I'm Ava, a free AI agent fo
   const r = await new WriteVideoPostTool().execute({
     posts: platforms.map((platform) => ({ platform, title: 'A chest with a lid', caption: `${caption} #Blender #GameDev #VSCode`.replace(platform === 'tiktok' || platform === 'facebook' ? ' #VSCode' : '', ''), hashtags: ['Blender', 'GameDev', ...(platform === 'tiktok' || platform === 'facebook' ? [] : ['VSCode'])] })),
     purpose: 'show', subject: 'chest', duration: 15,
-    recording: { keep: [{ from: 32, to: 40, seconds: 7, what: 'the lid opening' }, { from: 0, to: 20, seconds: 8, what: 'the build' }], opening_why: 'it moves' },
+    recording: { keep: [{ from: 32, to: 40, seconds: 7, what: 'the lid opening', say: 'This lid opens on its own.' }, { from: 0, to: 20, seconds: 8, what: 'the build', say: 'I built it in Blender from one sentence.' }], opening_why: 'it moves' },
     on_screen_captions: [{ start: 0, end: 4, text: 'The lid opens' }, { start: 5, end: 12, text: 'Built from one sentence' }],
   }, { sharedState } as never);
   return { r, captions: Object.fromEntries((got[0]?.variants ?? []).map((v) => [v.platform, v.caption])) };
