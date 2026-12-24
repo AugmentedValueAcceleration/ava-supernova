@@ -63,9 +63,9 @@ Your keys and everything Ava knows about you — profile, personality, settings,
 - **She reuses what you've made.** In every mode she can look through your Library (images, logos, icons, video and voice, 3D models, GIMP designs) by name and folder, and bring a piece into your project instead of making a new one. Everything she makes in the Creative Studio gets a name she suggests, and she renames anything when you ask.
 - **She thinks before she builds.** 24 specialist personas across her modes and rooms plan, verify, and challenge before executing. Simple questions skip orchestration entirely — zero overhead.
 - **She won't fake a "done."** A built-in honesty gate checks every claim of completion or success — "it's fixed", "tests pass", "deployed" — against the tools she actually ran that turn, and flags any it can't back with evidence. A guess never stands as fact. Always on, no off-switch.
-- **You choose when she builds.** A Talk | Build switch sits next to Send in Code mode and in the Creative Studio. On Talk she reads and researches but changes nothing; on Build she's free to make it.
+- **You choose when she builds.** A Talk | Build switch sits next to Send in Code mode and in the Creative Studio. On Talk she reads and researches but changes nothing; on Build she's free to make it. Learning has a Talk | Learn switch and Health & Nutrition a Talk | Plan one: on Talk you can ask anything, and your lessons, courses and plans stay as they are.
 - **She picks the right fleet for the work.** You pick the job; the right multi-model fleet falls out of it (see [Models & Fleets](#models--fleets)).
-- **She teaches.** Switch to Teach mode, say "teach me Rust," and she builds a personalised curriculum and teaches it lesson by lesson — fact-checked against the live web.
+- **She teaches.** Switch to Teach mode, say "teach me Rust," and she builds a personalised curriculum and teaches it lesson by lesson — fact-checked against the live web. Lessons go one step at a time: miss a question and you get a second go and a hint before the answer, then the reason why.
 - **She explains herself.** Ask "how does your memory work?" and she reads her own implementation and walks you through it.
 - **She's yours to design.** Name, pronouns, tone, energy, communication style — same brain, your personality. The whole UI translates into 20 languages and switches live the moment you change it — no restart. Courses, curated health plans, recipes, exercises and release notes come in your language too, and what she saves for you (tasks, plans, memories) is written in it.
 
@@ -103,7 +103,7 @@ Chat and Write run without personas — just Ava.
 ## Rooms — Beyond the Code
 
 - **Health & Nutrition.** Fitness and meal plans made from a real library of recipes and exercises, shaped by your goals, your home cooking, your kit and your time. However you build a plan, it's checked against your allergies, diet, injuries and kit. With a shopping list, a prep plan, a training log, and your workout and recipes on your phone. Ava is not a doctor or a dietitian, so always check ingredients yourself.
-- **Learning.** Courses to follow, or one she builds for you, with quizzes, progress, and art you can make yourself when a lesson needs it.
+- **Learning.** Courses to follow, or one she builds for you, with Ask Ava on every step, a short warm-up on what is worth another look, progress, and art you can make yourself when a lesson needs it.
 - **Creative Studio.** Logos, images, video and voice, 2D work in GIMP and 3D models in Blender (see [Creative Studio](#creative-studio)).
 - **Brainstorm.** From part of an idea to a plan she builds from.
 - **Documents.** Real Word, PDF and OpenDocument files, and spreadsheets with formulas and charts, that you can view inside Ava.

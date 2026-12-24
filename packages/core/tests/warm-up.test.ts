@@ -164,6 +164,11 @@ describe('lesson words', () => {
     expect(lessonMarkdown('run `__init__` now\n```\na*b*c __x__\n```')).toBe('run `__init__` now\n```\na*b*c __x__\n```');
     expect(lessonMarkdown('I moved ______ by')).toBe('I moved \\_\\_\\_\\_\\_\\_ by');
   });
+  it('closes bold that runs into the next word, and touches nothing else', () => {
+    expect(lessonMarkdown('**Hast du Zeit?**가 됩니다')).toBe('**Hast du Zeit?**\u200A가 됩니다');
+    expect(lessonMarkdown('これは**「はい」**です。**Gut**は')).toBe('これは\u200A**「はい」**\u200Aです。**Gut**は');
+    for (const same of ['**Hola, ¿qué tal?** (Hi). **Bien** means', 'A **bold** word', 'one alone?**x', '`**a?**b`', '```\n**a?**b\n```', '***a?***b']) expect(lessonMarkdown(same)).toBe(same);
+  });
   it('reads a choice as one line', () => {
     expect(inlineParts('- 5')).toEqual([{ kind: 'text', text: '- 5' }]);
     expect(inlineParts('use `git add` **now**')).toEqual([{ kind: 'text', text: 'use ' }, { kind: 'code', text: 'git add' }, { kind: 'text', text: ' ' }, { kind: 'bold', text: 'now' }]);

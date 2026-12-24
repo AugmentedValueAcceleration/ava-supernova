@@ -70,7 +70,7 @@ export const REFERENCE_PAGES: DocPage[] = [
     section: 'reference',
     body: [
       { type: 'paragraph', text: 'A "persona" is a helper role Ava plays behind the scenes for harder jobs — an explorer, a planner, a fact-checker. You never talk to them directly and you do not need to understand this page to use Ava. It is here for when you are curious how she breaks a big job into a small expert team.' },
-      { type: 'paragraph', text: '24 specialists across 5 mode teams. The Conductor (the helper that coordinates the rest) decides which team runs, in what order, and with what context. Chat mode has no personas — it is Ava herself.' },
+      { type: 'paragraph', text: '24 specialists across her modes and rooms. The Conductor (the helper that coordinates the rest) decides which team runs, in what order, and with what context. Chat mode has no personas — it is Ava herself.' },
       { type: 'heading', level: 3, text: 'How orchestration runs' },
       { type: 'list', ordered: true, items: [
         'You send a message in Plan, Teach or Security mode, in the Brainstorm room, or a complex Code request.',

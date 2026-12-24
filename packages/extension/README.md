@@ -225,11 +225,15 @@ Tell Ava what you want to learn and she becomes a real teacher. Teach runs on yo
 
 **Ava delivers the lessons herself.** Her Tutor persona teaches one lesson at a time. Socratic, adaptive. She checks you actually understood, explains your mistakes without making you feel bad, and tracks progress with spaced repetition.
 
+**One step at a time, and room to think.** Miss a question and you get a second go and a hint before the answer, then the reason why. Getting it right the second time counts as learned. **Ask Ava** sits beside every step and helps without giving the answer away. When something is worth another look, she offers a short warm-up you can skip.
+
+**Talk or Learn.** A switch in the Learning room. On Talk you can ask anything, and your lessons and courses stay as they are.
+
 **Every lesson is fact-checked before delivery.** Her Fact Checker verifies code examples, API signatures, and version-specific details against the live web before she says it out loud.
 
 **Make the art a lesson needs.** When a lesson calls for art or a 3D model, one button opens the right Creative Studio room with the request already written, or use free art.
 
-**Ready-made courses too.** The course library is there to browse, in your language.
+**Ready-made courses too.** The course library is there to browse, in your language, with every lesson open and the next one marked. German from Zero and Spanish for Real Conversations start from your very first word.
 
 **She remembers your learning.** Build a feature later that uses something she taught you, and she references it: *"remember when we covered dependency injection? Same pattern here."*
 
@@ -301,6 +305,8 @@ Ava's care goes past the codebase. Health mode adds a full fitness and nutrition
 **A real catalogue.** Exercises across every style — strength, hypertrophy, conditioning, HIIT, mobility, yoga, pilates, recovery, running, cycling, hybrid — and recipes across every course: breakfast, mains, starters, sides, snacks, desserts. Search, filter, open any entry for full detail, or filter straight to the warm-ups and cool-downs. Anything that needs kit you haven't listed says what it needs, "Needs a bench", and one tap on **I have this now** adds it to your profile. Submit your own, too.
 
 **Shelves that fill themselves.** Above the recipes: 30-minute meals, Budget meals and Freezer-friendly. Above the exercises: Upper body, Lower body, Core and Full body, then No equipment, Beginner-friendly and Sweat it out. Each shows its count, one click narrows the list, and new entries land on the shelves they belong to as soon as they are published.
+
+**Talk or Plan.** A switch in the Health & Nutrition room. On Talk you can ask anything, and your plans stay as they are.
 
 **Plans built around you.** Tell Ava your goal and she builds a fitness, meal, or combined plan — shaped by your profile: level, a main and a second goal, the areas you want to work on, exercises you enjoy or hate, injuries, dietary needs, equipment, your home cooking and how adventurous you feel, batch cooking, a food budget, and how much time you actually have on a weekday versus a Sunday. All of it is optional, and it is saved on your computer, not with us. Plans run 1, 3 or 7 days, composed from the catalogue rather than invented, so every movement and meal carries its technique guide and its real nutrition. Every training day opens with a warm-up and closes with a cool-down: the plan cannot be saved without them. Warm-ups and cool-downs need no equipment, gym or home, unless you ask for some.
 

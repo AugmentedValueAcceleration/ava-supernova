@@ -5,9 +5,37 @@
 // markdown reader those lose characters. This puts back the ones that were
 // never formatting. Both apps draw the result the same way.
 
+/**
+ * Bold that ends in punctuation and runs straight into the next word, as in
+ * `**Hast du Zeit?**가`, is not bold to a markdown reader: it shows the
+ * asterisks. Languages written without spaces do it all the time (115 lines in
+ * 24 published courses, 24 Dec 2026). A hair space is enough to close it.
+ */
+const HAIR = '\u200A';
+function closeBold(text: string): string {
+  return text.split(/(```[\s\S]*?(?:```|$)|\n[ \t]*\n)/).map((para, i) => {
+    if (i % 2 === 1 || !para.includes('**') || para.includes('***')) return para;
+    const at = [...para.matchAll(/`[^`\n]+`|\*\*/g)].filter((m) => m[0] === '**').map((m) => m.index);
+    if (at.length % 2) return para; // unpaired: nothing safe to say about which is which
+    let out = '';
+    let from = 0;
+    at.forEach((pos, n) => {
+      const before = para.slice(0, pos);
+      const after = para.slice(pos + 2);
+      const opens = n % 2 === 0;
+      const stuck = opens
+        ? /[\p{L}\p{N}]$/u.test(before) && /^[\p{P}\p{S}]/u.test(after)
+        : /[\p{P}\p{S}]$/u.test(before) && /^[\p{L}\p{N}]/u.test(after);
+      out += para.slice(from, pos) + (stuck && opens ? HAIR : '') + '**' + (stuck && !opens ? HAIR : '');
+      from = pos + 2;
+    });
+    return out + para.slice(from);
+  }).join('');
+}
+
 /** Outside code, escape the marks that are part of a word and not formatting. */
 export function lessonMarkdown(text: string): string {
-  return String(text ?? '')
+  return closeBold(String(text ?? ''))
     .split(/(```[\s\S]*?(?:```|$)|`[^`\n]+`)/)
     .map((part, i) => (i % 2 === 1 ? part : part
       // __init__ and snake__case, not bold.

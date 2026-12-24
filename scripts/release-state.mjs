@@ -203,5 +203,24 @@ if (AS_JSON) {
     console.log('   people are running it, and the notes are a contract about what they installed.');
     process.exit(1);
   }
+  // The READMEs, every release (his rule, 18 Nov 2026; enforced here 24 Dec).
+  // The extension's README is also the Marketplace page, which only changes when
+  // a version is published. Read each one against the release notes, change what
+  // is out of date, then write the version it was checked for in the file below.
+  const CHECKED = 'scripts/readmes-checked.json';
+  const checked = JSON.parse(fs.readFileSync(path.join(repoRoot, CHECKED), 'utf8'));
+  const stale = [
+    ['README.md', state.extension.local],
+    ['packages/extension/README.md', state.extension.local],
+    ['packages/extension/package.nls.json (the short Marketplace description)', state.extension.local],
+    ['packages/ide/README.md', state.ide.local],
+  ].filter(([file, version]) => checked[file.split(' ')[0]] !== version);
+  if (stale.length) {
+    console.log('❌ Not checked for this release:');
+    for (const [file, version] of stale) console.log(`   ${file}, needs checking for ${version}`);
+    console.log(`   Read each against the release notes, then record the version in ${CHECKED}.`);
+    process.exit(1);
+  }
+  console.log('✅ READMEs and Marketplace description checked for this release.');
   console.log('✅ Local versions are ahead of what is published. Safe to write notes and tag.');
 }

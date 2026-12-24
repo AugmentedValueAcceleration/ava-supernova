@@ -173,15 +173,20 @@ export function libraryPathToCurriculum(
  *
  * Starting makes it THE course (the one Ava teaches) and pauses the one before.
  * A course they already have and have not finished is picked up where it was,
- * never added twice. `firstLesson` is the lesson to open with, and is only
+ * never added twice. A copy from before 0.154.0 carries no library id, so it is
+ * known by its exact title and subject, and given the id. `firstLesson` is the lesson to open with, and is only
  * there when the course is new to them: one they had going needs no opener.
  */
-export function takeUpCourse<C extends Pick<Curriculum, 'id' | 'status' | 'library_path_id' | 'modules'>>(
+export function takeUpCourse<C extends Pick<Curriculum, 'id' | 'status' | 'library_path_id' | 'modules' | 'title' | 'subject' | 'source'>>(
   curriculums: C[],
   fresh: C,
   intent: 'start' | 'save' = 'start',
 ): { curriculums: C[]; course: C; began: boolean; firstLesson: string | null } {
-  const had = curriculums.find((c) => !!fresh.library_path_id && c.library_path_id === fresh.library_path_id && c.status !== 'completed');
+  const open = curriculums.filter((c) => c.status !== 'completed');
+  const had = !fresh.library_path_id ? undefined
+    : open.find((c) => c.library_path_id === fresh.library_path_id)
+      ?? open.find((c) => !c.library_path_id && c.source !== 'ava' && c.title === fresh.title && c.subject === fresh.subject);
+  if (had) had.library_path_id = fresh.library_path_id;
   const course = had ?? fresh;
   const list = had ? curriculums : [fresh, ...curriculums];
   if (intent === 'save') return { curriculums: list, course, began: false, firstLesson: null };

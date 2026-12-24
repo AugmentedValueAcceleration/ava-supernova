@@ -113,6 +113,14 @@ describe('starting a library course', () => {
     expect(r.course).toBe(mine);
     expect([mine.status, r.began, r.firstLesson]).toEqual(['active', false, null]);
   });
+  it('knows a copy from an older version, which has no library id', () => {
+    const old = copy(); delete old.library_path_id; delete old.source; old.status = 'paused';
+    const r = takeUpCourse([old], copy());
+    expect(r.curriculums).toEqual([old]);
+    expect([old.status, old.library_path_id]).toEqual(['active', copy().library_path_id]);
+    const hers = copy(); delete hers.library_path_id; hers.source = 'ava';
+    expect(takeUpCourse([hers], copy()).curriculums).toHaveLength(2);
+  });
   it('opens a saved one at its first lesson, and lets a finished one be taken again', () => {
     const saved = copy(); saved.status = 'not_started';
     expect(takeUpCourse([saved], copy()).firstLesson).toBe('A');

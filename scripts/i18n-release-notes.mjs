@@ -90,6 +90,38 @@ function appLabels(keys, locale) {
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 663,
+    version: '0.154.0',
+    platform: 'extension',
+    labels: ['ext.lesson.ask_ava', 'learning.courses.up_next', 'learning.courses.warm_up', 'dash.room.learn', 'dash.room.plan', 'dash.chat.talk'],
+    toolCount: 116,
+    publishedAt: '2026-12-24 09:26:12+00',
+    title: "Lessons that let you think",
+    body: "**Lessons that let you think.** Lessons now go one step at a time. Miss a question and you get a second go and a hint before the answer. Getting it right the second time counts as learned. Then Ava says why, not just that it was wrong. The choices come in a different order each time, and if a question has a mistake of ours in it, it never counts against you.\n\n**Ask Ava on any step.** Stuck, or just curious? Ask Ava sits beside every step. She knows which one you are on and helps without giving the answer away.\n\n**A quick warm-up.** Courses show what is worth another look, and Ava can offer a short warm-up before the next lesson. Skip it whenever you like.\n\n**Your course, your order.** The padlocks are gone. The next lesson is marked Up next and every other one is open. Start learning now takes you straight to Ava, and lessons show bold, code and tables properly.\n\n**Talk, or get on with it.** Learning has a Talk | Learn switch and Health & Nutrition has Talk | Plan. On Talk you can ask anything and your lessons, courses and plans stay as they are.\n\n**Two courses rewritten.** Spanish for Real Conversations and German from Zero now start from your first word and have you holding short conversations early on. They are in 19 languages.\n\n**An important fix if you don't use Ava in English.** Ava did not recognise which mode or room you were in. Plan mode could edit files when it should only read, and Talk did not hold anything back. This is fixed in all 20 languages.\n\n**Also fixed.** Tasks with no date now show in today's tasks, and the day follows your own clock. PDF and Word files keep their line breaks, indents, colours and tables. Task priorities show in your language, and several Memory and Health labels are clearer in nine languages.",
+    highlights: [
+      "Lessons go one step at a time: a second go and a hint before the answer, and a reason when you miss.",
+      "Ask Ava on any step, and a quick warm-up on what is worth another look.",
+      "Talk | Learn in Learning and Talk | Plan in Health & Nutrition: ask anything, and nothing of yours changes.",
+      "Fixed: in languages other than English, Ava did not know which mode or room you were in."
+    ],
+  },
+  {
+    migration: 664,
+    version: '0.99.0',
+    platform: 'ide',
+    labels: ['ext.lesson.ask_ava', 'learning.courses.up_next', 'learning.courses.warm_up', 'dash.room.learn', 'dash.room.plan', 'dash.chat.talk'],
+    toolCount: 116,
+    publishedAt: '2026-12-24 09:26:12+00',
+    title: "Lessons that let you think",
+    body: "**Lessons that let you think.** Lessons now go one step at a time. Miss a question and you get a second go and a hint before the answer. Getting it right the second time counts as learned. Then Ava says why, not just that it was wrong. The choices come in a different order each time, and if a question has a mistake of ours in it, it never counts against you.\n\n**Ask Ava on any step.** Stuck, or just curious? Ask Ava sits beside every step. She knows which one you are on and helps without giving the answer away.\n\n**A quick warm-up.** Courses show what is worth another look, and Ava can offer a short warm-up before the next lesson. Skip it whenever you like.\n\n**Your course, your order.** The padlocks are gone. The next lesson is marked Up next and every other one is open. Start learning now takes you straight to Ava, and lessons show bold, code and tables properly.\n\n**Talk, or get on with it.** Learning has a Talk | Learn switch and Health & Nutrition has Talk | Plan. On Talk you can ask anything and your lessons, courses and plans stay as they are.\n\n**Two courses rewritten.** Spanish for Real Conversations and German from Zero now start from your first word and have you holding short conversations early on. They are in 19 languages.\n\n**Ava keeps track of the room.** With a document open, Ava could lose track of which room your message came from. This is fixed.\n\n**Also fixed.** Tasks with no date now show in today's tasks, and the day follows your own clock. PDF and Word files keep their line breaks, indents, colours and tables. Task priorities show in your language, and several Memory and Health labels are clearer in nine languages.",
+    highlights: [
+      "Lessons go one step at a time: a second go and a hint before the answer, and a reason when you miss.",
+      "Ask Ava on any step, and a quick warm-up on what is worth another look.",
+      "Talk | Learn in Learning and Talk | Plan in Health & Nutrition: ask anything, and nothing of yours changes.",
+      "Spanish for Real Conversations and German from Zero are rewritten for complete beginners."
+    ],
+  },
+  {
     migration: 661,
     version: '0.153.1',
     platform: 'extension',
