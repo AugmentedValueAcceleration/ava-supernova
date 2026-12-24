@@ -471,6 +471,8 @@ function stepForTeaching(steps: LessonStep[], at: number, warmUp?: { heading: st
   lines.push(`Ask (${it.kind}): ${it.prompt}`);
   if (it.options?.length) lines.push(`Choices, in this order, all written alike (no bold, tick or comment on any one of them): ${shuffledOptions(s).join(' | ')}`);
   if (it.starter) lines.push(`Starter code: ${it.starter}`);
+  // A table or code in the question is part of the question, and in chat it is easy to ask about it without showing it.
+  if (it.starter || /```|^\s*\|.*\|\s*$/m.test(it.prompt)) lines.push('They cannot see this step, only your messages. Put the whole table or code from the question in your message, above the question, every row and line as it is here.');
   const marking = [
     warmUp && `What the lesson taught, for after they answer: ${s.teach}`,
     it.answer && `Right answer: ${it.answer}`,

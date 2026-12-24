@@ -232,11 +232,14 @@ export function parseGradeResult(text: string): GradeResult | null {
   const verdict = typeof o.verdict === 'string' ? o.verdict.trim().toLowerCase() : '';
   if (verdict !== 'strong' && verdict !== 'partial' && verdict !== 'weak') return null;
 
-  const feedback = typeof o.feedback === 'string' ? o.feedback.trim() : '';
-  if (!feedback) return null;
-
   const met = toPhrases(o.met);
   const missing = verdict === 'strong' ? [] : toPhrases(o.missing);
+
+  // Qwen sometimes sends the comment as a list, or as an empty one (6 of 16
+  // goes at one good answer, 24 Dec 2026). The mark still stands when its
+  // points say why: what was met for a strong one, what is missing otherwise.
+  const feedback = typeof o.feedback === 'string' ? o.feedback.trim() : toPhrases(o.feedback).join(' ');
+  if (!feedback && !(verdict === 'strong' ? met : missing).length) return null;
 
   return { verdict, met, missing, feedback, mastered: verdict === 'strong' };
 }

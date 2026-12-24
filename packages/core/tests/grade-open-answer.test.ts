@@ -149,6 +149,20 @@ describe('parseGradeResult', () => {
     }
   });
 
+  // 24 Dec 2026, "What Food Actually Does" step 36: a good answer was marked
+  // strong with "feedback":[] and the learner was told it could not be marked.
+  it('keeps a mark whose comment is empty when its points say why', () => {
+    const strong = parseGradeResult('{"verdict":"strong","met":["You chose the health library."],"feedback":[],"missing":[]}');
+    expect(strong).toEqual({ verdict: 'strong', met: ['You chose the health library.'], missing: [], feedback: '', mastered: true });
+    expect(parseGradeResult('{"verdict":"weak","met":[],"missing":["who gains"],"feedback":""}')?.missing).toEqual(['who gains']);
+    expect(parseGradeResult('{"verdict":"partial","met":[],"missing":[],"feedback":["Nearly.","Add a figure."]}')?.feedback).toBe('Nearly. Add a figure.');
+  });
+
+  it('refuses a mark that gives no reason at all', () => {
+    expect(parseGradeResult('{"verdict":"strong","met":[],"feedback":[]}')).toBeNull();
+    expect(parseGradeResult('{"verdict":"weak","met":["you tried"],"missing":[],"feedback":[]}')).toBeNull();
+  });
+
   it('still refuses a mark that was cut off half way', () => {
     expect(parseGradeResult('{"verdict":"strong","met":[],"missing":[],"feedback":"You named the')).toBeNull();
     expect(parseGradeResult('{"verdict":"partial","met":["you did it."],"missing":["you left out.')).toBeNull();

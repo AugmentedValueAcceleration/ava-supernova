@@ -230,6 +230,18 @@ describe('teaching in chat', () => {
     expect((await stored()).modules[0].lessons[0].steps).toHaveLength(3);
   });
 
+  // 24 Dec 2026: she asked about "the fibre row of the table" and had never shown the table.
+  it('says to show the table or code a question is about, and only then', async () => {
+    const table = { ...open, interaction: { ...open.interaction, prompt: 'Look at this pack.\n\n| | per 100 g |\n|---|---|\n| Fibre | 8 g |\n\nWrite the claim.' } };
+    const code = { ...open, interaction: { ...open.interaction, prompt: 'What does it print?\n\n```python\nprint(2)\n```' } };
+    const c = libraryPathToCurriculum(path({ content: { modules: [{ title: 'One', lessons: [lesson('A', [table]), lesson('B', [code]), lesson('C', [open])] }] } as LibraryPathInput['content'] }));
+    await save(c);
+    const given = [];
+    for (const l of c.modules[0].lessons) given.push((await teach({ action: 'deliver', curriculum_id: c.id, lesson_id: l.id })).output);
+    expect(given[0]).toContain('| Fibre | 8 g |');
+    expect(given.map((g) => /cannot see this step/.test(g))).toEqual([true, true, false]);
+  });
+
   it('hands over one step at a time, with the ids already to hand', async () => {
     const c = libraryPathToCurriculum(path());
     await save(c);
