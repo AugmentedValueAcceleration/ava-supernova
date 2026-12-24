@@ -4272,6 +4272,8 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'ليس بعد',
   'ext.lesson.no_rubric': 'لا يوجد دليل تصحيح لهذه الخطوة بعد، لذا لا يمكن تقييمها. المطلوب هو إصلاح الدورة، وليس إجابتك.',
   'ext.lesson.grade_failed': 'لم تصل نتيجة التقييم. إجابتك لم تتغير.',
+  'ext.lesson.second_go': 'ليست هذه. ألقِ نظرة أخرى وحاول مرة ثانية.',
+  'ext.lesson.hint': 'تلميح',
   'ext.lesson.faulty': 'الإجابة الصحيحة غير موجودة بين هذه الخيارات. هذا خطؤنا، لذا لا تُحتسب هذه الخطوة في نتيجتك.',
   'ext.lesson.the_answer': 'الإجابة',
   'ext.lesson.show_answer': 'أظهر لي الإجابة',

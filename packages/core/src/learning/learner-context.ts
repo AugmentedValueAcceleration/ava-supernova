@@ -7,7 +7,7 @@
 //   IDE       → sidecar/index.mjs (reads ~/.ava/learning.json + learner.json)
 
 import type { LearningStore } from '../tools/learning.js';
-import { upNext } from './lesson-progress.js';
+import { isWritten, upNext } from './lesson-progress.js';
 import { deriveProgression, type SkillLevel } from './progression.js';
 
 /**
@@ -31,7 +31,8 @@ export function formatLearnerContext(
     const next = upNext(c);
     return `**${c.title}** (${c.subject}, ${c.level}, ${Math.round(c.progress_percent)}% complete)\n` +
       (next
-        ? `  Current module: ${next.module.title}\n  Next lesson: ${next.lesson.title} (${next.lesson.type})`
+        ? `  Current module: ${next.module.title}\n  Next lesson: ${next.lesson.title} (${next.lesson.type}${isWritten(next.lesson) ? '' : ', not written yet'})\n` +
+          `  [curriculum_id: ${c.id}, lesson_id: ${next.lesson.id}]`
         : '  Every lesson is done.');
   }).join('\n\n');
 

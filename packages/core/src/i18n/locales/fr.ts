@@ -4270,6 +4270,8 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Pas encore',
   'ext.lesson.no_rubric': 'Cette étape n’a pas encore de grille d’évaluation, elle ne peut donc pas être notée. C’est le cours à corriger, pas votre réponse.',
   'ext.lesson.grade_failed': 'La correction n’a pas abouti. Votre réponse est intacte.',
+  'ext.lesson.second_go': 'Ce n’est pas celle-là. Regardez de nouveau et faites un deuxième essai.',
+  'ext.lesson.hint': 'Indice',
   'ext.lesson.faulty': 'La bonne réponse ne figure pas parmi ces choix. C’est notre erreur : cette étape ne compte donc pas dans votre score.',
   'ext.lesson.the_answer': 'La réponse',
   'ext.lesson.show_answer': 'Voir la réponse',

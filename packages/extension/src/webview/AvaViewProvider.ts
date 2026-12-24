@@ -123,6 +123,8 @@ import {
   buildGradeUserMessage,
   parseGradeResult,
   GRADE_SYSTEM_PROMPT,
+  coachStep,
+  type CoachRequest,
   type GradeRequest,
   type GradeResult,
 } from '@ava/core/learning';
@@ -828,6 +830,13 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
    * Handle a chat message from the unified dashboard panel.
    * Maps dashboard message types to the internal WebviewToExtMessage format.
    */
+  /** A hint or a reason for one wrong pick on the lesson cards, on the model the user chose. */
+  async coachStep(req: CoachRequest): Promise<string | null> {
+    const def = this.activeModelDef;
+    const resolved = def ? this.providerRegistry.resolveModel(`${def.provider}:${def.id}`) : null;
+    return resolved ? coachStep(resolved.provider, resolved.model.id, req) : null;
+  }
+
   /**
    * Grade ONE open lesson answer on the model the user CHOSE.
    *

@@ -4272,6 +4272,8 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': '아직 부족합니다',
   'ext.lesson.no_rubric': '이 단계에는 아직 채점 기준이 없어 평가할 수 없습니다. 수정해야 할 것은 코스이지, 답변이 아닙니다.',
   'ext.lesson.grade_failed': '채점 결과가 반환되지 않았습니다. 답변은 그대로입니다.',
+  'ext.lesson.second_go': '그 답은 아닙니다. 다시 살펴보고 한 번 더 시도해 보세요.',
+  'ext.lesson.hint': '힌트',
   'ext.lesson.faulty': '이 선택지에는 정답이 없습니다. 저희 실수이므로 이 단계는 점수에 반영되지 않습니다.',
   'ext.lesson.the_answer': '정답',
   'ext.lesson.show_answer': '정답 보기',

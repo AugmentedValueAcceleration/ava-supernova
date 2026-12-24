@@ -4272,6 +4272,8 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Ainda não',
   'ext.lesson.no_rubric': 'Esta etapa ainda não tem guia de correção, então não pode ser avaliada. O problema é do curso, não da sua resposta.',
   'ext.lesson.grade_failed': 'A avaliação não foi concluída. Sua resposta permanece intacta.',
+  'ext.lesson.second_go': 'Não é essa. Veja de novo e tente uma segunda vez.',
+  'ext.lesson.hint': 'Pista',
   'ext.lesson.faulty': 'A resposta certa não está entre estas opções. O erro é nosso, por isso este passo não conta para a sua pontuação.',
   'ext.lesson.the_answer': 'A resposta',
   'ext.lesson.show_answer': 'Mostrar a resposta',

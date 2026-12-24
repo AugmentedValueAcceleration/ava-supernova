@@ -4271,6 +4271,8 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Belum tepat',
   'ext.lesson.no_rubric': 'Langkah ini belum memiliki panduan penilaian, sehingga tidak dapat dinilai. Yang perlu diperbaiki adalah kursus ini, bukan jawaban Anda.',
   'ext.lesson.grade_failed': 'Penilaian tidak berhasil. Jawaban Anda tidak berubah.',
+  'ext.lesson.second_go': 'Bukan yang itu. Lihat lagi dan coba untuk kedua kalinya.',
+  'ext.lesson.hint': 'Petunjuk',
   'ext.lesson.faulty': 'Jawaban yang benar tidak ada di antara pilihan ini. Ini kesalahan kami, jadi langkah ini tidak dihitung dalam skor Anda.',
   'ext.lesson.the_answer': 'Jawabannya',
   'ext.lesson.show_answer': 'Tampilkan jawabannya',

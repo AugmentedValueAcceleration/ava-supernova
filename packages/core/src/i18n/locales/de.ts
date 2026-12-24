@@ -4253,6 +4253,8 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Noch nicht',
   'ext.lesson.no_rubric': 'Dieser Schritt hat noch keine Bewertungskriterien, daher kann er nicht bewertet werden. Das Problem liegt im Kurs, nicht in deiner Antwort.',
   'ext.lesson.grade_failed': 'Die Bewertung kam nicht zurück. Deine Antwort bleibt unverändert.',
+  'ext.lesson.second_go': 'Das ist es nicht. Schau noch einmal hin und versuch es ein zweites Mal.',
+  'ext.lesson.hint': 'Hinweis',
   'ext.lesson.faulty': 'Die richtige Antwort fehlt in dieser Auswahl. Das ist unser Fehler, deshalb zählt dieser Schritt nicht für dein Ergebnis.',
   'ext.lesson.the_answer': 'Die Antwort',
   'ext.lesson.show_answer': 'Antwort anzeigen',

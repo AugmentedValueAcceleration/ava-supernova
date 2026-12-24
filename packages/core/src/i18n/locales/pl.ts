@@ -4252,6 +4252,8 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Jeszcze nie',
   'ext.lesson.no_rubric': 'Ten krok nie ma jeszcze kryteriów oceny, więc nie można go ocenić. To kurs wymaga poprawy, a nie Twoja odpowiedź.',
   'ext.lesson.grade_failed': 'Ocena nie została zwrócona. Twoja odpowiedź pozostała bez zmian.',
+  'ext.lesson.second_go': 'To nie ta odpowiedź. Przyjrzyj się jeszcze raz i spróbuj ponownie.',
+  'ext.lesson.hint': 'Wskazówka',
   'ext.lesson.faulty': 'Wśród tych opcji brakuje poprawnej odpowiedzi. To nasz błąd, więc ten krok nie liczy się do wyniku.',
   'ext.lesson.the_answer': 'Odpowiedź',
   'ext.lesson.show_answer': 'Pokaż odpowiedź',

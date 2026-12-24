@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import {
   countedSteps, finishLesson, isExactAnswer, isLibraryCourse, lessonScore, libraryPathToCurriculum,
   recalculateProgress, recordStep, resumeIndex, stepMode, stepRubric, untouchedSteps, upNext,
-  checkCourse, formatLearnerContext, type Curriculum, type LibraryPathInput,
+  buildCoachMessages, checkCourse, cleanCoachReply, coachStep, formatLearnerContext, hasSecondGo, shuffledOptions, type CoachRequest, type Curriculum, type LibraryPathInput,
 } from '../src/learning/index.js';
+import { Conductor } from '../src/personas/conductor.js';
 import { LearningCreateTool, LearningProgressTool, LearningTeachTool } from '../src/tools/learning.js';
 
 const pick = { teach: 'Subtract in order.', interaction: { kind: 'choice' as const, prompt: '5 less than n?', options: ['n - 5', '5 - n'], answer: 'n - 5' } };
@@ -125,7 +126,7 @@ describe('teaching in chat', () => {
     const ids = { curriculum_id: c.id, lesson_id: c.modules[0].lessons[0].id };
     expect((await teach({ action: 'feedback', ...ids, passed: true, score: 100 })).output).toContain('step 1, 2');
     expect((await stored()).modules[0].lessons[0].status).not.toBe('completed');
-    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: 'n - 5' }] })).output).toContain('Still to do: step 2');
+    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: 'n - 5' }] })).output).toContain('Step 2 of 2');
     expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 9, result: 'mastered' }] })).success).toBe(false);
     await teach({ action: 'record_steps', ...ids, step_results: JSON.stringify([{ step: 2, result: 'attempted', answer: 'c = cake' }]) });
     expect((await teach({ action: 'feedback', ...ids, passed: true, score: 100 })).success).toBe(true);
@@ -176,6 +177,30 @@ describe('teaching in chat', () => {
     expect((await stored()).modules[0].lessons[0].steps).toHaveLength(3);
   });
 
+  it('hands over one step at a time, with the ids already to hand', async () => {
+    const c = libraryPathToCurriculum(path());
+    await save(c);
+    const l = c.modules[0].lessons[0];
+    expect(formatLearnerContext({ curriculums: [c], streaks: { current: 0, longest: 0, lastActiveDate: null } })).toContain(`lesson_id: ${l.id}`);
+    const first = (await teach({ action: 'deliver', curriculum_id: c.id, lesson_id: l.id })).output;
+    expect(first).toContain('Step 1 of 2');
+    expect(first).toContain('Right answer: n - 5');
+    expect(first).not.toContain('Write one of your own');
+    // Nobody with no results is told how their results are going.
+    expect(first).not.toMatch(/recent|performance/i);
+  });
+
+  it('will not call a wrong or empty answer learned, and keeps how many goes it took', async () => {
+    const c = libraryPathToCurriculum(path());
+    await save(c);
+    const ids = { curriculum_id: c.id, lesson_id: c.modules[0].lessons[0].id };
+    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered' }] })).success).toBe(false);
+    expect((await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: '5 - n' }] })).output).toContain('recorded as attempted');
+    expect((await stored()).modules[0].lessons[0].steps![0].status).toBe('attempted');
+    await teach({ action: 'record_steps', ...ids, step_results: [{ step: 1, result: 'mastered', answer: 'n - 5', goes: 2 }] });
+    expect((await stored()).modules[0].lessons[0].steps![0]).toMatchObject({ status: 'mastered', attempts: 3 });
+  });
+
   it('forgives spelling, never numbers or signs', async () => {
     const cases: Array<[string, string, boolean, string[]?]> = [
       ['15', '10', false], ['10', '10', true], ['35', '3.5', false], ['-4', '4', false], ['x + 5', 'x - 5', false],
@@ -191,6 +216,51 @@ describe('teaching in chat', () => {
     await teach({ action: 'quiz', curriculum_id: c.id, lesson_id: l.id, quiz_answers: cases.map(([typedAnswer]) => typedAnswer) });
     const marked = (await stored()).modules[0].lessons[0].quiz_questions.map((q) => q.is_correct);
     cases.forEach(([a, b, right], i) => expect(marked[i], `${a} for ${b}`).toBe(right));
+  });
+});
+
+describe('choices on the cards', () => {
+  const three = (over = {}) => ({ teach: 'T', interaction: { kind: 'choice' as const, prompt: 'Which?', options: ['One', 'Two', 'Three', 'Four'], answer: 'One' }, ...over });
+  it('puts the right one anywhere, and keeps every option', () => {
+    const places = new Set(Array.from({ length: 200 }, () => shuffledOptions(three()).indexOf('One')));
+    expect(places.size).toBe(4);
+    expect(shuffledOptions(three()).sort()).toEqual(['Four', 'One', 'Three', 'Two']);
+  });
+  it('leaves the order alone where it means something', () => {
+    const lettered = { interaction: { ...three().interaction, options: ['A) x', 'B) y', 'C) z'], answer: 'A) x' } };
+    for (let i = 0; i < 20; i++) {
+      expect(shuffledOptions(lettered)).toEqual(['A) x', 'B) y', 'C) z']);
+      expect(shuffledOptions(three({ feedback: { correct: 'Yes.', incorrect: 'The second one is about time.' } }))[0]).toBe('One');
+      expect(shuffledOptions({ interaction: { ...three().interaction, options: ['All of the above', 'One', 'Two'] } }).at(-1)).toBe('All of the above');
+    }
+  });
+  it('gives a second go only when it is a real choice', () => {
+    expect(hasSecondGo(three())).toBe(true);
+    expect(hasSecondGo(pick)).toBe(false);
+    expect(hasSecondGo(broken)).toBe(false);
+  });
+
+  const req: CoachRequest = { want: 'hint', teach: 'Subtract in order.', prompt: '5 less than n?', options: ['n - 5', '5 - n', 'n + 5'], answer: 'n - 5', picked: '5 - n', locale: 'fr' };
+  it('never shows a hint that gives the answer away', () => {
+    expect(cleanCoachReply('Look at which number you start from.', req)).toBe('Look at which number you start from.');
+    expect(cleanCoachReply('It is `n - 5`, because n comes first.', req)).toBeNull();
+    expect(cleanCoachReply('Think about what no means here.', { ...req, answer: 'No' })).toBeNull();
+    expect(cleanCoachReply('Nothing changes yet.', { ...req, answer: 'No' })).not.toBeNull();
+    expect(cleanCoachReply('It is n - 5.', { ...req, want: 'why' })).toBe('It is n - 5.');
+    expect(cleanCoachReply('  ', req)).toBeNull();
+    expect(buildCoachMessages(req)[1].content).toContain('Language: fr');
+  });
+  it('leaves the card to its own words when the model fails', async () => {
+    expect(await coachStep({ createCompletion: async () => { throw new Error('offline'); } }, 'm', req)).toBeNull();
+    expect(await coachStep({ createCompletion: async () => ({ choices: [{ message: { content: 'Start from n.' } }] }) }, 'm', req)).toBe('Start from n.');
+  });
+});
+
+describe('one teacher', () => {
+  it('puts no hidden team in front of a lesson', () => {
+    const c = Object.create(Conductor.prototype) as Conductor;
+    expect(c.needsOrchestration('I want to learn Spanish', 'teach')).toBe(false);
+    expect(c.needsOrchestration('continue', 'teach')).toBe(false);
   });
 });
 

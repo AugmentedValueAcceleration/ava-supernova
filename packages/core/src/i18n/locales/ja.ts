@@ -4274,6 +4274,8 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'まだです',
   'ext.lesson.no_rubric': 'このステップには採点基準がまだないため、採点できません。修正すべきなのは回答ではなく、コースです。',
   'ext.lesson.grade_failed': '採点結果を取得できませんでした。回答は変更されていません。',
+  'ext.lesson.second_go': 'それではありません。もう一度よく見て、再挑戦してみましょう。',
+  'ext.lesson.hint': 'ヒント',
   'ext.lesson.faulty': '正しい答えがこの選択肢の中にありません。これは私たちのミスなので、このステップはスコアに含まれません。',
   'ext.lesson.the_answer': '答え',
   'ext.lesson.show_answer': '答えを見る',

@@ -4272,6 +4272,8 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'ยังไม่ผ่าน',
   'ext.lesson.no_rubric': 'ขั้นตอนนี้ยังไม่มีเกณฑ์ให้คะแนน จึงไม่สามารถให้คะแนนได้ เป็นสิ่งที่ต้องแก้ที่หลักสูตร ไม่ใช่คำตอบของคุณ',
   'ext.lesson.grade_failed': 'การให้คะแนนไม่กลับมา คำตอบของคุณไม่ถูกแก้ไข',
+  'ext.lesson.second_go': 'ไม่ใช่ข้อนั้น ลองดูอีกครั้งแล้วตอบใหม่เป็นครั้งที่สอง',
+  'ext.lesson.hint': 'คำใบ้',
   'ext.lesson.faulty': 'ไม่มีคำตอบที่ถูกต้องในตัวเลือกเหล่านี้ นี่เป็นความผิดพลาดของเรา ขั้นตอนนี้จึงไม่นับรวมในคะแนนของคุณ',
   'ext.lesson.the_answer': 'คำตอบ',
   'ext.lesson.show_answer': 'แสดงคำตอบ',

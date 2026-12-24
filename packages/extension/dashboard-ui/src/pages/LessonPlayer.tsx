@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tt, getLocale } from '../i18n';
 import { post } from '../App';
 import type { DashboardLearningLesson, DashboardLessonStep } from '../types/messages';
 import {
-  countedSteps, isExactAnswer, isTypedPrediction, lessonScore, resumeIndex, sameOption, stepMode, stepRubric,
+  countedSteps, hasSecondGo, isExactAnswer, isTypedPrediction, lessonScore, resumeIndex, sameOption, shuffledOptions, stepMode, stepRubric,
   type GradeResult,
 } from '@ava/core/learning';
 
-type StepResult = { status: 'attempted' | 'mastered'; lastAttempt: string | null };
+type StepResult = { status: 'attempted' | 'mastered'; lastAttempt: string | null; goes: number };
 
 /**
  * LessonPlayer — plays a lesson as an interactive teach→do→check loop, one
@@ -103,7 +103,7 @@ export function LessonPlayer({ lesson, curriculumId, onClose }: Props) {
   const step = steps[i];
   const handleStepDone = (result: StepResult) => {
     if (curriculumId) {
-      post({ type: 'learning_step_progress', curriculumId, lessonId: lesson.id, stepId: step.id, status: result.status, lastAttempt: result.lastAttempt });
+      post({ type: 'learning_step_progress', curriculumId, lessonId: lesson.id, stepId: step.id, status: result.status, lastAttempt: result.lastAttempt, goes: result.goes });
     }
     const settled = { ...outcomes, [step.id]: result.status };
     setOutcomes(settled);
@@ -154,6 +154,14 @@ export function LessonPlayer({ lesson, curriculumId, onClose }: Props) {
 function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; lessonTitle: string; onDone: (r: StepResult) => void }) {
   const kind = step.interaction.kind;
   const [picked, setPicked] = useState<string | null>(null);
+  // Drawn once when the card opens, so nothing moves under their finger.
+  const [options] = useState(() => shuffledOptions(step));
+  // A first wrong pick, crossed out while they have a second go.
+  const [ruledOut, setRuledOut] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  // Checks on a typed answer. A second click counts itself.
+  const goes = useRef(0);
   const [text, setText] = useState(step.last_attempt ?? step.interaction.starter ?? '');
   const [revealed, setRevealed] = useState(false);
   const [grading, setGrading] = useState(false);
@@ -205,7 +213,36 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
     return () => window.removeEventListener('message', handler);
   }, [step.id, gradable]);
 
+  const coach = (want: 'hint' | 'why', opt: string) => {
+    post({ type: 'coach_step', stepId: step.id, request: {
+      want, teach: step.teach, prompt: step.interaction.prompt, options: step.interaction.options ?? [],
+      answer: step.interaction.answer ?? '', picked: opt, lessonTitle, locale: getLocale(),
+    } });
+  };
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
+      if (msg?.type !== 'step_coached' || msg.stepId !== step.id || !msg.text) return;
+      (msg.want === 'hint' ? setHint : setWhy)(msg.text);
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [step.id]);
+  // Wrong the first time earns a hint and a second go; the answer comes after
+  // that. The course's own explanation usually gives it away, so it waits.
+  const choose = (opt: string) => {
+    const right = sameOption(opt, step.interaction.answer ?? '');
+    if (!right && ruledOut === null && hasSecondGo(step)) {
+      setRuledOut(opt);
+      coach('hint', opt);
+      return;
+    }
+    setPicked(opt);
+    if (!right && !faulty && !step.feedback?.incorrect?.trim()) coach('why', opt);
+  };
+
   const askForGrade = () => {
+    goes.current += 1;
     // Right word for word needs no model, and neither does a single wrong
     // character, which the grader would refuse as "no answer".
     if (typed && (isExactAnswer(text, step.interaction.answer ?? '') || text.trim().length < 2)) {
@@ -243,15 +280,15 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         {/* choice / predict — option buttons, checked locally */}
         {isDeterministic && hasOptions && (
           <div className="flex flex-col gap-1.5">
-            {step.interaction.options!.map((opt) => {
+            {options.map((opt) => {
               const isPicked = picked === opt;
               const showRight = picked !== null && !faulty && sameOption(opt, step.interaction.answer ?? '');
-              const showWrong = isPicked && !correct && !faulty;
+              const showWrong = (isPicked && !correct && !faulty) || ruledOut === opt;
               return (
                 <button
                   key={opt}
-                  disabled={picked !== null}
-                  onClick={() => setPicked(opt)}
+                  disabled={picked !== null || ruledOut === opt}
+                  onClick={() => choose(opt)}
                   className="rounded-lg border px-3 py-2 text-left text-xs transition cursor-pointer disabled:cursor-default"
                   style={{
                     borderColor: showRight ? '#34d399' : showWrong ? '#f87171' : isPicked ? 'var(--accent)' : 'var(--border-card)',
@@ -290,12 +327,25 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         )}
       </div>
 
+      {/* A second go: what to do now, and Ava's hint when it arrives. */}
+      {ruledOut !== null && picked === null && (
+        <div className="mt-3" aria-live="polite">
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{tt('ext.lesson.second_go', "Not that one. Take another look and have a second go.")}</p>
+          {hint && (
+            <div className="mt-2 rounded-lg border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">{tt('ext.lesson.hint', 'Hint')}</p>
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-white">{hint}</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Feedback */}
       {isDeterministic && !faulty && picked !== null && (
         <p className="mt-3 text-xs leading-relaxed" style={{ color: correct ? '#34d399' : '#f87171' }}>
           {correct
             ? (step.feedback?.correct || 'Right.')
-            : (step.feedback?.incorrect || `Not quite — the answer is "${step.interaction.answer}".`)}
+            : (step.feedback?.incorrect || why || `Not quite — the answer is "${step.interaction.answer}".`)}
         </p>
       )}
       {/* The verdict on an open answer. The rubric is shown ALONGSIDE it, not
@@ -384,7 +434,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         {isDeterministic ? (
           <button
             disabled={picked === null && hasOptions}
-            onClick={() => onDone({ status: correct ? 'mastered' : 'attempted', lastAttempt: picked })}
+            onClick={() => onDone({ status: correct ? 'mastered' : 'attempted', lastAttempt: picked, goes: ruledOut ? 2 : 1 })}
             className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition disabled:opacity-30 disabled:cursor-default"
           >
             Continue
@@ -392,7 +442,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         ) : grade?.mastered ? (
           /* Mastery comes from the verdict, never from pressing Continue. */
           <button
-            onClick={() => onDone({ status: 'mastered', lastAttempt: text })}
+            onClick={() => onDone({ status: 'mastered', lastAttempt: text, goes: goes.current })}
             className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition disabled:opacity-30 disabled:cursor-default"
           >
             {tt('ext.lesson.continue', 'Continue')}
@@ -400,7 +450,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
         ) : answerShown ? (
           /* They asked to see it, so it is not mastered yet. */
           <button
-            onClick={() => onDone({ status: 'attempted', lastAttempt: text })}
+            onClick={() => onDone({ status: 'attempted', lastAttempt: text, goes: Math.max(1, goes.current) })}
             className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition"
           >
             {tt('ext.lesson.continue', 'Continue')}
@@ -411,7 +461,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
              which is attempted, so the course cannot complete on it. */
           <div className="flex gap-2">
             <button
-              onClick={() => (typed ? setAnswerShown(true) : onDone({ status: 'attempted', lastAttempt: text }))}
+              onClick={() => (typed ? setAnswerShown(true) : onDone({ status: 'attempted', lastAttempt: text, goes: Math.max(1, goes.current) }))}
               className="rounded-lg border border-[var(--border-card)] bg-transparent px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer hover:text-white transition"
             >
               {typed ? tt('ext.lesson.show_answer', 'Show me the answer') : tt('ext.lesson.move_on', 'Move on')}
@@ -428,7 +478,7 @@ function StepCard({ step, lessonTitle, onDone }: { step: DashboardLessonStep; le
           /* No rubric, so nothing graded it. Attempted, not mastered: a step
              nobody could check must not count towards a certificate. */
           <button
-            onClick={() => onDone({ status: 'attempted', lastAttempt: text })}
+            onClick={() => onDone({ status: 'attempted', lastAttempt: text, goes: Math.max(1, goes.current) })}
             className="rounded-lg border-none bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white cursor-pointer hover:opacity-90 transition disabled:opacity-30 disabled:cursor-default"
           >
             {tt('ext.lesson.continue', 'Continue')}

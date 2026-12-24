@@ -226,10 +226,8 @@ export class Conductor {
    *
    * The hard rules are:
    *   - Chat → never orchestrates. Casual conversation, no team.
-   *   - Teach → always orchestrates. Curriculum building genuinely needs
-   *     the Curriculum Architect → Content Writer → Fact Checker →
-   *     Quiz Master → Tutor chain. Teach is a low-volume, high-value
-   *     call; the cost is justified per invocation.
+   *   - Teach → never orchestrates. Ava teaches, with one set of
+   *     instructions (getTeachModePrefix).
    *
    * Every other mode (work, plan, security, brainstorm) is gated on an
    * explicit-signal regex — the user has to ask for the team. Most prompts
@@ -247,7 +245,12 @@ export class Conductor {
     // Chat is friend-mode — no team, no orchestration, no personas. Personal
     // conversation should never spawn five voices arguing in the background.
     if (mode === 'chat') return false;
-    if (mode === 'teach') return true;
+    // Teaching is one person talking to one person. Until 23 Dec 2026 a hidden
+    // Tutor ran before every reply, 19 seconds of it, and five specialists
+    // before the first answer to "I want to learn", 125 seconds, and none of
+    // their work ever reached her: the pool had no place for it, so she was
+    // handed an empty plan and told to follow it.
+    if (mode === 'teach') return false;
 
     const msg = userMessage.toLowerCase();
 

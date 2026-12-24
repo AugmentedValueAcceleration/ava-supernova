@@ -7,7 +7,7 @@
 // import — erased at runtime, so the webview bundle stays free of node deps.
 import type { HealthGoal } from '@ava/core/health/goals';
 import type { FoodAdventure } from '@ava/core/health/cuisines';
-import type { LearnerProgression, GradeResult } from '@ava/core/learning';
+import type { LearnerProgression, GradeResult, CoachRequest } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
@@ -1769,6 +1769,7 @@ export type ExtToDashboardMessage =
    * a learner gets blamed for our outage.
    */
   | { type: 'open_answer_graded'; stepId: string; ok: boolean; result?: GradeResult; error?: string; reason?: 'no_rubric' | 'empty_answer' | 'unreadable' }
+  | { type: 'step_coached'; stepId: string; want: 'hint' | 'why'; text: string | null }
   | { type: 'roadmap_loaded'; themes: RoadmapTheme[] }
   | { type: 'library_path_detail_loaded'; path: LibraryPathDetail }
   | { type: 'library_path_forked'; curriculumId: string; title: string }
@@ -2084,7 +2085,7 @@ export type DashboardToExtMessage =
   | { type: 'export_cv' }
   | { type: 'open_progression_folder' }
   // Interactive lesson player → persist progress back to the learning store
-  | { type: 'learning_step_progress'; curriculumId: string; lessonId: string; stepId: string; status: 'attempted' | 'mastered'; lastAttempt: string | null }
+  | { type: 'learning_step_progress'; curriculumId: string; lessonId: string; stepId: string; status: 'attempted' | 'mastered'; lastAttempt: string | null; goes?: number }
   /**
    * `score` is the share of steps MASTERED, not a participation mark. Null
    * when none of its steps could be marked.
@@ -2113,6 +2114,9 @@ export type DashboardToExtMessage =
       courseTitle?: string;
       locale?: string;
     }
+  /** A hint before a second go, or the reason a pick was wrong. Answered by
+   *  `step_coached`, always, with no text when there is nothing to show. */
+  | { type: 'coach_step'; stepId: string; request: CoachRequest }
   // Learning Library messages
   | { type: 'load_library_paths'; search?: string; subject?: string; level?: string; sort?: string }
   | { type: 'load_library_path_detail'; id: string }

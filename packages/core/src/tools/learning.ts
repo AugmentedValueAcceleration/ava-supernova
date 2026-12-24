@@ -170,7 +170,7 @@ export interface LearningStore {
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { closeLostBraces, parseJsonForgivingly } from '../utils/json-repair.js';
-import { finishLesson, isLibraryCourse, isWritten, lessonScore, recalculateProgress, recordStep, stepMode, untouchedSteps, upNext } from '../learning/lesson-progress.js';
+import { finishLesson, isLibraryCourse, isWritten, lessonScore, recalculateProgress, recordStep, resumeIndex, sameOption, shuffledOptions, stepMode, untouchedSteps, upNext } from '../learning/lesson-progress.js';
 
 const LEARNING_FILENAME = 'learning.json';
 
@@ -457,6 +457,27 @@ function findCourse(store: LearningStore, ref: string): Curriculum | undefined {
   return byTitle.length === 1 ? byTitle[0] : undefined;
 }
 
+/** One step, with what is needed to teach and mark it, and nothing about the ones after. */
+function stepForTeaching(steps: LessonStep[], at: number): string {
+  const s = steps[at];
+  const it = s.interaction;
+  const mode = stepMode(s);
+  const lines = [`**Step ${at + 1} of ${steps.length}**`];
+  if (mode === 'faulty') lines.push('FAULTY: the course left the right answer out of the choices. Say so, teach the point, and record it as attempted. It does not count against them.');
+  lines.push(`Teach: ${s.teach}`, `Ask (${it.kind}): ${it.prompt}`);
+  if (it.options?.length) lines.push(`Choices, in this order: ${shuffledOptions(s).join(' | ')}`);
+  if (it.starter) lines.push(`Starter code: ${it.starter}`);
+  const marking = [
+    it.answer && `Right answer: ${it.answer}`,
+    it.evaluation && `What a good answer has: ${it.evaluation}`,
+    s.feedback?.incorrect && `Why the others are wrong: ${s.feedback.incorrect}`,
+  ].filter(Boolean);
+  if (marking.length) lines.push(`For you, not for them:\n${marking.map((m) => `- ${m}`).join('\n')}`);
+  if (s.last_attempt && s.status !== 'not_started') lines.push(`Last time they answered: "${s.last_attempt}" (${s.status})`);
+  lines.push('Teach this step only. Recording it with "record_steps" brings the next.');
+  return lines.join('\n');
+}
+
 /** How far a lesson is written and done, for the views Ava reads before teaching. */
 function lessonState(lesson: Lesson): string {
   if (!isWritten(lesson)) return 'not written yet';
@@ -533,11 +554,9 @@ function runAssessment(subject: string, claimedLevel: string): ToolResult {
     success: true,
     output:
       `**Assessment: ${subject}** (claimed level: ${level})\n\n` +
-      `Before creating a curriculum, I need to understand where you are. Please answer these:\n\n` +
+      `Find out what you still need, ONE question per message, and skip anything they have already told you:\n\n` +
       questions.map((q, i) => `${i + 1}. ${q}`).join('\n') +
-      `\n\nBased on your answers, I'll create a curriculum that starts at the right level — ` +
-      `not too easy (boring), not too hard (frustrating). If you're a complete beginner, that's perfectly fine.` +
-      `\n\nAfter assessing, use learning_create to build the curriculum at the appropriate level.`,
+      `\n\nTwo answers are usually enough. Then use learning_create to build the course at their level.`,
   };
 }
 
@@ -781,8 +800,9 @@ export class LearningTeachTool implements Tool {
             type: 'object',
             properties: {
               step: { type: 'number', description: 'The step number as deliver listed it, starting at 1' },
-              result: { type: 'string', enum: ['mastered', 'attempted'], description: 'mastered = they got there themselves, a second go after a hint included. attempted = they tried and did not get there, or were shown the answer.' },
-              answer: { type: 'string', description: 'What the learner actually answered, in their words' },
+              result: { type: 'string', enum: ['mastered', 'attempted'], description: 'mastered = they gave a right answer themselves, a second go after a hint included. attempted = anything else: not there yet, shown the answer, "I get it now" with nothing to show for it, too tired or too much today.' },
+              answer: { type: 'string', description: 'What the learner actually answered, in their words. For a question with choices, the choice they ended on. Needed for mastered.' },
+              goes: { type: 'number', description: 'How many goes it took, 1 if right first time' },
             },
             required: ['step', 'result'],
           },
@@ -946,46 +966,20 @@ export class LearningTeachTool implements Tool {
         if (lesson.estimated_minutes) out += ` · ~${lesson.estimated_minutes} min`;
         out += '\n';
 
-        // Adaptive pacing signal for the Tutor. The Tutor's prompt tells
-        // it to "adapt pace to the learner" — this gives it concrete
-        // data based on recent quiz scores rather than guessing.
-        const ADAPTIVE_GUIDANCE: Record<'easy' | 'medium' | 'hard', string> = {
-          easy: 'Recent quiz performance is below 70% — slow down. Add more worked examples, check understanding more often, and don\'t rush to harder lessons. Reinforce foundations before pushing forward.',
-          medium: 'Recent quiz performance is solid (70-90%). Continue at standard pace.',
-          hard: 'Recent quiz performance is excellent (≥90%) — push harder. Skip introductory framing, go straight to edge cases, ask deeper why-questions. The learner is ready for stretch material.',
-        };
-        const adaptive = curriculum.adaptive_level;
-        if (adaptive && adaptive in ADAPTIVE_GUIDANCE) {
-          out += `\n_Adaptive guidance: ${ADAPTIVE_GUIDANCE[adaptive]}_\n`;
-        }
+        // How they are getting on, only once there is something to go on. A
+        // brand-new learner used to be told their results were "solid".
+        const pace = curriculum.modules.flatMap((m) => m.lessons).filter((l) => l.best_score !== null).length < 2 ? ''
+          : curriculum.adaptive_level === 'easy' ? 'Their recent lessons were hard going: smaller steps and more worked examples.'
+          : curriculum.adaptive_level === 'hard' ? 'Their recent lessons went very well: you can move quicker and ask for more of the why.'
+          : '';
+        if (pace) out += `\n_${pace}_\n`;
 
         if (lesson.steps && lesson.steps.length > 0) {
-          // Interactive lesson — the Tutor RUNS the teach→do→check loop, one
-          // step at a time, in conversation. Serve the steps + how to run them.
-          out += '\n**This is an interactive lesson — run it as a loop, ONE step at a time. Do NOT dump all the steps at once.**\n';
-          out += '\nFor each step: present its `teach` (a bite), then its `do` prompt, and STOP — wait for the learner\'s real answer before the next step.\n';
-          out += '\nGrading:\n';
-          out += '- `choice`/`predict`: check against `answer`; use the step\'s feedback if present. With no options listed, they answer in their own words: judge the meaning.\n';
-          out += '- A step marked FAULTY is the course\'s own mistake: tell them so, teach the point, and never mark them on it.\n';
-          out += '- `free_text`/`code`: there is no single right answer — judge the learner\'s ACTUAL attempt against `evaluation`. ';
-          out += 'Be firm on the outcome but soft on the path: if they fall short, do NOT just say "wrong" — scaffold down (a smaller hint, a simpler sub-step, break it in half) and let them try again. ';
-          out += 'Push harder when they\'re cruising, give more support when they struggle. Move on once they\'ve shown it once.\n';
-          out += '\nAs each step is done, call learning_teach action "record_steps" with its number, the result and what they answered. That is what ticks it off on their lesson cards.\n';
-          out += '\nWhen every step is recorded, call learning_teach action "feedback" with passed:true; the score comes from the steps — mastery earned because you watched them do it, not because they scrolled.\n';
-          const masteredCount = lesson.steps.filter(s => s.status === 'mastered').length;
-          if (masteredCount > 0) {
-            out += `\n_Returning learner: ${masteredCount}/${lesson.steps.length} steps already mastered. Pick up at the first un-mastered step — acknowledge what they've done, don't re-teach it. Their last attempts are shown below so you can reference them naturally ("last time you wrote …")._\n`;
-          }
-          out += '\n**Steps:**';
-          out += lesson.steps.map((s, i) => {
-            let str = `\n\n${i + 1}.${stepMode(s) === 'faulty' ? ' FAULTY (its answer is not among its options)' : ''} teach: ${s.teach}\n   do (${s.interaction.kind}): ${s.interaction.prompt}`;
-            if (s.interaction.options?.length) str += `\n   options: ${s.interaction.options.join(' | ')}`;
-            if (s.interaction.answer) str += `\n   answer: ${s.interaction.answer}`;
-            if (s.interaction.evaluation) str += `\n   evaluation (grade their real answer against this): ${s.interaction.evaluation}`;
-            if (s.interaction.starter) str += `\n   starter code: ${s.interaction.starter}`;
-            if (s.status && s.status !== 'not_started') str += `\n   [learner progress: ${s.status}${s.last_attempt ? ` — last attempt: "${s.last_attempt}"` : ''}]`;
-            return str;
-          }).join('');
+          // One step at a time, for real: the next arrives when this one is
+          // recorded. Given all of them, she put two or three in one message.
+          const mastered = lesson.steps.filter((s) => s.status === 'mastered').length;
+          if (mastered > 0 && mastered < lesson.steps.length) out += `\n_They have already learned ${mastered} of the ${lesson.steps.length} steps. Pick up from here._\n`;
+          out += `\n${stepForTeaching(lesson.steps, resumeIndex(lesson.steps))}`;
         } else if (lesson.content) {
           out += `\n${lesson.content}`;
         } else {
@@ -1017,7 +1011,7 @@ export class LearningTeachTool implements Tool {
         const stepTemplates: Record<string, string> = {
           concept: '**Step template — Concept (teach→do→check loop)**\n' +
             'Break the idea into 3-6 small steps. Each: teach ONE bite (≤2 sentences), then have the learner USE it right away.\n' +
-            '1. Open with a `predict` or `choice` that makes them FEEL the idea before you name it.\n' +
+            '1. Open with a `predict` or `choice` that makes them FEEL the idea before you name it. Make the options about the same length, and give `feedback.incorrect` the reason a wrong pick is wrong.\n' +
             '2. Then `free_text` steps where they apply it to THEIR OWN example — set an `evaluation` rubric so you grade their real answer (e.g. "has X, Y and Z").\n' +
             '3. End on a synthesis step: they do the whole skill unaided on something real to them — that is the mastery check.\n' +
             'They learn by doing, not reading — never more than a bite of teach before an interaction.',
@@ -1071,6 +1065,8 @@ export class LearningTeachTool implements Tool {
           if (openNoRubric.length) w.push(`${openNoRubric.length} open step(s) have no \`evaluation\` rubric — without it you can't grade the learner's real answer. That is the whole point; add one to each.`);
           const typedOnly = steps.filter(s => (s.interaction.kind === 'choice' || s.interaction.kind === 'predict') && (s.interaction.options ?? []).length < 2);
           if (typedOnly.length) w.push(`${typedOnly.length} choice/predict step(s) have fewer than two \`options\`, so the learner has little to pick from. Give at least three, one of them the \`answer\` word for word.`);
+          const noReason = steps.filter(s => (s.interaction.kind === 'choice' || s.interaction.kind === 'predict') && !(s.feedback ?? s.interaction.feedback)?.incorrect?.trim());
+          if (noReason.length) w.push(`${noReason.length} choice/predict step(s) do not say why a wrong pick is wrong. Give each a \`feedback.incorrect\`.`);
           if (!steps.some(s => s.interaction?.kind === 'free_text' || s.interaction?.kind === 'code')) w.push('No open step where the learner applies the skill to their OWN example — add at least one free_text/code step with an evaluation rubric. That is what makes it more than a clickthrough.');
 
           // Adding to a lesson she is half way through must not untick what the
@@ -1133,7 +1129,7 @@ export class LearningTeachTool implements Tool {
       }
 
       case 'record_steps': {
-        const results = readList<{ step?: number; result?: string; answer?: string }>(args.step_results);
+        const results = readList<{ step?: number; result?: string; answer?: string; goes?: number }>(args.step_results);
         if (!results?.length) return { success: false, output: 'record_steps needs `step_results`: a list of { step, result, answer }.' };
         const lessonSteps = lesson.steps ?? [];
         if (lessonSteps.length === 0) return { success: false, output: `"${lesson.title}" has no steps to record.` };
@@ -1143,18 +1139,29 @@ export class LearningTeachTool implements Tool {
           const target = lessonSteps[at - 1];
           if (!target) { problems.push(`There is no step ${r.step}; this lesson has ${lessonSteps.length}.`); continue; }
           if (r.result !== 'mastered' && r.result !== 'attempted') { problems.push(`Step ${at}: result must be mastered or attempted.`); continue; }
-          recordStep(lesson, target.id, r.result, typeof r.answer === 'string' ? r.answer : null);
+          const answer = typeof r.answer === 'string' ? r.answer.trim() : '';
+          let result: 'mastered' | 'attempted' = r.result;
+          if (result === 'mastered' && !answer) { problems.push(`Step ${at}: mastered needs the answer they gave. Without one, record it as attempted.`); continue; }
+          // Their own words are the evidence. A wrong option is a wrong option,
+          // however kindly it was meant.
+          const it = target.interaction;
+          if (result === 'mastered' && stepMode(target) === 'choose' && !sameOption(answer, it.answer!) && it.options!.some((o) => sameOption(o, answer))) {
+            result = 'attempted';
+            problems.push(`Step ${at} is recorded as attempted: "${answer}" is not the right choice.`);
+          }
+          recordStep(lesson, target.id, result, answer || null, Number(r.goes ?? 1));
         }
         curriculum.updated_at = new Date().toISOString();
         updateStreak(store);
         recalculateProgress(curriculum);
         await persist(globalDir, store, context);
-        const left = untouchedSteps(lessonSteps).map((s) => lessonSteps.indexOf(s) + 1);
+        const next = lessonSteps.findIndex((s) => s.status !== 'attempted' && s.status !== 'mastered');
         return {
           success: problems.length < results.length,
           output: [
             ...problems,
-            left.length ? `Recorded. Still to do: step ${left.join(', ')}.` : 'Recorded. Every step has been worked through: finish with action "feedback".',
+            next === -1 ? 'Recorded. Every step has been worked through: finish with action "feedback".'
+              : `Recorded. The next one:\n\n${stepForTeaching(lessonSteps, next)}`,
           ].join('\n'),
         };
       }

@@ -4273,6 +4273,8 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': '尚未到位',
   'ext.lesson.no_rubric': '這個步驟還沒有評分指引，因此無法評分。需要修正的是課程，不是你的答案。',
   'ext.lesson.grade_failed': '評分結果未回傳。你的答案沒有變動。',
+  'ext.lesson.second_go': '不是這個。再看一看，然後試第二次。',
+  'ext.lesson.hint': '提示',
   'ext.lesson.faulty': '這些選項中沒有正確答案。這是我們的失誤，因此這一步不計入你的分數。',
   'ext.lesson.the_answer': '答案',
   'ext.lesson.show_answer': '顯示答案',

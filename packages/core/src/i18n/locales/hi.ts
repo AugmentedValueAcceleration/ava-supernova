@@ -4272,6 +4272,8 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'अभी नहीं',
   'ext.lesson.no_rubric': 'इस चरण में अभी मूल्यांकन गाइड नहीं है, इसलिए इसे ग्रेड नहीं किया जा सकता। यह पाठ्यक्रम में सुधारने वाला पहलू है, आपके उत्तर में नहीं।',
   'ext.lesson.grade_failed': 'मूल्यांकन का परिणाम नहीं आया। आपका उत्तर नहीं बदला गया।',
+  'ext.lesson.second_go': 'यह नहीं। एक बार फिर देखें और दूसरी बार कोशिश करें।',
+  'ext.lesson.hint': 'संकेत',
   'ext.lesson.faulty': 'सही उत्तर इन विकल्पों में नहीं है। यह हमारी गलती है, इसलिए यह चरण आपके स्कोर में नहीं गिना जाएगा।',
   'ext.lesson.the_answer': 'उत्तर',
   'ext.lesson.show_answer': 'मुझे उत्तर दिखाएँ',

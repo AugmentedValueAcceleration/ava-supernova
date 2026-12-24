@@ -4272,6 +4272,8 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Chưa đạt',
   'ext.lesson.no_rubric': 'Bước này chưa có hướng dẫn chấm điểm nên không thể được đánh giá. Vấn đề nằm ở khóa học cần sửa, không phải câu trả lời của bạn.',
   'ext.lesson.grade_failed': 'Kết quả chấm điểm không trả về. Câu trả lời của bạn vẫn nguyên.',
+  'ext.lesson.second_go': 'Không phải đáp án đó. Hãy xem lại và thử lần thứ hai.',
+  'ext.lesson.hint': 'Gợi ý',
   'ext.lesson.faulty': 'Đáp án đúng không có trong các lựa chọn này. Đây là lỗi của chúng tôi, nên bước này không được tính vào điểm của bạn.',
   'ext.lesson.the_answer': 'Đáp án',
   'ext.lesson.show_answer': 'Cho tôi xem đáp án',

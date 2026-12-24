@@ -977,7 +977,7 @@ export class DashboardPanel {
       }
 
       case 'learning_step_progress':
-        await this.learningInTurn(() => this.persistStepProgress(msg.curriculumId, msg.lessonId, msg.stepId, msg.status, msg.lastAttempt));
+        await this.learningInTurn(() => this.persistStepProgress(msg.curriculumId, msg.lessonId, msg.stepId, msg.status, msg.lastAttempt, msg.goes));
         break;
 
       case 'learning_lesson_complete':
@@ -1740,6 +1740,12 @@ export class DashboardPanel {
           this.log(`[health] load taxonomies error: ${err instanceof Error ? err.message : String(err)}`);
           this.post({ type: 'health_taxonomies_loaded', taxonomies: empty });
         }
+        break;
+      }
+
+      case 'coach_step': {
+        const text = await this.viewProvider?.coachStep(msg.request).catch(() => null) ?? null;
+        this.post({ type: 'step_coached', stepId: msg.stepId, want: msg.request.want, text });
         break;
       }
 
@@ -4151,13 +4157,14 @@ export class DashboardPanel {
     stepId: string,
     status: 'attempted' | 'mastered',
     lastAttempt: string | null,
+    goes?: number,
   ): Promise<void> {
     try {
       const fs = await import('node:fs/promises');
       const learningPath = path.join(this.getUserDataDir(), 'learning.json');
       const store = JSON.parse(await fs.readFile(learningPath, 'utf-8'));
       const lesson = this.locateLesson(store, curriculumId, lessonId);
-      if (!lesson || !recordStep(lesson, stepId, status, lastAttempt)) return;
+      if (!lesson || !recordStep(lesson, stepId, status, lastAttempt, goes)) return;
       await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
       // The page keeps its own copy of the course, so without this a lesson
       // closed half way opened again at the start.

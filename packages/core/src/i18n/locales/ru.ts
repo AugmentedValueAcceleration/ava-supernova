@@ -4272,6 +4272,8 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Пока нет',
   'ext.lesson.no_rubric': 'Для этого шага пока нет критериев оценки, поэтому его нельзя оценить. Исправлять нужно курс, а не ваш ответ.',
   'ext.lesson.grade_failed': 'Оценка не вернулась. Ваш ответ не изменён.',
+  'ext.lesson.second_go': 'Не этот вариант. Посмотрите ещё раз и попробуйте снова.',
+  'ext.lesson.hint': 'Подсказка',
   'ext.lesson.faulty': 'Среди этих вариантов нет правильного ответа. Это наша ошибка, поэтому этот шаг не влияет на ваш результат.',
   'ext.lesson.the_answer': 'Ответ',
   'ext.lesson.show_answer': 'Показать ответ',

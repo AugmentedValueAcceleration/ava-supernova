@@ -4252,6 +4252,8 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Ще ні',
   'ext.lesson.no_rubric': 'У цього кроку ще немає критеріїв оцінювання, тому його не можна оцінити. Виправити треба курс, а не вашу відповідь.',
   'ext.lesson.grade_failed': 'Оцінювання не повернуло результат. Ваша відповідь залишилася без змін.',
+  'ext.lesson.second_go': 'Не цей варіант. Погляньте ще раз і спробуйте знову.',
+  'ext.lesson.hint': 'Підказка',
   'ext.lesson.faulty': 'Серед цих варіантів немає правильної відповіді. Це наша помилка, тому цей крок не впливає на ваш результат.',
   'ext.lesson.the_answer': 'Відповідь',
   'ext.lesson.show_answer': 'Показати відповідь',

@@ -4273,6 +4273,8 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Henüz değil',
   'ext.lesson.no_rubric': 'Bu adımda henüz bir değerlendirme rehberi yok, bu yüzden değerlendirilemez. Düzeltilecek olan kurs, cevabın değil.',
   'ext.lesson.grade_failed': 'Değerlendirme geri gelmedi. Cevabın olduğu gibi kaldı.',
+  'ext.lesson.second_go': 'Bu değil. Bir daha bakın ve ikinci kez deneyin.',
+  'ext.lesson.hint': 'İpucu',
   'ext.lesson.faulty': 'Doğru cevap bu seçenekler arasında yok. Bu bizim hatamız, bu yüzden bu adım puanınıza sayılmaz.',
   'ext.lesson.the_answer': 'Cevap',
   'ext.lesson.show_answer': 'Cevabı göster',

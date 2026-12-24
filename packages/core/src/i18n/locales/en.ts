@@ -2060,6 +2060,8 @@ export const enStrings = {
   'ext.lesson.verdict_weak': 'Not yet',
   'ext.lesson.no_rubric': 'This step has no marking guide yet, so it cannot be graded. That is the course to fix, not your answer.',
   'ext.lesson.grade_failed': 'Grading did not come back. Your answer is untouched.',
+  'ext.lesson.second_go': 'Not that one. Take another look and have a second go.',
+  'ext.lesson.hint': 'Hint',
   'ext.lesson.faulty': 'The right answer is missing from these choices. That\'s our mistake, so this step doesn\'t count towards your score.',
   'ext.lesson.the_answer': 'The answer',
   'ext.lesson.show_answer': 'Show me the answer',

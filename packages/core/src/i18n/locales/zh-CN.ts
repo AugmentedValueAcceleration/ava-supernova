@@ -4252,6 +4252,8 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': '尚未达标',
   'ext.lesson.no_rubric': '此步骤暂无评分标准，无法评分。这是课程需要完善，不是你的答案有问题。',
   'ext.lesson.grade_failed': '评分未返回。你的答案保持不变。',
+  'ext.lesson.second_go': '不是这个。再看一看，然后试第二次。',
+  'ext.lesson.hint': '提示',
   'ext.lesson.faulty': '这些选项中没有正确答案。这是我们的失误，因此这一步不计入你的得分。',
   'ext.lesson.the_answer': '答案',
   'ext.lesson.show_answer': '显示答案',

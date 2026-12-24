@@ -4273,6 +4273,8 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'ext.lesson.verdict_weak': 'Nog niet',
   'ext.lesson.no_rubric': 'Deze stap heeft nog geen beoordelingsrubriek, dus kan niet worden beoordeeld. Dat is een probleem van de cursus, niet van jouw antwoord.',
   'ext.lesson.grade_failed': 'Beoordeling niet ontvangen. Je antwoord is ongewijzigd.',
+  'ext.lesson.second_go': 'Die is het niet. Kijk nog eens en doe een tweede poging.',
+  'ext.lesson.hint': 'Tip',
   'ext.lesson.faulty': 'Het juiste antwoord staat niet tussen deze keuzes. Dat is onze fout, dus deze stap telt niet mee voor je score.',
   'ext.lesson.the_answer': 'Het antwoord',
   'ext.lesson.show_answer': 'Toon het antwoord',

@@ -49,6 +49,33 @@ export function isTypedPrediction(step: StepLike): boolean {
   return (kind === 'choice' || kind === 'predict') && stepMode(step) === 'write';
 }
 
+/** Whether a wrong first pick earns a second go. With two choices the second is no choice at all. */
+export function hasSecondGo(step: StepLike): boolean {
+  return stepMode(step) === 'choose' && (step.interaction.options?.length ?? 0) > 2;
+}
+
+/**
+ * The options in a fresh order. In the published courses the right one is
+ * first or second 91% of the time, so its place gave it away.
+ *
+ * Left alone when the order means something: lettered options, or a step that
+ * talks about "the second one". "All of the above" stays last.
+ */
+export function shuffledOptions(step: StepLike & { teach?: string; feedback?: { correct?: string; incorrect?: string } }, random: () => number = Math.random): string[] {
+  const options = [...(step.interaction.options ?? [])];
+  const words = [step.teach, step.interaction.prompt, step.feedback?.correct, step.feedback?.incorrect].join(' ');
+  if (options.length < 2
+    || options.some((o) => /^[a-h][).:]\s/i.test(o.trim()))
+    || /\b(first|second|third|fourth|last|top|bottom) (one|option|choice|answer)\b|\b(option|choice|answer) ([a-d1-4]|one|two|three|four)\b/i.test(words)) return options;
+  const last = options.filter((o) => /\b(all|none|both|neither|either) of (the above|these|them)\b|\bthe above\b/i.test(o));
+  const rest = options.filter((o) => !last.includes(o));
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [...rest, ...last];
+}
+
 /** What a typed answer is marked against. Empty means the course gave us nothing to mark with. */
 export function stepRubric(step: StepLike): string {
   if (!isTypedPrediction(step)) return (step.interaction.evaluation ?? '').trim();
@@ -88,18 +115,19 @@ export function untouchedSteps<T extends StepLike>(steps: readonly T[]): T[] {
   return countedSteps(steps).filter((s) => s.status !== 'attempted' && s.status !== 'mastered');
 }
 
-/** Record one step. Returns false when the lesson has no such step. */
+/** Record one step, and how many goes it took. Returns false when the lesson has no such step. */
 export function recordStep(
   lesson: Pick<Lesson, 'steps' | 'status' | 'started_at'>,
   stepId: string,
   status: 'attempted' | 'mastered',
   lastAttempt: string | null,
+  goes = 1,
   nowIso: string = new Date().toISOString(),
 ): boolean {
   const step = lesson.steps?.find((s) => s.id === stepId);
   if (!step) return false;
   step.status = status;
-  step.attempts = (step.attempts ?? 0) + 1;
+  step.attempts = (step.attempts ?? 0) + (Number.isFinite(goes) ? Math.min(Math.max(1, Math.round(goes)), 20) : 1);
   step.last_attempt = lastAttempt;
   if (lesson.status === 'not_started') lesson.status = 'in_progress';
   lesson.started_at = lesson.started_at ?? nowIso;
