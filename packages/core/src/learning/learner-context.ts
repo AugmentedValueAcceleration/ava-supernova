@@ -8,6 +8,7 @@
 
 import type { LearningStore } from '../tools/learning.js';
 import { isWritten, upNext } from './lesson-progress.js';
+import { offerWarmUp } from './warm-up.js';
 import { deriveProgression, type SkillLevel } from './progression.js';
 
 /**
@@ -29,11 +30,13 @@ export function formatLearnerContext(
   const active = store.curriculums.filter((c) => c.status === 'active');
   const activeBlock = active.length === 0 ? '' : active.map((c) => {
     const next = upNext(c);
+    const warm = offerWarmUp(c);
     return `**${c.title}** (${c.subject}, ${c.level}, ${Math.round(c.progress_percent)}% complete)\n` +
       (next
         ? `  Current module: ${next.module.title}\n  Next lesson: ${next.lesson.title} (${next.lesson.type}${isWritten(next.lesson) ? '' : ', not written yet'})\n` +
           `  [curriculum_id: ${c.id}, lesson_id: ${next.lesson.id}]`
-        : '  Every lesson is done.');
+        : '  Every lesson is done.') +
+      (warm ? `\n  Warm-up ready: ${warm.length} question${warm.length === 1 ? '' : 's'} from earlier lessons [curriculum_id: ${c.id}]` : '');
   }).join('\n\n');
 
   // Skills profile — what they've PROVEN (earned) + what they CLAIM (self-added).

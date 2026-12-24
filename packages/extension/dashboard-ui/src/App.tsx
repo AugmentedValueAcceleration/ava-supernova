@@ -1597,7 +1597,7 @@ export function App() {
       // their conversation; fall back to a topic-shaped opener, then a generic.
       const text = (primer && primer.trim())
         ? primer.trim()
-        : topic ? `I'd like to learn ${topic}.` : `I'd like to start learning something.`;
+        : topic ? t('learning.room.seed_topic', { topic }) : t('learning.room.seed');
       post({ type: 'send_message', text, mode: 'teach', surface: 'learning' });
     };
     window.addEventListener('ava-open-learning-room', onOpenRoom);

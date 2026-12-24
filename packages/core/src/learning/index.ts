@@ -6,6 +6,8 @@ export * from './progression.js';
 export * from './progression-markdown.js';
 export * from './learner-context.js';
 export * from './lesson-progress.js';
+export * from './warm-up.js';
+export * from './lesson-text.js';
 export { coachStep, buildCoachMessages, cleanCoachReply, type CoachRequest } from './step-coach.js';
 export { libraryPathToCurriculum, type LibraryPathInput, type LibraryLessonInput } from './library-fork.js';
 export * from './course-store.js';

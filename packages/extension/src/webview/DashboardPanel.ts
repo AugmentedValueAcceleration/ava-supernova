@@ -108,7 +108,7 @@ import { catalogueNamesUrl, mergeCatalogueNames, emptyCatalogueNames, type Catal
 import { buildForYou, applyForYouAction } from '@ava/core/health/for-you';
 import { decodeResults, sessionFromResults } from '@ava/core/health/share-results';
 import { progressionAfterSession, lastTimesForDay, applyProgression } from '@ava/core/health/progression';
-import { deriveProgression, finishLesson, libraryPathToCurriculum, recordStep, type LearningStore, type LibraryPathInput } from '@ava/core/learning';
+import { deriveProgression, finishLesson, libraryPathToCurriculum, recordStep, recordWarmUp, type LearningStore, type LibraryPathInput, type WarmUpItem } from '@ava/core/learning';
 import { buildCertificateMarkdown, buildCvMarkdown, renderProgressionPdf } from '@ava/core/learning/export';
 import { optionalFontsStatus, downloadOptionalFonts, removeOptionalFonts } from '@ava/core/authoring/pdf-fonts';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
@@ -982,6 +982,10 @@ export class DashboardPanel {
 
       case 'learning_lesson_complete':
         await this.learningInTurn(() => this.completeLessonInStore(msg.curriculumId, msg.lessonId, msg.score, msg.minutes));
+        break;
+
+      case 'warm_up_answer':
+        await this.learningInTurn(() => this.persistWarmUpAnswer(msg));
         break;
 
       // ─── Learning Library messages ─────────────────────────────────────
@@ -4184,6 +4188,18 @@ export class DashboardPanel {
       await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
       this.post({ type: 'learning_loaded', curriculums: Array.isArray(store.curriculums) ? store.curriculums : [] });
     } catch { /* best-effort */ }
+  }
+
+  private async persistWarmUpAnswer(msg: { curriculumId: string; items: WarmUpItem[]; index: number; result: 'attempted' | 'mastered'; answer: string | null }): Promise<void> {
+    try {
+      const fs = await import('node:fs/promises');
+      const learningPath = path.join(this.getUserDataDir(), 'learning.json');
+      const store = JSON.parse(await fs.readFile(learningPath, 'utf-8'));
+      const curr = (store.curriculums ?? []).find((c: { id: string }) => c.id === msg.curriculumId);
+      if (!curr || !recordWarmUp(curr, msg.items, msg.index, msg.result, msg.answer)) return;
+      await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
+      this.post({ type: 'learning_loaded', curriculums: store.curriculums });
+    } catch { /* best-effort: never block the lesson */ }
   }
 
   /** Locate a lesson within the parsed (untyped) learning store JSON. */

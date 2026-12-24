@@ -484,6 +484,7 @@
         "dash.studio.live.mcp": "MCP"
       },
       "vi": {
+        "learning.room.tab.ava": "Ava",
         "ide.papers.primer_url": "URL: {url}",
         "health.browse.sort.name": "A–Z",
         "dash.studio.asset.model_mcp": "Blender (MCP)",

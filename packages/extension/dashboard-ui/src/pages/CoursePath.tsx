@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { tt, useLocale } from '../i18n';
+import { t, tt, useLocale } from '../i18n';
 import { post } from '../App';
 import { Icon } from '../components/Icon';
 import type { DashboardLearningCurriculum } from '../types/messages';
@@ -265,7 +265,7 @@ export function CoursePath({ curriculum }: { curriculum: DashboardLearningCurric
                   return (
                     <button
                       key={lesson.id}
-                      onClick={() => post({ type: 'send_message', text: `Let's do: ${lesson.title}`, mode: 'teach', surface: 'learning', courseId: curriculum.id })}
+                      onClick={() => post({ type: 'send_message', text: t('learning.path.lets_do', { lesson: lesson.title }), mode: 'teach', surface: 'learning', courseId: curriculum.id })}
                       title={tt('learning.path.start_lesson', 'Start this lesson with Ava')}
                       className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 pl-5 text-left text-[11px] transition ${
                         isCurrent

@@ -7,7 +7,7 @@
 // import — erased at runtime, so the webview bundle stays free of node deps.
 import type { HealthGoal } from '@ava/core/health/goals';
 import type { FoodAdventure } from '@ava/core/health/cuisines';
-import type { LearnerProgression, GradeResult, CoachRequest } from '@ava/core/learning';
+import type { LearnerProgression, GradeResult, CoachRequest, WarmUpItem } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import type { UsageEntry } from '@ava/core/usage/view';
@@ -291,6 +291,10 @@ export interface DashboardLearningLesson {
   type: string;
   status: string;
   score: number | null;
+  // When it was finished and last looked at again: what "worth another look" goes by.
+  completed_at?: string | null;
+  last_reviewed_at?: string | null;
+  review_count?: number;
   // Brilliant-style interactive steps — present when the lesson has been
   // authored in the new format; the player renders them as cards.
   steps?: DashboardLessonStep[];
@@ -1768,8 +1772,8 @@ export type ExtToDashboardMessage =
    * is untouched. Without it every failure collapses into one red message and
    * a learner gets blamed for our outage.
    */
-  | { type: 'open_answer_graded'; stepId: string; ok: boolean; result?: GradeResult; error?: string; reason?: 'no_rubric' | 'empty_answer' | 'unreadable' }
-  | { type: 'step_coached'; stepId: string; want: 'hint' | 'why'; text: string | null }
+  | { type: 'open_answer_graded'; stepId: string; ok: boolean; result?: GradeResult; error?: string; reason?: 'no_rubric' | 'empty_answer' | 'unreadable' | 'no_model' }
+  | { type: 'step_coached'; stepId: string; want: 'hint' | 'why' | 'ask'; text: string | null }
   | { type: 'roadmap_loaded'; themes: RoadmapTheme[] }
   | { type: 'library_path_detail_loaded'; path: LibraryPathDetail }
   | { type: 'library_path_forked'; curriculumId: string; title: string }
@@ -2117,6 +2121,8 @@ export type DashboardToExtMessage =
   /** A hint before a second go, or the reason a pick was wrong. Answered by
    *  `step_coached`, always, with no text when there is nothing to show. */
   | { type: 'coach_step'; stepId: string; request: CoachRequest }
+  /** One answered warm-up question: recorded on the finished lesson it came from. */
+  | { type: 'warm_up_answer'; curriculumId: string; items: WarmUpItem[]; index: number; result: 'attempted' | 'mastered'; answer: string | null }
   // Learning Library messages
   | { type: 'load_library_paths'; search?: string; subject?: string; level?: string; sort?: string }
   | { type: 'load_library_path_detail'; id: string }

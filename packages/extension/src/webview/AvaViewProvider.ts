@@ -858,7 +858,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
    */
   async gradeOpenAnswer(req: GradeRequest): Promise<
     | { ok: true; result: GradeResult }
-    | { ok: false; error: string; reason?: 'no_rubric' | 'empty_answer' | 'unreadable' }
+    | { ok: false; error: string; reason?: 'no_rubric' | 'empty_answer' | 'unreadable' | 'no_model' }
   > {
     const gradeable = checkGradeable(req);
     if (!gradeable.ok) {
@@ -872,7 +872,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     const def = this.activeModelDef;
     const resolved = def ? this.providerRegistry.resolveModel(`${def.provider}:${def.id}`) : null;
     if (!resolved) {
-      return { ok: false, error: 'No model is configured, so your answer cannot be graded yet. Pick a model or add a provider key in Settings.' };
+      return { ok: false, error: 'No model is configured, so your answer cannot be graded yet. Pick a model or add a provider key in Settings.', reason: 'no_model' };
     }
 
     try {

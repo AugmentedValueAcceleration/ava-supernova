@@ -148,6 +148,8 @@ export interface Curriculum {
   updated_at: string;
   // v0.18 — Enhanced fields
   completed_at: string | null;
+  /** The last warm-up: when, its questions, and how each went. */
+  warm_up?: WarmUp;
   adaptive_level: 'easy' | 'medium' | 'hard' | null;
   milestones: Milestone[];
   curriculum_learning_objectives: string[];
@@ -170,6 +172,7 @@ export interface LearningStore {
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { closeLostBraces, parseJsonForgivingly } from '../utils/json-repair.js';
+import { findWarmUpLesson, offerWarmUp, openWarmUp, pickWarmUp, recordWarmUp, dueLessons, type WarmUp } from '../learning/warm-up.js';
 import { finishLesson, isLibraryCourse, isWritten, lessonScore, recalculateProgress, recordStep, resumeIndex, sameOption, shuffledOptions, stepMode, untouchedSteps, upNext } from '../learning/lesson-progress.js';
 
 const LEARNING_FILENAME = 'learning.json';
@@ -458,24 +461,55 @@ function findCourse(store: LearningStore, ref: string): Curriculum | undefined {
 }
 
 /** One step, with what is needed to teach and mark it, and nothing about the ones after. */
-function stepForTeaching(steps: LessonStep[], at: number): string {
+function stepForTeaching(steps: LessonStep[], at: number, warmUp?: { heading: string; ending: string }): string {
   const s = steps[at];
   const it = s.interaction;
   const mode = stepMode(s);
-  const lines = [`**Step ${at + 1} of ${steps.length}**`];
+  const lines = [warmUp?.heading ?? `**Step ${at + 1} of ${steps.length}**`];
   if (mode === 'faulty') lines.push('FAULTY: the course left the right answer out of the choices. Say so, teach the point, and record it as attempted. It does not count against them.');
-  lines.push(`Teach: ${s.teach}`, `Ask (${it.kind}): ${it.prompt}`);
+  if (!warmUp) lines.push(`Teach: ${s.teach}`);
+  lines.push(`Ask (${it.kind}): ${it.prompt}`);
   if (it.options?.length) lines.push(`Choices, in this order: ${shuffledOptions(s).join(' | ')}`);
   if (it.starter) lines.push(`Starter code: ${it.starter}`);
   const marking = [
+    warmUp && `What the lesson taught, for after they answer: ${s.teach}`,
     it.answer && `Right answer: ${it.answer}`,
     it.evaluation && `What a good answer has: ${it.evaluation}`,
     s.feedback?.incorrect && `Why the others are wrong: ${s.feedback.incorrect}`,
   ].filter(Boolean);
   if (marking.length) lines.push(`For you, not for them:\n${marking.map((m) => `- ${m}`).join('\n')}`);
   if (s.last_attempt && s.status !== 'not_started') lines.push(`Last time they answered: "${s.last_attempt}" (${s.status})`);
-  lines.push('Teach this step only. Recording it with "record_steps" brings the next.');
+  lines.push(warmUp?.ending ?? 'Teach this step only. Recording it with "record_steps" brings the next.');
   return lines.join('\n');
+}
+
+type StepResultInput = { step?: number; result?: string; answer?: string; goes?: number };
+
+/** What a reported result may stand as. Their own words are the evidence: no answer, no mastered, and a wrong option is a wrong option however kindly it was meant. */
+function settleResult(step: LessonStep | null, r: StepResultInput): { result?: 'mastered' | 'attempted'; answer: string; problem?: string } {
+  const answer = typeof r.answer === 'string' ? r.answer.trim() : '';
+  if (r.result !== 'mastered' && r.result !== 'attempted') return { answer, problem: 'result must be mastered or attempted.' };
+  if (r.result === 'mastered' && !answer) return { answer, problem: 'mastered needs the answer they gave. Without one, record it as attempted.' };
+  if (r.result === 'mastered' && step && stepMode(step) === 'choose' && !sameOption(answer, step.interaction.answer!) && step.interaction.options!.some((o) => sameOption(o, answer))) {
+    return { result: 'attempted', answer, problem: `recorded as attempted: "${answer}" is not the right choice.` };
+  }
+  return { result: r.result, answer };
+}
+
+/** One warm-up question, or how the warm-up ended. */
+function warmUpQuestion(curriculum: Curriculum, warm: WarmUp): string {
+  const at = warm.items.findIndex((i) => !i.result);
+  if (at === -1) {
+    const next = upNext(curriculum);
+    return 'That was the last warm-up question. Say in a few words how it went, no score, then ' + (next
+      ? `carry straight on: "${next.lesson.title}" [lesson_id: ${next.lesson.id}].`
+      : 'ask what they would like to do next.');
+  }
+  const found = findWarmUpLesson(curriculum, warm.items[at])!;
+  const heading = `**Warm-up question ${at + 1} of ${warm.items.length}**, from "${found.lesson.title}"`;
+  const ending = 'Ask this one only, from memory: no reminder first. Then call "review" again with step_results for this question number, which brings the next. If they would rather skip, call "review" with skip: true and move on without a word about it.';
+  if (found.step) return stepForTeaching([found.step], 0, { heading, ending });
+  return [heading, 'Ask one short question of your own about the main point of this, and judge what they say:', (found.lesson.content ?? '').slice(0, 6000), ending].join('\n');
 }
 
 /** How far a lesson is written and done, for the views Ava reads before teaching. */
@@ -484,37 +518,6 @@ function lessonState(lesson: Lesson): string {
   if (!lesson.steps?.length) return 'written';
   const done = lesson.steps.filter((s) => s.status === 'mastered').length;
   return `written, ${lesson.steps.length} steps${done ? `, ${done} mastered` : ''}`;
-}
-
-// Find lessons due for spaced repetition review
-function getLessonsForReview(curriculum: Curriculum): Array<{ module: Module; lesson: Lesson }> {
-  const now = Date.now();
-  const results: Array<{ module: Module; lesson: Lesson }> = [];
-
-  for (const mod of curriculum.modules) {
-    for (const lesson of mod.lessons) {
-      // Spaced review is for MASTERED material only. `needs_review` is
-      // the failed-quiz retry state — those lessons surface via
-      // `next_lesson` as the next thing to do, not via the spaced-review
-      // path. Mixing the two double-surfaces the same lesson and
-      // confuses the Tutor about what to deliver.
-      if (lesson.status !== 'completed') continue;
-      if (!lesson.completed_at) continue;
-
-      // Spaced repetition intervals: 1 day, 3 days, 7 days, 14 days, 30 days
-      const intervals = [1, 3, 7, 14, 30];
-      const reviewIndex = Math.min(lesson.review_count, intervals.length - 1);
-      const daysSinceReview = lesson.last_reviewed_at
-        ? (now - new Date(lesson.last_reviewed_at).getTime()) / (1000 * 60 * 60 * 24)
-        : (now - new Date(lesson.completed_at).getTime()) / (1000 * 60 * 60 * 24);
-
-      if (daysSinceReview >= intervals[reviewIndex]) {
-        results.push({ module: mod, lesson });
-      }
-    }
-  }
-
-  return results;
 }
 
 // ── AVA_HOME resolution ──────────────────────────────────────────────
@@ -777,7 +780,7 @@ export class LearningTeachTool implements Tool {
       'Actions: assess (diagnostic before creating curriculum — pass subject + assessment_level only, no curriculum_id needed), deliver (present lesson), write_content (author the lesson — pass `steps` for the interactive teach→do→check loop (preferred), following the step template returned for the lesson type), ' +
       'record_steps (tick off steps as the learner does them, so their lesson cards agree with the chat), ' +
       'set_quiz (persist quiz questions on a lesson — call this when you generate quiz questions so they survive restarts), ' +
-      'feedback (give feedback — pass or fail), quiz (run quiz questions and grade), review (spaced repetition review of completed lessons).',
+      'feedback (give feedback — pass or fail), quiz (run quiz questions and grade), review (a short warm-up on finished lessons, one question at a time).',
     parameters: {
       type: 'object',
       properties: {
@@ -786,16 +789,17 @@ export class LearningTeachTool implements Tool {
         action: {
           type: 'string',
           enum: ['assess', 'set_active', 'deliver', 'record_steps', 'feedback', 'write_content', 'set_quiz', 'quiz', 'review'],
-          description: 'assess = diagnostic before curriculum creation (pass subject+assessment_level, no curriculum_id required), set_active = make this the ONE active course Ava is teaching (pass curriculum_id only — pauses the others, keeps their progress; use when the learner wants to switch courses), deliver = open a written lesson and teach it, record_steps = tick off the steps the learner has just done (pass step_results), feedback = pass/fail once every step is recorded, write_content = author a lesson that is not written yet, as interactive `steps` (preferred) or legacy `content` (refused on a library lesson that is already written), set_quiz = persist quiz questions on a lesson, quiz = run quiz, review = spaced repetition',
+          description: 'assess = diagnostic before curriculum creation (pass subject+assessment_level, no curriculum_id required), set_active = make this the ONE active course Ava is teaching (pass curriculum_id only — pauses the others, keeps their progress; use when the learner wants to switch courses), deliver = open a written lesson and teach it, record_steps = tick off the steps the learner has just done (pass step_results), feedback = pass/fail once every step is recorded, write_content = author a lesson that is not written yet, as interactive `steps` (preferred) or legacy `content` (refused on a library lesson that is already written), set_quiz = persist quiz questions on a lesson, quiz = run quiz, review = the warm-up: two or three questions from finished lessons, one at a time. Pass curriculum_id to start it, or lesson_id too when they ask to go over one finished lesson; then step_results for the question just answered brings the next; skip: true leaves it',
         },
         subject: { type: 'string', description: 'For assess: the subject to assess knowledge in' },
         assessment_level: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'], description: 'For assess: claimed level to verify' },
         content: { type: 'string', description: 'For write_content (legacy fallback — prefer `steps`): markdown teaching content. For feedback: Ava\'s feedback text.' },
         passed: { type: 'boolean', description: 'For feedback: did the user pass? true = completed, false = needs_review (retry)' },
         score: { type: 'number', description: 'For feedback/quiz: score 0-100. Ignored on a lesson with steps, which is scored from its recorded steps.' },
+        skip: { type: 'boolean', description: 'For review: they would rather not do the warm-up' },
         step_results: {
           type: 'array',
-          description: 'For record_steps: what the learner did on each step, one entry per step they have just worked through.',
+          description: 'For record_steps, and for review with the question number as step: what the learner did on each step, one entry per step they have just worked through.',
           items: {
             type: 'object',
             properties: {
@@ -921,12 +925,57 @@ export class LearningTeachTool implements Tool {
       return { success: true, output: `Active course is now **${target.title}**. The others are paused (progress kept).` };
     }
 
-    if (!currId || !lessonId) {
+    if (!currId || (!lessonId && action !== 'review')) {
       return { success: false, output: `curriculum_id and lesson_id are required for action "${action}"` };
     }
 
     const curriculum = findCourse(store, currId);
     if (!curriculum) return { success: false, output: `Curriculum not found: ${currId}` };
+
+    // The warm-up: two or three questions from earlier lessons, one at a time.
+    if (action === 'review') {
+      const skipping = args.skip === true || args.skip === 'true';
+      if (skipping && !readList(args.step_results)?.length) {
+        curriculum.warm_up = { ...(openWarmUp(curriculum) ?? { items: [] }), at: new Date().toISOString(), skipped: true };
+        await persist(globalDir, store, context);
+        const next = upNext(curriculum);
+        return { success: true, output: 'Skipped. Say nothing about it and carry on' + (next ? ` with "${next.lesson.title}" [lesson_id: ${next.lesson.id}].` : '.') };
+      }
+      let warm = openWarmUp(curriculum);
+      const results = readList<StepResultInput>(args.step_results);
+      if (results?.length) {
+        if (!warm) return { success: false, output: 'There is no warm-up open. Call "review" without step_results to start one.' };
+        const problems: string[] = [];
+        for (const r of results) {
+          const at = Number(r.step) - 1;
+          const item = warm.items[at];
+          if (!openWarmUp(curriculum)) break;
+          if (!item) { problems.push(`There is no question ${r.step}; this warm-up has ${warm.items.length}.`); continue; }
+          const { result, answer, problem } = settleResult(findWarmUpLesson(curriculum, item)?.step ?? null, r);
+          if (problem) problems.push(`Question ${at + 1}: ${problem}`);
+          if (result) recordWarmUp(curriculum, warm.items, at, result, answer || null);
+        }
+        // Answered this one and wants no more: the answer counts, the rest goes.
+        if (skipping) curriculum.warm_up!.skipped = true;
+        await persist(globalDir, store, context);
+        if (skipping) {
+          const next = upNext(curriculum);
+          return { success: true, output: [...problems, 'Recorded, and the rest is skipped. Carry on' + (next ? ` with "${next.lesson.title}" [lesson_id: ${next.lesson.id}].` : '.')].join('\n') };
+        }
+        return { success: problems.length < results.length, output: [...problems, warmUpQuestion(curriculum, curriculum.warm_up!)].join('\n') };
+      }
+      // One left half way today picks up where it was, unless they asked for a lesson by name.
+      if (!warm || lessonId || Date.now() - Date.parse(warm.at) > 12 * 3_600_000) {
+        const items = pickWarmUp(curriculum, { lessonId });
+        if (items.length === 0) {
+          return { success: true, output: lessonId ? 'That lesson has nothing to ask about yet. Teach it with action "deliver".' : 'Nothing is due for another look. Carry on with the course.' };
+        }
+        warm = { at: new Date().toISOString(), items };
+        curriculum.warm_up = warm;
+        await persist(globalDir, store, context);
+      }
+      return { success: true, output: warmUpQuestion(curriculum, warm) };
+    }
 
     let lesson: Lesson | undefined;
     let parentModule: Module | undefined;
@@ -1129,7 +1178,7 @@ export class LearningTeachTool implements Tool {
       }
 
       case 'record_steps': {
-        const results = readList<{ step?: number; result?: string; answer?: string; goes?: number }>(args.step_results);
+        const results = readList<StepResultInput>(args.step_results);
         if (!results?.length) return { success: false, output: 'record_steps needs `step_results`: a list of { step, result, answer }.' };
         const lessonSteps = lesson.steps ?? [];
         if (lessonSteps.length === 0) return { success: false, output: `"${lesson.title}" has no steps to record.` };
@@ -1138,17 +1187,9 @@ export class LearningTeachTool implements Tool {
           const at = Number(r.step);
           const target = lessonSteps[at - 1];
           if (!target) { problems.push(`There is no step ${r.step}; this lesson has ${lessonSteps.length}.`); continue; }
-          if (r.result !== 'mastered' && r.result !== 'attempted') { problems.push(`Step ${at}: result must be mastered or attempted.`); continue; }
-          const answer = typeof r.answer === 'string' ? r.answer.trim() : '';
-          let result: 'mastered' | 'attempted' = r.result;
-          if (result === 'mastered' && !answer) { problems.push(`Step ${at}: mastered needs the answer they gave. Without one, record it as attempted.`); continue; }
-          // Their own words are the evidence. A wrong option is a wrong option,
-          // however kindly it was meant.
-          const it = target.interaction;
-          if (result === 'mastered' && stepMode(target) === 'choose' && !sameOption(answer, it.answer!) && it.options!.some((o) => sameOption(o, answer))) {
-            result = 'attempted';
-            problems.push(`Step ${at} is recorded as attempted: "${answer}" is not the right choice.`);
-          }
+          const { result, answer, problem } = settleResult(target, r);
+          if (problem) problems.push(`Step ${at}: ${problem}`);
+          if (!result) continue;
           recordStep(lesson, target.id, result, answer || null, Number(r.goes ?? 1));
         }
         curriculum.updated_at = new Date().toISOString();
@@ -1342,42 +1383,6 @@ export class LearningTeachTool implements Tool {
         };
       }
 
-      case 'review': {
-        // Mark as reviewed for spaced repetition
-        lesson.last_reviewed_at = new Date().toISOString();
-        lesson.review_count++;
-        curriculum.updated_at = new Date().toISOString();
-        await persist(globalDir, store, context);
-
-        let out = `**Review: ${lesson.title}** (review #${lesson.review_count})\n\n`;
-        // A lesson is either steps or prose. Reading only prose meant a review
-        // of a Classroom lesson returned this header and nothing else — the
-        // same reader gap that made the whole library look empty on 25 Sep.
-        if (lesson.steps && lesson.steps.length > 0) {
-          out += 'This lesson was learned by DOING it. Review it the same way: pick the steps that matter, ';
-          out += 'ask the learner to do them again from memory, and judge the real answer — do not read the material back to them.\n';
-          out += '\n**Steps:**';
-          out += lesson.steps.map((st, i) => {
-            let line = `\n\n${i + 1}. teach: ${st.teach}\n   do (${st.interaction.kind}): ${st.interaction.prompt}`;
-            if (st.interaction.options?.length) line += `\n   options: ${st.interaction.options.join(' | ')}`;
-            if (st.interaction.answer) line += `\n   answer: ${st.interaction.answer}`;
-            if (st.interaction.evaluation) line += `\n   evaluation (grade their real answer against this): ${st.interaction.evaluation}`;
-            if (st.status && st.status !== 'not_started') line += `\n   [learner progress: ${st.status}]`;
-            return line;
-          }).join('');
-        } else if (lesson.content) {
-          out += lesson.content;
-        }
-        if (lesson.quiz_questions.length > 0) {
-          out += '\n\n**Quick review questions:**\n';
-          // Show a subset for review
-          const reviewQs = lesson.quiz_questions.slice(0, 3);
-          out += reviewQs.map((q, i) => `${i + 1}. ${q.question}`).join('\n');
-        }
-        out += '\n\nAsk the user if they remember the key concepts. Use feedback action to record how they did.';
-        return { success: true, output: out };
-      }
-
       default:
         return { success: false, output: `Unknown action: ${action}` };
     }
@@ -1476,20 +1481,9 @@ export class LearningProgressTool implements Tool {
 
         if (!curriculum) return { success: true, output: 'No active curriculum found.' };
 
-        // Check for lessons needing review first
-        const reviewDue = getLessonsForReview(curriculum);
-        if (reviewDue.length > 0) {
-          const r = reviewDue[0];
-          return {
-            success: true,
-            output: `Before continuing, there's a lesson due for review:\n` +
-              `Module: ${r.module.title}\n` +
-              `Lesson: ${r.lesson.title} (${r.lesson.type}) — last reviewed ${r.lesson.last_reviewed_at || r.lesson.completed_at}\n` +
-              `[curriculum_id: ${curriculum.id}, lesson_id: ${r.lesson.id}]\n\n` +
-              `Use learning_teach with action "review" to review this lesson, or skip to the next new lesson.`,
-            metadata: { curriculum_id: curriculum.id, lesson_id: r.lesson.id, is_review: true },
-          };
-        }
+        // Beside the next lesson, never in place of it.
+        const warm = offerWarmUp(curriculum);
+        const warmNote = warm ? `\n\nA warm-up is ready first: ${warm.length} question${warm.length === 1 ? '' : 's'} from earlier lessons (learning_teach action "review").` : '';
 
         const found = upNext(curriculum);
         if (found) {
@@ -1506,7 +1500,7 @@ export class LearningProgressTool implements Tool {
               // the learner as having nothing in it.
               (isWritten(next)
                 ? `\n\nReady to start? It is ${lessonState(next)}: use learning_teach with action "deliver".`
-                : '\nNo content yet — use learning_teach with action "write_content" first.'),
+                : '\nNo content yet — use learning_teach with action "write_content" first.') + warmNote,
             metadata: { curriculum_id: curriculum.id, lesson_id: next.id, type: next.type },
           };
         }
@@ -1518,7 +1512,7 @@ export class LearningProgressTool implements Tool {
         const results: string[] = [];
         for (const curr of store.curriculums) {
           if (curr.status !== 'active') continue;
-          const reviews = getLessonsForReview(curr);
+          const reviews = dueLessons(curr);
           if (reviews.length > 0) {
             results.push(`**${curr.title}:**`);
             for (const r of reviews) {

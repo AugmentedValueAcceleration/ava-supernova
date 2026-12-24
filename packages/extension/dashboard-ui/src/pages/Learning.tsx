@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { t, tt, useLocale } from '../i18n';
 import { post } from '../App';
-import type { DashboardLearningCurriculum } from '../types/messages';
+import type { DashboardLearningCurriculum, DashboardLearningLesson } from '../types/messages';
 import { Skeleton } from '../components/Skeleton';
 import { Icon } from '../components/Icon';
 import { LessonPlayer } from './LessonPlayer';
-import { upNext } from '@ava/core/learning';
+import { WorthALook } from './WorthALook';
+import { upNext, warmUpLesson, type WarmUpItem } from '@ava/core/learning';
 
 
 const levelColors: Record<string, string> = {
@@ -52,6 +53,13 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
   const [playingLessonId, setPlayingLessonId] = useState<string | null>(null);
+  // Held while it is played: each answer changes what is due.
+  const [warmUp, setWarmUp] = useState<{ courseId: string; lesson: DashboardLearningLesson; items: WarmUpItem[] } | null>(null);
+  const startWarmUp = (course: DashboardLearningCurriculum) => {
+    const { items, steps } = warmUpLesson(course);
+    if (steps.length === 0) return;
+    setWarmUp({ courseId: course.id, items, lesson: { id: 'warm-up', title: tt('learning.courses.warm_up', 'Quick warm-up'), type: 'recap', status: 'not_started', score: null, steps } });
+  };
 
   const selected = curriculums.find(c => c.id === selectedId);
 
@@ -67,6 +75,10 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
       return next;
     });
   };
+
+  if (warmUp) {
+    return <LessonPlayer lesson={warmUp.lesson} curriculumId={warmUp.courseId} warmUp={warmUp.items} onClose={() => setWarmUp(null)} />;
+  }
 
   // Detail view
   if (selected) {
@@ -92,7 +104,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
             onClick={() => deleteCurriculum(selected.id)}
             className="text-[10px] text-red-400 hover:text-red-300 bg-transparent border border-red-400/20 hover:border-red-400/40 rounded-md px-2.5 py-1 cursor-pointer transition"
           >
-            Delete
+            {tt('learning.courses.delete', 'Delete')}
           </button>
         </div>
 
@@ -126,6 +138,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
               />
             </div>
           </div>
+          <WorthALook course={selected} onWarmUp={() => startWarmUp(selected)} />
         </div>
 
         {/* Modules */}
@@ -165,7 +178,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
                           {lesson.title}
                         </span>
                         {next?.lesson.id === lesson.id && <UpNextChip />}
-                        {interactive && <span className="text-[8px] font-bold uppercase tracking-wide text-[var(--accent)]">interactive</span>}
+                        {interactive && <span className="text-[8px] font-bold uppercase tracking-wide text-[var(--accent)]">{tt('learning.courses.interactive', 'interactive')}</span>}
                         {lesson.status === 'completed' && <Icon.done size={13} className="text-emerald-400" />}
                         {lesson.score !== null && lesson.status !== 'completed' && <span className="text-[var(--text-muted)]">{lesson.score}%</span>}
                         <Icon.play size={12} className="text-[var(--text-muted)] opacity-40" />
@@ -245,6 +258,7 @@ export function Learning({ curriculums, loaded, onSetActive, onGoToAva }: Props)
                     onOpen={() => { setSelectedId(curr.id); setExpandedModules(new Set()); }}
                     onSetActive={onSetActive}
                     onGoToAva={onGoToAva}
+                    onWarmUp={() => startWarmUp(curr)}
                   />
                 ))}
               </div>
@@ -261,11 +275,12 @@ const cardBtn = 'rounded-md border border-[color-mix(in_srgb,var(--accent)_40%,t
 // Same pill, danger-tinted — destructive but visually consistent.
 const dangerBtn = 'rounded-md border border-[#f38ba8]/40 bg-[#f38ba8]/10 px-3 py-1 text-[11px] font-medium text-[#f38ba8] transition hover:bg-[#f38ba8]/20';
 
-function CourseCard({ curr, onOpen, onSetActive, onGoToAva }: {
+function CourseCard({ curr, onOpen, onSetActive, onGoToAva, onWarmUp }: {
   curr: DashboardLearningCurriculum;
   onOpen: () => void;
   onSetActive?: (id: string) => void;
   onGoToAva?: () => void;
+  onWarmUp: () => void;
 }) {
   const isActive = curr.status === 'active';
   const [confirming, setConfirming] = useState(false);
@@ -292,6 +307,7 @@ function CourseCard({ curr, onOpen, onSetActive, onGoToAva }: {
           </span>
         </div>
       </div>
+      <WorthALook course={curr} onWarmUp={onWarmUp} />
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {confirming ? (
           <>
