@@ -83,6 +83,7 @@ const ROOM_TAGS: Array<[string, ConversationSurface]> = [
   ['[Design Studio]', 'design'],
   ['[Design Studio: Talk]', 'design'],
   ['[Health Room]', 'health'],
+  ['[Health Room: Talk]', 'health'],
   ['[Learning Room]', 'learning'],
   ['[Brainstorm Room]', 'brainstorm'],
   ['[Social Studio]', 'social'],

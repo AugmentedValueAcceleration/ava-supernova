@@ -1,3 +1,4 @@
+import { setRoomTalk } from './lib/room-talk';
 import type { ProjectsUsage } from '@ava/core/projects/storage';
 import { todayLocal } from '@ava/core/dates';
 import type { LibrarySearch } from '../../../core/dist/health/ways-in.js';
@@ -1570,6 +1571,7 @@ export function App() {
       const primer: string | undefined = typeof raw === 'string' ? undefined : raw?.primer;
       setHealthInitialTab('ava');
       setPagePersist('health');
+      setRoomTalk('health', false);
       // Carry the user's specific request into the room so it continues the
       // conversation. Falls back to the structured plan-kick when they gave no
       // free-text detail.
@@ -1601,6 +1603,7 @@ export function App() {
       const text = (primer && primer.trim())
         ? primer.trim()
         : topic ? t('learning.room.seed_topic', { topic }) : t('learning.room.seed');
+      setRoomTalk('learning', false);
       post({ type: 'send_message', text, mode: 'teach', surface: 'learning' });
     };
     window.addEventListener('ava-open-learning-room', onOpenRoom);
@@ -1964,6 +1967,7 @@ export function App() {
               // chosen plan type. (Was a cross-page hop from Account.)
               setHealthInitialTab('ava');
               setPagePersist('health');
+              setRoomTalk('health', false);
               post({ type: 'palette_intent', tool: 'plans', action: type, mode: 'health', surface: 'health' });
             }}
             healthProfile={healthProfile}

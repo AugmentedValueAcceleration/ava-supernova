@@ -28,6 +28,7 @@ import {
   getWorkTalkPrefix,
   assignedPlansContext,
   getHealthRoomPrefix,
+  withNoteAfterTag,
   getDesignStudioPrefix,
   kitForProject,
   brandKitSummary,
@@ -3233,9 +3234,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     options?: { displayText?: string; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string; talk?: boolean },
   ): Promise<void> {
     this.log(`handleUserMessage called: text="${text.slice(0, 40)}", mode=${mode}`);
-    // The Talk switch lives in Code mode and in the Creative Studio — every
-    // other mode already decides for itself whether it builds.
-    const talk = (mode === 'code' || mode === 'design') && options?.talk === true;
+    // The Talk switch lives in Code mode and in three rooms: the Creative
+    // Studio, Learning (Talk | Learn) and Health (Talk | Plan). Every other
+    // mode already decides for itself whether it builds.
+    const talk = (mode === 'code' || mode === 'design' || mode === 'teach' || mode === 'health') && options?.talk === true;
 
     // Guard against empty / whitespace-only sends.
     //
@@ -3321,8 +3323,9 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       if (runner) {
         this.log(`handleUserMessage: injecting interjection — "${text.slice(0, 80)}"`);
         // The Talk switch counts mid-build too, from her next step: Code's for
-        // a main-chat run, the studio's for a studio run.
-        const ownSwitch = (mode === 'code' && this.activeLane === 'main') || (mode === 'design' && this.activeLane === 'design');
+        // a main-chat run, a room's for a run in that room.
+        const ownSwitch = (mode === 'code' && this.activeLane === 'main') || (mode === 'design' && this.activeLane === 'design')
+          || (mode === 'teach' && this.activeLane === 'learning') || (mode === 'health' && this.activeLane === 'health');
         runner.inject(text, ownSwitch ? talk : undefined);
         echo();
       }
@@ -3849,8 +3852,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       // team — the work team carries a Builder.
       const conductorMode = talk ? 'plan' : (modeMap[mode] || 'work');
 
-      // No team for a studio conversation: those personas plan code.
-      if (!(talk && mode === 'design') && this.conductor && this.conductor.needsOrchestration(text, conductorMode)) {
+      // No team for a conversation in a room: those personas plan code.
+      if (!(talk && mode !== 'code') && this.conductor && this.conductor.needsOrchestration(text, conductorMode)) {
         // Depth detection happens inside orchestrate() based on the user
         // message — light by default (saves ~3-5K tokens per skipped
         // persona), full when the user asks for "comprehensive review",
@@ -4365,7 +4368,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       case 'chat':
         prefixed = getChatModePrefix(text); break;
       case 'teach':
-        prefixed = getTeachModePrefix(text || 'What would you like to learn?', this.getLearningContext()); break;
+        prefixed = getTeachModePrefix(text || 'What would you like to learn?', this.getLearningContext(), talk); break;
       case 'security':
         prefixed = getSecurityModePrefix(text || 'Perform a comprehensive security audit of this project.'); break;
       case 'brainstorm':
@@ -4384,7 +4387,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
       case 'code':
         prefixed = talk ? getWorkTalkPrefix(text, plans, tasks) : getWorkModePrefix(text, plans, tasks); break;
       case 'health':
-        prefixed = getHealthRoomPrefix(text || 'Help me with a plan.', this.getHealthProfileSummary(), this.getHealthPlansSummary(), this.getTrainingLogSummary()); break;
+        prefixed = getHealthRoomPrefix(text || 'Help me with a plan.', this.getHealthProfileSummary(), this.getHealthPlansSummary(), this.getTrainingLogSummary(), talk); break;
       case 'design': {
         // The Designer reads the open project's Decisions folder — overview,
         // context, palette, typography, voice, assets log. The coding path has
@@ -4410,7 +4413,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
   }
 
   /**
-   * Prepend a language directive when a non-English locale is set. A room prefix
+   * Add a language directive, after the mode tag, when a non-English locale is set. A room prefix
    * is a large English persona block that can anchor Ava to English even though
    * the system prompt asks for the user's language — this reinforces it at the
    * top of the turn, so Ava speaks the operator's language in EVERY room. Code,
@@ -4420,7 +4423,8 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
     const loc = this.currentLocale;
     if (!loc || loc === 'en' || loc === 'auto') return text;
     const name = getLanguageName(loc) || loc;
-    return `[Language] Reply to the user in ${name} — every word you say to them, in every room and mode. Leave code, tool arguments, identifiers, font names and hex colours exactly as they are.\n\n${text}`;
+    // After the tag, never in front of it: every reader finds the mode at the start.
+    return withNoteAfterTag(text, `[Language] Reply to the user in ${name} — every word you say to them, in every room and mode. Leave code, tool arguments, identifiers, font names and hex colours exactly as they are.`);
   }
 
   /** Compact summary of the local HealthProfile for the Health Room prefix

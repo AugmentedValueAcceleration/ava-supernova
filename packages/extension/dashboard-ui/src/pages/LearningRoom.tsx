@@ -1,3 +1,4 @@
+import { setRoomTalk } from '../lib/room-talk';
 import { useState, useEffect, useRef } from 'react';
 import { t, useLocale } from '../i18n';
 import { post } from '../App';
@@ -105,6 +106,7 @@ export function LearningRoom({
     if (!courseStarting || activeCourseId !== courseStarting.id) return;
     setTab('ava');
     if (courseStarting.firstLesson) {
+      setRoomTalk('learning', false);
       post({ type: 'send_message', text: t('learning.path.lets_do', { lesson: courseStarting.firstLesson }), mode: 'teach', surface: 'learning', courseId: courseStarting.id });
     }
     onCourseStarted();

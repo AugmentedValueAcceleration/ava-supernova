@@ -47,6 +47,9 @@ export type AvaModeId =
   | 'work:talking'
   // The Creative Studio with its own Talk switch on (17 Dec 2026).
   | 'design:talking'
+  // The Learning and Health rooms with theirs on (24 Dec 2026): she answers and
+  // explains; no lesson, course or plan is made, marked or changed.
+  | 'teach:talking' | 'health:talking'
   // The library desks with their Talk switch on (19 Dec 2026): reading and
   // checking stay; writing, revising and proposing are withheld.
   | 'classroom:talking' | 'gym:talking' | 'pantry:talking' | 'news:talking';
@@ -80,9 +83,11 @@ export const MODE_TAGS: readonly ModeTag[] = [
   { mode: 'brainstorm', tag: '[Brainstorm Mode]', legacyTags: ['[Brainstorm Room]'] },
   { mode: 'write', tag: '[Write Mode]' },
   { mode: 'teach', tag: '[Teach Mode]' },
+  { mode: 'teach:talking', tag: '[Teach Mode: Talk]' },
   { mode: 'security', tag: '[Security Audit Mode]', legacyTags: ['[Security Mode]'] },
   { mode: 'desktop', tag: '[Desktop Automation Mode]' },
   { mode: 'health', tag: '[Health Room]' },
+  { mode: 'health:talking', tag: '[Health Room: Talk]' },
   { mode: 'design', tag: '[Design Studio]' },
   { mode: 'design:talking', tag: '[Design Studio: Talk]' },
   { mode: 'social', tag: '[Social Studio]' },
@@ -101,18 +106,37 @@ export const MODE_TAGS: readonly ModeTag[] = [
  * Scaffolding that must be peeled off a stored message but that never meant
  * a mode.
  *
- * `[Learning Room]` is the only one: it survives in saved transcripts and in
- * the conversation-surface mapping, but no prefix function emits it and no
+ * `[Learning Room]` survives in saved transcripts and in the
+ * conversation-surface mapping, but no prefix function emits it and no
  * mode answers to it. Detecting it would silently change which tools an old
  * conversation replays with, so it strips and nothing more.
+ *
+ * `[Language]` opened every message the extension saved in a language other
+ * than English until 24 Dec 2026 (see withNoteAfterTag). Those chats still have
+ * to show the person's words, not the briefing.
  */
-export const SCAFFOLD_ONLY_TAGS: readonly string[] = ['[Learning Room]'];
+export const SCAFFOLD_ONLY_TAGS: readonly string[] = ['[Learning Room]', '[Language]'];
 
 /** Every spelling that can appear at the head of a stored user message. */
 export const ALL_SCAFFOLD_TAGS: readonly string[] = [
   ...MODE_TAGS.flatMap((m) => [m.tag, ...(m.legacyTags ?? [])]),
   ...SCAFFOLD_ONLY_TAGS,
 ];
+
+/**
+ * Add a host's own note (the reply language, the open document) to a message
+ * without hiding which mode it is in.
+ *
+ * Every reader looks for the tag at the very start. The extension put its
+ * language note in front of it, so in any language but English no mode or room
+ * was recognised from July to 24 Dec 2026: Plan could edit files, Talk held
+ * nothing back, and lessons were routed as code. The note goes after the tag.
+ */
+export function withNoteAfterTag(text: string, note: string): string {
+  if (!note) return text;
+  const tag = ALL_SCAFFOLD_TAGS.find((t) => text.startsWith(t));
+  return tag ? `${tag}\n${note}\n\n${text.slice(tag.length).trimStart()}` : `${note}\n\n${text}`;
+}
 
 /** The tag a surface should write for this mode, or null if the mode has none. */
 export function tagForMode(mode: string): string | null {

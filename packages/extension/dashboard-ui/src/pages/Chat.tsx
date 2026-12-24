@@ -1,4 +1,5 @@
 import { studioTalkOn } from '../lib/studio-talk';
+import { roomTalkOn, setRoomTalk } from '../lib/room-talk';
 import { useReducer, useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
 import type {
   ExtToDashboardMessage,
@@ -25,6 +26,11 @@ import type { DocumentCandidateUI } from '../types/messages';
 import { SecretsProvider } from '../chat/hooks/useSecrets';
 import { t, setLocale, loadStrings } from '../i18n';
 import { post } from '../vscode';
+
+/** Where this room's own Talk switch stands, for a message sent without the composer. */
+function laneTalkOn(lane: string): boolean {
+  return lane === 'design' ? studioTalkOn() : lane === 'learning' || lane === 'health' ? roomTalkOn(lane) : false;
+}
 
 /* ── Helpers ──────────────────────────────────────────────────────────────── */
 
@@ -1202,7 +1208,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     // In the health room every turn is health-scoped — force the mode so the
     // briefing always applies, and tag the lane so the host runs it on the
     // separate health thread.
-    post({ type: 'send_message', text, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : mode, attachments, surface: lane, courseId, ...(lane === 'design' ? { designRoom, designPanel } : {}), ...(talk && (lane === 'main' || lane === 'design') ? { talk: true } : {}) });
+    post({ type: 'send_message', text, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : mode, attachments, surface: lane, courseId, ...(lane === 'design' ? { designRoom, designPanel } : {}), ...(talk && lane !== 'brainstorm' ? { talk: true } : {}) });
   }, [lane, courseId, designRoom, designPanel]);
 
   // The design room's own controls speak to Ava through the chat, as him: the
@@ -1220,6 +1226,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
   }, [lane, handleSend]);
 
   const handlePaletteAction = useCallback((tool: PaletteTool, action: string, mode: AvaMode) => {
+    if (lane === 'learning' || lane === 'health') setRoomTalk(lane, false);
     post({ type: 'palette_intent', tool, action, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : mode, surface: lane, courseId });
   }, [lane, courseId]);
 
@@ -1274,9 +1281,9 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
     if (lastUserMsg?.content) {
       // Remove the error message first so it doesn't accumulate
       dispatch({ type: 'remove_last_error' });
-      post({ type: 'send_message', text: lastUserMsg.content, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(lane === 'design' && studioTalkOn() ? { talk: true } : {}) });
+      post({ type: 'send_message', text: lastUserMsg.content, mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(laneTalkOn(lane) ? { talk: true } : {}) });
     } else {
-      post({ type: 'send_message', text: t('app.continue'), mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(lane === 'design' && studioTalkOn() ? { talk: true } : {}) });
+      post({ type: 'send_message', text: t('app.continue'), mode: lane === 'health' ? 'health' : lane === 'learning' ? 'teach' : lane === 'brainstorm' ? 'brainstorm' : lane === 'design' ? 'design' : 'code', surface: lane, courseId, ...(laneTalkOn(lane) ? { talk: true } : {}) });
     }
   }, [state.messages, lane, courseId]);
 
@@ -1598,6 +1605,7 @@ export function Chat({ onRegisterDispatch, isActive, onNavigate, userName, userA
             onAddKey={() => onNavigate?.('settings')}
             prefill={pendingPrefill}
             studioTalk={lane === 'design'}
+            roomTalk={lane === 'learning' || lane === 'health' ? lane : undefined}
             lockedModeLabel={lane === 'health' ? t('health.room.mode_label') : lane === 'learning' ? t('learning.room.mode_label') : lane === 'brainstorm' ? t('brainstorm.room.mode_label') : lane === 'design' ? 'Design' : undefined}
             onFocusInput={onComposerFocus}
             suppressAutoFocus={suppressAutoFocus}

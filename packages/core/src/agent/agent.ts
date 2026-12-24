@@ -1037,6 +1037,49 @@ export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
   'memory_save', 'memory_recall', 'memory_update', 'journal_write',
 ]);
 
+/**
+ * What the Learning room keeps with its Talk switch on (24 Dec 2026, his ask:
+ * "the ability to stop and talk to ava"). She can look things up and see how
+ * they are getting on. Opening a step, marking one, finishing a lesson and
+ * writing a course are all learning_teach and learning_create, so both are off,
+ * and so are the files and commands she uses to teach code.
+ */
+export const LEARN_TALK_TOOLS: ReadonlySet<string> = new Set([
+  'learning_progress', // reads only, every action
+  'read', 'glob', 'grep', 'list_directory', 'find_symbol', 'project_index',
+  'web_search', 'http_request', 'browser', 'paper_fetch_full_text', 'browse_library',
+  'docs_lookup', 'release_notes', 'detect_language',
+  'ask_user', 'get_datetime', 'task_suggest',
+  'memory_save', 'memory_recall', 'memory_update', 'journal_write',
+]);
+
+/**
+ * What the Health room keeps with its Talk switch on: their plans and the
+ * library to look at, nothing that makes, changes or removes a plan. The
+ * profile card stays, because they fill it in themselves and a new allergy or
+ * injury should not have to wait for a switch.
+ */
+export const HEALTH_TALK_TOOLS: ReadonlySet<string> = new Set([
+  'health_plan_list', 'health_catalogue_search', 'health_profile_ask',
+  'web_search', 'ask_user', 'get_datetime',
+  'memory_save', 'memory_recall', 'memory_update', 'journal_write',
+]);
+
+/** The rooms whose Talk is a list of what stays; a tool not listed is off. */
+const ROOM_TALK_TOOLS: Readonly<Record<string, ReadonlySet<string>>> = {
+  design: DESIGN_TALK_TOOLS, teach: LEARN_TALK_TOOLS, health: HEALTH_TALK_TOOLS,
+};
+
+/** The room a talking mode belongs to, when that room keeps its own list. */
+function roomTalkTools(mode: string | null | undefined): ReadonlySet<string> | undefined {
+  return isTalkingMode(mode) ? ROOM_TALK_TOOLS[mode!.slice(0, -TALKING_MODE_SUFFIX.length)] : undefined;
+}
+
+/** What the other side of the switch is called in this room. */
+function switchBackTo(mode: string): string {
+  return mode.startsWith('teach') ? 'Learn' : mode.startsWith('health') ? 'Plan' : 'Build';
+}
+
 /** Tools that both look and change: the actions Talk lets through. */
 export const DESIGN_TALK_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   design_brand_kit: new Set(['list', 'read', 'read_project']),
@@ -1064,11 +1107,14 @@ function allowedToolsForMode(mode: string): Set<string> | undefined {
   const base = MODE_ALLOWED_TOOLS[room];
   if (!base) return undefined;
   const kept = talkingToolsFor(base);
-  return room === 'design' ? new Set([...kept].filter((t) => DESIGN_TALK_TOOLS.has(t))) : kept;
+  const stays = ROOM_TALK_TOOLS[room];
+  return stays ? new Set([...base].filter((t) => stays.has(t))) : kept;
 }
 
 /** What she is told when a tool is off because the switch is on Talk. */
 function talkRefusal(tool: string, mode: string): string {
+  if (mode === 'teach:talking') return `"${tool}" is off: the room's Talk switch is on, so no lesson, step or course is opened, marked, written or changed. Answer them in words. They flip the switch to Learn when they want to carry on.`;
+  if (mode === 'health:talking') return `"${tool}" is off: the room's Talk switch is on, so no plan is made, changed or removed. Answer them in words, and describe a change instead of making it. They flip the switch to Plan when they want it done.`;
   return mode === 'design:talking'
     ? `"${tool}" is off: the studio's Talk switch is on, so nothing is made or changed. Talk it through instead; a brief or plan can go on its card for them to agree. They flip the switch to Build when they want it made.`
     : `Tool "${tool}" is off: the Talk switch is on, so this turn is conversation only. Describe the change instead; the user flips the switch to Build when they want it made.`;
@@ -1087,8 +1133,8 @@ export function toolPassesModeGate(name: string, modeAllowed: Set<string>, mode?
     return DESIGN_TALK_ACTIONS[name].has(String(args.action));
   }
   if (modeAllowed.has(name) || ALWAYS_ALLOWED_TOOLS.has(name)) return true;
-  // A tool nobody has sorted yet stays off in the studio's Talk.
-  if (studioTalk) return false;
+  // A tool nobody has sorted yet stays off in a room's Talk.
+  if (roomTalkTools(mode)) return false;
   return !MODE_CLASSIFIED_TOOLS.has(name) && !DESKTOP_ONLY_TOOLS.has(name);
 }
 
@@ -2348,8 +2394,8 @@ export class Agent {
         messages = [...messages, {
           role: 'user' as const,
           content: isTalkingMode(effectiveMode)
-            ? '[The switch is now on Talk: this is conversation only from here. Stop making or changing anything, say where the work stands, and answer them. They flip it back to Build when they want you to carry on.]'
-            : '[The switch is now on Build: you are free to make and change things again.]',
+            ? '[The switch is now on Talk: this is conversation only from here. Stop making or changing anything, say where the work stands, and answer them. They flip it back to ' + switchBackTo(effectiveMode) + ' when they want you to carry on.]'
+            : `[The switch is now on ${switchBackTo(effectiveMode)}: you are free to make and change things again.]`,
         }];
       }
 

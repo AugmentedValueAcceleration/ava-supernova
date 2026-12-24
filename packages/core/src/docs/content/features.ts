@@ -113,6 +113,7 @@ export const FEATURE_PAGES: DocPage[] = [
         'You follow it day by day; Ava can fill in or adjust any single day as things change.',
       ]},
       { type: 'paragraph', text: 'In a hurry, or not sure where to start? Curated starters are ready-made plans somebody built deliberately. You see the whole week — every day, rest days included — before you start one, and it lands active rather than as a draft, because the promise is a good week on day one.' },
+      { type: 'paragraph', text: 'Next to Send there is a switch: Talk or Plan. On Talk you can stop and ask Ava anything, about your plan, a recipe or how your week went, and she answers without making or changing a plan. On Plan she builds and changes plans with you. Asking for a plan with a button turns it back to Plan.' },
       { type: 'heading', level: 3, text: 'Turning a plan into food' },
       { type: 'paragraph', text: 'A plan is only useful if you can shop for it. The shopping list gathers every ingredient across the week and sorts it the way a shop is laid out — produce, meat and fish, dairy, bakery, cupboard — so you walk round once instead of doubling back.' },
       { type: 'list', ordered: false, items: [
@@ -166,7 +167,8 @@ export const FEATURE_PAGES: DocPage[] = [
         'You learn one lesson at a time; she explains, gives examples, and quizzes you to make it stick.',
         'Your progress is saved, so the next session starts where you stopped.',
       ]},
-      { type: 'paragraph', text: 'Underneath, this is Teach mode — a small team of specialists (a curriculum architect, a content writer, a fact checker, a quiz master, and a tutor) that Ava coordinates for you.' },
+      { type: 'paragraph', text: 'Next to Send there is a switch: Talk or Learn. On Talk you can stop and ask Ava anything, and nothing you say is taken as an answer: no step is marked and your courses stay as they are. On Learn she teaches, ticks off your steps and builds courses with you. Starting a lesson with a button turns it back to Learn.' },
+      { type: 'paragraph', text: 'Underneath, this is Teach mode: Ava herself teaches you, one step at a time.' },
       { type: 'callout', variant: 'tip', text: 'No experience needed — Learning is written for complete beginners as much as for people brushing up.' },
     ],
   },

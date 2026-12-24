@@ -130,7 +130,7 @@ export function classifyTask(
   // 4. Mode override — security, brainstorm, teach, plan modes force their category
   if (mode === 'security') return { category: 'security', reason: 'Security mode active' };
   if (mode === 'brainstorm') return { category: 'brainstorm', reason: 'Brainstorm mode active' };
-  if (mode === 'teach') return { category: 'teach', reason: 'Teach mode active' };
+  if (mode === 'teach' || mode === 'teach:talking') return { category: 'teach', reason: 'Teach mode active' };
   if (mode === 'plan') return { category: 'planning', reason: 'Plan mode active' };
 
   // 5. Simple chat — greetings, acknowledgments, questions about Ava

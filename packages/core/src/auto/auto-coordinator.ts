@@ -668,7 +668,10 @@ export class AutoCoordinator {
     //
     // Now the router picks the model and it runs DIRECTLY (still no spawn,
     // still no persona team). Vision is deliberately excluded below.
-    if (DIRECT_CATEGORIES.has(classification.category) && !classification.modelOverride) {
+    // A question asked with a room's Talk switch on is one person answering
+    // another: no team, whatever the words of it look like.
+    const roomTalk = mode === 'teach:talking' || mode === 'health:talking';
+    if ((roomTalk || DIRECT_CATEGORIES.has(classification.category)) && !classification.modelOverride) {
       // Image inputs: a text-only coordinator is blind to images. Rather than
       // hand the whole turn to the vision model (which loses the coordinator's
       // agentic depth), the coordinatorAgent carries the vision bridge — it

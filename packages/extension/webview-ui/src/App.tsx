@@ -95,11 +95,11 @@ function stripModePrefix(content: string): string {
   // place of their own message.
   const prefixes = [
     '[Work Mode]', '[Work Mode: Talk]', '[Plan Mode]', '[Chat Mode]', '[Brainstorm Mode]', '[Brainstorm Room]',
-    '[Write Mode]', '[Teach Mode]', '[Security Audit Mode]',
-    '[Desktop Automation Mode]', '[Health Room]', '[Design Studio]', '[Design Studio: Talk]',
+    '[Write Mode]', '[Teach Mode]', '[Teach Mode: Talk]', '[Security Audit Mode]',
+    '[Desktop Automation Mode]', '[Health Room]', '[Health Room: Talk]', '[Design Studio]', '[Design Studio: Talk]',
     '[Social Studio]', '[Newsroom]', '[Pantry]', '[Gym]', '[Classroom]',
     // Legacy spellings — historical transcripts only.
-    '[Security Mode]', '[Learning Room]',
+    '[Security Mode]', '[Learning Room]', '[Language]',
   ];
   for (const p of prefixes) {
     if (content.startsWith(p)) {

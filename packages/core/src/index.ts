@@ -453,7 +453,7 @@ export { conversationFromRecord, isInternalPrimer } from './history/restore.js';
 // instead of each keeping a copy that drifts.
 export {
   MODE_TAGS, ALL_SCAFFOLD_TAGS, SCAFFOLD_ONLY_TAGS,
-  tagForMode, modeForTaggedText,
+  tagForMode, modeForTaggedText, withNoteAfterTag,
 } from './agent/mode-tags.js';
 export type { ModeTag, AvaModeId } from './agent/mode-tags.js';
 export { deriveConversationSurface } from './history/conversation-title.js';
