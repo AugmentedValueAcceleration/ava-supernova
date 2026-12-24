@@ -11,7 +11,7 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './ty
 import type { FunctionSchema } from '../providers/types.js';
 import { checkCourse, COURSE_REFUSAL_KINDS, COURSE_INCOMPLETE_KINDS } from '../learning/course-check.js';
 import { parseReviewFinding, describeReviewKinds, reviewFixProblem, type ReviewFinding } from '../learning/course-review.js';
-import { parseJsonForgivingly } from '../utils/json-repair.js';
+import { closeLostBraces, parseJsonForgivingly } from '../utils/json-repair.js';
 import {
   COURSE_LEVELS, COURSE_AUDIENCES, LESSON_TYPES, LESSON_DIFFICULTIES,
   type CourseStore, type CourseInput, type CourseRevision, type CourseStepInput, type CourseLessonInput, type CourseModuleInput,
@@ -60,8 +60,12 @@ const list = (v: unknown): unknown[] => {
     // parsing rather than anything the author did: an escaped \n arrives as a
     // real newline, and a real newline inside a JSON string is invalid. That
     // is never ambiguous, so it is repaired rather than refused.
-    const parsed = parseJsonForgivingly<unknown>(v.trim());
-    if (parsed.ok && Array.isArray(parsed.value)) return parsed.value;
+    // Then the brace that goes missing between two steps: `…"}, {"teach"` where
+    // the step was never closed. It sank half her courses on 24 Dec 2026.
+    for (const text of [v.trim(), closeLostBraces(v.trim())]) {
+      const parsed = parseJsonForgivingly<unknown>(text);
+      if (parsed.ok && Array.isArray(parsed.value)) return parsed.value;
+    }
   }
   return [];
 };
@@ -82,7 +86,7 @@ const listFault = (v: unknown, field: string): string | null => {
   const t = v.trim();
   if (!t.startsWith('[')) return `\`${field}\` arrived as text that is not a list — it starts with ${JSON.stringify(t.slice(0, 40))}.`;
   const attempt = parseJsonForgivingly<unknown>(t);
-  if (attempt.ok) return null;
+  if (attempt.ok || parseJsonForgivingly<unknown>(closeLostBraces(t)).ok) return null;
   {
     const at = Number(attempt.position ?? NaN);
     const len = t.length;
@@ -140,15 +144,15 @@ const STEP_SCHEMA = {
   type: 'object',
   description: 'One teach → do → check step.',
   properties: {
-    teach: { type: 'string', description: 'The bite Ava presents before the learner acts. Short, concrete, markdown.' },
+    teach: { type: 'string', description: 'The bite Ava presents before the learner acts. One idea, under about 60 words, markdown.' },
     interaction: {
       type: 'object',
       properties: {
         kind: { type: 'string', enum: ['choice', 'free_text', 'code', 'predict'] },
-        prompt: { type: 'string', description: 'What the learner DOES — in the tool, on paper, in the editor. Never "ask an AI to".' },
-        options: { type: 'array', items: { type: 'string' }, description: 'For choice: the options shown.' },
+        prompt: { type: 'string', description: 'What the learner DOES — in the tool, on paper, in the editor. Never "ask an AI to". It names everything a good answer needs, and it stands on its own: each answer is marked without sight of earlier ones.' },
+        options: { type: 'array', items: { type: 'string' }, description: 'For choice / predict: the options shown, the answer among them. Alike in length and all believable.' },
         answer: { type: 'string', description: 'For choice / predict: the correct answer. REQUIRED for those kinds.' },
-        evaluation: { type: 'string', description: 'For free_text / code: the rubric Ava grades a NOVEL answer against. REQUIRED for those kinds.' },
+        evaluation: { type: 'string', description: 'For free_text / code: the rubric Ava grades a NOVEL answer against. First what the learner must have done, and only what the prompt asked for. What Ava does in her reply goes last, after "In the reply:". REQUIRED for those kinds.' },
         starter: { type: 'string', description: 'For code: starter code.' },
       },
       required: ['kind', 'prompt'],
@@ -156,7 +160,7 @@ const STEP_SCHEMA = {
     feedback: {
       type: 'object',
       properties: { correct: { type: 'string' }, incorrect: { type: 'string' } },
-      description: 'For choice / predict: what to say either way.',
+      description: 'REQUIRED for choice / predict. correct: why it is right. incorrect: what to look at again, for someone who picked another choice, without stating the answer.',
     },
   },
   required: ['teach', 'interaction'],
@@ -191,7 +195,8 @@ function parseStep(v: unknown): CourseStepInput | null {
   const kind = oneOf(it.kind, ['choice', 'free_text', 'code', 'predict'] as const);
   const teach = str(o.teach);
   if (!kind || !teach) return null;
-  const fb = o.feedback as Record<string, unknown> | undefined;
+  // Beside the interaction is where it belongs; inside it is where it sometimes lands.
+  const fb = (o.feedback ?? it.feedback) as Record<string, unknown> | undefined;
   return {
     teach,
     interaction: {
@@ -295,6 +300,9 @@ function repairWorklist(findings: Array<{ kind: string; where: string; message: 
     no_description: 'revise_course description',
     vulgar_title: 'revise_course title',
     no_safety_line: 'revise_course description, carrying the safety line',
+    no_reason: 'revise_course step, the whole step as it stands plus feedback.correct and feedback.incorrect',
+    answer_stands_out: 'revise_course step, the whole step with choices alike in length',
+    answer_in_teach: 'revise_course step, teaching with a different example from the one asked about',
     no_cover: 'regenerate_cover with a scene for this course',
     untranslated: 'translate_course, once the text is final',
   };

@@ -31,13 +31,17 @@ export type CourseFindingKind =
   | 'no_description'
   | 'vulgar_title'
   | 'no_safety_line'    // trades / health with no competent-stops line
+  | 'no_reason'         // a click step that never says why a choice is right or wrong
+  | 'answer_stands_out' // the right choice is plainly the longest, so length gives it away
   // Reports — shown in the queue, never a refusal.
+  | 'answer_in_teach'   // the teaching says the answer word for word, just before asking
   | 'no_cover'
   | 'untranslated';
 
 export const COURSE_REFUSAL_KINDS: ReadonlySet<CourseFindingKind> = new Set<CourseFindingKind>([
   'no_steps', 'step_unchecked', 'step_no_prompt', 'ask_ai_method', 'thin_outline',
   'no_objectives', 'no_prereqs', 'no_audience', 'no_description', 'vulgar_title', 'no_safety_line',
+  'no_reason', 'answer_stands_out',
 ]);
 
 /**
@@ -139,6 +143,16 @@ const NOT_DELEGATION_RE = /\b(without|instead of|rather than|don't|do not|never)
 // Trades and health: the line where competent stops and certified begins.
 const SAFETY_RE = /\b(qualified|certified|registered|licen[sc]ed|electrician|plumber|gas safe|part p|building regulations|structural engineer|doctor|gp\b|pharmacist|paramedic|999|emergency services|call an ambulance|professional)\b/i;
 
+/**
+ * How much longer than every wrong choice the right one may be. Measured on the
+ * published library, 24 Dec 2026: the right choice was past this in 657 of 1,629
+ * questions, in 75 of 77 courses, so a learner could score by picking the longest.
+ */
+const STANDS_OUT_RATIO = 1.5;
+const STANDS_OUT_CHARS = 12;
+
+const flat = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+
 const words = (t: string | null | undefined) => (t ?? '').trim().split(/\s+/).filter(Boolean).length;
 
 /**
@@ -236,6 +250,23 @@ export function checkCourse(
               kind: 'step_unchecked', where: stepWhere,
               message: `The answer is not one of the options, so no choice the learner can click is ever right. Answer: ${JSON.stringify(it.answer)}. Options: ${JSON.stringify(it.options)}.`,
             });
+          }
+        }
+        if (deterministic && (it.answer ?? '').trim()) {
+          if (!(s.feedback?.correct ?? '').trim() || !(s.feedback?.incorrect ?? '').trim()) {
+            findings.push({ kind: 'no_reason', where: stepWhere, message: 'No reason given. Say why the right choice is right (feedback.correct) and, for someone who picked another, what to look at again (feedback.incorrect).' });
+          }
+          const answer = it.answer!.trim();
+          const wrong = (it.options ?? []).map((o) => String(o).trim()).filter((o) => !sameOption(o, answer));
+          const longest = Math.max(0, ...wrong.map((o) => o.length));
+          if (wrong.length && answer.length > longest * STANDS_OUT_RATIO && answer.length - longest >= STANDS_OUT_CHARS) {
+            findings.push({ kind: 'answer_stands_out', where: stepWhere, message: `The right choice is ${answer.length} characters and the longest wrong one is ${longest}, so its length gives it away. Shorten it and move the explanation into feedback.correct, or make the wrong choices as full and as believable.` });
+          }
+          // Three words or more: a shorter answer is a term, and terms get taught.
+          // Fine when the wrong choices are in the teaching too: then it is a real choice.
+          const teach = flat(s.teach ?? '');
+          if (words(answer) >= 3 && teach.includes(flat(answer)) && !wrong.every((o) => teach.includes(flat(o)))) {
+            findings.push({ kind: 'answer_in_teach', where: stepWhere, message: 'The teaching says the answer word for word just before asking. Teach with one example and ask about a different one.' });
           }
         }
         if (!exemptAskAi) {

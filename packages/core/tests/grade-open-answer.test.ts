@@ -140,3 +140,12 @@ describe('parseGradeResult', () => {
     expect(parseGradeResult('{"verdict":" Strong ","feedback":"Met."}')?.verdict).toBe('strong');
   });
 });
+
+// 24 Dec 2026: three models marked good answers down for a first answer they
+// could not see, and for "not giving the Spanish", which was Ava's own job.
+describe('the marker stays fair', () => {
+  it('takes earlier work on trust, and keeps its own jobs off the learner', () => {
+    expect(GRADE_SYSTEM_PROMPT).toContain('take it on trust');
+    expect(GRADE_SYSTEM_PROMPT).toContain('never go in "missing"');
+  });
+});

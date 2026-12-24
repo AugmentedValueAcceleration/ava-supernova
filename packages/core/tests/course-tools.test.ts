@@ -25,6 +25,7 @@ const step = (kind = 'choice') => ({
   interaction: kind === 'choice' || kind === 'predict'
     ? { kind, prompt: 'Which wins?', options: ['Top', 'Bottom'], answer: 'Top' }
     : { kind, prompt: 'Add a layer and name it.', evaluation: 'A named layer above the photo.' },
+  ...(kind === 'choice' || kind === 'predict' ? { feedback: { correct: 'It covers the one below.', incorrect: 'Which one is nearer to you?' } } : {}),
 });
 const lesson = (title: string) => ({ title, estimated_minutes: 12, steps: [step(), step('free_text'), step('predict')] });
 const goodArgs = () => ({

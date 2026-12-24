@@ -32,6 +32,7 @@ const step = (kind = 'choice') => ({
   interaction: kind === 'choice' || kind === 'predict'
     ? { kind, prompt: 'Which wins?', options: ['Top', 'Bottom'], answer: 'Top' }
     : { kind, prompt: 'Add a layer and name it.', evaluation: 'A named layer above the photo.' },
+  ...(kind === 'choice' || kind === 'predict' ? { feedback: { correct: 'It covers the one below.', incorrect: 'Which one is nearer to you?' } } : {}),
 });
 const lesson = (title: string) => ({ title, estimated_minutes: 12, steps: [step(), step('free_text'), step('predict')] });
 const modules = () => [
@@ -251,6 +252,24 @@ describe('a lost escape is repaired, not refused', () => {
     const r = await new WriteCourseTool().execute({ ...goodArgs(), modules: broken }, ctx(store));
     expect(r.success).toBe(false);
     expect(saved).toHaveLength(0);
+  });
+});
+
+// 24 Dec 2026: three of four courses came back refused for one missing brace.
+describe('a brace lost between two steps is put back', () => {
+  it('saves every step, and reads a reason that landed inside the interaction', async () => {
+    const { store, saved } = fakeStore();
+    const inside = { teach: 'Layers stack.', interaction: { kind: 'choice', prompt: 'Which wins?', options: ['Top', 'Bottom'], answer: 'Top', feedback: { correct: 'It covers the rest.', incorrect: 'Which is nearer?' } } };
+    const first = modules() as Array<{ title: string; lessons: Array<{ title: string; steps: unknown[] }> }>;
+    first[0].lessons[0].steps = [step('free_text'), inside, step()];
+    const text = JSON.stringify(first);
+    const broken = text.replace('"evaluation":"A named layer above the photo."}},{"teach"', '"evaluation":"A named layer above the photo."},{"teach"');
+    expect(broken).not.toBe(text);
+    const r = await new WriteCourseTool().execute({ ...goodArgs(), modules: broken }, ctx(store));
+    expect(r.output).toContain('"ok":true');
+    const steps = saved[0].modules[0].lessons[0].steps;
+    expect(steps).toHaveLength(3);
+    expect(steps![1].feedback).toEqual({ correct: 'It covers the rest.', incorrect: 'Which is nearer?' });
   });
 });
 

@@ -28,6 +28,9 @@ export const REVIEW_REPAIR_KINDS = [
   'rubric_mismatch',
   'teach_contradicts_check',
   'step_not_doing',
+  'answer_given_away',
+  'hidden_requirement',
+  'leans_on_earlier',
   'estimate_wrong',
   'no_tags',
 ] as const;
@@ -35,6 +38,8 @@ export const REVIEW_REPAIR_KINDS = [
 export const REVIEW_RAISE_KINDS = [
   'goal_not_met',
   'jump',
+  'cannot_check',
+  'about_the_course',
   'no_progression',
   'unbalanced',
   'prereq_wrong',
@@ -75,6 +80,18 @@ export const REVIEW_KINDS: Record<ReviewFindingKind, { what: string; example: st
     what: 'The prompt asks the learner to read, consider or think about something rather than DO it. A step the learner can satisfy without touching the tool is not a step.',
     example: '"Consider why layers are useful" instead of "Add a layer above the photo and name it".',
   },
+  answer_given_away: {
+    what: 'The teach block works out the very thing the step then asks for, so the learner only has to copy it.',
+    example: 'Teach solves 3x + 2 = 11 down to x = 3; the prompt asks for x in 3x + 2 = 11. Teach with one example and ask about another.',
+  },
+  hidden_requirement: {
+    what: 'The rubric wants something the prompt never asks for, so an honest answer is marked down for it.',
+    example: 'The prompt says "Reply to the invitation"; the rubric needs a refusal, a reason and another day.',
+  },
+  leans_on_earlier: {
+    what: 'The step can only be marked by someone who has seen an earlier answer. Each answer is marked on its own.',
+    example: 'The rubric says "the same answer as step 2 with one mistake fixed", and Ava has never seen the answer to step 2.',
+  },
   estimate_wrong: {
     what: 'estimated_hours disagrees with the lessons\' own minutes.',
     example: 'The course says 14 hours; the lessons sum to 11.',
@@ -90,8 +107,16 @@ export const REVIEW_KINDS: Record<ReviewFindingKind, { what: string; example: st
     example: 'The goal says "build an interactive web page"; the course stops before a single click is handled.',
   },
   jump: {
-    what: 'A step assumes something the course has never taught.',
+    what: 'A step assumes something the course has never taught, or asks for it before teaching it.',
     example: 'A lesson uses an arrow function three modules before functions are introduced.',
+  },
+  cannot_check: {
+    what: 'The step asks for something Ava cannot see or hear (a recording, a video, how it sounded), so nothing real is marked. Doing it for their own practice is fine; what they type is what gets marked.',
+    example: '"Record yourself saying it and post the recording". She can never hear it.',
+  },
+  about_the_course: {
+    what: 'The question is about how the course works, not about the subject.',
+    example: '"What is the first rule of this logbook?" in a course on German.',
   },
   no_progression: {
     what: 'A lesson asks for the same skill the previous one already established, with nothing new.',

@@ -14,6 +14,7 @@ const step = (kind: 'choice' | 'free_text' | 'code' | 'predict' = 'choice', extr
     ...(kind === 'choice' || kind === 'predict' ? { options: ['Top', 'Bottom'], answer: 'Top' } : { evaluation: 'They added a layer above, named it, and it sits above the photo in the panel.' }),
     ...extra,
   },
+  ...(kind === 'choice' || kind === 'predict' ? { feedback: { correct: 'It covers the one below.', incorrect: 'Which one is nearer to you?' } } : {}),
 });
 
 const lesson = (title = 'Layers', steps: CheckLessonInput['steps'] = [step(), step('free_text'), step('predict')]): CheckLessonInput => ({ title, steps });
@@ -205,5 +206,46 @@ describe('a choice whose answer is not on the list', () => {
   it('case and stray spacing are not the learner\'s mistake', () => {
     const v = checkCourse(course('  Input ', ['click', 'input', 'submit', 'load']), 'now');
     expect(v.findings.some((x) => x.message.includes('not one of the options'))).toBe(false);
+  });
+});
+
+// 24 Dec 2026, from rewriting the Spanish and German courses.
+describe('what the language courses taught us', () => {
+  const only = (s: Record<string, unknown>) => {
+    const c = good();
+    c.modules[0].lessons[0].steps = [step(), step('free_text'), s as never];
+    return checkCourse(c, NOW);
+  };
+  const pick = (options: string[], teach = 'Layers are stacked.', feedback: unknown = { correct: 'Yes.', incorrect: 'Look again.' }) =>
+    ({ teach, interaction: { kind: 'choice', prompt: 'Which one?', options, answer: options[0] }, feedback });
+
+  it('refuses a choice that gives no reason, or only one of the two', () => {
+    for (const fb of [undefined, { correct: 'Yes.' }, { correct: 'Yes.', incorrect: '  ' }]) {
+      const r = only(pick(['Top', 'Bottom'], undefined, fb === undefined ? null : fb));
+      expect(r.status).toBe('fail');
+      expect(r.findings.map((f) => f.kind)).toEqual(['no_reason']);
+    }
+  });
+
+  it('refuses a right choice that is plainly the longest', () => {
+    const r = only(pick(['The top layer, because it covers whatever sits below it', 'The bottom layer', 'Both layers']));
+    expect(r.status).toBe('fail');
+    expect(r.findings.map((f) => f.kind)).toEqual(['answer_stands_out']);
+  });
+
+  it('leaves small differences and short answers alone', () => {
+    expect(only(pick(['Wohnt', 'Bin', 'Hat'])).findings).toEqual([]);
+    expect(only(pick(['She shares a home with her sister', 'She is visiting her sister', 'Her sister has moved out'])).findings).toEqual([]);
+  });
+
+  it('reports an answer the teaching has just said, without refusing the course', () => {
+    const r = only(pick(['It was sunny', 'I went out', 'Both of them'], '"Hacía sol" means "it was sunny".'));
+    expect(r.status).toBe('pass');
+    expect(r.findings.map((f) => f.kind)).toEqual(['answer_in_teach']);
+  });
+
+  it('says nothing when every choice was taught, or the answer is a single term', () => {
+    expect(only(pick(['Más despacio, por favor', 'Otra vez, por favor'], 'Say "más despacio, por favor" or "otra vez, por favor".')).findings).toEqual([]);
+    expect(only(pick(['Masks', 'Paths'], 'Masks hide without deleting.')).findings).toEqual([]);
   });
 });
