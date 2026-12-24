@@ -56,13 +56,16 @@ interface Props {
   // Deep-link (e.g. main-chat handoff opens the Ava tab)
   initialTab: Tab | null;
   onConsumeInitialTab: () => void;
+  // "Start learning" on a library course: go to Ava and open its first lesson
+  courseStarting: { id: string; firstLesson: string | null } | null;
+  onCourseStarted: () => void;
 }
 
 export function LearningRoom({
   paths, pathDetail, onNavigate, courseRatings, libraryLoading,
   learningCurriculums, learningLoaded, learnerProfile,
   onRegisterLearningChatDispatch, userName, userAvatarUrl,
-  initialTab, onConsumeInitialTab,
+  initialTab, onConsumeInitialTab, courseStarting, onCourseStarted,
 }: Props) {
   useLocale();
   const [tab, setTab] = useState<Tab>('courses');
@@ -95,6 +98,17 @@ export function LearningRoom({
   useEffect(() => {
     if (initialTab) { setTab(initialTab); onConsumeInitialTab(); }
   }, [initialTab, onConsumeInitialTab]);
+
+  // Waits until the course is the active one, so the message lands in ITS chat
+  // and not in the thread of whatever was being taught before.
+  useEffect(() => {
+    if (!courseStarting || activeCourseId !== courseStarting.id) return;
+    setTab('ava');
+    if (courseStarting.firstLesson) {
+      post({ type: 'send_message', text: t('learning.path.lets_do', { lesson: courseStarting.firstLesson }), mode: 'teach', surface: 'learning', courseId: courseStarting.id });
+    }
+    onCourseStarted();
+  }, [courseStarting, activeCourseId, onCourseStarted]);
 
   // Re-fire loads when entering My Learning so a curriculum/skill just created
   // in the Ava room appears without a manual refresh. Cheap local-first reads.

@@ -58,7 +58,7 @@ export class MemorySaveV4Tool implements Tool {
     parameters: {
       type: 'object',
       properties: {
-        content: { type: 'string', description: 'The fact (or thread) in one or two plain sentences, with its specifics.' },
+        content: { type: 'string', description: 'The fact (or thread) in one or two plain sentences, with its specifics. Use a person\'s name or "they" unless they have told you their pronouns.' },
         scope: { type: 'string', enum: ['everywhere', 'project'], description: '"everywhere": about them or how they work (follows them into every project). "project": true only for the open project.' },
         kind: { type: 'string', enum: [...FACT_KINDS, 'thread'], description: 'person, preference, rule (how to work with them), project, event; or thread for something still to come back to.' },
         source: { type: 'string', enum: ['said', 'noticed'], description: '"said": they told you (saved now). "noticed": you inferred it (waits for their yes).' },

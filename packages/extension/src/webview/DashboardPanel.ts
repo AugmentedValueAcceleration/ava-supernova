@@ -108,7 +108,7 @@ import { catalogueNamesUrl, mergeCatalogueNames, emptyCatalogueNames, type Catal
 import { buildForYou, applyForYouAction } from '@ava/core/health/for-you';
 import { decodeResults, sessionFromResults } from '@ava/core/health/share-results';
 import { progressionAfterSession, lastTimesForDay, applyProgression } from '@ava/core/health/progression';
-import { deriveProgression, finishLesson, libraryPathToCurriculum, recordStep, recordWarmUp, type LearningStore, type LibraryPathInput, type WarmUpItem } from '@ava/core/learning';
+import { deriveProgression, finishLesson, libraryPathToCurriculum, takeUpCourse, recordStep, recordWarmUp, type LearningStore, type LibraryPathInput, type WarmUpItem } from '@ava/core/learning';
 import { buildCertificateMarkdown, buildCvMarkdown, renderProgressionPdf } from '@ava/core/learning/export';
 import { optionalFontsStatus, downloadOptionalFonts, removeOptionalFonts } from '@ava/core/authoring/pdf-fonts';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
@@ -1041,20 +1041,25 @@ export class DashboardPanel {
             break;
           }
           const intent = msg.intent === 'save' ? 'save' : 'start';
-          const curriculum = libraryPathToCurriculum(detail, undefined, intent);
-          const store = await this.readLearningStore();
-          store.curriculums.unshift(curriculum);
-          const fs = await import('node:fs/promises');
-          await fs.mkdir(this.getUserDataDir(), { recursive: true }).catch(() => {});
-          await fs.writeFile(path.join(this.getUserDataDir(), 'learning.json'), JSON.stringify(store, null, 2), 'utf-8');
+          let taken!: ReturnType<typeof takeUpCourse<LearningStore['curriculums'][number]>>;
+          await this.learningInTurn(async () => {
+            const store = await this.readLearningStore();
+            taken = takeUpCourse(store.curriculums, libraryPathToCurriculum(detail, undefined, intent), intent);
+            store.curriculums = taken.curriculums;
+            const fs = await import('node:fs/promises');
+            await fs.mkdir(this.getUserDataDir(), { recursive: true }).catch(() => {});
+            await fs.writeFile(path.join(this.getUserDataDir(), 'learning.json'), JSON.stringify(store, null, 2), 'utf-8');
+          });
           // Best-effort: bump the public library's learner count (anonymous,
           // by device id). The intent goes with it so a SAVE does not count as
           // a learner — "N learners" that includes bookmarks means neither.
-          apiFetch(`/learning/library/${msg.id}/fork`, { method: 'POST', body: { intent } }).catch(() => { /* analytics only */ });
+          if (taken.began || intent === 'save') apiFetch(`/learning/library/${msg.id}/fork`, { method: 'POST', body: { intent } }).catch(() => { /* analytics only */ });
           this.post({
             type: 'library_path_forked',
-            curriculumId: curriculum.id,
+            curriculumId: taken.course.id,
             title: intent === 'save' ? 'Saved for later' : 'Started!',
+            intent,
+            firstLesson: taken.firstLesson,
           });
         } catch (err: any) {
           this.post({ type: 'error', message: err?.message || 'Failed to start learning path' });
@@ -4129,8 +4134,9 @@ export class DashboardPanel {
       const target = curriculums.find((c: { id: string }) => c.id === id);
       if (!target) return;
       for (const c of curriculums as Array<{ id: string; status: string }>) {
-        if (c.status === 'completed' && c.id !== id) continue;
-        c.status = c.id === id ? 'active' : 'paused';
+        // Only the one being taught is paused: a course saved for later stays saved.
+        if (c.id === id) c.status = 'active';
+        else if (c.status === 'active') c.status = 'paused';
       }
       await fs.writeFile(learningPath, JSON.stringify(store, null, 2), 'utf-8');
       this.post({ type: 'learning_loaded', curriculums });

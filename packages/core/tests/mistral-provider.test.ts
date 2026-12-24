@@ -36,6 +36,14 @@ describe('Mistral requests', () => {
     expect(shape(mistral, { model: 'mistral-large-4' })).not.toHaveProperty('reasoning_effort');
   });
 
+  it('gives a short reply room when the thinking cannot be turned off', () => {
+    const limit = (model: string, over = {}) => shape(mistral, { model, max_tokens: 250, enable_thinking: false, ...over }).max_tokens;
+    for (const m of ['mistral-large-4', 'mistral-5-flash', 'mistral-5-nano']) expect(limit(m)).toBe(3250);
+    expect(limit('mistral-small-4')).toBe(250);
+    expect(limit('mistral-large-4', { enable_thinking: undefined })).toBe(250);
+    expect(limit('mistral-large-4', { max_tokens: undefined })).toBeUndefined();
+  });
+
   it('drops temperature for Mistral 5 on every path, keeps it for the others', () => {
     for (const model of ['mistral-5-flash', 'mistral-5-nano']) {
       expect(shape(mistral, { model, temperature: 0.2 })).not.toHaveProperty('temperature');

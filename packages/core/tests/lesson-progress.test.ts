@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   countedSteps, finishLesson, isExactAnswer, isLibraryCourse, lessonScore, libraryPathToCurriculum,
-  recalculateProgress, recordStep, resumeIndex, stepMode, stepRubric, untouchedSteps, upNext,
+  recalculateProgress, recordStep, takeUpCourse, resumeIndex, stepMode, stepRubric, untouchedSteps, upNext,
   buildCoachMessages, checkCourse, cleanCoachReply, coachStep, formatLearnerContext, hasSecondGo, shuffledOptions, type CoachRequest, type Curriculum, type LibraryPathInput,
 } from '../src/learning/index.js';
 import { Conductor } from '../src/personas/conductor.js';
@@ -97,6 +97,36 @@ describe('whose lesson it is', () => {
   });
 });
 
+describe('starting a library course', () => {
+  const copy = (id = 'lib-1') => libraryPathToCurriculum(path({ id }));
+  it('makes it the course being taught, and pauses only the one before', () => {
+    const [before, saved, done] = [copy('a'), copy('b'), copy('c')];
+    saved.status = 'not_started'; done.status = 'completed';
+    const r = takeUpCourse([before, saved, done], copy());
+    expect(r.curriculums.map((c) => c.status)).toEqual(['active', 'paused', 'not_started', 'completed']);
+    expect([r.began, r.firstLesson]).toEqual([true, 'A']);
+  });
+  it('never adds one twice, and keeps what they did', () => {
+    const mine = copy(); mine.status = 'paused'; mine.modules[0].lessons[0].status = 'completed';
+    const r = takeUpCourse([copy('a'), mine], copy());
+    expect(r.curriculums).toHaveLength(2);
+    expect(r.course).toBe(mine);
+    expect([mine.status, r.began, r.firstLesson]).toEqual(['active', false, null]);
+  });
+  it('opens a saved one at its first lesson, and lets a finished one be taken again', () => {
+    const saved = copy(); saved.status = 'not_started';
+    expect(takeUpCourse([saved], copy()).firstLesson).toBe('A');
+    const done = copy(); done.status = 'completed';
+    expect(takeUpCourse([done], copy()).curriculums.map((c) => c.status)).toEqual(['active', 'completed']);
+  });
+  it('saving changes nothing else', () => {
+    const now = copy('a');
+    const r = takeUpCourse([now], libraryPathToCurriculum(path(), undefined, 'save'), 'save');
+    expect(r.curriculums.map((c) => c.status)).toEqual(['not_started', 'active']);
+    expect(takeUpCourse(r.curriculums, copy(), 'save').curriculums).toHaveLength(2);
+  });
+});
+
 describe('teaching in chat', () => {
   let dir: string;
   const ctx = () => ({ cwd: dir, sharedState: { globalDir: dir } }) as never;
@@ -136,6 +166,21 @@ describe('teaching in chat', () => {
     const next = (await progress({ action: 'next_lesson', curriculum_id: c.id })).output;
     expect(next).toContain('Lesson: B');
     expect(next).not.toContain('complete!');
+  });
+
+  it('knows which lesson she means when only one is open, and asks when it cannot tell', async () => {
+    const c = libraryPathToCurriculum(path());
+    await save(c);
+    const [a, b] = [c.modules[0].lessons[0].id, c.modules[1].lessons[0].id];
+    const mark = { action: 'record_steps', curriculum_id: c.id, step_results: [{ step: 1, result: 'mastered', answer: 'n - 5' }] };
+    expect((await teach(mark)).output).toContain('are required');
+    const given = (await teach({ action: 'deliver', curriculum_id: c.id, lesson_id: a })).output;
+    expect(given).toContain('all written alike');
+    expect((await teach(mark)).output).toContain('Step 2 of 2');
+    expect((await stored()).modules[0].lessons[0].steps![0].status).toBe('mastered');
+    await teach({ action: 'deliver', curriculum_id: c.id, lesson_id: b });
+    expect((await teach(mark)).output).toContain('are required');
+    expect((await stored()).modules[1].lessons[0].steps![0].status).toBe('not_started');
   });
 
   it('can still write lessons in a course she built, steps sent as text included', async () => {
@@ -253,6 +298,8 @@ describe('choices on the cards', () => {
   it('leaves the card to its own words when the model fails', async () => {
     expect(await coachStep({ createCompletion: async () => { throw new Error('offline'); } }, 'm', req)).toBeNull();
     expect(await coachStep({ createCompletion: async () => ({ choices: [{ message: { content: 'Start from n.' } }] }) }, 'm', req)).toBe('Start from n.');
+    // Half a sentence is no hint at all.
+    expect(await coachStep({ createCompletion: async () => ({ choices: [{ message: { content: 'Start from' }, finish_reason: 'length' }] }) }, 'm', req)).toBeNull();
   });
 });
 

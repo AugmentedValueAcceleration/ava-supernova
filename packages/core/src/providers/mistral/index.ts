@@ -81,6 +81,9 @@ export class MistralProvider extends BaseProvider {
     if (request.enable_thinking === false) {
       const effort = LIGHTEST_EFFORT[request.model];
       if (effort) body.reasoning_effort = effort;
+      // These still think, and Mistral counts it inside max_tokens. A caller's
+      // limit is for the reply, so the thinking gets room of its own.
+      if (effort === 'low' && typeof body.max_tokens === 'number') body.max_tokens += THINKING_ROOM;
     }
     // Mistral 5 always reasons, and while it does any temperature but 1.0 is
     // a 400 ("temperature is controlled by reasoning_effort"). The shared rule
@@ -105,6 +108,12 @@ const LIGHTEST_EFFORT: Record<string, 'none' | 'low'> = {
   'mistral-5-flash': 'low',
   'mistral-5-nano': 'low',
 };
+
+/**
+ * Measured 24 Dec 2026: at "low", Large 4 spent up to 800 tokens thinking
+ * before a two-line hint, so a limit of 250 came back empty or cut off.
+ */
+const THINKING_ROOM = 3000;
 
 /** Models whose reasoning cannot be switched off ("none" is rejected). */
 const ALWAYS_REASONING = new Set(['mistral-5-flash', 'mistral-5-nano']);

@@ -1776,7 +1776,7 @@ export type ExtToDashboardMessage =
   | { type: 'step_coached'; stepId: string; want: 'hint' | 'why' | 'ask'; text: string | null }
   | { type: 'roadmap_loaded'; themes: RoadmapTheme[] }
   | { type: 'library_path_detail_loaded'; path: LibraryPathDetail }
-  | { type: 'library_path_forked'; curriculumId: string; title: string }
+  | { type: 'library_path_forked'; curriculumId: string; title: string; intent: 'start' | 'save'; firstLesson: string | null }
   | {
       type: 'content_rated';
       subjectType: 'course' | 'recipe' | 'exercise' | 'workout' | 'plan';

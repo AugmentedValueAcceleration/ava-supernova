@@ -451,6 +451,8 @@ export function App() {
   const [healthOpenItem, setHealthOpenItem] = useState<{ kind: 'recipe' | 'exercise'; slug: string } | null>(null);
   /** "Start a plan with it": the wizard opens with this on day 1. */
   const [wizardSeed, setWizardSeed] = useState<{ kind: 'recipe' | 'exercise'; slug: string; name: string; course?: string | null } | null>(null);
+  /** A library course just started: the Learning room opens Ava on it once it is loaded. */
+  const [courseStarting, setCourseStarting] = useState<{ id: string; firstLesson: string | null } | null>(null);
   const [learningInitialTab, setLearningInitialTab] = useState<'courses' | 'my-learning' | 'ava' | null>(null);
   // Multi-week Plans — the library (lightweight summaries) plus the one
   // full plan currently open in the editor. Loaded on dashboard mount.
@@ -1358,6 +1360,7 @@ export function App() {
       case 'library_path_forked':
         // Refresh learning list to show the new curriculum
         post({ type: 'load_learning' });
+        if (msg.intent === 'start') setCourseStarting({ id: msg.curriculumId, firstLesson: msg.firstLesson });
         break;
       case 'task_dates_loaded':
         setTaskDates(msg.dates);
@@ -2019,6 +2022,8 @@ libraryLoading={libraryLoading} courseRatings={courseRatings}             paths=
             userAvatarUrl={avatarDataUrl || null}
             initialTab={learningInitialTab}
             onConsumeInitialTab={() => setLearningInitialTab(null)}
+            courseStarting={courseStarting}
+            onCourseStarted={() => setCourseStarting(null)}
           />
         );
     }

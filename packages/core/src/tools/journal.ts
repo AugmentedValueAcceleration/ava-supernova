@@ -39,7 +39,7 @@ export class JournalWriteTool implements Tool {
           description: 'Entry kind id: personal, feeling, idea, business, observation, or a custom kind. Optional.',
         },
         title: { type: 'string', description: 'Optional short heading for the entry.' },
-        content: { type: 'string', description: 'Entry content in markdown (required for add_entry).' },
+        content: { type: 'string', description: 'Entry content in markdown (required for add_entry). Use a person\'s name or "they" unless they have told you their pronouns.' },
         id: { type: 'string', description: 'Entry id (required for update_entry, delete_entry).' },
         date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today).' },
         mood: { type: 'number', description: 'Mood 1-5 for reflective kinds (1=low, 5=great). Optional.' },

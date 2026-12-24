@@ -9,7 +9,7 @@ export * from './lesson-progress.js';
 export * from './warm-up.js';
 export * from './lesson-text.js';
 export { coachStep, buildCoachMessages, cleanCoachReply, type CoachRequest } from './step-coach.js';
-export { libraryPathToCurriculum, type LibraryPathInput, type LibraryLessonInput } from './library-fork.js';
+export { libraryPathToCurriculum, takeUpCourse, type LibraryPathInput, type LibraryLessonInput } from './library-fork.js';
 export * from './course-store.js';
 export { checkCourse, COURSE_REFUSAL_KINDS, SAFETY_LINE_CATEGORIES, ASK_AVA_EXEMPT_CATEGORIES, type CourseCheckInput, type CourseCheckResult, type CourseCheckFinding, type CourseFindingKind, type CheckLessonInput, type CheckModuleInput, type CheckStepInput } from './course-check.js';
 export type { LearningStore, Curriculum, Module, Lesson, Milestone } from '../tools/learning.js';

@@ -10,6 +10,7 @@
 // Pure + cross-env (extension host = node, IDE renderer = browser): uses only
 // globalThis.crypto + Date, no node built-ins.
 
+import { upNext } from './lesson-progress.js';
 import type { Curriculum, Module, Lesson, LessonStep, QuizQuestion } from '../tools/learning.js';
 
 /** Minimal shape of a public library path detail (matches the /learning/library/:id payload). */
@@ -165,4 +166,27 @@ export function libraryPathToCurriculum(
     curriculum_prerequisites: path.prerequisites ?? '',
     target_audience: path.target_audience ?? '',
   };
+}
+
+/**
+ * Put a library course among someone's courses, the same way in both apps.
+ *
+ * Starting makes it THE course (the one Ava teaches) and pauses the one before.
+ * A course they already have and have not finished is picked up where it was,
+ * never added twice. `firstLesson` is the lesson to open with, and is only
+ * there when the course is new to them: one they had going needs no opener.
+ */
+export function takeUpCourse<C extends Pick<Curriculum, 'id' | 'status' | 'library_path_id' | 'modules'>>(
+  curriculums: C[],
+  fresh: C,
+  intent: 'start' | 'save' = 'start',
+): { curriculums: C[]; course: C; began: boolean; firstLesson: string | null } {
+  const had = curriculums.find((c) => !!fresh.library_path_id && c.library_path_id === fresh.library_path_id && c.status !== 'completed');
+  const course = had ?? fresh;
+  const list = had ? curriculums : [fresh, ...curriculums];
+  if (intent === 'save') return { curriculums: list, course, began: false, firstLesson: null };
+  const began = !had || had.status === 'not_started';
+  for (const c of list) if (c !== course && c.status === 'active') c.status = 'paused';
+  course.status = 'active';
+  return { curriculums: list, course, began, firstLesson: began ? upNext(course)?.lesson.title ?? null : null };
 }

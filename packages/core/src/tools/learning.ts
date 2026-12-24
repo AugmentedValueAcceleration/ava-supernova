@@ -469,7 +469,7 @@ function stepForTeaching(steps: LessonStep[], at: number, warmUp?: { heading: st
   if (mode === 'faulty') lines.push('FAULTY: the course left the right answer out of the choices. Say so, teach the point, and record it as attempted. It does not count against them.');
   if (!warmUp) lines.push(`Teach: ${s.teach}`);
   lines.push(`Ask (${it.kind}): ${it.prompt}`);
-  if (it.options?.length) lines.push(`Choices, in this order: ${shuffledOptions(s).join(' | ')}`);
+  if (it.options?.length) lines.push(`Choices, in this order, all written alike (no bold, tick or comment on any one of them): ${shuffledOptions(s).join(' | ')}`);
   if (it.starter) lines.push(`Starter code: ${it.starter}`);
   const marking = [
     warmUp && `What the lesson taught, for after they answer: ${s.teach}`,
@@ -479,6 +479,8 @@ function stepForTeaching(steps: LessonStep[], at: number, warmUp?: { heading: st
   ].filter(Boolean);
   if (marking.length) lines.push(`For you, not for them:\n${marking.map((m) => `- ${m}`).join('\n')}`);
   if (s.last_attempt && s.status !== 'not_started') lines.push(`Last time they answered: "${s.last_attempt}" (${s.status})`);
+  if (!warmUp && s.interaction.kind !== 'choice') lines.push('If the teaching above works out the very thing they are about to be asked, leave that part out and use a different example, so the answer is still theirs to find.');
+  if (/answer line/i.test(it.prompt)) lines.push('There is no "answer line" in chat: they just reply to you.');
   lines.push(warmUp?.ending ?? 'Teach this step only. Recording it with "record_steps" brings the next.');
   return lines.join('\n');
 }
@@ -871,8 +873,13 @@ export class LearningTeachTool implements Tool {
     const store = await loadStore(globalDir);
 
     const currId = args.curriculum_id as string | undefined;
-    const lessonId = args.lesson_id as string | undefined;
     const action = args.action as string;
+    let lessonId = args.lesson_id as string | undefined;
+    // Marking the lesson that is open, without naming it: fine when only one can be meant.
+    if (!lessonId && currId && (action === 'record_steps' || action === 'feedback')) {
+      const open = findCourse(store, currId)?.modules.flatMap((m) => m.lessons).filter((l) => l.status === 'in_progress') ?? [];
+      if (open.length === 1) lessonId = open[0].id;
+    }
     const content = args.content as string | undefined;
     const passed = args.passed as boolean | undefined;
     const quizAnswers = readList<string>(args.quiz_answers) ?? undefined;

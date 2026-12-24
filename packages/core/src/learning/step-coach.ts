@@ -118,7 +118,7 @@ export function cleanCoachReply(raw: string, req: CoachRequest): string | null {
 
 /** Ask for it. Never throws: null means the card shows its own words instead. */
 export async function coachStep(
-  provider: { createCompletion: (o: never) => Promise<{ choices?: Array<{ message?: { content?: unknown } }> }> },
+  provider: { createCompletion: (o: never) => Promise<{ choices?: Array<{ message?: { content?: unknown }; finish_reason?: string | null }> }> },
   modelId: string,
   req: CoachRequest,
 ): Promise<string | null> {
@@ -131,6 +131,8 @@ export async function coachStep(
       const response = await provider.createCompletion({
         model: modelId, messages, temperature: 0.3, max_tokens: req.want === 'ask' ? 400 : 250, enable_thinking: false,
       } as never);
+      // Cut off part way is not a reply: half a sentence helps nobody.
+      if (response.choices?.[0]?.finish_reason === 'length') continue;
       const raw = response.choices?.[0]?.message?.content;
       const said = cleanCoachReply(typeof raw === 'string' ? raw : '', req);
       if (said) return said;
