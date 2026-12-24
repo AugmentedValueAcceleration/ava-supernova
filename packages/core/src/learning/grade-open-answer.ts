@@ -176,13 +176,35 @@ export function buildGradeUserMessage(req: GradeRequest): string {
  *  without a dependency. */
 function extractJson(text: string): unknown {
   const start = text.indexOf('{');
+  if (start === -1) return null;
   const end = text.lastIndexOf('}');
-  if (start === -1 || end === -1 || end <= start) return null;
+  if (end > start) {
+    const whole = tryJson(text.slice(start, end + 1));
+    if (whole !== null) return whole;
+  }
+  return closeUnfinished(text.slice(start));
+}
+
+function tryJson(text: string): unknown {
   try {
-    return JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(text);
   } catch {
     return null;
   }
+}
+
+/**
+ * A finished mark that lost its last quote or bracket. Qwen does this about
+ * twice in a hundred (24 Dec 2026), and the learner was told their answer
+ * could not be marked.
+ *
+ * Only for a reply whose last words end a sentence, so one cut off half way
+ * still reads as no answer at all.
+ */
+function closeUnfinished(text: string): unknown {
+  const body = text.trimEnd().replace(/\s*```$/, '').replace(/[\s}]+$/, '');
+  if (!/[.!?\u2026\u3002\uFF01\uFF1F\u0964\u061F]["'\u2019\u201D\u00BB)]*$/.test(body)) return null;
+  return tryJson(`${body}}`) ?? tryJson(`${body}"}`);
 }
 
 function toPhrases(v: unknown): string[] {

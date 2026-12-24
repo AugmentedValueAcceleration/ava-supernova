@@ -136,6 +136,25 @@ describe('parseGradeResult', () => {
     expect(parseGradeResult('{not json at all}')).toBeNull();
   });
 
+  // 24 Dec 2026: about 2 in 100 of Qwen's marks came back complete but for the
+  // last quote or bracket, and the learner was told it could not be marked.
+  it('reads a finished mark that lost its last bracket or quote', () => {
+    const head = '{"verdict":"weak","met":[],"missing":["who it is for"],"feedback":"Say who it is for.';
+    for (const end of ['"', '}', '', '"\n```', '\'}', '\'"']) {
+      const r = parseGradeResult(head + end);
+      expect(r?.verdict, JSON.stringify(end)).toBe('weak');
+      expect(r?.missing).toEqual(['who it is for']);
+      expect(r?.feedback.startsWith('Say who it is for.')).toBe(true);
+      expect(r?.feedback).not.toMatch(/["}`]/);
+    }
+  });
+
+  it('still refuses a mark that was cut off half way', () => {
+    expect(parseGradeResult('{"verdict":"strong","met":[],"missing":[],"feedback":"You named the')).toBeNull();
+    expect(parseGradeResult('{"verdict":"partial","met":["you did it."],"missing":["you left out.')).toBeNull();
+    expect(parseGradeResult('{"verdict":"strong"')).toBeNull();
+  });
+
   it('accepts a verdict in odd casing', () => {
     expect(parseGradeResult('{"verdict":" Strong ","feedback":"Met."}')?.verdict).toBe('strong');
   });
