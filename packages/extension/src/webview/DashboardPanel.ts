@@ -117,7 +117,7 @@ import { modelFolder, readLocalCreative, readLocalCreativeSized, saveLocalCreati
 import { scanStorage, reclaimStorage, measureProjects, readProjectsUsage } from './storage-scan.js';
 import { projectsHomeFrom } from '@ava/core/projects/home';
 import { readUsage, usageCsv, usageDir } from '@ava/core/usage';
-import { finishClip, makeImage, makeVoice, resolveMaker, startClip } from '@ava/core/creative/make-media';
+import { finishClip, makeImage, makeVoice, readMakerChoices, resolveMaker, saveMakerChoice, startClip } from '@ava/core/creative/make-media';
 import { NO_MAKER_KEY, makerOfModel, type MediaKind } from '@ava/core/creative';
 
 /** Chat message types that should be forwarded to AvaViewProvider */
@@ -764,6 +764,16 @@ export class DashboardPanel {
         this.handleAssetForgeVoice(m.body, m.designRequestId, m.title).catch(() => {});
         break;
       }
+
+      // ─── Who makes pictures, clips and voiceovers (~/.ava, shared with the IDE) ─
+      case 'studio_makers_load':
+        this.post({ type: 'studio_makers', choices: readMakerChoices() });
+        break;
+      case 'studio_maker_choose':
+        await saveMakerChoice(msg.kind, msg.maker).catch(() => {});
+        // What is on disk now, so a choice that could not be saved shows as not made.
+        this.post({ type: 'studio_makers', choices: readMakerChoices() });
+        break;
 
       // Design Architect tool → canvas: the webview's reply to a requestFromDesign.
       case 'design_tool_result': {

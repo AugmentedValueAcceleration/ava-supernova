@@ -4,14 +4,18 @@ import type { ExtToDashboardMessage, ChatModel } from '../types/messages';
 import { PenNib } from '@phosphor-icons/react';
 import { post } from '../App';
 import { BrandKitsPage, type KitActions } from '../components/BrandKitsPage';
-import { TTS_VOICE_CATALOGUE, TTS_VOICES, TTS_VOICE_SPEEDS, TTS_VOICE_VOLUMES, voiceSpeechRate, voiceVolume } from '@ava/core/creative';
+import {
+  TTS_VOICE_SPEEDS, TTS_VOICE_VOLUMES, voiceSpeechRate, voiceVolume, type MediaMaker,
+  PICTURE_SIZES, STARTING_VOICE, clipCost, clipLengths, clipResolutions, fitClipLength, mediaPanelLine, pictureCost, pictureSize, studioLanguages, studioVoice, voiceCost, voiceForLanguage,
+} from '@ava/core/creative';
+import { MadeWith, VoicePicker, useMakers, type MakerKeys } from '../components/StudioMaker';
 
 import { Chat } from './Chat';
 import { ModelSelector } from '../chat/components/ModelSelector';
 
 type DesignModelState = { models: ChatModel[]; activeModel: string | null; needsSetup: boolean };
 import { Select } from '../components/Select';
-import { tt, useLocale } from '../i18n';
+import { t, tt, useLocale } from '../i18n';
 import { buildShapeSvg, svgToPngDataUrl } from '../lib/asset-forge/icon-svg';
 import { searchShapes, getShape, type ShapeHit } from '../lib/asset-forge/shape-library';
 import { activeKit, loadKits, upsertKit, connectKitStore, applyStoreKits, storeKits, type BrandKit, type PieceDef } from '../lib/asset-forge/brand-kit';
@@ -24,7 +28,7 @@ import { fontById, suggestFont, WORDMARK_FONTS } from '../lib/asset-forge/logo/f
 import { loadFont, registerWordmarkFonts } from '../lib/asset-forge/logo/pipeline';
 import { renderMark, renderElements, type MarkSpec, type MarkStyle } from '../lib/asset-forge/logo/mark-primitives';
 import type { LogoBrief, LogoSystem, LogoVariant } from '../lib/asset-forge/logo/types';
-import { DESIGN_GROUPS, QWEN_VIEWS, type ViewId } from '../lib/design-types';
+import { DESIGN_GROUPS, KEY_VIEWS, type ViewId } from '../lib/design-types';
 import { peekStudioHandoff, takeStudioHandoff, viewWithoutKey, STUDIO_HANDOFF_EVENT } from '../lib/studio-handoff';
 import { ModelRoom, roomRoster } from '../components/ModelRoom';
 import type { DesignModelSummary } from '../types/messages';
@@ -585,37 +589,16 @@ function WaveformPlayer({ voiceName, title, durationSec, src, generating, onDown
   );
 }
 
-// Qwen3-TTS curated voice roster — the exact Qwen voice ids the platform route
-// speaks. Ava picks one from here; the user can override in the inspector.
-// Imported, not listed here. This list was correct and the IDE's was not —
-// seven of its nine names did not exist — which is what having two lists
-// buys you. One now, verified name by name against the API on 2026-08-28.
-const VOICES: string[] = [...TTS_VOICES];
-// 48 voices need more than a bare name to choose between, and they are grouped
-// because an English brand read and a Cantonese character voice should not sit
-// beside each other in one flat list.
-const GROUP_LABEL: Record<string, string> = {
-  neutral: 'Reads English straight',
-  accent: 'Character accent',
-  dialect: 'Chinese regional',
-};
-const VOICE_OPTIONS = TTS_VOICE_CATALOGUE.map(v => ({
-  value: v.id,
-  label: `${v.id} — ${v.style}`,
-  group: GROUP_LABEL[v.group],
-}));
-// The 10 spoken languages Qwen3-TTS supports. Ava translates the script herself
-// and sets the language; the SAME voice speaks the translated words.
-const VOICE_LANGUAGES = ['English', 'French', 'Spanish', 'German', 'Japanese', 'Korean', 'Italian', 'Portuguese', 'Chinese', 'Russian'];
+const BOTH_KEYS: MakerKeys = { qwen: true, minimax: true };
 
-export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, onSwitchDesignModel, userName, userAvatarUrl, hasQwenKey = true }: {
+export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, onSwitchDesignModel, userName, userAvatarUrl, makerKeys = BOTH_KEYS }: {
   onRegisterDesignChatDispatch?: (dispatch: (msg: ExtToDashboardMessage) => void) => void;
   designModelState?: DesignModelState;
   onSwitchDesignModel?: (id: string) => void;
   userName?: string | null;
   userAvatarUrl?: string | null;
-  /** False greys out the lanes that generate on the Qwen key (QWEN_VIEWS). */
-  hasQwenKey?: boolean;
+  /** With neither, the lanes that make pictures, clips and voiceovers (KEY_VIEWS) are greyed out. */
+  makerKeys?: MakerKeys;
 }) {
   useLocale();  // re-render Studio labels when the language changes
   const [kit, setKit] = useState<BrandKit>(() => activeKit());     // the ACTIVE kit
@@ -720,17 +703,19 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       return sessionStorage.getItem('ava-open-work') ? 'gimp' : 'video';
     } catch { return 'video'; }
   });
-  // Without a Qwen key the image, video, voice and icon lanes can't make
-  // anything, so the Studio opens on Logo instead.
-  const needsQwen = (id: ViewId) => !hasQwenKey && QWEN_VIEWS.includes(id);
+  // Without a Qwen or MiniMax key the image, video, voice and icon lanes can't
+  // make anything, so the Studio opens on Logo instead.
+  const hasMakerKey = makerKeys.qwen || makerKeys.minimax;
+  const needsKey = (id: ViewId) => !hasMakerKey && KEY_VIEWS.includes(id);
+  const { makerOf, choose: chooseMaker } = useMakers(makerKeys);
   useEffect(() => { if (view !== 'gimp' && view !== 'model') setPieceStart(false); }, [view]);
   // Came here by a hand-off: art that needed the key goes to GIMP, not Logo.
   const handedRef = useRef(peekStudioHandoff() !== null);
   useEffect(() => {
-    if (!needsQwen(view)) return;
+    if (!needsKey(view)) return;
     const other = handedRef.current ? (viewWithoutKey(view) as ViewId) : 'logo';
-    setView(needsQwen(other) ? 'logo' : other);
-  }, [hasQwenKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
+    setView(needsKey(other) ? 'logo' : other);
+  }, [hasMakerKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
   // Which room the Design Architect chat should reflect. The Open-Canvas Video
   // and Voiceover views map to their own rooms; everything else is the icon
   // studio (greeting / chips / heading / persona all follow this).
@@ -764,13 +749,17 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
 
   // ── Image lane (free-form, reuses the icon /api/asset-forge/image route but
   // full-frame — NO matte, NO armature) ──
-  const [imageSize, setImageSize] = useState('1024*1024'); // '1024*1024' | '1280*720' | '720*1280'
+  const [imageSize, setImageSize] = useState<string>(PICTURE_SIZES[0]);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [imageGenerating, setImageGenerating] = useState(false);
 
   // ── Voice lane (Qwen3-TTS via host: synchronous synth → audio URL) ──
-  const [voiceName, setVoiceName] = useState(VOICES[0]); // 'Jennifer' — live inspector selection
-  const [voiceUsed, setVoiceUsed] = useState(VOICES[0]); // voice captured at generation (stable in the player)
+  // One picked voice for each maker, so switching back finds the old one still picked.
+  const [voicePicks, setVoicePicks] = useState<Record<MediaMaker, string>>(STARTING_VOICE);
+  const voiceMaker = makerOf('voice');
+  const voiceName = voicePicks[voiceMaker];
+  const setVoiceName = (id: string) => setVoicePicks((p) => ({ ...p, [voiceMaker]: id }));
+  const [voiceUsed, setVoiceUsed] = useState(''); // the name shown in the player: whoever read this one
   const [voiceTitle, setVoiceTitle] = useState(''); // the generated voiceover's name (from its script)
   // The words she actually voiced, shown under the waveform. The IDE had this
   // and the extension did not, which is the kind of drift that makes one
@@ -786,6 +775,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
   const [voiceLoudness, setVoiceLoudness] = useState('normal');
   const [voiceSrc, setVoiceSrc] = useState<string | null>(null);
   const [voiceGenerating, setVoiceGenerating] = useState(false);
+
+  // The maker can change here or in the other app: the panel only ever shows what the one picked can do.
+  const videoMaker = makerOf('video');
+  useEffect(() => { setVideoDuration((s) => String(fitClipLength(videoMaker, Number(s)))); }, [videoMaker]);
+  useEffect(() => {
+    const language = studioLanguages(voiceMaker).includes(voiceLanguage) ? voiceLanguage : 'English';
+    setVoiceLanguage(language);
+    setVoicePicks((p) => ({ ...p, [voiceMaker]: voiceForLanguage(voiceMaker, p[voiceMaker], language) }));
+  }, [voiceMaker]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Design Studio is a GENERATION surface — the free deterministic vector-icon
   // styling moves to the Library tab (all the free icon packs, usable in any
@@ -935,6 +933,9 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       const names = (storeKits() ?? []).map(k => `"${k.name}"${k.status === 'proposed' ? ' (proposed, waiting for them)' : ''}`).join(', ');
       return `Their kits: ${names || 'none yet'}.${openKit ? ` Open on the page: "${openKit.name}" [${openKit.id}].` : ''}`;
     }
+    if (view === 'image') return mediaPanelLine('image', makerOf('image'), { size: imageSize });
+    if (view === 'video') return mediaPanelLine('video', videoMaker, { seconds: videoDuration, aspect: videoAspect, resolution: videoResolution });
+    if (view === 'voice') return mediaPanelLine('voice', voiceMaker, { voice: voiceName, language: voiceLanguage });
     if (view !== 'logo') return undefined;
     const bits = [
       `form: ${logoForm}`,
@@ -950,7 +951,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       `wordmark colour: ${logoWordColour}`,
     ].filter(Boolean);
     return bits.join(' · ');
-  }, [view, activeModel, libraryFolders, libraryPlans, roomWork, openKit, kit, logoForm, logoTagline, logoMarkType, logoMark, logoContainer, logoSpec, logoStyle, logoColour, logoSecondary, logoWordColour, logoFontId, kit.styleTags]);
+  }, [view, activeModel, libraryFolders, libraryPlans, roomWork, openKit, kit, logoForm, logoTagline, logoMarkType, logoMark, logoContainer, logoSpec, logoStyle, logoColour, logoSecondary, logoWordColour, logoFontId, kit.styleTags, makerOf('image'), videoMaker, voiceMaker, voiceName, voiceLanguage, imageSize, videoDuration, videoAspect, videoResolution]);
   // Register the bundled wordmark fonts (from bytes) when the Logo room opens, so
   // the font picker previews each name in its own typeface.
   useEffect(() => { if (view === 'logo') void registerWordmarkFonts(); }, [view]);
@@ -1221,6 +1222,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     designRequestId?: string,
     // The name Ava gave it, for the Library. Absent = derived from the script.
     name?: string,
+    // MiniMax only.
+    emotion?: string,
   ): Promise<VoiceOutcome> => {
     return new Promise<VoiceOutcome>((resolve) => {
       // NO Library save here — same reason as video. This ref is read AFTER the
@@ -1233,7 +1236,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       setVoiceGenerating(true);
       post({
         type: 'asset_forge_voice',
-        body: { text: script, voice, language_type: language, speech_rate: speechRate, volume },
+        body: { text: script, voice, language_type: language, speech_rate: speechRate, volume, emotion },
         designRequestId, title: name || deriveVoiceTitle(script),
       } as any);
     });
@@ -1484,10 +1487,11 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         if (!prompt) { reply(false, undefined, 'A prompt is required to generate a video.'); return; }
         setView('video');
-        // 2-30s, clamped to the model's own range rather than a tier list.
+        // Her length goes through as asked: one that is too long for the maker
+        // comes back refused, with the reason, instead of being cut and charged.
         const asked = Number(args.duration);
-        const dur = String(Number.isFinite(asked) ? Math.max(2, Math.min(30, Math.round(asked))) : 5);
-        setVideoDuration(dur);
+        const dur = String(Number.isFinite(asked) && asked > 0 ? Math.round(asked) : Number(videoDuration));
+        setVideoDuration(String(fitClipLength(videoMaker, Number(dur))));
         // Aspect + resolution both go to Wan (mapped to its `size` param
         // server-side), so 9:16 genuinely renders vertical.
         const asp = typeof args.aspect === 'string' && ['16:9', '9:16', '1:1'].includes(args.aspect) ? args.aspect : videoAspect;
@@ -1508,7 +1512,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         if (!prompt) { reply(false, undefined, 'A prompt is required to generate an image.'); return; }
         setView('image');
-        const size = typeof args.size === 'string' && ['1024*1024', '1280*720', '720*1280'].includes(args.size) ? args.size : imageSize;
+        const size = pictureSize(args.size, imageSize);
         setImageSize(size);
         const out = await runImageGeneration(prompt, size, name);
         if (out.ok) reply(true, {});
@@ -1522,9 +1526,10 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         if (!script) { reply(false, undefined, 'A script is required to generate a voiceover.'); return; }
         setView('voice');
         // Sync the inspector to what she's voicing (voice + spoken language).
-        const voice = typeof args.voice === 'string' && VOICES.includes(args.voice) ? args.voice : voiceName;
+        const picked = typeof args.voice === 'string' ? studioVoice(voiceMaker, args.voice) : null;
+        const voice = picked?.id ?? voiceName;
         setVoiceName(voice);
-        setVoiceUsed(voice);          // freeze the voice shown in the player
+        setVoiceUsed(studioVoice(voiceMaker, voice)?.name ?? voice); // freeze the voice shown in the player
         setVoiceTitle(name || deriveVoiceTitle(script)); // her name for it, or one from its script
         setVoiceScript(script);                  // and keep the words themselves
         const language = typeof args.language === 'string' && args.language.trim() ? args.language.trim() : voiceLanguage;
@@ -1534,7 +1539,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         // never steer one control at once.
         const rate = typeof args.speech_rate === 'number' ? args.speech_rate : voiceSpeechRate(voiceSpeed);
         const vol = typeof args.volume === 'number' ? args.volume : voiceVolume(voiceLoudness);
-        const out = await runVoiceGeneration(script, voice, language, rate, vol, m.requestId, name);
+        const emotion = typeof args.emotion === 'string' && args.emotion.trim() ? args.emotion.trim() : undefined;
+        const out = await runVoiceGeneration(script, voice, language, rate, vol, m.requestId, name, emotion);
         if (out.ok) reply(true, { voice });
         else reply(false, undefined, out.error || 'Voice generation failed.');
         return;
@@ -1589,14 +1595,14 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
             </div>
             {g.items.map(it => {
               const on = view === it.id;
-              // Badged items aren't built yet, and Qwen lanes can't run without
-              // the key — inactive so the nav never implies something works
+              // Badged items aren't built yet, and these lanes can't run without
+              // a key — inactive so the nav never implies something works
               // when it doesn't.
-              const keyless = needsQwen(it.id);
+              const keyless = needsKey(it.id);
               const disabled = !!it.badge || keyless;
               return (
                 <button key={it.id} onClick={disabled ? undefined : () => setView(it.id)} disabled={disabled}
-                  title={keyless ? tt('dash.studio.needs_qwen_tip', 'Images, video and voiceovers run on your Qwen key — add one in Settings. Logos are made on your computer and need no key.') : undefined}
+                  title={keyless ? t('dash.studio.needs_key_tip') : undefined}
                   className={`flex items-center gap-2 w-full px-2.5 py-[7px] rounded-lg text-[12.5px] text-left border ${
                     disabled ? 'opacity-45 cursor-default border-transparent bg-transparent text-[var(--text-secondary)] font-light'
                     : on ? 'cursor-pointer border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)] font-normal'
@@ -1604,7 +1610,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
                   }`}>
                   {it.id === 'model' ? tt('dash.studio.asset.model_both', 'Blender (Headless/MCP)') : tt('dash.studio.asset.' + it.id, it.label)}
                   {it.badge && <span className="ml-auto text-[9px] tracking-wider text-[var(--text-muted)] border border-[var(--border-card)] px-1.5 rounded-full">{tt('dash.studio.soon', it.badge)}</span>}
-                  {!it.badge && keyless && <span className="ml-auto text-[9px] tracking-wider text-[var(--text-muted)] border border-[var(--border-card)] px-1.5 rounded-full whitespace-nowrap">{tt('dash.studio.needs_qwen', 'Needs Qwen key')}</span>}
+                  {!it.badge && keyless && <span className="ml-auto text-[9px] tracking-wider text-[var(--text-muted)] border border-[var(--border-card)] px-1.5 rounded-full whitespace-nowrap">{t('dash.studio.needs_key')}</span>}
                 </button>
               );
             })}
@@ -1684,7 +1690,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
               <h2 className="text-[17px] font-normal text-[var(--text-primary)]">{tt('dash.studio.voice.title', 'Voiceover')}</h2>
               <p className="text-[12px] text-[var(--text-muted)] mt-0.5">{tt('dash.studio.voice.subtitle', 'Talk to Ava — she writes the read, directs the delivery, and voices it as a waveform you can scrub.')}</p>
             </div>
-            <WaveformPlayer voiceName={voiceUsed} title={voiceTitle} durationSec={8} src={voiceSrc ?? undefined} generating={voiceGenerating} onDownload={voiceSrc ? () => saveAssetCopy(voiceSrc, `${voiceTitle || 'voiceover'}.mp3`) : undefined} />
+            <WaveformPlayer voiceName={voiceUsed || (studioVoice(voiceMaker, voiceName)?.name ?? voiceName)} title={voiceTitle} durationSec={8} src={voiceSrc ?? undefined} generating={voiceGenerating} onDownload={voiceSrc ? () => saveAssetCopy(voiceSrc, `${voiceTitle || 'voiceover'}.mp3`) : undefined} />
           </div>
         ) : view === 'image' ? (
           <div className="flex-1 min-h-0 px-6 py-5 flex flex-col overflow-hidden">
@@ -1912,14 +1918,13 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         <aside className="w-[320px] shrink-0 border-l border-[var(--border-card)] flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-[18px]">
             <Section title={tt('dash.studio.output', 'Output')}>
+              <MadeWith maker={videoMaker} keys={makerKeys}
+                cost={t('dash.studio.cost.clip', { price: clipCost(videoMaker, Number(videoDuration), videoResolution), seconds: videoDuration })}
+                onChoose={(m) => chooseMaker('video', m)} />
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
                 <span>{tt('dash.studio.video.duration', 'Duration')}</span>
                 <Select size="sm" className="w-[118px]" value={videoDuration} onChange={v => setVideoDuration(v)}
-                  options={[5, 10, 15, 30].map(secs => ({
-                    value: String(secs),
-                    // Billed by the second on your Qwen account — 30s costs six times 5s.
-                    label: `${secs}s`,
-                  }))} />
+                  options={clipLengths(videoMaker, Number(videoDuration)).map(secs => ({ value: String(secs), label: `${secs}s` }))} />
               </div>
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
                 <span>{tt('dash.studio.video.aspect', 'Aspect ratio')}</span>
@@ -1929,7 +1934,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
                 <span>{tt('dash.studio.video.resolution', 'Resolution')}</span>
                 <Select size="sm" className="w-[118px]" value={videoResolution} onChange={v => setVideoResolution(v)}
-                  options={[{ value: '720p', label: '720p' }, { value: '1080p', label: '1080p' }]} />
+                  options={clipResolutions(videoMaker)} />
               </div>
             </Section>
 
@@ -1943,17 +1948,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         <aside className="w-[320px] shrink-0 border-l border-[var(--border-card)] flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-[18px]">
             <Section title={tt('dash.studio.voice.voice', 'Voice')}>
-              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
-                <span>{tt('dash.studio.voice.voice', 'Voice')}</span>
-                <Select size="sm" className="w-[170px]" value={voiceName} onChange={v => setVoiceName(v)}
-                  options={VOICE_OPTIONS} />
-              </div>
+              <MadeWith maker={voiceMaker} keys={makerKeys} cost={t('dash.studio.cost.voice', { price: voiceCost(voiceMaker) })}
+                onChoose={(m) => chooseMaker('voice', m)} />
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
                 <span>{tt('dash.studio.voice.language', 'Language')}</span>
-                <Select size="sm" className="w-[150px]" value={voiceLanguage} onChange={v => setVoiceLanguage(v)}
-                  options={VOICE_LANGUAGES.map(l => ({ value: l, label: l }))} />
+                <Select size="sm" className="w-[150px]" value={voiceLanguage} onChange={v => { setVoiceLanguage(v); setVoiceName(voiceForLanguage(voiceMaker, voiceName, v)); }}
+                  options={studioLanguages(voiceMaker, voiceLanguage).map(l => ({ value: l, label: l }))} />
               </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-2">{tt('dash.studio.voice.hint', 'Qwen3-TTS voices. Ava can translate a read and voice it in any of these.')}</p>
+              <div className="mt-2"><VoicePicker maker={voiceMaker} language={voiceLanguage} value={voiceName} onChange={setVoiceName} /></div>
+              <p className="text-[10.5px] text-[var(--text-muted)] mt-2">{t('dash.studio.voice.about')}</p>
             </Section>
 
             {/* Delivery — the two controls that are REAL.
@@ -1999,10 +2002,12 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         <aside className="w-[320px] shrink-0 border-l border-[var(--border-card)] flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-[18px]">
             <Section title={tt('dash.studio.output', 'Output')}>
+              <MadeWith maker={makerOf('image')} keys={makerKeys} cost={t('dash.studio.cost.picture', { price: pictureCost(makerOf('image')) })}
+                onChoose={(m) => chooseMaker('image', m)} />
               <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
                 <span>{tt('dash.studio.image.size', 'Size')}</span>
                 <Select size="sm" className="w-[130px]" value={imageSize} onChange={v => setImageSize(v)}
-                  options={[{ value: '1024*1024', label: tt('dash.studio.image.square', '1:1 square') }, { value: '1280*720', label: '16:9' }, { value: '720*1280', label: '9:16' }]} />
+                  options={PICTURE_SIZES.map((value, i) => ({ value, label: [t('dash.studio.image.square'), '16:9', '9:16'][i] }))} />
               </div>
             </Section>
 

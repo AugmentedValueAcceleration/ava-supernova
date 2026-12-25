@@ -6,6 +6,7 @@
 // Derived learner-progression types (skills/certs/achievements/stats). Type-only
 // import — erased at runtime, so the webview bundle stays free of node deps.
 import type { HealthGoal } from '@ava/core/health/goals';
+import type { MakerChoices, MediaKind, MediaMaker } from '@ava/core/creative';
 import type { FoodAdventure } from '@ava/core/health/cuisines';
 import type { LearnerProgression, GradeResult, CoachRequest, WarmUpItem } from '@ava/core/learning';
 import type { ExportFormat } from '@ava/core/authoring/formats';
@@ -1982,7 +1983,8 @@ export type ExtToDashboardMessage =
   | { type: 'generation_progress'; jobs: Array<{ id: string; type: string; status: 'queued' | 'generating' | 'downloading' | 'complete' | 'failed'; prompt: string; startedAt: string; completedAt?: string; error?: string }> }
   // Design Studio voice lane (Qwen3-TTS synchronous → finished audio URL). Mirror
   // of asset_forge_video_result but for the voice pipeline: `url` is the audio.
-  | { type: 'asset_forge_voice_result'; success: boolean; url?: string; error?: string };
+  | { type: 'asset_forge_voice_result'; success: boolean; url?: string; error?: string }
+  | { type: 'studio_makers'; choices: MakerChoices };
 
 // ─── Dashboard Webview → Extension Host ──────────────────────────────────────
 
@@ -2261,7 +2263,10 @@ export type DashboardToExtMessage =
   // Design Studio video lane (submit to Wan 2.5 + poll status, host-proxied).
   | { type: 'asset_forge_video'; body: { prompt: string; duration?: number | string; resolution?: string } }
   // Design Studio voice lane (Qwen3-TTS synchronous synth, host-proxied).
-  | { type: 'asset_forge_voice'; body: { text: string; voice?: string; language_type?: string; speech_rate?: number; volume?: number } }
+  | { type: 'asset_forge_voice'; body: { text: string; voice?: string; language_type?: string; speech_rate?: number; volume?: number; emotion?: string } }
+  // Who makes pictures, clips and voiceovers: read the saved choice, or save one.
+  | { type: 'studio_makers_load' }
+  | { type: 'studio_maker_choose'; kind: MediaKind; maker: MediaMaker }
   // Design Architect tool → canvas: the webview's reply to a requestFromDesign.
   | { type: 'design_tool_result'; requestId: string; ok: boolean; data?: unknown; error?: string }
   // ── Chat messages (forwarded to AvaViewProvider) ────────────────────────

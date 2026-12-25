@@ -10,6 +10,7 @@ import type { FunctionSchema } from '../providers/types.js';
 import {
   MEDIA_MAKERS, MINIMAX_EMOTIONS_TEXT, TTS_VOICES, TTS_VOICE_CATALOGUE, minimaxVoiceFor, minimaxVoicesFor,
   type MediaKind, type MediaMaker,
+  PICTURE_SIZES,
 } from '../creative/index.js';
 import { resolveMaker } from '../creative/make-media.js';
 
@@ -764,8 +765,8 @@ export class DesignGenerateImageTool implements Tool {
         },
         size: {
           type: 'string',
-          enum: ['1024*1024', '1280*720', '720*1280'],
-          description: 'Output dimensions. 1024*1024 square, 1280*720 landscape (16:9), 720*1280 portrait (9:16). Default 1024*1024.',
+          enum: [...PICTURE_SIZES],
+          description: 'Output dimensions. 1280*1280 square, 1664*928 landscape (16:9), 928*1664 portrait (9:16). Leave it out to use the size chosen in the studio.',
         },
         name: NAME_PARAM,
       },

@@ -237,7 +237,7 @@ const VOICES_BY_LANGUAGE: Record<string, readonly Row[]> = {
     ['Greek_female_2_sample3', 'Girl Next Door', 'f', 'A cheerful young adult "girl next door" voice in Greek.'],
   ],
   Finnish: [
-    ['finnish_male_3_v1', 'Upbeat Man', 'm', 'An energetic and upbeat young adult female voice in Finnish.'],
+    ['finnish_male_3_v1', 'Upbeat Man', 'm', 'An energetic and upbeat young adult male voice in Finnish.'],
     ['finnish_male_1_v2', 'Friendly Boy', 'm', 'A deep and friendly young adult male voice in Finnish.'],
     ['finnish_female_4_v1', 'Assetive Woman', 'f', 'A determined and assertive adult female voice in Finnish.'],
   ],

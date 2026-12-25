@@ -1911,7 +1911,7 @@ export function App() {
         return null;
       case 'creative-studio':
         return <CreativeStudio
-          hasQwenKey={providerKeys.qwen}
+          makerKeys={{ qwen: !!providerKeys.qwen, minimax: !!providerKeys.minimax }}
           onRegisterDesignChatDispatch={registerDesignChatDispatch}
           designModelState={designModel}
           onSwitchDesignModel={switchDesignModel}

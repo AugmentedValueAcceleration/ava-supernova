@@ -47,10 +47,10 @@ export const ALL_DESIGN_GROUPS: DesignGroup[] = [
 /** The Design Studio sidebar: only groups with a working room. */
 export const DESIGN_GROUPS: DesignGroup[] = ALL_DESIGN_GROUPS.filter((g) => g.items.length > 0);
 
-/** The lanes that generate on the user's Qwen key (image, video, voice, and
- *  the icon lane's Qwen-Image). Without that key they are greyed out; Logo is
+/** The lanes that generate on the user's Qwen or MiniMax key (image, video,
+ *  voice, and the icon lane's picture). With neither they are greyed out; Logo is
  *  drawn on the user's computer and Brand Kit generates nothing. */
-export const QWEN_VIEWS: readonly ViewId[] = ['video', 'voice', 'image', 'icon'];
+export const KEY_VIEWS: readonly ViewId[] = ['video', 'voice', 'image', 'icon'];
 
 // Flat id → { label, group } lookup, built once from the groups above.
 const TYPE_INDEX: Record<string, { label: string; group: string }> = (() => {
