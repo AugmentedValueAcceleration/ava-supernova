@@ -273,9 +273,15 @@ export async function wanStatus(apiKey: string, taskId: string, signal?: AbortSi
  * length), and a timeout is the costliest failure — the render succeeds, is
  * billed, and the user is told it failed.
  */
-export async function wanWait(
+export const wanWait = (
   apiKey: string,
   taskId: string,
+  opts: { signal?: AbortSignal; onTick?: () => void; ceilingMs?: number } = {},
+): Promise<string> => waitForClip((signal) => wanStatus(apiKey, taskId, signal), opts);
+
+/** The wait itself, whoever is rendering (MiniMax's clips use it too). */
+export async function waitForClip(
+  ask: (signal?: AbortSignal) => Promise<WanStatus>,
   opts: { signal?: AbortSignal; onTick?: () => void; ceilingMs?: number } = {},
 ): Promise<string> {
   const ceiling = opts.ceilingMs ?? 45 * 60_000;
@@ -285,7 +291,7 @@ export async function wanWait(
     await new Promise((r) => setTimeout(r, Date.now() - started < 120_000 ? 5_000 : 15_000));
     let st: WanStatus;
     try {
-      st = await wanStatus(apiKey, taskId, opts.signal);
+      st = await ask(opts.signal);
     } catch {
       continue; // network blip — keep polling until the ceiling
     }

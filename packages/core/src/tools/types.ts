@@ -112,12 +112,13 @@ export interface Tool {
    */
   readonly usesDynamicConfirmation?: boolean;
   /**
-   * The provider whose key this tool spends — 'qwen' for image, video and
-   * voice generation. Without that key the tool is withheld from the model
+   * The provider whose key this tool spends, or a list when any one of them will
+   * do: image, video and voice are made by Qwen or MiniMax. Without a key the
+   * tool is withheld from the model
    * (ToolRegistry.getSchemas), so Ava never offers to make something she
    * cannot (his call, 2 Nov 2026). Read through sharedState.getProviderKey.
    */
-  readonly requiresProviderKey?: string;
+  readonly requiresProviderKey?: string | readonly string[];
   /**
    * Runs BEFORE the permission card, only when one is about to be shown. A
    * failure goes straight back to the model and the person never sees a card

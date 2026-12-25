@@ -7,7 +7,11 @@ import { missingFonts, missingFontsNote } from './design-fonts.js';
 import { BRAND_KIT_KINDS, saveFileToKit, type BrandLogoSlot, knownProjects, projectKey, proposeBrandKit, brandKitSummary, checkPairings, kitPieceDefs, setBrandPiece, type BrandKitKind, type BrandPieceState, createBrandKit, deleteBrandKit, kitForProject, linkBrandKit, listBrandKits, readBrandKit, setActiveBrandKit, unlinkBrandKit, updateBrandKit, type BrandKitFields, type BrandKitRecord } from '../brand/brand-kits.js';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { TTS_VOICES, TTS_VOICE_CATALOGUE } from '../creative/index.js';
+import {
+  MEDIA_MAKERS, MINIMAX_EMOTIONS_TEXT, TTS_VOICES, TTS_VOICE_CATALOGUE, minimaxVoiceFor, minimaxVoicesFor,
+  type MediaKind, type MediaMaker,
+} from '../creative/index.js';
+import { resolveMaker } from '../creative/make-media.js';
 
 /**
  * Design Studio tools — Ava the Design Architect's kit. Same shape-as-dial
@@ -30,6 +34,14 @@ type DesignControl = (
   command: string,
   args: Record<string, unknown>,
 ) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
+
+/** Who makes this kind of piece for them now, or null with no key (or no way to ask). */
+function makerFor(kind: MediaKind, context: ToolExecutionContext): MediaMaker | null {
+  const state = context.sharedState as Record<string, unknown> | undefined;
+  const getKey = state?.getProviderKey as ((p: string) => string | undefined) | undefined;
+  const key = (p: MediaMaker) => getKey?.(p) ?? (state?.[`${p}ApiKey`] as string | undefined);
+  return resolveMaker(kind, { qwen: key('qwen'), minimax: key('minimax') })?.maker ?? null;
+}
 
 function getControl(context: ToolExecutionContext): DesignControl | undefined {
   return context.sharedState?.designControl as DesignControl | undefined;
@@ -141,13 +153,13 @@ export class DesignFindShapeTool implements Tool {
 
 // ── design_generate_icon ─────────────────────────────────────────────────────
 // The core move: render the shape to a white-silhouette armature and let
-// qwen-image-edit-max restyle it in the material + colour, then server-matte to
-// a transparent icon. A real charge on the user's Qwen key — the persona asks first.
+// the image model restyle it in the material + colour, then matte it to a
+// transparent icon. A real charge on the user's own key — the persona asks first.
 export class DesignGenerateIconTool implements Tool {
   readonly name = 'design_generate_icon';
-  readonly requiresProviderKey = 'qwen';
+  readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate one on-brand icon from a shape armature: pick shape + material + colour, run shape-as-dial (Lucide → qwen-image-edit-max → matte). Each one is a real charge on their own Qwen account — say what you will make and get a yes first.';
+    'Generate one on-brand icon from a shape armature: pick shape + material + colour, run shape-as-dial (Lucide → image model → matte). Each one is a real charge on their own account — say what you will make and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   // The persona quotes the cost and gets a yes in conversation, so no extra modal.
   readonly requiresConfirmation = false;
@@ -158,7 +170,7 @@ export class DesignGenerateIconTool implements Tool {
       'Generate a single icon on the canvas. YOU write the look (art_direction); the shape becomes a reference the ' +
       'model paints onto, then the result is matted to a clean transparent PNG. The system locks the matte-critical ' +
       'rules (silhouette, white background, isolation, no text) — you own the finish, material, lighting and mood. ' +
-      'Each one is a real charge on their own Qwen account — say what you will make and get a yes first.',
+      'Each one is a real charge on their own account — say what you will make and get a yes first.',
     parameters: {
       type: 'object',
       properties: {
@@ -227,12 +239,12 @@ export class DesignGenerateIconTool implements Tool {
 
 // ── design_generate_set ──────────────────────────────────────────────────────
 // A matched family — same material/colour/lighting held constant, only the
-// subject varies. N images on the user's Qwen key; the persona says how many first.
+// subject varies. N images on the user's own key; the persona says how many first.
 export class DesignGenerateSetTool implements Tool {
   readonly name = 'design_generate_set';
-  readonly requiresProviderKey = 'qwen';
+  readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate a matched set of icons — same material, colour and lighting held constant so they sit together as a family. One image per icon on their own Qwen key — say how many and get a yes first.';
+    'Generate a matched set of icons — same material, colour and lighting held constant so they sit together as a family. One image per icon on their own key — say how many and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
@@ -240,7 +252,7 @@ export class DesignGenerateSetTool implements Tool {
     name: 'design_generate_set',
     description:
       'Generate a consistent icon set (2–12). Hold material + colour constant across all so they read as a family — ' +
-      'only the subject varies. Each icon is a real image on their own Qwen key — say how many ("six icons") and get a yes ' +
+      'only the subject varies. Each icon is a real image on their own key — say how many ("six icons") and get a yes ' +
       'before calling. Each icon lands on the canvas in turn.',
     parameters: {
       type: 'object',
@@ -638,14 +650,14 @@ export class DesignSaveTool implements Tool {
 }
 
 // ── design_generate_video ────────────────────────────────────────────────────
-// A short video via Wan (Alibaba). YOU author the prompt — the shot, subject,
+// A short video, by the maker they chose (Qwen or MiniMax). YOU author the prompt — the shot, subject,
 // motion, mood, lighting — from what you gauged the user wants. It runs on the
-// Open Canvas video player. Wan takes minutes and auto-dubs a soundtrack.
+// Open Canvas video player. It takes minutes and comes with a soundtrack.
 export class DesignGenerateVideoTool implements Tool {
   readonly name = 'design_generate_video';
-  readonly requiresProviderKey = 'qwen';
+  readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate a short video on the Open Canvas from an authored prompt (shot / subject / motion / mood) via Wan. YOU write the prompt from what you gauged the user wants. It is a real charge on their own Qwen account — say what you will make and get a yes first.';
+    'Generate a short video on the Open Canvas from an authored prompt (shot / subject / motion / mood). YOU write the prompt from what you gauged the user wants. It is a real charge on their own account — say what you will make and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
@@ -653,9 +665,9 @@ export class DesignGenerateVideoTool implements Tool {
     name: 'design_generate_video',
     description:
       'Generate a short video clip on the canvas. YOU author the prompt: describe the shot, subject, camera motion, ' +
-      'mood and lighting the way a director briefs a shot — drawn from what you gauged the user wants. Wan runs it ' +
-      '(a few minutes; it auto-dubs a soundtrack). Clips are 2 to 30 seconds. The cost on their own ' +
-      'Qwen account scales with LENGTH and resolution — 30s costs about six times 5s — so say what you will make ' +
+      'mood and lighting the way a director briefs a shot — drawn from what you gauged the user wants. It takes ' +
+      'a few minutes and comes with a soundtrack. Clips are 2 to 30 seconds when Qwen makes them and 5 to 15 when MiniMax does. The cost on their own ' +
+      'account scales with LENGTH and resolution — 30s costs about six times 5s — so say what you will make ' +
       'and get a yes before calling.',
     parameters: {
       type: 'object',
@@ -670,7 +682,7 @@ export class DesignGenerateVideoTool implements Tool {
         duration: {
           type: 'string',
           description:
-            'Clip length in seconds, 2 to 30. Default 5. Ask for what the SHOT needs — a held mood or a single '
+            'Clip length in seconds: 2 to 30 with Qwen, 5 to 15 with MiniMax. Default 5. Ask for what the SHOT needs — a held mood or a single '
             + 'movement is 5, a demonstration or a walkthrough earns 15 or 30. It is billed by the second on the '
             + 'user\'s own key, so thirty seconds is not a free upgrade: it costs about six times five seconds and takes several times as '
             + 'long to render.',
@@ -721,15 +733,15 @@ export class DesignGenerateVideoTool implements Tool {
 }
 
 // ── design_generate_image ────────────────────────────────────────────────────
-// A free-form image via the same qwen-image route the icons use, but full-frame
+// A free-form image via the same route the icons use, but full-frame
 // (NO matte, no armature). YOU author the whole prompt — subject, style,
 // composition, lighting, mood — from what you gauged the user wants. It renders
 // to the Open Canvas Image stage. This is NOT the icon pipeline.
 export class DesignGenerateImageTool implements Tool {
   readonly name = 'design_generate_image';
-  readonly requiresProviderKey = 'qwen';
+  readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate a free-form image on the Open Canvas from an authored prompt (subject / style / composition / lighting / mood). YOU write the full prompt from what you gauged the user wants. This is NOT an icon — no armature, no matte. It is a real charge on their own Qwen account — say what you will make and get a yes first.';
+    'Generate a free-form image on the Open Canvas from an authored prompt (subject / style / composition / lighting / mood). YOU write the full prompt from what you gauged the user wants. This is NOT an icon — no armature, no matte. It is a real charge on their own account — say what you will make and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
@@ -739,7 +751,7 @@ export class DesignGenerateImageTool implements Tool {
       'Generate a single free-form image on the canvas (a hero shot, illustration, background, scene) — NOT an icon. ' +
       'YOU author the full prompt: describe the subject, style, composition, lighting and mood the way a designer briefs ' +
       'an image, drawn from what you gauged the user wants. It renders full-frame with no matte and no shape armature. ' +
-      'It is a real charge on their own Qwen account — say what you will make and get a yes first.',
+      'It is a real charge on their own account — say what you will make and get a yes first.',
     parameters: {
       type: 'object',
       properties: {
@@ -995,29 +1007,28 @@ export class DesignExploreLogosTool implements Tool {
 }
 
 // ── design_generate_voice ────────────────────────────────────────────────────
-// A voiceover via Qwen3-TTS. YOU author BOTH the script (the exact words) and
-// the delivery `instructions` (tone / pace / emotion) from what you gauged. Pick
-// a voice from the curated roster. To voice a translated read, translate the
+// A voiceover, by the maker they chose (Qwen or MiniMax). YOU author the script
+// (the exact words) and choose the voice, pace and loudness from what you gauged. To voice a translated read, translate the
 // script yourself and set `language` — the same voice speaks it. Renders
 // synchronously to the Open Canvas as a scrubable waveform.
 export class DesignGenerateVoiceTool implements Tool {
   readonly name = 'design_generate_voice';
-  readonly requiresProviderKey = 'qwen';
+  readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate a voiceover on the Open Canvas via Qwen3-TTS. YOU author the script (the exact words) AND the delivery (tone / pace / emotion) from what you gauged. Pick a voice from the roster; translate the script yourself and set the language to voice it in another language in the SAME voice. It is a real charge on their own Qwen account — say what you will make and get a yes first.';
+    'Generate a voiceover on the Open Canvas. YOU author the script (the exact words) and choose the voice, pace and loudness from what you gauged. Pick a voice from the roster of whoever makes it; translate the script yourself and set the language to voice it in another language in the SAME voice. It is a real charge on their own account — say what you will make and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
   readonly schema: FunctionSchema = {
     name: 'design_generate_voice',
     description:
-      'Generate a spoken voiceover on the canvas. YOU author the script (the exact words to speak, verbatim) AND the ' +
-      'delivery instructions (tone, pace, emotion) — drawn from what you gauged the user wants. Pick a voice from the ' +
-      'roster. To voice a TRANSLATED read, translate the script YOURSELF into the target language and set `language` — ' +
-      'the same voice speaks it. Pace and volume are real numeric controls; tone is not, so choose the ' +
-      'voice for the tone you want. It renders ' +
-      'synchronously and appears as a scrubable waveform. It is a real charge on their own Qwen account — say what you will make and get a yes first. ' +
-      '',
+      'Generate a spoken voiceover on the canvas. YOU author the script (the exact words to speak, verbatim) and ' +
+      'choose the voice, pace and loudness, drawn from what you gauged the user wants. Two makers read aloud, Qwen and ' +
+      'MiniMax, each with its own voices, and the studio uses the one they chose. Call this with voice "list" to see that ' +
+      'maker\'s voices for a language: it makes nothing and costs nothing. To voice a TRANSLATED read, translate the script YOURSELF into the target language and set `language` — ' +
+      'the same voice speaks it. Pace and volume are real numeric controls; tone comes from the voice, ' +
+      'so choose the voice for the tone you want. It takes a few seconds and appears as a scrubable waveform. ' +
+      'It is a real charge on their own account — say what you will make and get a yes first.',
     parameters: {
       type: 'object',
       properties: {
@@ -1029,13 +1040,13 @@ export class DesignGenerateVoiceTool implements Tool {
         },
         voice: {
           type: 'string',
-          enum: [...TTS_VOICES],
           description:
-            'Which voice reads it. EVERY voice the model has, each verified against the API: ' +
+            'Which voice reads it, or "list" to see the voices of whoever is making it. MiniMax has 331, so list them for ' +
+            'the language you want. Qwen has these: ' +
             TTS_VOICE_CATALOGUE.map((v) => `${v.id} (${v.gender === 'female' ? 'F' : 'M'}, ${v.style})`).join(', ') +
-            '. This is the MOST important choice you make, because the model ignores written delivery direction ' +
-            'entirely — tone comes from the voice and nothing else. The ones marked with a place or a language ' +
-            'carry that accent audibly, so pick one only when the read wants it. Default Cherry.',
+            '. This is the MOST important choice you make, because written delivery direction is ignored: ' +
+            'tone comes from the voice. The ones marked with a place or a language ' +
+            'carry that accent audibly, so pick one only when the read wants it. Leave it out to use the voice already chosen in the studio.',
         },
         language: {
           type: 'string',
@@ -1048,13 +1059,18 @@ export class DesignGenerateVoiceTool implements Tool {
           description:
             'How fast it is read, as a multiplier on the natural pace of the voice. 1.0 is the voice as-is, ' +
             '0.5 half speed, 2.0 double; outside 0.5-2.0 is refused. MEASURED, and one of only two delivery ' +
-            'controls this model honours. Omit it to leave the voice at its own pace.',
+            'controls that change the read. Omit it to leave the voice at its own pace.',
         },
         volume: {
           type: 'number',
           description:
             'How loud, 0-100. MEASURED as linear, and the DEFAULT is 75 — so sending 50 makes it quieter, ' +
             'not neutral. 100 does not clip. Omit it unless the user asked for a change.',
+        },
+        emotion: {
+          type: 'string',
+          description:
+            `Only when MiniMax makes it: ${MINIMAX_EMOTIONS_TEXT}. Leave it out for the voice's natural read, which suits most scripts.`,
         },
         name: NAME_PARAM,
       },
@@ -1065,6 +1081,27 @@ export class DesignGenerateVoiceTool implements Tool {
   async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
     const refused = headlessRoomRefusal(context);
     if (refused) return refused;
+    // Who would make it decides which voices exist, so a voice is checked here,
+    // before anything is charged.
+    const language = (args.language as string | undefined)?.trim();
+    const asked = (args.voice as string | undefined)?.trim();
+    const maker = makerFor('voice', context);
+    let voice = asked;
+    if (maker && asked) {
+      const roster = maker === 'minimax'
+        ? minimaxVoicesFor(language).map((v) => `${v.id}${v.about ? `: ${v.about}` : ''}`)
+        : TTS_VOICE_CATALOGUE.map((v) => `${v.id}: ${v.gender}, ${v.style}`);
+      const who = maker === 'minimax' ? 'MiniMax' : 'Qwen';
+      if (asked.toLowerCase() === 'list') {
+        return { success: true, output: `${who} is making voiceovers. Its voices${maker === 'minimax' ? ` for ${language || 'English'}` : ''}:\n${roster.join('\n')}` };
+      }
+      voice = maker === 'minimax'
+        ? minimaxVoiceFor(asked, language)?.id
+        : TTS_VOICES.find((v) => v.toLowerCase() === asked.toLowerCase());
+      if (!voice) {
+        return { success: false, output: `${who} has no voice called "${asked}", so nothing was made or charged. Choose one of these:\n${roster.join('\n')}` };
+      }
+    }
     const control = getControl(context);
     if (!control) return { success: false, output: NO_CANVAS };
     const script = (args.script as string | undefined)?.trim();
@@ -1072,10 +1109,11 @@ export class DesignGenerateVoiceTool implements Tool {
     try {
       const res = await control('generate_voice', {
         script,
-        voice: args.voice,
+        voice,
         language: args.language,
         speech_rate: args.speech_rate,
         volume: args.volume,
+        emotion: args.emotion,
         name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Voice generation failed.' };

@@ -704,7 +704,7 @@ export class ToolRegistry {
   /**
    * The model-facing schemas. Pass the session's shared state and any tool
    * whose provider key is missing (`requiresProviderKey`) is left out — image,
-   * video and voice generation without a Qwen key.
+   * video and voice generation without a Qwen or MiniMax key.
    */
   getSchemas(sharedState?: Record<string, unknown>): ToolSchema[] {
     return Array.from(this.tools.values()).filter((tool) => hasRequiredKey(tool, sharedState)).map((tool) => {
@@ -1003,7 +1003,6 @@ export class ToolRegistry {
 export function hasRequiredKey(tool: Tool, sharedState?: Record<string, unknown>): boolean {
   if (!tool.requiresProviderKey || !sharedState) return true;
   const getKey = sharedState.getProviderKey as ((p: string) => string | undefined) | undefined;
-  const key = getKey?.(tool.requiresProviderKey)
-    ?? (tool.requiresProviderKey === 'qwen' ? sharedState.qwenApiKey as string | undefined : undefined);
-  return !!key;
+  // The older per-provider fields (qwenApiKey, minimaxApiKey) count too.
+  return [tool.requiresProviderKey].flat().some((p) => !!(getKey?.(p) ?? sharedState[`${p}ApiKey`]));
 }

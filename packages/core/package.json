@@ -79,6 +79,11 @@
       "require": "./dist/creative/dashscope.js",
       "types": "./dist/creative/dashscope.d.ts"
     },
+    "./creative/make-media": {
+      "import": "./dist/creative/make-media.js",
+      "require": "./dist/creative/make-media.js",
+      "types": "./dist/creative/make-media.d.ts"
+    },
     "./creative/image-local": {
       "import": "./dist/creative/image-local.js",
       "require": "./dist/creative/image-local.js",

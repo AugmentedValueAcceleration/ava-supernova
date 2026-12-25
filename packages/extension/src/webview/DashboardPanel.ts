@@ -117,7 +117,8 @@ import { modelFolder, readLocalCreative, readLocalCreativeSized, saveLocalCreati
 import { scanStorage, reclaimStorage, measureProjects, readProjectsUsage } from './storage-scan.js';
 import { projectsHomeFrom } from '@ava/core/projects/home';
 import { readUsage, usageCsv, usageDir } from '@ava/core/usage';
-import { qwenImage, qwenTts, wanSubmit, wanWait } from '@ava/core/creative/dashscope';
+import { finishClip, makeImage, makeVoice, resolveMaker, startClip } from '@ava/core/creative/make-media';
+import { NO_MAKER_KEY, makerOfModel, type MediaKind } from '@ava/core/creative';
 
 /** Chat message types that should be forwarded to AvaViewProvider */
 const CHAT_MESSAGE_TYPES = new Set([
@@ -2829,7 +2830,7 @@ export class DashboardPanel {
             // How it was made, for the making record. Only the two origins the
             // canvas can know; anything else is left unknown rather than guessed.
             made: msg.origin === 'generated' || msg.origin === 'composed'
-              ? { origin: msg.origin, aiModel: msg.aiModel, aiProvider: msg.aiModel ? 'qwen' : undefined }
+              ? { origin: msg.origin, aiModel: msg.aiModel, aiProvider: msg.aiModel ? makerOfModel(msg.aiModel) : undefined }
               : undefined,
           });
           if (saved) {
@@ -5383,7 +5384,7 @@ export class DashboardPanel {
 
   /**
    * Design Studio generate lane. Runs the same shape-as-dial pipeline the hub
-   * proved: Qwen-Image-edit-max (reference = the shape armature) → server
+   * proved: the image model (reference = the shape armature) → server
    * white-threshold matte → transparent PNG. Host-proxied because the webview
    * can't reach the platform (CORS + the key lives in SecretStorage).
    * TODO(design-studio): credit metering before this goes fully user-facing
@@ -5440,9 +5441,10 @@ export class DashboardPanel {
     pending.resolve(result);
   }
 
-  /** The user's own Qwen key — every Design Studio lane runs on it (no accounts). */
-  private async qwenKey(): Promise<string | undefined> {
-    return (await this.secrets.get('ava-supernova.provider.qwen.apiKey')) || undefined;
+  /** Who makes this kind of piece, Qwen or MiniMax, on the user's own key. Null with neither key. */
+  private async maker(kind: MediaKind) {
+    const [qwen, minimax] = await Promise.all(['qwen', 'minimax'].map((p) => this.secrets.get(`ava-supernova.provider.${p}.apiKey`)));
+    return resolveMaker(kind, { qwen, minimax });
   }
 
   /** Bytes of an image the canvas handed over: a data: URL or a remote one. */
@@ -5457,15 +5459,15 @@ export class DashboardPanel {
   }
 
   private async handleAssetForgeGenerate(body: { prompt: string; referenceImage?: string; size?: string; negativePrompt?: string; matte?: boolean }): Promise<void> {
-    const apiKey = await this.qwenKey();
-    if (!apiKey) {
-      this.post({ type: 'asset_forge_result', success: false, error: 'Design Studio needs your Qwen key — add it in Settings.' } as any);
+    const maker = await this.maker('image');
+    if (!maker) {
+      this.post({ type: 'asset_forge_result', success: false, error: NO_MAKER_KEY } as any);
       return;
     }
     try {
       // 1) Generate on the user's key — the reference image (the shape
       // silhouette) guides the material.
-      const gen = await qwenImage(apiKey, {
+      const gen = await makeImage(maker, {
         prompt: body.prompt, referenceImage: body.referenceImage,
         size: body.size || '1024*1024', negativePrompt: body.negativePrompt,
       });
@@ -5525,7 +5527,7 @@ export class DashboardPanel {
     try {
       const saved = await saveLocalCreative(this.getUserDataDir(), {
         url, kind, designType, prompt, title,
-        made: { origin: 'generated', ...(aiModel ? { aiModel, aiProvider: 'qwen' } : {}) },
+        made: { origin: 'generated', ...(aiModel ? { aiModel, aiProvider: makerOfModel(aiModel) } : {}) },
       });
       if (saved) {
         this.log(`[Creative] Saved ${kind} locally (${saved.path})`);
@@ -5552,12 +5554,13 @@ export class DashboardPanel {
     // matches what the canvas would have called it.
     title?: string,
   ): Promise<void> {
-    // Design Studio video lane: Wan on the user's own Qwen key — submit (a task
+    // Design Studio video lane, on the user's own key — submit (a task
     // id back in ~1s), then poll from the host, which has no serverless timeout,
     // until the clip lands; posted to the canvas as `asset_forge_video_result`.
-    const apiKey = await this.qwenKey();
-    if (!apiKey) {
-      this.post({ type: 'asset_forge_video_result', success: false, error: 'Design Studio needs your Qwen key — add it in Settings.' } as any);
+    const maker = await this.maker('video');
+    if (!maker) {
+      this.post({ type: 'asset_forge_video_result', success: false, error: NO_MAKER_KEY } as any);
+      if (designRequestId) this.handleDesignToolResult(designRequestId, { ok: false, error: NO_MAKER_KEY });
       return;
     }
     // Register with the GenerationManager so the job survives navigation as
@@ -5574,15 +5577,15 @@ export class DashboardPanel {
       targetPath: '',
     });
     try {
-      // 1) Submit — DashScope accepts the job (X-DashScope-Async) and hands back a task id.
-      const { taskId, model: videoModel } = await wanSubmit(apiKey, {
+      // 1) Submit — the maker accepts the job and hands back a task id.
+      const { taskId, model: videoModel, seconds } = await startClip(maker, {
         prompt: body.prompt, duration: body.duration, resolution: body.resolution, aspect: body.aspect,
       });
-      // Accepted and queued at Wan. The bar advances on STAGE, never on a
+      // Accepted and queued. The bar advances on STAGE, never on a
       // guessed percentage — the status endpoint reports a state and no number.
       gm?.update(jobId, { status: 'generating', progress: 35 });
       // 2) Poll until terminal (5s, backing off to 15s; generous ceiling).
-      const final = await wanWait(apiKey, taskId, { ceilingMs: VIDEO_POLL_CEILING_MS })
+      const final = await finishClip(maker, taskId, { ceilingMs: VIDEO_POLL_CEILING_MS })
         .then((url) => ({ success: true as const, url, error: undefined }))
         .catch((e: unknown) => ({ success: false as const, url: undefined, error: e instanceof Error ? e.message : String(e) }));
       if (final.success) {
@@ -5600,7 +5603,7 @@ export class DashboardPanel {
           if (designRequestId) {
             this.handleDesignToolResult(designRequestId, {
               ok: true,
-              data: { duration: Number(body.duration) || undefined },
+              data: { duration: seconds },
             });
           }
         }
@@ -5620,12 +5623,12 @@ export class DashboardPanel {
 
   /**
    * Design Studio voice lane — mirror of handleAssetForgeVideo but SYNCHRONOUS.
-   * Qwen3-TTS returns the finished audio URL in a single POST response (no
+   * Both makers return the finished audio in a single POST response (no
    * task_id / poll), so we make one request and post the clip straight back to
-   * the canvas as `asset_forge_voice_result`. Runs on the user's own Qwen key.
+   * the canvas as `asset_forge_voice_result`. Runs on the user's own key.
    */
   private async handleAssetForgeVoice(
-    body: { text: string; voice?: string; language_type?: string; speech_rate?: number; volume?: number },
+    body: { text: string; voice?: string; language_type?: string; speech_rate?: number; volume?: number; emotion?: string },
     // As for video: the design tool waiting on this read is answered from HERE,
     // and the Library save happens here too. TTS is synchronous so the window is
     // seconds rather than minutes — but it is the same bug that lost a clip
@@ -5633,19 +5636,20 @@ export class DashboardPanel {
     designRequestId?: string,
     title?: string,
   ): Promise<void> {
-    const apiKey = await this.qwenKey();
-    if (!apiKey) {
-      this.post({ type: 'asset_forge_voice_result', success: false, error: 'Design Studio needs your Qwen key — add it in Settings.' } as any);
+    const maker = await this.maker('voice');
+    if (!maker) {
+      this.post({ type: 'asset_forge_voice_result', success: false, error: NO_MAKER_KEY } as any);
+      if (designRequestId) this.handleDesignToolResult(designRequestId, { ok: false, error: NO_MAKER_KEY });
       return;
     }
     try {
-      // speech_rate and volume, not `instructions`: this speech model
-      // ignores written direction entirely. Unset fields are not sent.
-      const data = await qwenTts(apiKey, {
+      // speech_rate and volume, not `instructions`: written direction is
+      // ignored entirely. Emotion reaches MiniMax only.
+      const data = await makeVoice(maker, {
         text: body.text, voice: body.voice, language: body.language_type,
-        speechRate: body.speech_rate, volume: body.volume,
+        speechRate: body.speech_rate, volume: body.volume, emotion: body.emotion,
       });
-      // Proxy the audio to a data: URL. The Qwen/DashScope url is cross-origin with
+      // Proxy the audio to a data: URL (MiniMax's already is one). Qwen's url is cross-origin with
       // no CORS headers, which breaks the webview's Web Audio decode (the waveform)
       // and can block playback. A same-origin data: URL always plays + decodes —
       // this is what the previous provider effectively returned.
@@ -5662,7 +5666,7 @@ export class DashboardPanel {
       }
       this.post({ type: 'asset_forge_voice_result', success: true, url: audioUrl } as any);
       void this.saveCreativeLocally(audioUrl, title || body.text.slice(0, 60), body.text, 'voice', 'voice', data.model);
-      if (designRequestId) this.handleDesignToolResult(designRequestId, { ok: true, data: { voice: body.voice } });
+      if (designRequestId) this.handleDesignToolResult(designRequestId, { ok: true, data: { voice: data.voice } });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Voice generation failed';
       this.post({ type: 'asset_forge_voice_result', success: false, error: msg } as any);

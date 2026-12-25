@@ -38,7 +38,7 @@ export class OpenDesignStudioTool implements Tool {
           description:
             'Which room to open. "gimp": layered 2D art — sprites, tilesets, game UI, textures, web graphics (uses GIMP on ' +
             'their computer, no extra key). "blender": 3D models, characters and animation (uses Blender on their computer, ' +
-            'no extra key). "logo": drawn on their computer. "image", "icon", "video", "voice": generated, and need their Qwen key.',
+            'no extra key). "logo": drawn on their computer. "image", "icon", "video", "voice": generated, and need their Qwen or MiniMax key.',
         },
         primer: {
           type: 'string',

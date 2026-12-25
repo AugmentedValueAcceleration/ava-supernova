@@ -47,7 +47,7 @@ export function builtInFleetTemplate(mode: CopyableFleet): FleetTemplate {
   const routes: Record<TaskCategory, { modelId: string }> = mode === 'supernova' ? SUPERNOVA_ROUTES : mode === 'aurora' ? AURORA_ROUTES : DEFAULT_ROUTES;
   const overrides: Partial<Record<TaskCategory, string>> = {};
   for (const task of FLEET_OVERRIDE_TASKS) {
-    // Pictures are made by the media tools on a Qwen key in every fleet, not by a seat.
+    // Pictures are made by the media tools on a Qwen or MiniMax key in every fleet, not by a seat.
     if (task === 'image_gen') continue;
     const key = routes[task] ? qualify(mode, routes[task].modelId) : null;
     if (key && key !== seats[SEAT_FOR_TASK[task]]) overrides[task] = key;
