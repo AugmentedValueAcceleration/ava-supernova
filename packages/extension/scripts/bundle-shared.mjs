@@ -37,6 +37,12 @@ export function copyBlenderManual(outDir) {
   for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(dest, f));
 }
 
+/** Ava's own fonts for GIMP and their licences (core's vendor/design-fonts) →
+ *  `<outDir>/design-fonts`, where core's our-fonts.ts looks beside the bundle. */
+export function copyDesignFonts(outDir) {
+  fs.cpSync(path.resolve('..', 'core', 'vendor', 'design-fonts'), path.join(outDir, 'design-fonts'), { recursive: true });
+}
+
 export async function copyPdfFonts(outDir) {
   const { ensureFonts } = await import(new URL('../../core/scripts/fetch-fonts.mjs', import.meta.url).href);
   const fonts = await ensureFonts();

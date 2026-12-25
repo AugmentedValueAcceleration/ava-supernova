@@ -4775,6 +4775,7 @@ export const enStrings = {
   'ext.studio.kit_font_loading': 'Checking your fonts…',
   'ext.studio.kit_font_none': 'No font',
   'ext.studio.kit_font_on_computer': 'On your computer',
+  'ext.studio.kit_font_ours': 'Come with Ava',
   'ext.studio.kit_font_google': 'Google Fonts, free to install',
   'ext.studio.kit_font_use_typed': 'Use “{name}”',
   'ext.studio.kit_font_more': 'Keep typing to find more.',

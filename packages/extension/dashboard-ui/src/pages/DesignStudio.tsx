@@ -644,7 +644,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       const onReply = (e: MessageEvent) => {
         if (e.data?.type !== 'brand_kit_fonts' || e.data.requestId !== requestId) return;
         window.removeEventListener('message', onReply);
-        resolve({ installed: e.data.installed, google: e.data.google });
+        resolve({ installed: e.data.installed, ours: e.data.ours ?? [], google: e.data.google });
       };
       window.addEventListener('message', onReply);
       post({ type: 'brand_kit_fonts', requestId });

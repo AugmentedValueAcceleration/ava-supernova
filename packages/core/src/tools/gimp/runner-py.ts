@@ -255,6 +255,11 @@ _not_found = []   # what ava_find looked for in vain, for the error if it matter
 _open = {}   # name -> Gimp.Image she touched this run
 _placed = []  # files brought in with ava_place, for the making record
 result['fonts'] = {}
+# The fonts Ava brings (our-fonts.ts), and GIMP's own names for them: it calls
+# our Bitter SemiBold "Bitter Thin SemiBold".
+_OURS = JOB.get('fonts') or []
+_NICE = {o['gimp']: o['name'] for o in _OURS}
+_typed_ours = set()   # hers, in words the person could retype
 
 def _file(path):
     return Gio.File.new_for_path(path)
@@ -272,7 +277,10 @@ def _fonts_in(img):
                     found.add(json.loads(bytes(l.get_parasite('ava-curved-text').get_data()).decode('utf-8'))['font'])
                 elif l.is_text_layer():
                     t = l if hasattr(l, 'get_font') else Gimp.Item.get_by_id(l.get_id())
-                    found.add(t.get_font().get_name())
+                    n = t.get_font().get_name()
+                    found.add(_NICE.get(n, n))
+                    if n in _NICE:
+                        _typed_ours.add(n)
             except Exception:
                 found.add('?')
     walk(img.get_layers())
@@ -1305,8 +1313,23 @@ def _keep_shape(layer, what):
                          'Change it with ava_shape_style, add another ava_shape, or use a normal layer (ava_layer) for painted work.')
 
 def ava_fonts(match=''):
-    """Font names installed here that contain 'match'."""
-    return sorted(f.get_name() for f in Gimp.fonts_get_list(match))
+    """The fonts you can use here whose name contains 'match': the ones that come
+    with you, and the ones installed."""
+    names = {_NICE.get(f.get_name(), f.get_name()) for f in Gimp.fonts_get_list(match)}
+    if match and _OURS:
+        here = {f.get_name() for f in Gimp.fonts_get_list('')}
+        names |= {o['name'] for o in _OURS if str(match).lower() in o['name'].lower() and o['gimp'] in here}
+    return sorted(names)
+
+def _our_font(asked, how):
+    """One of hers, by its full name or its family, as GIMP's font and its name."""
+    for o in _OURS:
+        if o[how].lower() == asked.lower():
+            Gimp.fonts_get_list(o['gimp'])
+            f = Gimp.Font.get_by_name(o['gimp'])
+            if f is not None:
+                return f, o['name']
+    return None
 
 # ── Layers ───────────────────────────────────────────────────────────────────
 # Thirteen of the title logo's 24 failed runs were guesses at these jobs:
@@ -1690,17 +1713,27 @@ def _font(font):
     Gimp.fonts_get_list(font)
     f = Gimp.Font.get_by_name(font)
     if f is not None:
-        return f, font
+        return f, _NICE.get(font, font)
+    mine = _our_font(font, 'name')
+    if mine:
+        return mine
     names = ava_fonts(font)
     low = font.lower()
     same = [n for n in names if n.lower() == low]
     family = [n for n in names if n.lower().startswith(low + ' ')]
     plain = [n for w in ('regular', 'normal', 'book', 'roman', 'medium') for n in family if n.lower() == f'{low} {w}']
     hit = (same or plain or [None])[0]
+    if hit is None:
+        mine = _our_font(font, 'family')
+        if mine:
+            note = f'"{font}" comes with you in one weight, so it was drawn as "{mine[1]}". Right for names and headings; for running text or another weight, ask whether you may install the family.'
+            if note not in result['warnings']:
+                result['warnings'].append(note)
+            return mine
     if hit is None and len(family) == 1:
         hit = family[0]
     if hit is not None:
-        f = Gimp.Font.get_by_name(hit)
+        f = Gimp.Font.get_by_name(hit) or (_our_font(hit, 'name') or [None])[0]
         if f is not None:
             note = f'Font "{font}" was drawn as "{hit}".' + (f' Its other weights: {", ".join(n for n in family if n != hit)[:300]}.' if len(family) > 1 else '')
             if not same and note not in result['warnings']:
@@ -2038,6 +2071,10 @@ try:
         result['report'] += lines
         result['warnings'] += warns
         result['fonts'][name] = _fonts_in(img)
+    # Hers and nowhere on this computer: when it is installed too, GIMP lists it twice.
+    if _typed_ours:
+        listed = [f.get_name() for f in Gimp.fonts_get_list('')]
+        result['ourFonts'] = sorted(_NICE[n] for n in _typed_ours if listed.count(n) < 2)
     if not saved_any:
         raise RuntimeError(f'Nothing to save: no image here has any layers. Saved images in this work: {ava_images()}. Open one by name, or add a layer.')
     # Finals are put in place last, so a failed run can't add one.

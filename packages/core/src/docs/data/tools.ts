@@ -61,7 +61,7 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_restore_image', category: 'design', description: 'Put a piece of GIMP work back as it was at an earlier step.', risk: 'write' },
   { name: 'design_restore_model', category: 'blender', description: 'Put a 3D model back as it was at an earlier step, textures and all.', risk: 'write' },
   { name: 'design_folder', category: 'design', description: 'See a Library folder and its finished pieces, file work into it when asked, and keep its style note once they agree it.', risk: 'write' },
-  { name: 'design_fonts', category: 'design', description: 'Check which fonts are really installed on your computer.', risk: 'safe' },
+  { name: 'design_fonts', category: 'design', description: 'Check which fonts can be used: the 20 that come with Ava, and the ones installed on your computer.', risk: 'safe' },
   { name: 'design_install_font', category: 'design', description: 'Install an openly licensed Google Font for your user, after you approve it.', risk: 'write' },
   { name: 'design_api_lookup', category: 'design', description: 'Ask the installed Blender or GIMP exactly how a call, node or filter works.', risk: 'safe' },
   { name: 'design_read_docs', category: 'design', description: 'Read a page of the official Blender, GIMP or GEGL documentation.', risk: 'safe' },

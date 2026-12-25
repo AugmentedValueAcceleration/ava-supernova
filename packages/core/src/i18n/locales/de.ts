@@ -5576,4 +5576,5 @@ export const deStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava hat es ein paar Mal versucht und steckt fest. Sie sagt dir, wo das Problem liegt.',
   'studio.step.kept': 'Dieser Versuch hat nicht funktioniert. Deine Arbeit ist unverändert, und Ava sieht nach, woran es lag.',
   'studio.step.tried': 'Dieser Schritt hat nicht funktioniert. Ava sieht nach, woran es lag.',
+  'ext.studio.kit_font_ours': 'Bei Ava dabei',
 };

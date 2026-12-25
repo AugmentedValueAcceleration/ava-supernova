@@ -5594,4 +5594,5 @@ export const idStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava sudah mencoba beberapa kali dan menemui jalan buntu. Dia akan memberi tahu apa masalahnya.',
   'studio.step.kept': 'Cobaan itu tidak berhasil. Pekerjaan Anda tidak berubah, dan Ava akan memeriksa alasannya.',
   'studio.step.tried': 'Langkah itu tidak berhasil. Ava akan memeriksa alasannya.',
+  'ext.studio.kit_font_ours': 'Bersama Ava',
 };

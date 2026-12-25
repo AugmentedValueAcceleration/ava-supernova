@@ -5596,4 +5596,5 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava đã thử một vài lần nhưng bị kẹt. Ava sẽ cho bạn biết vấn đề là gì.',
   'studio.step.kept': 'Lần thử đó không thành công. Công việc của bạn vẫn nguyên vẹn, và Ava sẽ xem lý do.',
   'studio.step.tried': 'Bước đó không thành công. Ava sẽ xem lý do.',
+  'ext.studio.kit_font_ours': 'Kèm theo Ava',
 };

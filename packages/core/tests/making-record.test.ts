@@ -4,7 +4,7 @@
  *
  * Real GIMP and Blender runs happen only where they are installed, always in a
  * scratch folder (AVA_CREATIVE_DIR), never the real Library. Font licences are
- * cached in a scratch folder too (AVA_FONTS_DIR).
+ * cached in a scratch folder too (AVA_USER_FONTS_DIR).
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -34,11 +34,11 @@ let scratch: string;
 beforeAll(async () => {
   scratch = await mkdtemp(join(tmpdir(), 'ava-making-'));
   process.env.AVA_CREATIVE_DIR = join(scratch, 'creative');
-  process.env.AVA_FONTS_DIR = join(scratch, 'fonts');
+  process.env.AVA_USER_FONTS_DIR = join(scratch, 'fonts');
 });
 afterAll(async () => {
   delete process.env.AVA_CREATIVE_DIR;
-  delete process.env.AVA_FONTS_DIR;
+  delete process.env.AVA_USER_FONTS_DIR;
   await rm(scratch, { recursive: true, force: true });
 });
 

@@ -33,6 +33,7 @@ import { readFoundPictures, type FoundPicture } from '../blender/found-pictures.
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
+import { ourFontsForRunner, withOurFonts } from './our-fonts.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
 
 const DEFAULT_TIMEOUT_S = 180;
@@ -623,7 +624,9 @@ interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string; seconds?: number;
   images: Array<{ name: string; width: number; height: number; layers: number }>;
   report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; finalFacts?: FinalFacts[];
-  fonts?: Record<string, string[]>; placed?: string[]; kit_logos?: string[];
+  fonts?: Record<string, string[]>;
+  /** Fonts she brought, in words they could retype, that this computer doesn't have. */
+  ourFonts?: string[]; placed?: string[]; kit_logos?: string[];
   /** The run's files were put in place (the work changed). */
   committed?: boolean;
   /** Saving stopped while files were being put in place: some changed, some did not. */
@@ -694,7 +697,7 @@ export class DesignBuildImageTool implements Tool {
       'Layer OPACITY IS 0-100: set_opacity(55.0), never 0.55. ' +
       'BRAND: KIT is the brand kit for this project: KIT.colour("primary"), KIT.font("heading") for ava_text, KIT.logo("mark") for a real file to ava_place, KIT.name. If (not KIT) there is none: ask them. ' +
       'FINISH: ava_final(image, "name.png", size=(w, h)) makes the finished file in final/: the real thing, shown on the stage and in the Library, and what brand kits offer. Exports are working files; every piece ends with at least one final, once they are happy. ' +
-      'TEXT: ava_text(image, "Words", font="Sans-serif Bold", size=96, colour="#hex", x=0, y=0, spacing=0.0, line_spacing=0.0, align="left"|"centre"|"right"|"justify", width=None, outline=None, outline_width=4.0) makes a real editable text layer; width= wraps it in a box that wide with its height fitted, outline="#hex" adds a live outline around the letters; print(ava_fonts("match")) lists installed fonts (hundreds are available). ' +
+      'TEXT: ava_text(image, "Words", font="Sans-serif Bold", size=96, colour="#hex", x=0, y=0, spacing=0.0, line_spacing=0.0, align="left"|"centre"|"right"|"justify", width=None, outline=None, outline_width=4.0) makes a real editable text layer; width= wraps it in a box that wide with its height fitted, outline="#hex" adds a live outline around the letters; font= takes one that comes with you (they need no installing: Fraunces SemiBold, Playfair Display Bold, Bitter SemiBold, Great Vibes and 16 more, all in ava_fonts()) or any installed one; print(ava_fonts("match")) finds them by name. ' +
       'After your script the tool saves every image you touched as layered .xcf, writes a PNG of each, renders preview.png, and reports every layer with anything that looks wrong. Each run is a new GIMP with nothing open: ava_image is the only way to reach saved work, and ava_image() with no name opens the main image. Write ONLY this step: saved work is reopened, never rebuild it. Keep layers named and separate: the person owns this file and may open it. ' +
       'If you go below the helpers, this is GIMP 3, not 2: image.select_ellipse(op, x, y, w, h) takes separate numbers, not a tuple; ChannelOps is ADD, SUBTRACT, REPLACE, INTERSECT; select all is Gimp.Selection.all(image); a layer\'s name is layer.get_name(). ava_layer layers already have transparency, so never add_alpha. ' +
       'Absolute paths, "..", other programs, network and native code are refused. If the script errors, nothing is saved and you get the traceback. The GIMP Python API differs from 2.10; the result tells you the version, check its docs when unsure.',
@@ -790,12 +793,13 @@ export class DesignBuildImageTool implements Tool {
     const runnerPath = join(tmpdir(), `ava-gimp-runner-${runId}.py`);
     const jobPath = join(tmpdir(), `ava-gimp-job-${runId}.json`);
     await writeFile(runnerPath, GIMP_RUNNER_PY, 'utf-8');
-    await writeFile(jobPath, JSON.stringify({ assetDir, name, kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
+    await writeFile(jobPath, JSON.stringify({ assetDir, name, fonts: ourFontsForRunner(), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
 
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
     // -n: a GIMP the person has open must not swallow the batch. JSON.stringify
     // gives a valid Python string for any path, whatever it contains.
-    const gimpArgs = ['-n', '-i', '--batch-interpreter', 'python-fu-eval', '-b', `exec(open(${JSON.stringify(runnerPath)}, encoding='utf-8').read())`, '--quit'];
+    const fonts = await withOurFonts(gimp.version);
+    const gimpArgs = ['-n', '-i', ...fonts.args, '--batch-interpreter', 'python-fu-eval', '-b', `exec(open(${JSON.stringify(runnerPath)}, encoding='utf-8').read())`, '--quit'];
 
     started(name, slug, assetDir);
     let run;
@@ -804,6 +808,7 @@ export class DesignBuildImageTool implements Tool {
     } finally {
       await rm(runnerPath, { force: true }).catch(() => {});
       await rm(jobPath, { force: true }).catch(() => {});
+      await fonts.done();
     }
 
     if (run.aborted) return { success: false, output: 'Stopped before GIMP finished. Nothing new was saved.' };
@@ -873,6 +878,11 @@ export class DesignBuildImageTool implements Tool {
       const inUse = await kitForProject((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.());
       const open = inUse.kit ? kitPieceStates(inUse.kit).filter((p) => p.state !== 'agreed' && p.room !== 'kit') : [];
       if (inUse.kit && open.length) lines.push(`KIT: if this is one of "${inUse.kit.name}"'s pieces (${open.map((p) => `${p.label} [${p.id}]`).join(', ')}), ask whether to save it to the kit, then call design_save_to_kit once they say yes.`);
+    }
+    // Said when a piece is finished, not on every step.
+    if (result.newFinals?.length && result.ourFonts?.length) {
+      const one = result.ourFonts.length === 1;
+      lines.push(`FONTS: ${result.ourFonts.join(', ')} ${one ? 'comes' : 'come'} with you and ${one ? "isn't" : "aren't"} installed on their computer. The finished files and the layered file look right without ${one ? 'it' : 'them'}; only if they retype those words in their own GIMP would the letters change. Say that in one short line, and offer to install ${one ? 'it' : 'them'} (design_install_font) if they want to edit the words themselves.`);
     }
     if (result.report?.length) lines.push(`The file now:\n${result.report.join('\n')}`);
     const baked = script.match(DEPRECATED_COLOUR);

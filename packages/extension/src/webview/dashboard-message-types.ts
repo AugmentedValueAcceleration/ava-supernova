@@ -1826,7 +1826,7 @@ export type ExtToDashboardMessage =
   /** The check for changes made straight in Blender: running (slug = the one being picked up), then done. */
   | { type: 'outside_check'; state: 'running' | 'done'; slug?: string; changed?: Array<{ slug: string; name: string; ok: boolean; step?: number; error?: string }>; error?: string }
   | { type: 'brand_kit_library'; requestId: string; choices: unknown[] }
-  | { type: 'brand_kit_fonts'; requestId: string; installed: string[] | null; google: string[] }
+  | { type: 'brand_kit_fonts'; requestId: string; installed: string[] | null; ours: string[]; google: string[] }
   | { type: 'brand_kit_font_installed'; requestId: string; ok: boolean; message: string }
   | { type: 'brand_kits'; kits: unknown[]; activeId: string | null; project: { key: string; path: string } | null; kinds: unknown[]; pieces: unknown; corePieces: unknown[]; projects: unknown[] }
   | { type: 'gimp_status'; path: string | null; version: string | null; source: string | null; configured: string | null; error?: string }

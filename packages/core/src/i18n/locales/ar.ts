@@ -5596,4 +5596,5 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'جربت Ava ذلك عدة مرات وهي عالقة. ستخبرك بما هي المشكلة.',
   'studio.step.kept': 'لم تنجح هذه المحاولة. عملك لم يتغير، وستنظر Ava في السبب.',
   'studio.step.tried': 'لم تنجح هذه الخطوة. ستنظر Ava في السبب.',
+  'ext.studio.kit_font_ours': 'تأتي مع Ava',
 };

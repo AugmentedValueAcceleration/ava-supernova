@@ -5596,4 +5596,5 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava ने इसे कई बार आज़माया और अटक गई है। वह बताएगी कि समस्या क्या है।',
   'studio.step.kept': 'वह प्रयास सफल नहीं हुआ। आपका काम वैसा ही है, और Ava कारण देखेगी।',
   'studio.step.tried': 'वह चरण सफल नहीं हुआ। Ava कारण देखेगी।',
+  'ext.studio.kit_font_ours': 'Ava के साथ मिलने वाले',
 };

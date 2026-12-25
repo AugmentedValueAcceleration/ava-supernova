@@ -29,6 +29,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { AVA_HOME } from '../core/constants.js';
 import { metadataFile } from './blender/paths.js';
 import type { ToolExecutionContext } from './types.js';
+import { ourFont, ourFontName } from './gimp/our-fonts.js';
 
 export type MakingTool = 'blender' | 'gimp';
 
@@ -209,7 +210,7 @@ const GOOGLE_FONTS_RAW = 'https://raw.githubusercontent.com/google/fonts/main';
 const LICENCE_DIRS: Array<[string, MakingFont['licence']]> = [['ofl', 'OFL'], ['apache', 'Apache-2.0'], ['ufl', 'UFL']];
 const GENERIC = /^(sans-serif|sans|serif|monospace|system-ui)\b/i;
 const STYLE_WORDS = /\s+(Regular|Normal|Roman|Bold|Italic|Oblique|Thin|Hairline|Light|Medium|Book|Black|Heavy|(?:Semi|Demi|Extra|Ultra)[- ]?(?:Bold|Light)|Condensed|Expanded)$/i;
-const licencesFile = () => join(process.env.AVA_FONTS_DIR ?? AVA_HOME, 'font-licences.json');
+const licencesFile = () => join(process.env.AVA_USER_FONTS_DIR ?? AVA_HOME, 'font-licences.json');
 
 /** "Space Grotesk Bold" → "spacegrotesk"; "SpaceGrotesk-700.ttf" → "spacegrotesk". */
 export function fontStem(name: string): string {
@@ -253,6 +254,9 @@ export async function fontLicences(names: string[]): Promise<MakingFont[]> {
     if (raw === '?') { out.push({ name: 'a text layer whose font could not be read', licence: 'unread' }); continue; }
     if (raw.endsWith('|builtin')) { out.push({ name: raw.slice(0, -'|builtin'.length), licence: 'builtin' }); continue; }
     if (GENERIC.test(raw)) { out.push({ name: raw, licence: 'alias' }); continue; }
+    // Her own fonts are all OFL, and some of GIMP's names for them can't be looked up.
+    const hers = ourFont(raw);
+    if (hers) { out.push({ name: ourFontName(hers), licence: 'OFL' }); continue; }
     const stem = fontStem(raw);
     out.push({ name: raw, licence: stem ? await lookUpStem(stem) : 'not-google' });
   }

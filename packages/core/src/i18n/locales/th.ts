@@ -5596,4 +5596,5 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava พยายามทำหลายครั้งแล้วติดขัด เธอจะบอกปัญหาให้คุณทราบ',
   'studio.step.kept': 'การลองนั้นไม่สำเร็จ งานของคุณยังไม่เปลี่ยนแปลง และ Ava จะตรวจสอบสาเหตุ',
   'studio.step.tried': 'ขั้นตอนนี้ไม่สำเร็จ Ava จะตรวจสอบสาเหตุ',
+  'ext.studio.kit_font_ours': 'มาพร้อมกับ Ava',
 };

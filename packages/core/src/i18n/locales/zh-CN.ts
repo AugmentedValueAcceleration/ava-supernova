@@ -5576,4 +5576,5 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava 已尝试多次但卡住了。她会告诉您问题出在哪里。',
   'studio.step.kept': '那次尝试未成功。您的工作保持不变，Ava 将查看原因。',
   'studio.step.tried': '该步骤未成功。Ava 将查找原因。',
+  'ext.studio.kit_font_ours': '随 Ava 提供',
 };

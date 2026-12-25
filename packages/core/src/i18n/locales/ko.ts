@@ -5596,4 +5596,5 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava 가 몇 번 시도했으나 막혔습니다. 문제가 무엇인지 알려드리겠습니다.',
   'studio.step.kept': '시도가 실패했습니다. 작업은 변경되지 않았으며, Ava 가 원인을 확인하겠습니다.',
   'studio.step.tried': '해당 단계가 작동하지 않았습니다. Ava 가 원인을 확인하겠습니다.',
+  'ext.studio.kit_font_ours': 'Ava 기본 제공',
 };

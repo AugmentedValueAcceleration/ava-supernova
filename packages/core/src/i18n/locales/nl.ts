@@ -5596,4 +5596,5 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava heeft dit een paar keer geprobeerd en loopt vast. Ze vertelt je wat het probleem is.',
   'studio.step.kept': 'Die poging werkte niet. Je werk is ongewijzigd, en Ava kijkt waarom.',
   'studio.step.tried': 'Deze stap werkte niet. Ava kijkt waarom.',
+  'ext.studio.kit_font_ours': 'Meegeleverd met Ava',
 };

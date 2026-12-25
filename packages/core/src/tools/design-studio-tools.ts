@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path';
 import { imagesDir, modelSlug, modelsDir } from './blender/paths.js';
 import { readImageFinals } from './gimp/build-image.js';
 import { loadFreshDesignContext } from '../agent/design-reinjection.js';
-import { missingFonts, missingFontsNote } from './design-fonts.js';
+import { missingFonts, missingFontsNote, oneWeightNote } from './design-fonts.js';
 import { BRAND_KIT_KINDS, saveFileToKit, type BrandLogoSlot, knownProjects, projectKey, proposeBrandKit, brandKitSummary, checkPairings, kitPieceDefs, setBrandPiece, type BrandKitKind, type BrandPieceState, createBrandKit, deleteBrandKit, kitForProject, linkBrandKit, listBrandKits, readBrandKit, setActiveBrandKit, unlinkBrandKit, updateBrandKit, type BrandKitFields, type BrandKitRecord } from '../brand/brand-kits.js';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
@@ -604,7 +604,7 @@ export class DesignProposeKitTool implements Tool {
     if ('refused' in made) return { success: false, output: made.refused };
     const weak = checkPairings(made).filter((p) => p.verdict === 'too low').map((p) => `${p.ink} on ${p.on} is only ${p.ratio}:1`);
     const fontNames = Object.values((args.fonts ?? {}) as Record<string, unknown>).filter((f): f is string => typeof f === 'string');
-    const fontNote = missingFontsNote(await missingFonts(fontNames));
+    const fontNote = missingFontsNote(await missingFonts(fontNames)) + await oneWeightNote(fontNames);
     return {
       success: true,
       output: `"${made.name}" is in front of them [${made.id}]. Talk them through it in a few lines, and stop: they agree it in the kit panel.${fontNote}${weak.length ? ` Fix before they see it: ${weak.join('; ')}.` : ''}`,

@@ -1,7 +1,7 @@
 /**
  * Fonts on their computer. Ava can name any font, but GIMP can only use what is
- * installed, and she has no other way to tell: the Logo room loads its web fonts
- * itself, so a font can look present there and be missing here.
+ * installed or what she brings with her (gimp/our-fonts.ts: 20 of them, in one
+ * weight each), and she has no other way to tell.
  *
  * design_fonts checks. design_install_font installs, for this user only and with
  * no admin rights, and always asks first: the registry prompts for it by name,
@@ -17,13 +17,14 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, platform, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { AVA_HOME } from '../core/constants.js';
 import type { FunctionSchema } from '../providers/types.js';
 import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from './types.js';
 import { findGimp } from './gimp/find-gimp.js';
+import { OUR_FONTS, ourFont, ourFontName, ourFontsDir } from './gimp/our-fonts.js';
 
 const GOOGLE_CSS = 'https://fonts.googleapis.com/css2';
 const FONT_HOST = 'https://fonts.gstatic.com/';
@@ -32,17 +33,25 @@ const CATALOGUE_TIMEOUT_MS = 20_000;
 const MAX_FONT_BYTES = 8 * 1024 * 1024;
 const CHECK_TIMEOUT_MS = 60_000;
 
-/** Their per-user font folder. No admin rights needed on any platform. */
+/**
+ * Their per-user font folder. No admin rights needed on any platform.
+ *
+ * AVA_USER_FONTS_DIR is for tests only. This read AVA_FONTS_DIR until 25 Dec
+ * 2026, which both apps set to the folder their PDF fonts ship in: from 15 Nov
+ * every font a person installed went in there, where nothing looks for it.
+ */
 export function userFontsFolder(): string {
-  if (process.env.AVA_FONTS_DIR) return process.env.AVA_FONTS_DIR;
+  if (process.env.AVA_USER_FONTS_DIR) return process.env.AVA_USER_FONTS_DIR;
   const os = platform();
   if (os === 'win32') return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Microsoft', 'Windows', 'Fonts');
   if (os === 'darwin') return join(homedir(), 'Library', 'Fonts');
   return join(homedir(), '.local', 'share', 'fonts');
 }
 
-/** Every font GIMP can use, or null when GIMP isn't here to ask. */
 /**
+ * Every font installed here, or null when GIMP isn't here to ask. Hers are not
+ * in it: this is what the person's own GIMP can use.
+ *
  * The installed fonts, remembered for a few minutes. Asking GIMP takes seconds
  * (it starts headless), and a single proposal or brief can ask several times.
  * Installing a font through Ava asks afresh; a failed answer is never kept.
@@ -92,12 +101,25 @@ export function fontIsIn(name: string, fonts: string[]): boolean {
   return fonts.some((f) => { const have = f.toLowerCase(); return have === wanted || have.startsWith(`${wanted} `); });
 }
 
-/** Which of these aren't installed. Empty when GIMP can't be asked. */
+/** Which of these GIMP can't use yet: not installed, and not one she brings. Empty when GIMP can't be asked. */
 export async function missingFonts(names: string[]): Promise<string[]> {
   const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   if (wanted.length === 0) return [];
   const fonts = await installedFonts();
-  return fonts ? wanted.filter((n) => !fontIsIn(n, fonts)) : [];
+  return fonts ? wanted.filter((n) => !fontIsIn(n, fonts) && !broughtByAva(n)) : [];
+}
+
+/** One of hers, when its file really is here. */
+function broughtByAva(name: string) {
+  return ourFontsDir() ? ourFont(name) : null;
+}
+
+/** She brings one weight of each. A body font in Bold is not what anyone agreed. */
+export async function oneWeightNote(names: string[]): Promise<string> {
+  const fonts = await installedFonts();
+  const only = [...new Set(names)].filter((n) => !fonts || !fontIsIn(n, fonts)).map(broughtByAva).filter((f) => f !== null);
+  if (only.length === 0) return '';
+  return ` These come with you, in one weight each, nothing to install: ${only.map(ourFontName).join(', ')}. That is right for names and headings. For running text, or another weight, ask whether you may install the family.`;
 }
 
 /** The size-and-style sentence she adds to a proposal that names a missing font. */
@@ -127,7 +149,7 @@ const isFontFile = (b: Buffer) => {
 
 /** Windows finds a user font through the registry; without this, other apps won't list it. */
 function registerFont(family: string, weight: number, path: string): Promise<void> {
-  if (process.env.AVA_FONTS_DIR) return Promise.resolve();
+  if (process.env.AVA_USER_FONTS_DIR) return Promise.resolve();
   const os = platform();
   if (os === 'win32') {
     return new Promise((resolve) => {
@@ -146,7 +168,13 @@ async function installGoogleFont(family: string, wanted: number[], signal?: Abor
 
   const name = family.replace(/ /g, '+');
   let faces: Array<{ weight: number; url: string }> = [];
-  try {
+  // One of hers goes in as the same file, so their GIMP knows it as the font in
+  // the work she made (Google's own copy has another name inside), and it needs
+  // no internet. Only its other weights come from Google.
+  const brought = broughtByAva(family);
+  const hers = brought?.family.toLowerCase() === family.toLowerCase() ? brought : null;
+  let unreached = '';
+  if (!hers || weights.some((w) => w !== hers.weight)) try {
     // A family without one of these weights answers 400 to the whole request,
     // so fall back to what it has rather than call the font missing.
     for (const url of [`${GOOGLE_CSS}?family=${name}:wght@${weights.join(';')}`, `${GOOGLE_CSS}?family=${name}`]) {
@@ -154,15 +182,27 @@ async function installGoogleFont(family: string, wanted: number[], signal?: Abor
       if (res.ok) { faces = parseFontCss(await res.text()); if (faces.length) break; }
     }
   } catch (err) {
-    return { ok: false, message: `Couldn't reach Google Fonts: ${err instanceof Error ? err.message : String(err)}. Nothing was installed.` };
+    const why = `Couldn't reach Google Fonts: ${err instanceof Error ? err.message : String(err)}.`;
+    if (!hers) return { ok: false, message: `${why} Nothing was installed.` };
+    unreached = ` ${why} Its other weights aren't installed.`;
   }
-  if (faces.length === 0) return { ok: false, message: `"${family}" isn't on Google Fonts, so I can't install it. Check the spelling, or choose another font. Nothing was installed.` };
+  if (faces.length === 0 && !hers) return { ok: false, message: `"${family}" isn't on Google Fonts, so I can't install it. Check the spelling, or choose another font. Nothing was installed.` };
 
   const folder = userFontsFolder();
   await mkdir(folder, { recursive: true });
   const stem = family.replace(/ /g, '');
   const added: number[] = [];
   const already: number[] = [];
+  if (hers) {
+    const path = join(folder, hers.file);
+    if (existsSync(path)) already.push(hers.weight);
+    else {
+      await copyFile(join(ourFontsDir()!, hers.file), path);
+      await registerFont(family, hers.weight, path);
+      added.push(hers.weight);
+    }
+    faces = faces.filter((f) => f.weight !== hers.weight);
+  }
   for (const face of faces) {
     const path = join(folder, `${stem}-${face.weight}.ttf`);
     if (existsSync(path)) { already.push(face.weight); continue; }
@@ -182,7 +222,8 @@ async function installGoogleFont(family: string, wanted: number[], signal?: Abor
 
   const fonts = await installedFonts({ fresh: true });
   const seen = fonts ? fontIsIn(family, fonts) : null;
-  const done = added.length ? `Installed ${family}, weights ${added.join(', ')}.` : `${family} was already there.`;
+  added.sort((a, b) => a - b);
+  const done = (added.length ? `Installed ${family}, weights ${added.join(', ')}.` : `${family} was already there.`) + unreached;
   if (seen === false) return { ok: false, unseen: true, message: `${done} GIMP can't see it yet, so don't rely on it: tell them, and don't swap in another font without saying so.` };
   return { ok: true, message: `${done}${seen ? ' GIMP can see it.' : ' GIMP isn\'t here to confirm it.'}${already.length && added.length ? ` Already there: ${already.join(', ')}.` : ''}` };
 }
@@ -205,7 +246,7 @@ export function fontFamilies(fonts: string[]): string[] {
 
 interface GoogleFont { family: string; weights: number[] }
 const CATALOGUE_DAYS = 30;
-const catalogueFile = () => join(process.env.AVA_FONTS_DIR ?? AVA_HOME, 'google-fonts.json');
+const catalogueFile = () => join(process.env.AVA_USER_FONTS_DIR ?? AVA_HOME, 'google-fonts.json');
 
 /** What Google Fonts has, most popular first. Kept for a month, and an old copy
  *  beats none: if Google's list can't be reached, the rest of the picker still works. */
@@ -233,10 +274,10 @@ async function googleCatalogue(): Promise<GoogleFont[]> {
   return kept?.fonts ?? [];
 }
 
-/** For a font dropdown. `installed` is null when GIMP can't be asked. */
-export async function fontChoices(): Promise<{ installed: string[] | null; google: string[] }> {
+/** For a font dropdown. `installed` is null when GIMP can't be asked; `ours` come with Ava. */
+export async function fontChoices(): Promise<{ installed: string[] | null; ours: string[]; google: string[] }> {
   const [fonts, google] = await Promise.all([installedFonts(), googleCatalogue()]);
-  return { installed: fonts && fontFamilies(fonts), google: google.map((f) => f.family) };
+  return { installed: fonts && fontFamilies(fonts), ours: ourFontsDir() ? OUR_FONTS.map((f) => f.family) : [], google: google.map((f) => f.family) };
 }
 
 /** They clicked Install, which is their yes. Every weight it has, so a thin or
@@ -251,15 +292,15 @@ export async function installFontTheyChose(family: string): Promise<{ ok: boolea
 
 export class DesignFontsTool implements Tool {
   readonly name = 'design_fonts';
-  readonly description = 'Check which fonts are really installed on their computer.';
+  readonly description = 'Check which fonts can be used here: installed on their computer, or brought by Ava.';
   readonly riskLevel: ToolRiskLevel = 'safe';
   readonly requiresConfirmation = false;
   readonly schema: FunctionSchema = {
     name: 'design_fonts',
     description:
-      'Check which fonts are really on their computer, before you name one in a kit or a brief. ' +
-      'Pass the names you want in `names`, or `match` to see what is installed containing a word. ' +
-      'The Logo room loads web fonts itself, so a font that worked there may not be installed.',
+      'Check which fonts you can really use, before you name one in a kit or a brief. ' +
+      `These come with you in one weight each and need no installing: ${OUR_FONTS.map(ourFontName).join(', ')}. ` +
+      'Pass the names you want in `names`, or `match` to see what is installed containing a word.',
     parameters: {
       type: 'object',
       properties: {
@@ -277,8 +318,11 @@ export class DesignFontsTool implements Tool {
     const lines = [`${fonts.length} fonts are installed.`];
     if (names.length) {
       const have = names.filter((n) => fontIsIn(n, fonts));
-      const missing = names.filter((n) => !fontIsIn(n, fonts));
-      lines.push(`Installed: ${have.join(', ') || 'none of these'}.`, `Not installed: ${missing.join(', ') || 'none'}.`);
+      const missing = names.filter((n) => !fontIsIn(n, fonts) && !broughtByAva(n));
+      const brought = await oneWeightNote(names);
+      lines.push(`Installed: ${have.join(', ') || 'none of these'}.`);
+      if (brought) lines.push(brought.trim());
+      lines.push(`Not here: ${missing.join(', ') || 'none'}.`);
       if (missing.length) lines.push('Ask them before installing anything. design_install_font does it once they say yes.');
     }
     if (match) lines.push(`Matching "${match}": ${fonts.filter((f) => f.toLowerCase().includes(match)).slice(0, 40).join(', ') || 'none'}.`);
@@ -296,7 +340,8 @@ export class DesignInstallFontTool implements Tool {
     description:
       'Install a Google Fonts family for this user: no admin rights, and it works in their other apps too. ' +
       'Ask them in your reply first and call this once they say yes; they also approve the install itself. ' +
-      'Only for fonts a kit or brief really needs.',
+      'Only for fonts a kit or brief really needs. The ones that come with you work in GIMP already: install one of those only when they want to ' +
+      'retype its words in their own GIMP, or need another weight.',
     parameters: {
       type: 'object',
       properties: {

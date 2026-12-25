@@ -5596,4 +5596,5 @@ export const ruStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava пробовала это несколько раз и застряла. Она расскажет, в чём проблема.',
   'studio.step.kept': 'Эта попытка не удалась. Ваша работа не изменена, и Ava проверит причину.',
   'studio.step.tried': 'Этот шаг не сработал. Ava выяснит причину.',
+  'ext.studio.kit_font_ours': 'В комплекте с Ava',
 };

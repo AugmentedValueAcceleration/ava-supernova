@@ -5596,4 +5596,5 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava bunu birkaç kez denedi ve takıldı. Sorunun ne olduğunu size söyleyecek.',
   'studio.step.kept': 'Bu deneme işe yaramadı. İşiniz değişmedi ve Ava nedenini inceleyecek.',
   'studio.step.tried': 'Bu adım işe yaramadı. Ava nedenini inceleyecek.',
+  'ext.studio.kit_font_ours': 'Ava ile birlikte gelenler',
 };

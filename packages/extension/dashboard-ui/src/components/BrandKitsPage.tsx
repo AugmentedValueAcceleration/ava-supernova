@@ -5,6 +5,7 @@ import {
   activeKit, contrastOf, createKit, deleteKit, kitPieces, kitProject, kitShapes, linkedHere, setActiveKit, storeKits, upsertKit,
   type BrandKit, type PieceDef, type PieceState,
 } from '../lib/asset-forge/brand-kit';
+import { registerWordmarkFonts } from '../lib/asset-forge/logo/pipeline';
 
 // ─── Brand Kits ────────────────────────────────────────────────────────────────
 //
@@ -15,7 +16,7 @@ import {
 
 export interface KnownProject { path: string; name: string }
 export interface KitLibraryChoice { key: string; title: string; path: string; src: string }
-export interface FontChoices { installed: string[] | null; google: string[] }
+export interface FontChoices { installed: string[] | null; /** Come with Ava, nothing to install. */ ours: string[]; google: string[] }
 
 export interface KitActions {
   link(id: string, link: boolean, project?: string): void;
@@ -364,7 +365,9 @@ function useFonts(actions: KitActions): Fonts {
   const [problem, setProblem] = useState<Fonts['problem']>(null);
   useEffect(() => {
     let live = true;
-    actions.loadFonts().then((c) => { if (live) setChoices(c); }).catch(() => { if (live) setChoices({ installed: null, google: [] }); });
+    actions.loadFonts().then((c) => { if (live) setChoices(c); }).catch(() => { if (live) setChoices({ installed: null, ours: [], google: [] }); });
+    // So each of Ava's fonts shows in its own letters, installed or not.
+    void registerWordmarkFonts();
     return () => { live = false; };
   }, [actions]);
   const install = (family: string) => {
@@ -385,12 +388,13 @@ function FontPicker({ title, value, onChange, fonts }: { title: string; value: s
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { choices, installing, problem, install } = fonts;
-  const here = useMemo(() => new Set((choices?.installed ?? []).map((f) => f.toLowerCase())), [choices]);
+  const here = useMemo(() => new Set([...(choices?.installed ?? []), ...(choices?.ours ?? [])].map((f) => f.toLowerCase())), [choices]);
   const q = search.trim().toLowerCase();
   const matches = (f: string) => !q || f.toLowerCase().includes(q);
   const onComputer = (choices?.installed ?? []).filter(matches);
+  const ours = (choices?.ours ?? []).filter((f) => !choices?.installed?.includes(f) && matches(f));
   const fromGoogle = (choices?.google ?? []).filter((f) => !here.has(f.toLowerCase()) && matches(f));
-  const shownGoogle = fromGoogle.slice(0, Math.max(0, SHOWN_FONTS - onComputer.length));
+  const shownGoogle = fromGoogle.slice(0, Math.max(0, SHOWN_FONTS - onComputer.length - ours.length));
   const typed = search.trim();
   const known = !typed || here.has(typed.toLowerCase()) || (choices?.google ?? []).some((f) => f.toLowerCase() === typed.toLowerCase());
   const missing = !!value.trim() && !!choices?.installed && !here.has(value.trim().toLowerCase());
@@ -427,6 +431,10 @@ function FontPicker({ title, value, onChange, fonts }: { title: string; value: s
           <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 4 }}>
             {!choices && <p style={{ padding: '16px 0', textAlign: 'center', fontSize: 12, color: C.muted, margin: 0 }}>{tt('ext.studio.kit_font_loading', 'Checking your fonts…')}</p>}
             {choices && value && !q && <div style={{ display: 'flex' }}><button type="button" onClick={() => pick('')} style={{ ...rowStyle, color: C.muted }}>{tt('ext.studio.kit_font_none', 'No font')}</button></div>}
+            {!!ours.length && <div style={heading2}>{tt('ext.studio.kit_font_ours', 'Come with Ava')}</div>}
+            {ours.map((f) => (
+              <div key={f} style={{ display: 'flex' }}><button type="button" onClick={() => pick(f)} style={{ ...rowStyle, fontFamily: `"${f}"` }}>{f}</button></div>
+            ))}
             {choices && !!onComputer.length && <div style={heading2}>{tt('ext.studio.kit_font_on_computer', 'On your computer')}</div>}
             {onComputer.slice(0, SHOWN_FONTS).map((f) => (
               <div key={f} style={{ display: 'flex' }}><button type="button" onClick={() => pick(f)} style={{ ...rowStyle, fontFamily: `"${f}"` }}>{f}</button></div>

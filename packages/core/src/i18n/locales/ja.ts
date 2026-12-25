@@ -5598,4 +5598,5 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava はこれを数回試みましたが、行き詰まっています。問題をお知らせします。',
   'studio.step.kept': 'その試行は失敗しました。作業内容は変更されておらず、Ava が理由を確認します。',
   'studio.step.tried': 'その手順は失敗しました。Ava が理由を確認します。',
+  'ext.studio.kit_font_ours': 'Ava に付属',
 };

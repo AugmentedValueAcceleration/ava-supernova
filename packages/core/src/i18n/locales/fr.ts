@@ -5592,4 +5592,5 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'studio.step.stuck': 'Ava a essayé cela à plusieurs reprises et est bloquée. Elle vous dira quel est le problème.',
   'studio.step.kept': 'Cette tentative n\'a pas fonctionné. Votre travail est inchangé, et Ava va chercher pourquoi.',
   'studio.step.tried': 'Cette étape n\'a pas fonctionné. Ava va chercher pourquoi.',
+  'ext.studio.kit_font_ours': 'Incluses avec Ava',
 };
