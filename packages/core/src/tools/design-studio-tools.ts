@@ -67,7 +67,8 @@ function headlessRoomRefusal(context: ToolExecutionContext): ToolResult | null {
   const tool = room === 'gimp' ? 'design_propose_image_brief, then design_build_image' : 'design_propose_model_brief, then design_build_model';
   return {
     success: false,
-    output: `Not in this room: here the work is made in ${maker}, not generated. Research, propose the brief (${tool}), and make it once they agree. design_generate_image can still supply a layer or a reference if the brief calls for it.`,
+    output: `Not in this room: here the work is made in ${maker}, not generated. Research, propose the brief (${tool}), and make it once they agree.` +
+      (room === 'gimp' ? ' For a rich icon, the brief can say the picture maker paints it: then it is design_make_icon_art, finished in GIMP.' : ''),
   };
 }
 

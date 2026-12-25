@@ -294,6 +294,9 @@ export class DesignFindReferencesTool implements Tool {
     await mkdir(join(roomDir(room), slug), { recursive: true });
     const got = await findPictures(slug, query, count, { braveKey, signal: context?.signal, room });
     const down = got.failed.length ? ` (${got.failed.join(' and ')} could not be reached this time)` : '';
+    if (!got.added.length && got.failed.length >= (braveKey ? 3 : 2)) {
+      return { success: true, output: `The picture searches are busy right now${down}. Different words won't help, so don't search again for this piece: go on without found pictures, say so in one short line, and don't describe a picture you haven't seen. They can still add their own with Add your art.` };
+    }
     if (!got.added.length) {
       return { success: true, output: `No pictures came back for "${query}"${down}. Try other words — shorter, more concrete — or ask them for one of their own with Add your art. Don't describe a picture you haven't seen.` };
     }

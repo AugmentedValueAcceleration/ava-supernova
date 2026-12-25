@@ -150,7 +150,8 @@ let cached: { key: string; install: GimpInstall | null } | null = null;
 export async function findGimp(opts: { refresh?: boolean } = {}): Promise<GimpInstall | null> {
   const configured = await configuredPath();
   const key = `${configured ?? ''}|${process.env.AVA_GIMP ?? ''}`;
-  if (!opts.refresh && cached?.key === key) return cached.install;
+  // Only a GIMP that was found is remembered: someone who installs it now can carry on without a restart.
+  if (!opts.refresh && cached?.key === key && cached.install) return cached.install;
 
   const tries: Array<{ path: string; source: GimpInstall['source'] }> = [];
   if (configured) tries.push({ path: configured, source: 'settings' });

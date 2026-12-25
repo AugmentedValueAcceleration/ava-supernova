@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { groupFinals } from '@ava/core/creative';
 import { post } from '../App';
 import { studioTalkOn } from '../lib/studio-talk';
 import { tt } from '../i18n';
@@ -7,6 +8,7 @@ import type { DesignModelSummary } from '../types/messages';
 
 import { LazyModelViewer } from './LazyModelViewer';
 import { Select } from './Select';
+import { MissingApp } from './MissingApp';
 import { FolderPicker, PlanChip, useLibraryFolders } from '../pages/LibraryFolders';
 
 // ─── The Blender (Headless) room's stage ───────────────────────────────────────
@@ -312,6 +314,8 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
         )}
       </div>
 
+      <MissingApp tool={tool} busy={busy} />
+
       {active && confirming === active.slug && !busy && (
         <div className="mb-3 shrink-0 rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3">
           <p className="text-xs font-medium text-[var(--text-primary)]">
@@ -500,15 +504,16 @@ export function ModelRoom({ tool = 'blender', busy = false, startFresh = false, 
                     {tt('dash.studio.no_final', 'No final yet')}
                   </span>
                 )}
-                {active.finals?.map((f) => (
-                  <div key={f.file} title={f.file} className="relative shrink-0 group">
+                {groupFinals(active.finals ?? []).map(({ item: f, files }) => (
+                  <div key={f.file} title={files.join('\n')} className="relative shrink-0 group">
                     {/\.(pdf|psd)$/i.test(f.file) ? (
                       <span className="flex h-10 w-10 items-center justify-center rounded border border-[var(--border-card)] text-[10px] font-semibold text-[var(--text-muted)]">{f.file.split('.').pop()!.toUpperCase()}</span>
                     ) : (
                       <img src={f.url} alt={f.file} className="ava-checker h-10 w-10 rounded border border-[var(--border-card)] object-contain" />
                     )}
+                    {files.length > 1 && <span className="absolute bottom-0 right-0 rounded-tl bg-black/80 px-1 text-[10px] text-[var(--text-primary)]">{files.length}</span>}
                     <button
-                      onClick={() => post({ type: 'remove_image_final', slug: active.slug, file: f.file })}
+                      onClick={() => post({ type: 'remove_image_final', slug: active.slug, file: files })}
                       aria-label={tt('dash.studio.finals_remove', 'Remove from finals')}
                       title={tt('dash.studio.finals_remove', 'Remove from finals')}
                       className="absolute -top-1 -right-1 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-black/80 text-[10px] text-white"

@@ -144,6 +144,14 @@ async function fromRecord(dir: string, roomName: string): Promise<PieceFacts> {
     if (b.made !== 'generated' && b.made !== 'composed' && b.made !== 'uploaded') facts.unknown = true;
     L.push(`Brought in: ${b.original ?? b.file} — ${how}.`);
   }
+  // Painted for this work by a picture model, on her prompt: only what is really in it.
+  const inWork = new Set(inIt.flatMap((e) => e.placed as string[] ?? []));
+  const painted = new Map(ev.filter((e) => e.event === 'art_generated' && inWork.has(String(e.file))).map((e) => [String(e.file), e]));
+  for (const e of painted.values()) {
+    const model = String(e.aiModel ?? 'a model that was not recorded');
+    facts.generatedBy.add(model);
+    L.push(`AI-generated art: ${e.file}, painted by ${model} from Ava's description, then cut out and finished in GIMP.`);
+  }
   // Pictures Ava found to look at: credited, and said plainly not to be in the work.
   const removedFound = new Set(ev.filter((e) => e.event === 'found_removed').map((e) => e.file));
   const found = ev.filter((e) => e.event === 'found_reference' && !removedFound.has(e.file));

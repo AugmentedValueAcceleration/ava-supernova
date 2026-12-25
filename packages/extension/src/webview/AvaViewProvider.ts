@@ -30,6 +30,7 @@ import {
   getHealthRoomPrefix,
   withNoteAfterTag,
   getDesignStudioPrefix,
+  missingAppLine,
   kitForProject,
   brandKitSummary,
   type DesignRoom,
@@ -4403,7 +4404,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // she only knew it if she looked it up, which is how one brand's colours
         // landed on another's logo. Unreadable kits fail soft: she is told nothing.
         const kitSummary = await kitForProject(this.projectRoot).then(brandKitSummary).catch(() => undefined);
-        prefixed = getDesignStudioPrefix(text || 'Help me design an icon.', kitSummary, this.activeDesignRoom, this.activeDesignPanel, projectContext, talk);
+        prefixed = getDesignStudioPrefix(text || 'Help me design an icon.', kitSummary, this.activeDesignRoom, (await missingAppLine(this.activeDesignRoom)) + (this.activeDesignPanel ?? '') || undefined, projectContext, talk);
         break;
       }
       default:

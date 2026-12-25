@@ -718,6 +718,7 @@ export { readModelBrief, agreeModelBrief, saveModelBriefEdits, listModels, forma
 export type { ModelBrief, ModelBriefFields, ModelSummary, ModelKind } from './tools/blender/model-brief.js';
 
 // Design Studio 2D — GIMP (Headless).
+export { missingAppLine } from './creative/room-app-line.js';
 export { findGimp, setGimpPath, gimpStatus, gimpMissingMessage, findSandboxedGimp, GIMP_DOWNLOAD_URL } from './tools/gimp/find-gimp.js';
 export type { GimpInstall } from './tools/gimp/find-gimp.js';
 export { deleteDesignWork } from './tools/blender/paths.js';

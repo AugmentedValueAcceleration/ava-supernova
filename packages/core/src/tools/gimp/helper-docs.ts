@@ -47,6 +47,8 @@ export const HELPER_EXAMPLES: Record<string, string> = {
   ava_show: 'ava_show(img, crop=(100, 100, 300, 300), on="#101014", label="close up")',
   ava_proof: 'ava_proof(img, on=("#f4f4f4", "#101014"), widths=(120, 64))',
   ava_final: 'ava_final(img, "badge.png", size=(512, 512))',
+  ava_icon: 'campfire = ava_icon("campfire", "exports/badge-64.png", size=512)',
+  ava_icon_set: 'ava_icon_set(campfire, "campfire", sizes=(512, 64, 32, 16))',
   ava_pixel_art: 'ava_pixel_art(ava_image("sprite", 16, 16), palette=8)',
   ava_sheet: 'ava_layer(ava_image("sprite"), "Body", fill="#F97316")\nava_sheet(["sprite", "sprite"], "walk.png", cols=2)',
 };

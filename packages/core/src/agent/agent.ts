@@ -639,7 +639,7 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     // Opens the model's .blend in their own Blender window (his ask, 17 Dec 2026).
     'design_open_in_blender',
     // 2D in headless GIMP — the same pattern (Phase 4, 4 Nov 2026).
-    'design_propose_image_brief', 'design_build_image', 'design_duplicate_image', 'design_show_options', 'design_mark_final',
+    'design_propose_image_brief', 'design_build_image', 'design_make_icon_art', 'design_duplicate_image', 'design_show_options', 'design_mark_final',
     // Her sources of truth: the installed program, and the official docs.
     'design_api_lookup', 'design_read_docs', 'design_fonts', 'design_install_font', 'design_restore_image',
     // Blender's manual on the computer, and the knowledge packs (plan 2026-12-20-blender-knowledge).

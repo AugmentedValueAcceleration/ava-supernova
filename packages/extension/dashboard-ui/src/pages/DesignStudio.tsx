@@ -4,7 +4,7 @@ import type { ExtToDashboardMessage, ChatModel } from '../types/messages';
 import { PenNib } from '@phosphor-icons/react';
 import { post } from '../App';
 import { BrandKitsPage, type KitActions } from '../components/BrandKitsPage';
-import { BRIEF_FIRST,
+import { BRIEF_FIRST, groupFinals,
   TTS_VOICE_SPEEDS, TTS_VOICE_VOLUMES, voiceSpeechRate, voiceVolume, type MediaMaker,
   PICTURE_SIZES, STARTING_VOICE, clipCost, clipLengths, clipResolutions, fitClipLength, mediaPanelLine, pictureCost, pictureSize, studioLanguages, studioVoice, voiceCost, voiceForLanguage,
 } from '@ava/core/creative';
@@ -925,7 +925,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       const waiting = !opt ? '' : opt.picked === undefined
         ? ` · OPTIONS ON THE STAGE waiting for their pick: ${opt.question} (${opt.items.map((o) => `"${o.label}"`).join(', ')})`
         : ` · THEY CHOSE "${opt.items[opt.picked]?.label}", which is the model now; the other versions are still there: ${opt.items.filter((_, i) => i !== opt.picked).map((o) => `"${o.label}"`).join(', ')}`;
-      const finals = activeModel.finals?.length ? ` · marked final: ${activeModel.finals.map((f) => f.file).join(', ')}` : '';
+      const finals = activeModel.finals?.length ? ` · marked final: ${groupFinals(activeModel.finals).map(({ item, files }) => files.length > 1 ? `${item.file} (icon, ${files.length} files)` : item.file).join(', ')}` : '';
       const designs = (activeModel.versions?.length ?? 0) > 1 ? ` · designs on their tiles: ${activeModel.versions!.map((d, i) => `${String.fromCharCode(65 + i)} = ${d.name}`).join(', ')}${activeModel.main ? ` · THEIR MAIN DESIGN: ${activeModel.main}` : ''}` : '';
       return `${roster} ${head} · ${status}${art}${finals}${designs}${waiting}${folderContextLine(libraryFolders, activeModel.creative_id, libraryPlans)} · ${b.fields.map((f) => `${f.label}: ${f.value}`).join(' · ')}`;
     }

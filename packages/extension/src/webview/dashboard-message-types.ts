@@ -2389,7 +2389,7 @@ export type DashboardToExtMessage =
   | { type: 'pick_model_option'; slug: string; set: string; index: number }
   | { type: 'restore_image_step'; slug: string; number: number }
   | { type: 'image_version'; action: 'main' | 'keep' | 'delete'; slug: string; name: string }
-  | { type: 'remove_image_final'; slug: string; file: string }
+  | { type: 'remove_image_final'; slug: string; file: string | string[] }
   | { type: 'delete_design_work'; tool: 'blender' | 'gimp'; slug: string }
   // Model profiles (plan 2026-12-07): per-model + per-fleet temperature and max tokens.
   | { type: 'model_profiles_list' }

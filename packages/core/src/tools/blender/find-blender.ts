@@ -153,7 +153,7 @@ let cached: { key: string; install: BlenderInstall | null } | null = null;
 export async function findBlender(opts: { refresh?: boolean } = {}): Promise<BlenderInstall | null> {
   const configured = await configuredPath();
   const key = `${configured ?? ''}|${process.env.AVA_BLENDER ?? ''}`;
-  if (!opts.refresh && cached?.key === key) return cached.install;
+  if (!opts.refresh && cached?.key === key && cached.install) return cached.install;
 
   let install: BlenderInstall | null = null;
   for (const [path, source] of [[configured, 'settings'], [process.env.AVA_BLENDER, 'env']] as const) {

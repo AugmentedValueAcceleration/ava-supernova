@@ -35,6 +35,7 @@ import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
 import { ourFontsForRunner, withOurFonts } from './our-fonts.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
+import { iconSizeOf } from '../../creative/icon-sizes.js';
 
 const DEFAULT_TIMEOUT_S = 180;
 const MAX_TIMEOUT_S = 600;
@@ -52,7 +53,7 @@ export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
   ['set', 'The set', 'how many, and each item by name — or "just this one"'],
   ['palette', 'Palette', 'the colours, as hex, taken from what it sits beside'],
   ['references', 'References', 'what you found that shows how this kind of thing is done well'],
-  ['aid', 'Generation aid', 'whether a generated image helps here and for what — or "none, GIMP alone"'],
+  ['aid', 'How it is made', 'drawn in GIMP with shapes (free, sharp at any size), or art painted by the picture maker on their own key: say how many pictures, and why that way suits this piece'],
   ['purpose', 'Purpose', 'their own project, or for sale'],
 ];
 
@@ -91,6 +92,11 @@ export function parseImageSizes(text: string | undefined): ImageMeasures {
   const square = (n: number) => { if (n >= 16 && !sizes.some(([w, h]) => w === n && h === n)) sizes.push([n, n]); };
   for (const m of low.matchAll(/[a-z][-_ ](\d{2,4})\.(?:png|jpe?g|webp|avif|gif)\b/g)) square(Number(m[1]));
   for (const m of low.matchAll(/(?<![\d×x*.]\s*)\b(\d{2,4})\s*px\b(?!\s*(?:[×x*]|square|wide|tall|high|border|line|stroke|padding|margin|radius|corner))/g)) square(Number(m[1]));
+  // An icon's sizes as a list: "1024, 512, 256, 128, 64, 32 and 16 px PNG". What is inside an .ico is not a size of its own.
+  for (const m of low.matchAll(/(?<![\d×x*.-]\s*)\b((?:\d{2,4}(?:\s*px)?\s*(?:,\s*and\b|,|\/|&|\+|and\b)\s*)+\d{2,4})\s*(?:px\b(?!\s*(?:border|line|stroke|padding|margin|radius|corner))|(?:square|transparent|png|webp)\b)/g)) {
+    if (/\bico\b[^.;+]*$/.test(low.slice(0, m.index))) continue;
+    for (const n of m[1].matchAll(/\d{2,4}/g)) square(Number(n[0]));
+  }
   const formats = FORMATS.filter((t) => new RegExp(`\\b${t === 'jpg' ? 'jpe?g' : t}\\b`).test(low));
   const transparent = /\b(no|not|without)\s+transparen|\bopaque\b|solid background/.test(low) ? false
     : /transparen|see-through|alpha/.test(low) ? true : undefined;
@@ -114,13 +120,23 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
   if (!want.sizes.length && !want.formats.length && want.transparent === undefined) return '';
   const said = (w: number, h: number) => `${w}×${h}`;
   let missed = 0;
+  // An icon's set carries every size on purpose: its extra sizes and its .ico are not
+  // misses, but a size the brief asks for and the set lacks is.
+  const families = new Map<string, Set<number>>();
+  for (const f of facts) {
+    const s = iconSizeOf(f.file);
+    if (s?.size && f.w === s.size && f.h === s.size) families.set(s.base, (families.get(s.base) ?? new Set()).add(s.size));
+  }
+  const setOf = (file: string) => { const s = iconSizeOf(file); const got = s && families.get(s.base); return got && got.size >= 3 ? got : null; };
   const lines = facts.map((f) => {
     if (f.error) return `${f.file}: could not be measured (${f.error}).`;
     const bad: string[] = []; const good: string[] = [];
-    if (want.formats.length) (want.formats.includes(f.type) ? good : bad).push(want.formats.includes(f.type) ? f.type.toUpperCase() : `it is ${f.type.toUpperCase()}, the brief says ${want.formats.map((t) => t.toUpperCase()).join(' or ')}`);
+    const inSet = setOf(f.file);
+    if (inSet && f.type === 'ico') good.push('ICO, for Windows');
+    else if (want.formats.length) (want.formats.includes(f.type) ? good : bad).push(want.formats.includes(f.type) ? f.type.toUpperCase() : `it is ${f.type.toUpperCase()}, the brief says ${want.formats.map((t) => t.toUpperCase()).join(' or ')}`);
     const sizes = f.sizes ?? (f.w && f.h ? [[f.w, f.h] as [number, number]] : []);
     if (want.sizes.length && sizes.length && f.type !== 'ico') {
-      const ok = sizes.every(([w, h]) => want.sizes.some(([a, b]) => a === w && b === h));
+      const ok = !!inSet || sizes.every(([w, h]) => want.sizes.some(([a, b]) => a === w && b === h));
       const what = `${f.sheet ? 'each cell ' : ''}${sizes.map(([w, h]) => said(w, h)).join(', ')}`;
       (ok ? good : bad).push(ok ? what : `${what}, the brief says ${want.sizes.map(([w, h]) => said(w, h)).join(' or ')}`);
     }
@@ -133,6 +149,11 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
     if (bad.length) missed++;
     return `${f.file}: ${bad.length ? `MISSES — ${bad.join('; ')}${good.length ? ` (right: ${good.join(', ')})` : ''}` : `right — ${good.join(', ') || 'nothing to measure'}`}.`;
   });
+  for (const [base, got] of families) {
+    if (got.size < 3) continue;
+    const lacks = want.sizes.filter(([w, h]) => w === h && !got.has(w)).map(([w]) => w);
+    if (lacks.length) { missed++; lines.push(`${base}: MISSES — the brief also asks for ${lacks.map((n) => said(n, n)).join(', ')}, and this set has none. Give ava_icon_set those sizes too.`); }
+  }
   return `MEASURED AGAINST THE AGREED BRIEF'S EXACT SIZES (core does this for every new final):\n${lines.map((l) => `- ${l}`).join('\n')}` +
     (missed ? '\nFIX THE MISSES BEFORE YOU SHOW THEM: make the final again at the agreed size, type or background; it is measured again. If the brief is what is wrong, say so plainly and why, and propose the change.' : '');
 }
@@ -193,14 +214,16 @@ const writeFinals = (slug: string, files: string[]) =>
   writeFile(join(imagesDir(), slug, 'finals.json'), JSON.stringify(files, null, 2), 'utf-8');
 
 /** Their click on the stage: this file isn't final after all. */
-export async function removeImageFinal(slug: string, file: string): Promise<void> {
+export async function removeImageFinal(slug: string, file: string | string[]): Promise<void> {
   if (modelSlug(slug) !== slug) return;
   const finals = await readImageFinals(slug);
-  if (!finals.includes(file)) return;
-  await writeFinals(slug, finals.filter((f) => f !== file));
+  // An icon's sizes are one tile, so one click takes them all off.
+  const off = [file].flat().filter((f) => finals.includes(f));
+  if (!off.length) return;
+  await writeFinals(slug, finals.filter((f) => !off.includes(f)));
   const dir = join(imagesDir(), slug);
   await beforeChange(dir, 'gimp');
-  await appendMaking(dir, { event: 'final_removed', by: 'person', tool: 'gimp', file });
+  for (const f of off) await appendMaking(dir, { event: 'final_removed', by: 'person', tool: 'gimp', file: f });
 }
 
 /** Who did something that more than one hand can do: her tool, or their button. */
@@ -696,6 +719,7 @@ export class DesignBuildImageTool implements Tool {
       'LAYERS: ava_copy_layer(layer, "name", into=other_image), ava_remove(layer), ava_move(layer, to="top"|"bottom", above=other, below=other, into=group, or into=image to leave a group). GROUPS: ava_group(image, "Badge", ["Plate", "Icon", "Word"]) puts layers in a group (a folder in GIMP), keeping their order; an effect, mask, mode or opacity on the group covers all of it, so one shadow sits under a whole badge. ava_find finds layers inside groups, and the report shows the tree. ava_merged(image, layers, "name") is a merged copy as one new layer in the same image, originals untouched. ava_glow(image, layers, radius=24.0, opacity=50.0, colour="#hex", name="Glow") is a real switchable glow; call twice for bloom plus halo. ava_pixel(image, x, y) reads the true "#RRGGBB" there. ava_images() lists the saved images. os is predefined. ' +
       'Layer OPACITY IS 0-100: set_opacity(55.0), never 0.55. ' +
       'BRAND: KIT is the brand kit for this project: KIT.colour("primary"), KIT.font("heading") for ava_text, KIT.logo("mark") for a real file to ava_place, KIT.name. If (not KIT) there is none: ask them. ' +
+      'ICONS: img = ava_icon("campfire", "art/campfire.png") centres cut-out art from design_make_icon_art at the right size with an even margin; ava_icon_set(img, "campfire") then makes EVERY finished file in one go (1024 to 16 px PNG and an .ico, sizes=(...) to change them) and shows you the small ones blown up on light and dark, so no ava_final, ava_export or ava_proof is needed for them. small=other_image uses a simpler drawing at 32 px and under. ava_icon_set works on an icon you drew too. ' +
       'FINISH: ava_final(image, "name.png", size=(w, h)) makes the finished file in final/: the real thing, shown on the stage and in the Library, and what brand kits offer. Exports are working files; every piece ends with at least one final, once they are happy. ' +
       'TEXT: ava_text(image, "Words", font="Sans-serif Bold", size=96, colour="#hex", x=0, y=0, spacing=0.0, line_spacing=0.0, align="left"|"centre"|"right"|"justify", width=None, outline=None, outline_width=4.0) makes a real editable text layer; width= wraps it in a box that wide with its height fitted, outline="#hex" adds a live outline around the letters; font= takes one that comes with you (they need no installing: Fraunces SemiBold, Playfair Display Bold, Bitter SemiBold, Great Vibes and 16 more, all in ava_fonts()) or any installed one; print(ava_fonts("match")) finds them by name. ' +
       'After your script the tool saves every image you touched as layered .xcf, writes a PNG of each, renders preview.png, and reports every layer with anything that looks wrong. Each run is a new GIMP with nothing open: ava_image is the only way to reach saved work, and ava_image() with no name opens the main image. Write ONLY this step: saved work is reopened, never rebuild it. Keep layers named and separate: the person owns this file and may open it. ' +

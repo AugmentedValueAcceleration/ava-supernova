@@ -106,6 +106,7 @@ import { DesignOpenInBlenderTool } from './blender/open-model.js';
 import { DesignLiveSetupTool, DesignLiveSetupCheckTool } from './blender/live-setup.js';
 import { DesignProposeModelBriefTool } from './blender/model-brief.js';
 import { DesignBuildImageTool, DesignDuplicateImageTool, DesignProposeImageBriefTool, DesignShowOptionsTool, DesignMarkFinalTool } from './gimp/build-image.js';
+import { DesignMakeIconArtTool } from './gimp/icon-art.js';
 import { DesignApiLookupTool, DesignReadDocsTool } from './design-docs.js';
 import { DesignSearchManualTool } from './blender-manual.js';
 import { DesignBlenderKnowledgeTool } from './blender-knowledge.js';
@@ -214,7 +215,7 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   remove_background: 'media',
   generate_image: 'media', generate_video: 'media', generate_voice: 'media',
   design_generate_image: 'media', design_generate_video: 'media',
-  design_generate_voice: 'media',
+  design_generate_voice: 'media', design_make_icon_art: 'media',
   write_video_post: 'media', write_post_image: 'media', write_voiceover: 'media',
   regenerate_hero: 'media', regenerate_demo: 'media', regenerate_cover: 'media',
   // Blender — free and local, but it runs scripts, live ones in the person's
@@ -511,6 +512,7 @@ export class ToolRegistry {
       new DesignGenerateSetTool(),
       new DesignGenerateVideoTool(),
       new DesignGenerateImageTool(),
+      new DesignMakeIconArtTool(),
       new DesignGenerateVoiceTool(),
       new DesignGenerateLogoTool(),
       new DesignExploreLogosTool(),

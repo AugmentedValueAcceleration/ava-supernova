@@ -447,6 +447,11 @@ def _set_props(f, op, props):
             raise ValueError(f'"{op}" has no setting "{k}". Its settings: {names}.')
         if isinstance(v, str) and v.startswith('#'):
             v = Gegl.Color.new(v)
+        # Out of range, GIMP keeps the old value and only mutters: the effect then does nothing.
+        spec = next(p for p in cfg.list_properties() if p.name == k)
+        low, high = getattr(spec, 'minimum', None), getattr(spec, 'maximum', None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(low, (int, float)) and isinstance(high, (int, float)) and not low <= v <= high:
+            raise ValueError(f'"{k}" of "{op}" goes from {low:g} to {high:g}, so {v:g} is not possible.')
         cfg.set_property(k, v)
     f.update()
 
@@ -727,10 +732,14 @@ def _scale(img, src, w, h):
         if w % W or h % H or w // W != h // H:
             result['warnings'].append(f'{w}×{h} is not a whole-number multiple of the {W}×{H} pixel art, so some pixels come out wider than others. Use {W * 2}×{H * 2}, {W * 4}×{H * 4} and so on.')
     Gimp.context_set_interpolation(Gimp.InterpolationType.NONE if pixel else Gimp.InterpolationType.CUBIC)
+    big = max(img.get_width(), img.get_height())
     img.scale(w, h)
     Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
+    if _crisp[0] and not pixel and max(w, h) <= 64 and big >= 4 * max(w, h):
+        for l in img.get_layers():
+            ava_filter(l, 'gegl:unsharp-mask', apply=True, std_dev=0.6, scale=0.45)
 
-def _write_ico(image, rel, size, sizes):
+def _write_ico(image, rel, size, sizes, pick=None):
     """One .ico holding every size (seen on 3.2.6: one layer per size, up to
     256). Each size is drawn from the full image and centred if not square."""
     if size:
@@ -742,16 +751,19 @@ def _write_ico(image, rel, size, sizes):
     big = max(want)
     ico = Gimp.Image.new(big, big, Gimp.ImageBaseType.RGB)
     for s in reversed(want):
-        c = image.duplicate()
+        src = pick(s) if pick else image
+        c = src.duplicate()
+        _visible(c)
         _flat(c)
+        W, H = src.get_width(), src.get_height()
         k = s / max(W, H)
         w, h = max(1, round(W * k)), max(1, round(H * k))
         if (w, h) != (W, H):
-            _scale(c, image, w, h)
+            _scale(c, src, w, h)
         c.resize(s, s, (s - w) // 2, (s - h) // 2)
         lay = c.get_layers()[0]
         lay.resize_to_image_size()
-        _palette_look(c, image, keep_indexed=False)
+        _palette_look(c, src, keep_indexed=False)
         lay = c.get_layers()[0]
         new = Gimp.Layer.new_from_drawable(lay, ico)
         ico.insert_layer(new, None, 0)
@@ -985,12 +997,32 @@ def _final_facts(rel):
         out['error'] = str(e)[:200]
     return out
 
+def _one_each(finals):
+    """The finished files with an icon's sizes (fire-64.png, fire.ico) as one, its largest."""
+    sizes = {}
+    for f in finals:
+        m = re.match(r'(.*?)-(\d{2,4})(?:x\2)?\.(?:png|webp)$', f)
+        if m and int(m.group(2)) >= 16:   # "idea-1" and "idea-2" are two ideas, not two sizes
+            sizes.setdefault(m.group(1), []).append((int(m.group(2)), f))
+    hide = set()
+    for base, got in sizes.items():
+        if len(got) > 1:
+            hide |= {f for _, f in got} - {max(got)[1]} | {base + '.ico'}
+    return [f for f in finals if f not in hide]
+
+def _not_blank(image, filename):
+    """A finished file is never empty: she once cleared a whole layer by mistake and
+    every size of a good icon was replaced with nothing (25 Dec 2026)."""
+    if _content(image) is None:
+        raise ValueError(f'"{image.get_name()}" is completely empty, so {filename} was not made and nothing was saved. Something in this run cleared it: edit_clear with no selection wipes the whole layer.')
+
 def ava_final(image, filename, size=None, quality=None, lossless=False, sizes=None):
     """Make a finished file: the real thing, not a test. It goes in final/, shows
     on the stage and in the Library, and is what brand kits offer. Use it when
     the piece is done and they are happy. A run that fails adds nothing.
     File types and settings as for ava_export."""
     filename = _out_name(filename)
+    _not_blank(image, filename)
     _write_out(image, 'final/' + filename, size, quality, lossless, sizes)
     _new_finals.append('final/' + filename)
     print(f'AVA_FINAL: final/{filename}')
@@ -1635,6 +1667,121 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
     _keep_look(sheet, label or f'proof sheet, small widths {list(widths)}px')
     sheet.delete()
 
+# ── Icons, finished ──────────────────────────────────────────────────────────
+# One icon needed six exports, an .ico and a proof, written out by hand each time,
+# and a 16px smudge still went out unseen: at its real size it is too small to
+# judge on a sheet. These do the set, and show the tiny ones blown up.
+ICON_SIZES = (1024, 512, 256, 128, 64, 32, 16)
+_crisp = [False]
+
+def _content(img):
+    """Where the art really is: (x, y, width, height), or None when it is empty."""
+    c = img.duplicate()
+    try:
+        _visible(c)
+        c.select_item(Gimp.ChannelOps.REPLACE, c.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE))
+        b = Gimp.Selection.bounds(c)
+        return (b[2], b[3], b[4] - b[2], b[5] - b[3]) if b[1] else None
+    finally:
+        c.delete()
+
+def ava_icon(name, art, size=1024, margin=0.06, glow=None):
+    """A finished-size icon from cut-out art: opens the image called 'name', puts
+    'art' ("art/campfire.png") in it as the layer "Art", centred and as big as
+    the margin allows (0.06 = 6% clear each side). Every icon in a set made this
+    way sits at the same size. glow="#hex" puts a soft glow of that colour BEHIND
+    the art, on its own layer, with room left for it. Run again with new art, it
+    swaps that layer and keeps the rest. Returns the image, for ava_icon_set."""
+    if not 0 <= float(margin) < 0.45:
+        raise ValueError(f'margin is a share of the icon, 0 to 0.45, not {margin}.')
+    if glow:
+        margin = max(float(margin), 0.1)
+    image = ava_image(name, size, size)
+    old = next((l for l in _all_layers(image.get_layers()) if l.get_name() == 'Art'), None)
+    lay = ava_place(image, art)
+    if old is not None:
+        image.reorder_item(lay, old.get_parent(), image.get_item_position(old))
+        image.remove_layer(old)
+    lay.set_name('Art')
+    W, H = image.get_width(), image.get_height()
+    k = min(W * (1 - 2 * margin) / lay.get_width(), H * (1 - 2 * margin) / lay.get_height())
+    if k > 1.35:
+        result['warnings'].append(f'{art} is only {lay.get_width()}×{lay.get_height()}, so it was enlarged {k:.1f} times and will look soft at {W}×{H}.')
+    w, h = max(1, round(lay.get_width() * k)), max(1, round(lay.get_height() * k))
+    lay.scale(w, h, False)
+    lay.set_offsets((W - w) // 2, (H - h) // 2)
+    if glow:
+        for l in _all_layers(image.get_layers()):
+            if l.get_name() == 'Glow':
+                l.get_image().remove_layer(l)
+        halo = ava_glow(image, [lay], radius=W * 0.03, opacity=55.0, colour=glow, name='Glow')
+        halo.set_mode(Gimp.LayerMode.NORMAL)   # behind the art, on nothing: there is nothing to screen
+        ava_move(halo, below=lay)
+    return image
+
+def ava_icon_set(image, name, sizes=ICON_SIZES, ico=True, small=None, small_to=32):
+    """Every finished file for one icon, in final/: name-1024.png down to
+    name-16.png, and name.ico for Windows. small = a simpler image of the same
+    icon, used for small_to pixels and under, for when fine detail turns to mush.
+    Shows you 64, 32 and 16 blown up, on light and on dark: look at those before
+    you say it is done."""
+    name = _safe_name(name)
+    sizes = sorted({int(s) for s in ((sizes,) if isinstance(sizes, (int, float)) else sizes)}, reverse=True)
+    W, H = image.get_width(), image.get_height()
+    if W != H:
+        raise ValueError(f'An icon is square, and this image is {W}×{H}.')
+    if small is not None and small.get_width() != small.get_height():
+        raise ValueError('The small version has to be square too.')
+    if sizes[0] > W and _pixel_info(image) is None:
+        result['warnings'].append(f'"{name}" is {W}×{H}, so the sizes over that are enlarged and may look soft.')
+    pick = lambda s: small if small is not None and s <= small_to else image
+    _crisp[0] = True   # shrinking this far blurs: put a little edge back
+    try:
+        for s in sizes:
+            ava_final(pick(s), f'{name}-{s}.png', size=(s, s))
+        if ico:
+            _write_ico(image, f'final/{name}.ico', None, [s for s in (16, 24, 32, 48, 64, 128, 256)], pick)
+            _new_finals.append(f'final/{name}.ico')
+            print(f'AVA_FINAL: final/{name}.ico')
+    finally:
+        _crisp[0] = False
+    box = _content(image)
+    if box and max(box[2], box[3]) < W * 0.7:
+        result['warnings'].append(f'"{name}" fills only {round(100 * max(box[2], box[3]) / W)}% of its icon, so it will look small beside others. ava_icon sizes it for you.')
+    _icon_sheet(name, sizes)
+    print(f'"{name}" is finished: every size is made. Look at the sheet. If it reads well, STOP here and show them. For a flaw only you can see up close, tell them in one line and let them decide; if the art itself is wrong, paint it again. Never retouch its pixels by script.')
+
+def _icon_sheet(name, sizes):
+    tiny = [s for s in (64, 32, 16) if s in sizes] or sizes[-3:]
+    row, big, blown = 260, 236, 200
+    sheet = Gimp.Image.new(1024, row * 2, Gimp.ImageBaseType.RGB)
+    def put(s, w, x, y, how):
+        lay = Gimp.file_load_layer(Gimp.RunMode.NONINTERACTIVE, sheet, _file(_where(f'final/{name}-{s}.png')))
+        sheet.insert_layer(lay, None, 0)
+        Gimp.context_set_interpolation(how)
+        lay.scale(w, w, False)
+        lay.set_offsets(x, y)
+    for i, back in enumerate(('#f6f6f8', '#121218')):
+        y0 = i * row
+        bg = Gimp.Layer.new(sheet, 'bg', 1024, row, Gimp.ImageType.RGBA_IMAGE, 100, Gimp.LayerMode.NORMAL)
+        sheet.insert_layer(bg, None, 0)
+        Gimp.context_set_foreground(Gegl.Color.new(back))
+        bg.fill(Gimp.FillType.FOREGROUND)
+        bg.set_offsets(0, y0)
+        put(next((s for s in reversed(sizes) if s >= big), sizes[0]), big, 12, y0 + 12, Gimp.InterpolationType.CUBIC)
+        x = 268
+        for s in tiny:
+            put(s, blown, x, y0 + 30, Gimp.InterpolationType.NONE)
+            x += blown + 12
+        y = y0 + 40
+        for s in tiny:
+            put(s, s, 920, y, Gimp.InterpolationType.NONE)
+            y += s + 16
+    Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
+    sheet.flatten()
+    _keep_look(sheet, f'{name}: large, then {", ".join(str(s) for s in tiny)}px blown up, then those at their real size; on light and on dark')
+    sheet.delete()
+
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
@@ -2026,6 +2173,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'Gimp': Gimp, 'Gegl': Gegl, 'Gio': Gio, 'os': os, 'math': math, 'KIT': KIT,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
+      'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
@@ -2093,7 +2241,8 @@ try:
     # Preview: the finished files once there are any. Until then, the piece being
     # worked on: what this run touched, leaving out her tests, so the person can
     # always tell what the focus is. Every image at once told them nothing.
-    shown = [_where(f) for f in finals if _where(f)]
+    # One icon in seven sizes is one thing to look at: the largest stands for it.
+    shown = [_where(f) for f in _one_each(finals) if _where(f)]
     if not shown:
         saved_names = ava_images()
         pieces = [n for n in saved_names if not _is_test(n)]

@@ -70,6 +70,10 @@ const VERIFYING_TOOLS = new Set<string>([
   'read_course', 'check_course', 'find_course', 'browse_library',
   'read_recipe', 'check_recipe', 'find_recipe',
   'read_exercise', 'check_exercise', 'find_exercise',
+  // A build in the making rooms is checked by core as it runs: every finished file
+  // is measured against the brief and she is shown the result. Without these she
+  // was told to "run test_run" about an icon she had just looked at (25 Dec 2026).
+  'design_build_image', 'design_build_model',
 ]);
 
 /**

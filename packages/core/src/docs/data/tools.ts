@@ -55,6 +55,7 @@ export const TOOLS: ToolFact[] = [
   { name: 'design_build_image', category: 'design', description: 'Make or change an image or set in GIMP on your own computer — no window, free — keeping layered files you can open yourself.', risk: 'write' },
   { name: 'design_duplicate_image', category: 'design', description: 'Copy a piece of GIMP work to a new name to try an idea without touching the original.', risk: 'write' },
   { name: 'design_show_options', category: 'design', description: 'Put two to four versions on the stage for you to choose between by eye.', risk: 'write' },
+  { name: 'design_make_icon_art', category: 'design', description: 'Paint the art for an icon, or a matching set, with Qwen or MiniMax on your own key, cut out and ready to finish in GIMP. Needs an agreed brief.', risk: 'write' },
   { name: 'design_mark_final', category: 'design', description: 'Mark which files in a piece of work are finished, after asking you.', risk: 'write' },
   { name: 'design_propose_kit', category: 'design', description: 'Propose a brand kit for you to question, edit and agree.', risk: 'write' },
   { name: 'design_save_to_kit', category: 'design', description: 'Save a finished file into a brand kit, after asking you.', risk: 'write' },
