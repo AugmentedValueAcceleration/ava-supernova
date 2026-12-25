@@ -90,6 +90,38 @@ function appLabels(keys, locale) {
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 667,
+    version: '0.155.0',
+    platform: 'extension',
+    labels: ['dash.studio.made_with', 'dash.studio.image.title', 'dash.studio.video.title', 'dash.studio.voice.title'],
+    toolCount: 116,
+    publishedAt: '2026-12-25 12:00:00+00',
+    title: "Qwen or MiniMax: choose who makes it",
+    body: "**Choose who makes it.** Pictures, video and voiceovers in the Creative Studio can now be made by Qwen or MiniMax, on your own key. Pick one under Made with at the top of the Image, Video and Voiceover tabs. Each tab remembers your choice, and the extension and the IDE share it.\n\n**One MiniMax key is enough.** If MiniMax is the only key you have, these tabs now work. With neither key, they tell you which ones you can add.\n\n**See the cost first.** A rough cost sits beside your choice, worked out from the length and size you picked. You pay the provider directly, as always.\n\n**Hear a voice before you pick it.** There are nearly 380 voices in over 20 languages, grouped so you can find your way round, and every one has a play button. Listening is free.\n\n**Bigger pictures.** The Image tab now makes larger pictures, in square, wide and tall.\n\n**Ava never switches without asking.** If the one you chose fails, she tells you why. She does not try the other one and spend on that key. Clips can be up to 30 seconds with Qwen and 15 with MiniMax.\n\n**Icons work again on a Qwen key.** Qwen retired the model that made them, so new icons were failing. They now use its current one.\n\n**Also fixed.** In lessons, Ava sometimes said she could not mark a good written answer. She can now, and she shows you the table or code a question is about. VS Code's model setting lists the newest GLM, MiniMax and Mistral models. Stray backslashes are gone from the help pages in other languages.",
+    highlights: [
+      "Choose Qwen or MiniMax for pictures, video and voiceovers, on your own key.",
+      "Nearly 380 voices in over 20 languages, each with a play button, and a rough cost before you make anything.",
+      "Larger pictures, in square, wide and tall.",
+      "Fixed: icons on a Qwen key work again."
+    ],
+  },
+  {
+    migration: 668,
+    version: '0.100.0',
+    platform: 'ide',
+    labels: ['dash.studio.made_with', 'dash.studio.image.title', 'dash.studio.video.title', 'dash.studio.voice.title'],
+    toolCount: 116,
+    publishedAt: '2026-12-25 12:00:00+00',
+    title: "Qwen or MiniMax: choose who makes it",
+    body: "**Choose who makes it.** Pictures, video and voiceovers in the Creative Studio can now be made by Qwen or MiniMax, on your own key. Pick one under Made with at the top of the Image, Video and Voiceover tabs. Each tab remembers your choice, and the extension and the IDE share it.\n\n**One MiniMax key is enough.** If MiniMax is the only key you have, these tabs now work. With neither key, they tell you which ones you can add.\n\n**See the cost first.** A rough cost sits beside your choice, worked out from the length and size you picked. You pay the provider directly, as always.\n\n**Hear a voice before you pick it.** There are nearly 380 voices in over 20 languages, grouped so you can find your way round, and every one has a play button. Listening is free.\n\n**Bigger pictures.** The Image tab now makes larger pictures, in square, wide and tall.\n\n**Ava never switches without asking.** If the one you chose fails, she tells you why. She does not try the other one and spend on that key. Clips can be up to 30 seconds with Qwen and 15 with MiniMax.\n\n**Icons work again on a Qwen key.** Qwen retired the model that made them, so new icons were failing. They now use its current one.\n\n**Also fixed.** In lessons, Ava sometimes said she could not mark a good written answer. She can now, and she shows you the table or code a question is about. Stray backslashes are gone from the help pages in other languages.",
+    highlights: [
+      "Choose Qwen or MiniMax for pictures, video and voiceovers, on your own key.",
+      "Nearly 380 voices in over 20 languages, each with a play button, and a rough cost before you make anything.",
+      "Larger pictures, in square, wide and tall.",
+      "Fixed: icons on a Qwen key work again."
+    ],
+  },
+  {
     migration: 663,
     version: '0.154.0',
     platform: 'extension',
