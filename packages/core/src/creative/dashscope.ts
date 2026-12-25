@@ -102,14 +102,17 @@ export function findDashscopeImageUrl(obj: unknown): string | null {
   return o?.output?.url ?? null;
 }
 
+/** Makes pictures AND edits them. Qwen retired its separate edit models (all three gave 404 on 25 Dec 2026). */
+export const QWEN_IMAGE_MODEL = 'qwen-image-3.0-pro';
+
 /**
  * Generate one image — the request the website's asset-forge route makes, made
- * with the user's key. With a reference the edit model restyles it (the
+ * with the user's key. With a reference the model restyles it (the
  * "shape-as-dial" flow); the prompt rewriter stays OFF then, so it cannot drift
  * the result off the armature.
  */
 export async function qwenImage(apiKey: string, o: QwenImageOptions): Promise<{ url: string; model: string }> {
-  const model = o.referenceImage ? 'qwen-image-edit-max' : 'qwen-image-3.0-pro';
+  const model = QWEN_IMAGE_MODEL;
   const content: Array<Record<string, unknown>> = [];
   if (o.referenceImage) content.push({ image: o.referenceImage });
   content.push({ text: o.prompt });

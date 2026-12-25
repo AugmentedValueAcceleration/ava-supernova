@@ -16,7 +16,7 @@ import { resolveMaker } from '../creative/make-media.js';
 
 /**
  * Design Studio tools — Ava the Design Architect's kit. Same shape-as-dial
- * pipeline the canvas already runs (Lucide armature → qwen-image-edit-max →
+ * pipeline the canvas already runs (Lucide armature → qwen-image-3.0-pro →
  * server matte), driven by Ava instead of a button click. Scope: icons.
  *
  * These tools are deliberately THIN. The actual work (searching shapes,

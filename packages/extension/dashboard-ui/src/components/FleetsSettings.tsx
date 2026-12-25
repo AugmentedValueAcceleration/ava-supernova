@@ -33,7 +33,7 @@ const TASK_NAME: Record<string, string> = {
   coding: 'Coding', vision: 'Pictures', image_gen: 'Image making', design: 'Design', planning: 'Planning',
   chat: 'Chat', brainstorm: 'Brainstorming', security: 'Security', teach: 'Teaching', long_context: 'Long documents',
 };
-const IMAGE_GEN_NOTE = 'Pictures are made by Qwen’s image model with your Qwen key; this model asks for them, so it needs to use tools.';
+const IMAGE_GEN_NOTE = 'Pictures are made by Qwen or MiniMax with your key, whichever you chose in the Creative Studio; this model asks for them, so it needs to use tools.';
 const KIND_NAME = { cloud: 'Cloud', local: 'Local', mixed: 'Mixed' } as const;
 
 const PROBLEM: Record<string, string> = {

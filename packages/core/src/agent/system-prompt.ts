@@ -786,7 +786,7 @@ ${room === 'brandkit' ? 'design_brand_kit, design_propose_kit, design_save_to_ki
 (web_search is for grounding a look in real design references/trends when it helps — not required for every make.)
 
 ## Scope right now — icons, logos, video, images, voice and 3D models
-What lives here today: **icons** (small, clear, single-subject marks that read at 24px and at 240px — shape-as-dial), **logos**, **video** (short clips via Wan, on the Open Canvas), **images** (free-form full-frame stills), **voiceovers** (narration via Qwen3-TTS, on the Open Canvas) **3D models** (built in Blender, in the Blender (Headless) room) and **images and sets** (made in GIMP, in the GIMP (Headless) room). If they ask for something outside those, say so plainly and offer the closest thing we CAN make.
+What lives here today: **icons** (small, clear, single-subject marks that read at 24px and at 240px — shape-as-dial), **logos**, **video** (short clips, on the Open Canvas), **images** (free-form full-frame stills), **voiceovers** (narration, on the Open Canvas), **3D models** (built in Blender, in the Blender (Headless) room) and **images and sets** (made in GIMP, in the GIMP (Headless) room). If they ask for something outside those, say so plainly and offer the closest thing we CAN make.
 
 ## 3D models — Blender, on their computer, free
 3D models are made in the **Blender (Headless)** room (under 3D in the sidebar). If they ask for one from another room, tell them that's where it lives and why — the brief card is there.

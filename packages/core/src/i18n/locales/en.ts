@@ -1286,13 +1286,13 @@ export const enStrings = {
   // Canvas + transport chrome.
   'dash.studio.change_colour': 'Change colour',
   'dash.studio.video.empty': 'Your video will appear here',
-  'dash.studio.video.empty_hint': 'Describe it on the right — Ava generates it and it plays here.',
+  'dash.studio.video.empty_hint': 'Tell Ava what you want below. She makes it and it plays here.',
   'dash.studio.transport.scrub': 'Scrub',
   'dash.studio.transport.volume': 'Volume',
   'dash.studio.transport.mute': 'Mute',
   'dash.studio.transport.unmute': 'Unmute',
   'dash.studio.voice.preview': 'Voiceover preview',
-  'dash.studio.voice.empty': 'No audio yet — this is the transport. Write a script on the right and Ava speaks it here.',
+  'dash.studio.voice.empty': 'No audio yet. Tell Ava what it should say, and it plays here.',
   'dash.studio.generated_icon': 'Generated icon',
   'dash.studio.generated_image': 'Generated image',
   'dash.studio.brandkit.title': 'Brand Kit',
@@ -4594,8 +4594,8 @@ export const enStrings = {
   'dash.studio.icon.shape': 'Shape',
   'dash.studio.icon.shape_search_ph': 'Search 1,990 shapes… "bell"',
   'dash.studio.icon.shape_credit': 'Lucide · 1,990 shapes · licence-clean (ISC)',
-  'dash.studio.icon.material': 'Material — generated (Qwen-Image)',
-  'dash.studio.icon.material_hint': 'The shape becomes a reference the model paints onto — then matted to a transparent icon. Runs on your Qwen key.',
+  'dash.studio.icon.material': 'Material (generated)',
+  'dash.studio.icon.material_hint': 'The shape becomes a reference the model paints onto — then matted to a transparent icon. Runs on your Qwen or MiniMax key.',
   'dash.studio.icon.icon_colour': 'Icon colour',
   'dash.studio.icon.colour_hint': 'The material is rendered in this colour.',
   'dash.studio.icon.size': 'Icon size',
@@ -4674,8 +4674,8 @@ export const enStrings = {
   'onb.key.local_desc': 'Ollama, LM Studio, vLLM or any server in the standard API format — set up in Settings.',
   'onb.key.note.deepseek': 'Coding and reasoning — Supernova runs on it.',
   'onb.key.note.glm': 'Open-weights coding models.',
-  'onb.key.note.kimi': 'Long context — Longxiang runs on it.',
-  'onb.key.note.minimax': 'MiniMax M4 — reads images too, 1M context.',
+  'onb.key.note.kimi': 'Long context, up to 1M tokens.',
+  'onb.key.note.minimax': 'Chat, images, voice and video, on MiniMax’s own models.',
   'onb.key.note.mistral': 'European models — Aurora runs on them.',
   'onb.key.note.nvidia': 'Keys start with nvapi-.',
   'onb.key.note.tencent': 'Pick the Singapore region before creating the key.',
@@ -5844,7 +5844,7 @@ export const enStrings = {
   'dash.fleets.import_add': 'Add to my fleets',
 
   // ── Your own fleets (plan 2026-12-09-custom-fleets) ──
-  'dash.fleets.image_gen_note': 'Pictures are made by Qwen’s image model with your Qwen key; this model asks for them, so it needs to use tools.',
+  'dash.fleets.image_gen_note': 'Pictures are made by Qwen or MiniMax with your key, whichever you chose in the Creative Studio; this model asks for them, so it needs to use tools.',
 
   // Profile height/weight unit labels (lbs = total pounds; st + lb = stone and the pounds left over)
   'dash.unit.cm': 'cm',

@@ -96,7 +96,7 @@ const PROVIDERS = [
     name: 'MiniMax',
     placeholder: '...',
     signupUrl: 'https://platform.minimax.io/console/keys',
-    description: 'MiniMax M3 — open weights, 1M context, reads images; M3.1 Flash, fast and cheap',
+    description: 'MiniMax M4 and M3.1 Flash for chat, plus images, voice and video in the Creative Studio',
   },
   {
     id: 'brave' as const,

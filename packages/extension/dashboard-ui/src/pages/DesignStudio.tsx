@@ -346,7 +346,7 @@ function VideoStage({ durationSec, src, generating, onDownload }: { durationSec:
               <rect x="2" y="5" width="15" height="14" rx="2" /><path d="m17 9 5-3v12l-5-3" />
             </svg>
             <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>{tt('dash.studio.video.empty','Your video will appear here')}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 320, lineHeight: 1.6 }}>{tt('dash.studio.video.empty_hint','Describe it on the right — Ava generates it and it plays here.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 320, lineHeight: 1.6 }}>{tt('dash.studio.video.empty_hint','Tell Ava what you want below. She makes it and it plays here.')}</div>
           </div>
         )}
         {generating && (
@@ -1874,7 +1874,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
               <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.icon.shape_credit', 'Lucide · 1,990 shapes · licence-clean (ISC)')}</p>
             </Section>
 
-            <Section title={tt('dash.studio.icon.material', 'Material — generated (Qwen-Image)')}>
+            <Section title={tt('dash.studio.icon.material', 'Material (generated)')}>
               <div className="grid grid-cols-2 gap-2">
                 {MATERIALS.map(m => {
                   const on = materialId === m.id;
@@ -1886,7 +1886,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
                   );
                 })}
               </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.icon.material_hint', 'The shape becomes a reference the model paints onto — then matted to a transparent icon. Runs on your Qwen key.')}</p>
+              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.icon.material_hint', 'The shape becomes a reference the model paints onto — then matted to a transparent icon. Runs on your Qwen or MiniMax key.')}</p>
             </Section>
 
             <Section title={tt('dash.studio.colour_brand', 'Colour — from Brand Kit')}>

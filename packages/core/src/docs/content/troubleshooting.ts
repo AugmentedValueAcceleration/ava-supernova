@@ -27,7 +27,7 @@ export const TROUBLESHOOTING_PAGES: DocPage[] = [
 
       { type: 'heading', level: 3, text: 'Ava says she needs a key' },
       { type: 'paragraph', text: 'What you see: the chat will not start, or Ava says a key is missing for images, voice or video.' },
-      { type: 'paragraph', text: 'Ava runs on your own API key — there is no account to fall back on. Add a Qwen key in Settings (see "Getting your Qwen key"). If you already added one and it is refused, check it was made in the Singapore region: a key only works in the region it came from. New Qwen keys start with sk-ws.' },
+      { type: 'paragraph', text: 'Ava runs on your own API key — there is no account to fall back on. Add a Qwen key in Settings (see "Getting your Qwen key"). For images, voice and video, a MiniMax key works as well. If your Qwen key is refused, check it was made in the Singapore region: a key only works in the region it came from. New Qwen keys start with sk-ws.' },
 
       { type: 'heading', level: 3, text: 'The provider says you are out of quota' },
       { type: 'paragraph', text: "What you see: an error from the AI provider about quota, billing or payment — from Alibaba it often says \"Arrearage\", which means the account has an unpaid bill." },

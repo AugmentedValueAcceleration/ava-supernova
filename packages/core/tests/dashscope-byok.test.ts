@@ -51,7 +51,7 @@ describe('direct calls', () => {
   it('image: a reference switches to the edit model and turns the prompt rewriter off', async () => {
     const calls = mockFetch(() => ({ output: { choices: [{ message: { content: [{ image: 'https://oss/i.png' }] } }] } }));
     const out = await qwenImage('sk-ws-user', { prompt: 'brass', referenceImage: 'data:image/png;base64,AA', negativePrompt: 'text' });
-    expect(out).toEqual({ url: 'https://oss/i.png', model: 'qwen-image-edit-max' });
+    expect(out).toEqual({ url: 'https://oss/i.png', model: 'qwen-image-3.0-pro' });
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer sk-ws-user');
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.input.messages[0].content).toEqual([{ image: 'data:image/png;base64,AA' }, { text: 'brass' }]);

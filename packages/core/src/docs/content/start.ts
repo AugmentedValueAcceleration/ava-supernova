@@ -82,7 +82,7 @@ export const START_PAGES: DocPage[] = [
       { type: 'list', ordered: true, items: [
         'Download the installer for your platform from the releases page.',
         'Run it. The IDE launches with a welcome flow the first time.',
-        'Paste your API key when it asks — one Qwen key covers everything. No account, no sign-in.',
+        'Paste your API key when it asks — one Qwen key covers everything, and so does a MiniMax one. No account, no sign-in.',
       ]},
 
       { type: 'heading', level: 3, text: 'CLI' },
@@ -115,9 +115,9 @@ export const START_PAGES: DocPage[] = [
     ],
     deeper: [
       { type: 'heading', level: 3, text: 'What it costs' },
-      { type: 'paragraph', text: "You pay Alibaba for what you use, at their rates — check your Model Studio console for current pricing and any free allowance on your account. Talking to Ava costs a little per message; images, voiceovers and video cost more per item, which is why Ava always asks before making one." },
+      { type: 'paragraph', text: "You pay Alibaba for what you use, at their rates — check your Model Studio console for current pricing and any free allowance on your account. Talking to Ava costs a little per message; images, voiceovers and video cost more per item, so the Creative Studio shows a rough cost and Ava asks before making one." },
       { type: 'heading', level: 3, text: 'Other keys' },
-      { type: 'paragraph', text: 'You can add keys for other providers too (DeepSeek, Mistral, Kimi and more) — a DeepSeek key unlocks the Supernova routing style alongside Qwen. A Brave Search key is optional and gives better web search; without one Ava uses DuckDuckGo.' },
+      { type: 'paragraph', text: 'You can add keys for other providers too (DeepSeek, Mistral, Kimi and more) — a DeepSeek key unlocks the Supernova routing style alongside Qwen. A MiniMax key covers chat with MiniMax’s own models, and makes images, voiceovers and video in the Creative Studio too, so you can use it instead of Qwen or as well. A Brave Search key is optional and gives better web search; without one Ava uses DuckDuckGo.' },
     ],
   },
   {

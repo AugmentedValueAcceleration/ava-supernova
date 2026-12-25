@@ -2,7 +2,7 @@
 
 **Ava runs on your own AI provider key** — free and open source, no account, no card. You pay your provider directly, at their price, and the key stays on your machine.
 
-**Start with Qwen.** One key covers chat, images, voice and video. Make it in the **Singapore** region (the switch at the top of Model Studio) — Ava uses the international endpoint, and a key from another region is refused.
+**Start with Qwen.** One key covers chat, images, voice and video, and it runs Maestro, the default fleet. (A MiniMax key covers the same four, on MiniMax's own models.) Make the Qwen key in the **Singapore** region (the switch at the top of Model Studio) — Ava uses the international endpoint, and a key from another region is refused.
 
 | Provider | Get a key |
 |---|---|

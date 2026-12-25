@@ -43,7 +43,7 @@
 ## Two ways to run it
 
 **1 — Your own key.**
-Install, paste a provider key, start working. There is nothing to sign up for and nothing for us to meter — you pay your provider directly, at their price. Start with **Qwen**: one key covers chat, images, voice and video. DeepSeek, Moonshot, Zhipu, Mistral, MiniMax, Xiaomi, Tencent and NVIDIA are all supported too. Ava tests every key before she saves it, and keeps it in your operating system's keychain — shared with the Ava IDE, so a key entered once works in both.
+Install, paste a provider key, start working. There is nothing to sign up for and nothing for us to meter — you pay your provider directly, at their price. Start with **Qwen** or **MiniMax**: one key from either covers chat, images, voice and video. DeepSeek, Moonshot, Zhipu, Mistral, Xiaomi, Tencent and NVIDIA are all supported too. Ava tests every key before she saves it, and keeps it in your operating system's keychain — shared with the Ava IDE, so a key entered once works in both.
 
 **2 — Your own machine. No key, no bill.**
 Point Ava at **Ollama**, **LM Studio**, **vLLM** or any standard API endpoint and she runs entirely on your hardware. No network, nothing leaving the machine, no spend.
@@ -192,19 +192,19 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 | Type | What |
 |---|---|
 | **Logo** | Complete logo systems — **constructed as true vectors (SVG), not pixels**: primary, stacked, symbol, wordmark, monochrome, and favicon, all from one brief |
-| **Icon** | Crisp vector icons and marks, built from primitives and coloured to your brand kit |
+| **Icon** | A real icon shape restyled in your colours and cut to a clean see-through PNG, one at a time or as a matched set |
 | **Image** | Illustrations, banners, backgrounds, concept art, hero imagery |
 | **Video** | Short clips with synchronised audio |
-| **Voice** | Voiceovers and narration — the same voice can read your script in other languages |
+| **Voice** | Voiceovers and narration in over 20 languages, with hundreds of voices you can listen to before you pick |
 | **Background removal** | Cut out subjects from existing images |
 | **2D in GIMP** | Icon sets, game UI, pixel art, sprite sheets, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects, groups and masks stay editable, logos and icons can be sharp vector shapes, sprite sheets come with a frame map engines read, and finals can be PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF |
 | **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures. Pivots, collision shapes and LODs for games; two to four versions to choose from; your own pictures, textures and models to build with. Props that move (lids, doors, drawers, wheels) as named clips you play in the 3D view and tune by hand, with one Unreal file holding the model, its LODs and every clip. Characters that move: a game skeleton from your own Unreal fitted and skinned, or your own rigged character as it is; walks, runs, jumps, swings, ready-made gestures and moves built pose by pose; animation from Kimodo or motion capture brought in and tuned, hands included; a staff or a sword held in the hand, each finger closed on it; each animation with its own brief and its moments measured after every build, made on Unreal's Quinn or Manny until your character has a body (a work in progress). Saved as .glb, .fbx (smoothing and textures carried inside) and the files Unreal, Unity, Godot or a 3D printer needs. Blender's own manual is inside Ava, searched on your computer, with knowledge packs on rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics, every fact in them tried in Blender |
 
-**Logos and icons are built, not guessed.** Ava composes them from geometric primitives and real fonts into clean, resolution-independent SVG — so a mark stays razor-sharp at any size and drops straight into your favicon or JSX. She'll show you **several directions and let you pick** the one that fits.
+**Logos are built, not guessed.** Ava composes them from geometric primitives and real fonts into clean, resolution-independent SVG — so a mark stays razor-sharp at any size and drops straight into your favicon or JSX. She'll show you **several directions and let you pick** the one that fits.
 
 **Brand kits tie it together.** Set your name, palette and fonts once, and every asset Ava makes inherits them.
 
-**Images, video and voiceovers run on your own Qwen key** — image and video on **Wan**, voice on **Qwen3-TTS**, billed by Alibaba at Alibaba's rates. Without a Qwen key those three are switched off. **Logos, icons, background removal and vectorising run on your machine, free.**
+**Images, icons, video and voiceovers run on your own Qwen or MiniMax key**, and you pay that provider at its own rates. With both keys, a “Made with” choice in the Image, Video and Voiceover tabs picks who makes it, with a rough cost beside it. If one fails, Ava tells you why and never spends on the other without asking. Clips run up to 30 seconds with Qwen and 15 with MiniMax. With neither key, those tabs are switched off. **Logos, background removal, vectorising, and everything in the GIMP and Blender rooms run on your machine, free.**
 
 **The integration is the point.** When Ava designs a logo, she can drop it into your `public/` folder and reference it in your JSX. When she generates a hero video, she can wire it into your landing page. **The Creative Studio isn't a separate app — it's a tool Ava uses in the middle of building your project.**
 
@@ -407,7 +407,7 @@ Desktop automation — launching apps, clicking and typing across the whole mach
 
 1. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=augmentedvalueacceleration.ava-supernova)
 2. Click the Ava icon in the activity bar (or `Ctrl+Shift+A`)
-3. Add your key when Ava asks — she tests it before saving it (a Qwen key covers everything, images and video included) — or point her at a local model
+3. Add your key when Ava asks — she tests it before saving it (a Qwen or MiniMax key covers everything, images and video included) — or point her at a local model
 4. Pick a mode and start
 
 > No account. No sign-in. No subscription.

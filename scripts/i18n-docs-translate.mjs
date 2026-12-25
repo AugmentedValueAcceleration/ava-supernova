@@ -202,6 +202,8 @@ async function translate(entries, lang, attempt = 1) {
       throw new Error(`output limit hit (${body?.usage?.completion_tokens ?? '?'} completion tokens, of which ${body?.usage?.completion_tokens_details?.reasoning_tokens ?? '?'} reasoning) — reduce --batch-size or raise max_tokens`);
     }
     const tx = JSON.parse(String(choice?.message?.content).replace(/^```json\s*|\s*```$/g, '').trim());
+    // It sometimes escapes a quote twice, and readers then saw the backslash (101 lines, 25 Dec 2026).
+    for (const [k, v] of work) if (typeof tx[k] === 'string' && !v.includes('\\"')) tx[k] = tx[k].replaceAll('\\"', '"');
     // "Missing" means the model did not return the key, or returned an empty
     // string for English that was NOT empty. An empty value is a perfectly good
     // translation of an empty value: the fleet table's first header cell is ''
