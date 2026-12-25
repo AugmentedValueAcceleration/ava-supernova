@@ -12,7 +12,7 @@ export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_
 # with AVA_GIMP_JOB pointing at the job file. It installs the guard, runs Ava's
 # script, then saves every image she touched as .xcf, exports a PNG of each and
 # builds a preview. The last line it prints is the result.
-import sys, os, re, json, time, traceback, shutil
+import math, sys, os, re, json, time, traceback, shutil
 import gi
 gi.require_version('Gimp', '3.0')
 gi.require_version('Gegl', '0.4')
@@ -234,6 +234,23 @@ def _commit():
         os.replace(finals, os.path.join(ASSET_DIR, 'finals.json'))
     shutil.rmtree(_STAGE, ignore_errors=True)
 
+# ── The words people reach for ───────────────────────────────────────────────
+# layer.left, layer.width, image.layers: GIMP 2's names, and the natural ones.
+# GIMP 3 has only get_ calls, and each guess cost a whole run (25 Dec 2026), so
+# they simply work here.
+for _c, _words in ((Gimp.Item, {'name': (lambda o: o.get_name(), lambda o, v: o.set_name(v)),
+                                'visible': (lambda o: o.get_visible(), lambda o, v: o.set_visible(v))}),
+                   (Gimp.Drawable, {'width': (lambda o: o.get_width(), None), 'height': (lambda o: o.get_height(), None),
+                                    'left': (lambda o: o.get_offsets()[1], None), 'top': (lambda o: o.get_offsets()[2], None),
+                                    'offsets': (lambda o: tuple(o.get_offsets()[1:3]), None)}),
+                   (Gimp.Layer, {'opacity': (lambda o: o.get_opacity(), lambda o, v: o.set_opacity(_opacity(v)))}),
+                   (Gimp.Image, {'width': (lambda o: o.get_width(), None), 'height': (lambda o: o.get_height(), None),
+                                 'layers': (lambda o: o.get_layers(), None)})):
+    for _w, (_get, _set) in _words.items():
+        if not hasattr(_c, _w):
+            setattr(_c, _w, property(_get, _set))
+_not_found = []   # what ava_find looked for in vain, for the error if it mattered
+
 # ── Helpers ──────────────────────────────────────────────────────────────────
 _open = {}   # name -> Gimp.Image she touched this run
 _placed = []  # files brought in with ava_place, for the making record
@@ -251,6 +268,8 @@ def _fonts_in(img):
             try:
                 if l.is_group():
                     walk(l.get_children())
+                elif l.is_vector_layer() and l.get_parasite('ava-curved-text') is not None:
+                    found.add(json.loads(bytes(l.get_parasite('ava-curved-text').get_data()).decode('utf-8'))['font'])
                 elif l.is_text_layer():
                     t = l if hasattr(l, 'get_font') else Gimp.Item.get_by_id(l.get_id())
                     found.add(t.get_font().get_name())
@@ -329,7 +348,9 @@ def _mode(mode, layer):
     if m is None:
         raise ValueError(f'No blend mode called "{mode}". Modes: {", ".join(sorted(set(_MODE_WORDS) - {"color", "addition", "luminance"}))}.')
     if m == Gimp.LayerMode.PASS_THROUGH and not layer.is_group():
-        raise ValueError('"pass through" is only for groups: it lets each layer inside blend on its own.')
+        # On one layer it could only ever mean Normal, so it is not worth a failed run.
+        result['warnings'].append(f'"pass through" is only for groups, so "{layer.get_name()}" was left as Normal. To let several layers blend on their own, put them in one: ava_group(image, "Glow", ["Layer A", "Layer B"], mode="pass through").')
+        return Gimp.LayerMode.NORMAL
     return m
 
 def _opacity(op):
@@ -473,6 +494,7 @@ def ava_effect_off(layer, name):
     return layer
 
 def ava_effect_on(layer, name):
+    """Show an effect again after ava_effect_off."""
     _effect(layer, name).set_visible(True)
     return layer
 
@@ -483,8 +505,12 @@ def ava_effect_remove(layer, name):
 
 def ava_find(image, name):
     """The layer or group called 'name' in an image, inside groups too, e.g. to
-    change its effects."""
-    return _named(image, name)
+    change its effects. None if there isn't one, so "if ava_find(img, 'Old'):" works."""
+    try:
+        return _named(image, name)
+    except ValueError as e:
+        _not_found.append(str(e))
+        return None
 
 # SVG and PDF keep the layers apart instead of flattening, so vector shapes stay
 # shapes. Seen on 3.2.6 (13 Dec 2026): a vector layer becomes a real <path>,
@@ -973,8 +999,45 @@ Gimp.context_set_antialias(True)
 _OPS = {'replace': Gimp.ChannelOps.REPLACE, 'add': Gimp.ChannelOps.ADD,
         'subtract': Gimp.ChannelOps.SUBTRACT, 'intersect': Gimp.ChannelOps.INTERSECT}
 
+# An SVG path the way people write one: "M 10 10 C ...", a whole <path d="...">,
+# or dict(svg=...), dict(d=...), dict(path=...). A bare string used to be read as
+# a list of points and stopped the run with "could not convert string to float".
+_PATH_START = re.compile(r'\s*[Mm]\s*[-+]?[\d.]+[\s,]*[-+]?[\d.]+[\s,]*[-+\dA-Za-z]')
+
+def _is_path(s):
+    return isinstance(s, str) and ('<path' in s or '<svg' in s or bool(_PATH_START.match(s)))
+
+def _path_d(s):
+    s = str(s).strip()
+    if '<' in s:
+        s = ' '.join(re.findall(r'\sd\s*=\s*["\']([^"\']+)["\']', s))
+    if not re.match(r'[Mm][^<>&"]*$', s, re.S):
+        raise ValueError('That is not an SVG path. It starts with M and holds only path commands, e.g. "M 10 10 C 40 0, 60 0, 90 10 Z".')
+    return s
+
+def _shape_dict(shape):
+    """A path under any of its usual names, as dict(svg=...)."""
+    if _is_path(shape):
+        return {'svg': _path_d(shape)}
+    if isinstance(shape, dict):
+        for k in ('svg', 'd', 'path'):
+            if k in shape:
+                return {'svg': _path_d(shape[k])}
+    return shape
+
+def _flat_points(shape):
+    """[x1, y1, x2, y2, ...] or [(x1, y1), (x2, y2), ...], as one flat list."""
+    out = []
+    for n in shape:
+        if isinstance(n, (list, tuple)):
+            out += [float(v) for v in n]
+        else:
+            out.append(float(n))
+    return out
+
 def _select(image, shape, op='replace'):
     mode = _OPS[op]
+    shape = _shape_dict(shape)
     if isinstance(shape, (str, Gimp.Item)):   # a layer: its own outline
         image.select_item(mode, _named(image, shape))
     elif isinstance(shape, dict):
@@ -1000,12 +1063,16 @@ def _select(image, shape, op='replace'):
         else:
             raise ValueError('A shape is a list of points, or rect=(x,y,w,h), ellipse=(x,y,w,h), or svg="M ... Z"')
     else:
-        pts = [float(n) for n in shape]
+        pts = _flat_points(shape)
         if len(pts) < 6 or len(pts) % 2:
             raise ValueError('A polygon is a flat list: [x1, y1, x2, y2, x3, y3, ...]')
         image.select_polygon(mode, pts)
 
 def _shapes(shape):
+    if isinstance(shape, list) and shape and all(isinstance(s, (dict, str)) for s in shape):
+        return tuple(shape)
+    if isinstance(shape, tuple) and shape and all(isinstance(s, (int, float)) or (isinstance(s, (list, tuple)) and len(s) == 2) for s in shape):
+        return (list(shape),)   # points in a tuple are one shape, not many
     return shape if isinstance(shape, tuple) else (shape,)
 
 def _select_shapes(image, shape):
@@ -1159,6 +1226,9 @@ def _num(n):
     return f'{float(n):g}'
 
 def _shape_d(shape):
+    shape = _shape_dict(shape)
+    if isinstance(shape, (str, Gimp.Item)):
+        raise ValueError(f'"{shape if isinstance(shape, str) else shape.get_name()}" is a layer, and a vector shape needs an outline to draw: points, rect=(x,y,w,h), ellipse=(x,y,w,h), or an SVG path like "M 10 10 C 40 0, 60 0, 90 10 Z".')
     if isinstance(shape, dict):
         if 'rect' in shape:
             x, y, w, h = [float(n) for n in shape['rect']]
@@ -1175,9 +1245,9 @@ def _shape_d(shape):
             a = f'A {_num(rx)} {_num(ry)} 0 1 0'
             return f'M {_num(x)} {_num(cy)} {a} {_num(x + w)} {_num(cy)} {a} {_num(x)} {_num(cy)} Z'
         if 'svg' in shape:
-            return str(shape['svg'])
+            return shape['svg']
         raise ValueError('A shape is a list of points, or rect=(x,y,w,h), ellipse=(x,y,w,h), or svg="M ... Z"')
-    pts = [float(n) for n in shape]
+    pts = _flat_points(shape)
     if len(pts) < 6 or len(pts) % 2:
         raise ValueError('A polygon is a flat list: [x1, y1, x2, y2, x3, y3, ...]')
     return 'M ' + ' L '.join(f'{_num(pts[i])} {_num(pts[i + 1])}' for i in range(0, len(pts), 2)) + ' Z'
@@ -1197,9 +1267,11 @@ def _style(lay, fill, stroke, width):
 
 def ava_shape(image, shape, fill='#ffffff', stroke=None, width=4.0, name='Shape'):
     """A VECTOR shape on its own new layer: sharp at any size, editable in GIMP,
-    a real shape in an SVG. Same shapes as ava_fill (several in a tuple make one
-    shape, e.g. a ring from two ellipses). fill and stroke are colours, or None
-    for none; width is the stroke width in pixels."""
+    a real shape in an SVG. Same shapes as ava_fill, and an SVG path can be given
+    as it is: "M 10 10 C 40 0, 60 0, 90 10 Z". Several in a tuple make one shape,
+    and WHERE THEY OVERLAP BECOMES A HOLE (a ring from two ellipses); to join
+    pieces that overlap, make each its own ava_shape and ava_group them. fill and
+    stroke are colours, or None for none; width is the stroke width in pixels."""
     if not fill and not stroke:
         raise ValueError('A shape with no fill and no stroke shows nothing. Give fill="#hex" or stroke="#hex".')
     if _pixel_info(image) is not None:
@@ -1262,6 +1334,8 @@ def ava_copy_layer(layer, name=None, into=None):
 
 def ava_remove(layer):
     """Delete a layer."""
+    if layer is None:   # ava_remove(ava_find(img, "Old")) when there is no "Old"
+        return
     layer.get_image().remove_layer(layer)
 
 def _kids(image, parent):
@@ -1607,6 +1681,34 @@ def _report(name, img):
 
 _ALIGN = {'left': 'LEFT', 'centre': 'CENTER', 'center': 'CENTER', 'right': 'RIGHT', 'justify': 'FILL'}
 
+def _font(font):
+    """The installed font. A family with no weight ("Bookman Old Style") means its
+    regular one, and the run says which; anything else missing is an error."""
+    # GIMP 3.2.8 loads fonts in the background: get_by_name answers None until
+    # they are in, while fonts_get_list waits for them (tested 14 Dec 2026).
+    font = str(font).strip()
+    Gimp.fonts_get_list(font)
+    f = Gimp.Font.get_by_name(font)
+    if f is not None:
+        return f, font
+    names = ava_fonts(font)
+    low = font.lower()
+    same = [n for n in names if n.lower() == low]
+    family = [n for n in names if n.lower().startswith(low + ' ')]
+    plain = [n for w in ('regular', 'normal', 'book', 'roman', 'medium') for n in family if n.lower() == f'{low} {w}']
+    hit = (same or plain or [None])[0]
+    if hit is None and len(family) == 1:
+        hit = family[0]
+    if hit is not None:
+        f = Gimp.Font.get_by_name(hit)
+        if f is not None:
+            note = f'Font "{font}" was drawn as "{hit}".' + (f' Its other weights: {", ".join(n for n in family if n != hit)[:300]}.' if len(family) > 1 else '')
+            if not same and note not in result['warnings']:
+                result['warnings'].append(note)
+            return f, hit
+    near = family[:12] or ava_fonts(font.split()[0])[:12]
+    raise ValueError(f'No font called "{font}". Close matches: {near}. If this is the font they agreed, ask them whether you may install it, then use design_install_font.')
+
 def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0, y=0, name=None, spacing=0.0,
              line_spacing=0.0, align='left', width=None, outline=None, outline_width=4.0):
     """A real, editable text layer: the person can retype it in GIMP. size is
@@ -1616,13 +1718,7 @@ def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0
     height fits the text. outline = a colour for a live outline around the
     letters, outline_width pixels, drawn outward so the letters keep their
     weight. Check names with ava_fonts('rajdhani')."""
-    # GIMP 3.2.8 loads fonts in the background: get_by_name answers None until
-    # they are in, while fonts_get_list waits for them (tested 14 Dec 2026).
-    Gimp.fonts_get_list(font)
-    f = Gimp.Font.get_by_name(font)
-    if f is None:
-        near = ava_fonts(font.split()[0])[:12]
-        raise ValueError(f'No font called "{font}". Close matches: {near}. If this is the font they agreed, ask them whether you may install it, then use design_install_font.')
+    f, _ = _font(font)
     key = str(align).lower()
     if key not in _ALIGN:
         raise ValueError(f"align is 'left', 'centre', 'right' or 'justify', not {align!r}.")
@@ -1655,6 +1751,238 @@ def ava_text(image, text, font='Sans-serif Bold', size=96, colour='#ffffff', x=0
     lay.set_name(name or text[:40])
     return lay
 
+# ── Text round a curve ───────────────────────────────────────────────────────
+# Every badge needs it, and there was no helper: three of the seven failed runs
+# on the first full logo were this, worked out by hand (25 Dec 2026).
+_CURVED_NOTE = 'ava-curved-text'
+_BIG = 1000.0   # letters are measured large, so spacing is not rounded to whole pixels
+
+def _glyph(image, ch, f):
+    """One letter's outline at _BIG pixels: [(points, closed), ...]."""
+    lay = Gimp.TextLayer.new(image, ch, f, _BIG, Gimp.Unit.pixel())
+    image.insert_layer(lay, None, 0)
+    path = Gimp.Path.new_from_text_layer(image, lay)
+    out = []
+    for st in path.get_strokes():
+        got = path.stroke_get_points(st)
+        out.append((list(got[1]), bool(got[2])))
+    image.remove_layer(lay)
+    return out
+
+def ava_curved_text(image, text, centre, radius, font='Sans-serif Bold', size=96, colour='#ffffff', side='top', spacing=0.0, at=0.0, fit=None, name=None):
+    """Text round a circle, as one VECTOR shape: sharp at any size and a real shape
+    in an SVG. centre=(x, y) of the circle; radius runs to the MIDDLE of the
+    capitals, so top and bottom text with the same radius sit in the same band.
+    side='top' reads over the top, 'bottom' under the bottom, both left to right.
+    size is in pixels, spacing adds pixels between letters, at turns it that many
+    degrees clockwise. fit=150 shrinks it if it would take up more than 150
+    degrees. The run prints how many degrees it covers, so you can balance the
+    other side. It can't be retyped in GIMP: to change the words, remove it and
+    call this again."""
+    if side not in ('top', 'bottom'):
+        raise ValueError(f"side is 'top' or 'bottom', not {side!r}.")
+    if _pixel_info(image) is not None:
+        raise ValueError('This image is pixel art, and curved text is always smooth-edged. Use ava_text there.')
+    text = str(text)
+    if not text.strip():
+        raise ValueError('There is no text to draw.')
+    if '\n' in text:
+        raise ValueError('Curved text is one line. Call it once for each line, with a different radius.')
+    cx, cy = float(centre[0]), float(centre[1])
+    radius, size, spacing = float(radius), float(size), float(spacing)
+    if radius <= 0 or size <= 0:
+        raise ValueError('radius and size are pixels, more than 0.')
+    f, used = _font(font)
+    wide = lambda s: float(Gimp.text_get_extents_font(s, _BIG, f)[1]) if s else 0.0
+    ends = [wide(text[:i + 1]) for i in range(len(text))]
+    k = size / _BIG
+    total = lambda kk: ends[-1] * kk + spacing * kk / k * (len(text) - 1)
+    covers = math.degrees(total(k) / radius)
+    if fit and covers > float(fit):
+        k *= float(fit) / covers
+        spacing *= float(fit) / covers
+        result['warnings'].append(f'"{text}" would cover {covers:.0f} degrees, so it was drawn at {k * _BIG:.0f}px instead of {size:g}px to fit {float(fit):g}.')
+        size = k * _BIG
+        covers = float(fit)
+    if covers > 345:
+        raise ValueError(f'"{text}" at {size:g}px would go {covers:.0f} degrees round a circle of radius {radius:g}. Use size={size * 300 / covers:.0f} or less, a bigger radius, or fit=300.')
+    # Letters are measured on a scratch image, so nothing is left behind in theirs.
+    pad = Gimp.Image.new(16, 16, Gimp.ImageBaseType.RGB)
+    try:
+        caps = [p[i + 1] for p, _ in _glyph(pad, 'H', f) for i in range(0, len(p), 2)]
+        base = float(Gimp.text_get_extents_font('H', _BIG, f)[3])
+        middle = (min(caps) + max(caps)) / 2 if caps else base * 0.65
+        width = ends[-1] * k + spacing * (len(text) - 1)
+        seen, d = {}, []
+        for i, ch in enumerate(text):
+            if ch.isspace():
+                continue
+            if ch not in seen:
+                seen[ch] = (_glyph(pad, ch, f), wide(ch))
+            strokes, adv = seen[ch]
+            mid = (ends[i] - adv / 2) * k + spacing * i - width / 2
+            a = mid / radius + (math.radians(float(at)) if side == 'top' else -math.radians(float(at)))
+            if side == 'top':
+                px, py, turn = cx + radius * math.sin(a), cy - radius * math.cos(a), a
+            else:
+                px, py, turn = cx + radius * math.sin(a), cy + radius * math.cos(a), -a
+            c, s_ = math.cos(turn), math.sin(turn)
+            def put(x, y):
+                lx, ly = (x - adv / 2) * k, (y - middle) * k
+                return f'{px + lx * c - ly * s_:.3f} {py + lx * s_ + ly * c:.3f}'
+            for pts, closed in strokes:
+                # GIMP keeps each point as handle in, point, handle out.
+                tri = [pts[j:j + 6] for j in range(0, len(pts) - 5, 6)]
+                if len(tri) < 2:
+                    continue
+                d.append('M ' + put(tri[0][2], tri[0][3]))
+                for n in range(1, len(tri) + (1 if closed else 0)):
+                    was, now = tri[n - 1], tri[n % len(tri)]
+                    d.append(f'C {put(was[4], was[5])} {put(now[0], now[1])} {put(now[2], now[3])}')
+                d.append('Z')
+    finally:
+        pad.delete()
+    lay = ava_shape(image, ' '.join(d), fill=colour, name=name or text[:40])
+    note = json.dumps({'text': text, 'font': used, 'size': round(size, 2), 'radius': radius, 'side': side}).encode('utf-8')
+    lay.attach_parasite(Gimp.Parasite.new(_CURVED_NOTE, Gimp.PARASITE_PERSISTENT, list(note)))
+    print(f'Curved text "{text}" covers {covers:.0f} degrees of the circle ({side}).')
+    return lay
+
+# ── Stems and leaves ─────────────────────────────────────────────────────────
+def _along(image, line):
+    """Points evenly spaced along a smooth line: an SVG path (left open), or the
+    points it should pass through."""
+    line = _shape_dict(line)
+    if isinstance(line, dict) and 'svg' in line:
+        d = line['svg']
+    else:
+        flat = _flat_points(line)
+        if len(flat) < 4 or len(flat) % 2:
+            raise ValueError('The line is an SVG path like "M 100 400 C 120 300, 200 200, 320 180", or points to pass through: [(100, 400), (160, 280), (320, 180)].')
+        d = _smooth_d([(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)])
+    w, h = image.get_width(), image.get_height()
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><path d="{d}"/></svg>'
+    ok, paths = image.import_paths_from_string(svg, len(svg), True, False)
+    if not ok or not paths:
+        raise ValueError('That line could not be read. Write it like "M 100 400 C 120 300, 200 200, 320 180".')
+    ids = paths[0].get_strokes()
+    flat = list(paths[0].stroke_interpolate(ids[0], 0.2)[0]) if ids else []
+    for p in paths:
+        image.remove_path(p)
+    if len(ids) > 1:
+        raise ValueError('A stem follows one line: use a single M. Call it once for each stem.')
+    pts = []
+    for i in range(0, len(flat) - 1, 2):
+        q = (flat[i], flat[i + 1])
+        if not pts or math.dist(pts[-1], q) > 0.01:
+            pts.append(q)
+    if len(pts) < 2:
+        raise ValueError('That line has no length.')
+    return pts
+
+def _smooth_d(pts, start=True):
+    """A smooth curve through points, as SVG path commands. Each handle is a third
+    of its own stretch, so points set unevenly still make a round curve."""
+    d = [f'M {pts[0][0]:.3f} {pts[0][1]:.3f}'] if start else []
+    def way(i):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        c = pts[i]
+        if 0 < i < len(pts) - 1:   # the nearer neighbour counts for more
+            p, q = math.dist(a, c) or 1e-6, math.dist(c, b) or 1e-6
+            x = (c[0] - a[0]) / p * q + (b[0] - c[0]) / q * p
+            y = (c[1] - a[1]) / p * q + (b[1] - c[1]) / q * p
+        else:
+            x, y = b[0] - a[0], b[1] - a[1]
+        m = math.hypot(x, y) or 1
+        return x / m, y / m
+    ways = [way(i) for i in range(len(pts))]
+    if len(pts) > 2:   # the ends carry the bend on instead of starting straight
+        for i, j in ((0, 1), (len(pts) - 1, len(pts) - 2)):
+            (x, y), (u, v) = ways[i], ways[j]
+            k = 2 * (x * u + y * v)
+            ways[i] = (k * x - u, k * y - v)
+    for i in range(len(pts) - 1):
+        b, c = pts[i], pts[i + 1]
+        turn = max(-1.0, min(1.0, ways[i][0] * ways[i + 1][0] + ways[i][1] * ways[i + 1][1]))
+        h = math.dist(b, c) / 3 * (2 / (1 + math.sqrt((1 + turn) / 2)))   # a true arc's handle, for its turn
+        h = min(h, math.dist(b, c) * 0.6)
+        d.append(f'C {b[0] + ways[i][0] * h:.3f} {b[1] + ways[i][1] * h:.3f} {c[0] - ways[i + 1][0] * h:.3f} {c[1] - ways[i + 1][1] * h:.3f} {c[0]:.3f} {c[1]:.3f}')
+    return ' '.join(d)
+
+def ava_stem(image, line, width=(24, 4), fill='#ffffff', name='Stem', ends='round'):
+    """A line that swells and tapers, as a VECTOR shape: stems, tendrils, curls,
+    brush-like strokes. line is an SVG path left open ("M 100 400 C 120 300, 200
+    200, 320 180") or points for it to pass through smoothly. width is one number,
+    or the thickness along the way, start to end: (24, 4) tapers, (4, 30, 4)
+    swells in the middle; 0 makes a point. ends='round' or 'flat'."""
+    if ends not in ('round', 'flat'):
+        raise ValueError(f"ends is 'round' or 'flat', not {ends!r}.")
+    pts = _along(image, line)
+    widths = [float(v) for v in (width if isinstance(width, (list, tuple)) else (width, width))]
+    if len(widths) == 1:
+        widths *= 2
+    if any(v < 0 for v in widths) or max(widths) <= 0:
+        raise ValueError('width is a thickness in pixels, e.g. width=(24, 4).')
+    dist = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        dist.append(dist[-1] + math.dist(a, b))
+    long = dist[-1]
+    count = int(min(96, max(12, long / 10)))
+    even, j = [], 0
+    for i in range(count + 1):
+        want = long * i / count
+        while j < len(dist) - 2 and dist[j + 1] < want:
+            j += 1
+        t = (want - dist[j]) / ((dist[j + 1] - dist[j]) or 1)
+        even.append((pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t))
+    def half(u):
+        x = u * (len(widths) - 1)
+        i = min(int(x), len(widths) - 2)
+        t = x - i
+        if len(widths) > 2:   # ease through the middle ones, so there is no kink
+            t = t * t * (3 - 2 * t)
+        return (widths[i] + (widths[i + 1] - widths[i]) * t) / 2
+    left, right, dirs = [], [], []
+    for i, p in enumerate(even):
+        a, b = even[max(i - 1, 0)], even[min(i + 1, count)]
+        m = math.dist(a, b) or 1
+        tx, ty = (b[0] - a[0]) / m, (b[1] - a[1]) / m
+        h = half(i / count)
+        dirs.append((tx, ty, h))
+        left.append((p[0] - ty * h, p[1] + tx * h))
+        right.append((p[0] + ty * h, p[1] - tx * h))
+    folded = any((q[i + 1][0] - q[i][0]) * dirs[i][0] + (q[i + 1][1] - q[i][1]) * dirs[i][1] < -0.05 for q in (left, right) for i in range(count))
+    if folded:
+        result['warnings'].append(f'"{name}": a bend is tighter than the line is thick, so its inside edge folds over. Make it thinner there, or open the bend.')
+    def cap(p, tx, ty, h, to):
+        """From one side of an end to the other: a half circle, a flat end or a point."""
+        if ends == 'flat' or h < 0.2:
+            return f'L {to[0]:.3f} {to[1]:.3f}'
+        nx, ny, q = -ty * h, tx * h, 0.5523
+        fx, fy = tx * h, ty * h
+        return (f'C {p[0] + nx + fx * q:.3f} {p[1] + ny + fy * q:.3f} {p[0] + fx + nx * q:.3f} {p[1] + fy + ny * q:.3f} {p[0] + fx:.3f} {p[1] + fy:.3f} '
+                f'C {p[0] + fx - nx * q:.3f} {p[1] + fy - ny * q:.3f} {p[0] - nx + fx * q:.3f} {p[1] - ny + fy * q:.3f} {p[0] - nx:.3f} {p[1] - ny:.3f}')
+    tx, ty, h = dirs[-1]
+    d = [_smooth_d(left), cap(even[-1], tx, ty, h, right[-1]), _smooth_d(right[::-1], start=False)]
+    tx, ty, h = dirs[0]
+    d += [cap(even[0], -tx, -ty, h, left[0]), 'Z']
+    return ava_shape(image, ' '.join(d), fill=fill, name=name)
+
+def ava_leaf(image, base, tip, width=40, bend=0.0, fill='#ffffff', name='Leaf'):
+    """A leaf (or petal, flame, drop of light) as a VECTOR shape: pointed at both
+    ends, from base=(x, y) to tip=(x, y), width pixels at its widest. bend curves
+    it sideways by that many pixels: positive bends to the right when you look
+    from base to tip, negative to the left."""
+    bx, by, tx, ty = float(base[0]), float(base[1]), float(tip[0]), float(tip[1])
+    long = math.dist((bx, by), (tx, ty))
+    if long < 1 or float(width) <= 0:
+        raise ValueError('A leaf needs base and tip apart from each other, and a width in pixels.')
+    ux, uy = (tx - bx) / long, (ty - by) / long
+    at = lambda u, off: f'{bx + ux * long * u - uy * off:.3f} {by + uy * long * u + ux * off:.3f}'
+    h, b = float(width) / 1.5, float(bend) / 0.75   # a curve reaches 3/4 of its handles
+    d = f'M {bx:.3f} {by:.3f} C {at(0.22, b + h)} {at(0.66, b + h)} {tx:.3f} {ty:.3f} C {at(0.66, b - h)} {at(0.22, b - h)} {bx:.3f} {by:.3f} Z'
+    return ava_shape(image, d, fill=fill, name=name)
+
 shutil.rmtree(_LOOK_DIR, ignore_errors=True)
 _install_gimp_guard()
 sys.addaudithook(_hook)
@@ -1662,13 +1990,14 @@ sys.addaudithook(_hook)
 # ── Ava's script ─────────────────────────────────────────────────────────────
 script_path = os.path.join(ASSET_DIR, 'script.py')
 ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
-      'Gimp': Gimp, 'Gegl': Gegl, 'Gio': Gio, 'os': os, 'KIT': KIT,
+      'Gimp': Gimp, 'Gegl': Gegl, 'Gio': Gio, 'os': os, 'math': math, 'KIT': KIT,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
       'ava_gradient': ava_gradient, 'ava_text': ava_text, 'ava_fonts': ava_fonts,
+      'ava_curved_text': ava_curved_text, 'ava_stem': ava_stem, 'ava_leaf': ava_leaf,
       'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style, 'ava_mode': ava_mode, 'ava_group': ava_group,
       'ava_stroke': ava_stroke, 'ava_mask': ava_mask, 'ava_mask_remove': ava_mask_remove,
       'ava_pixel_art': ava_pixel_art, 'ava_sheet': ava_sheet}
@@ -1678,6 +2007,8 @@ try:
     exec(code, ns)
 except BaseException as e:   # the saved work must stay as it was
     result['error'] = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-12:])
+    if 'NoneType' in str(e) and _not_found:
+        result['error'] += f'\nava_find came back with nothing earlier in this script: {_not_found[-1]}'
     shutil.rmtree(_STAGE, ignore_errors=True)
     shutil.rmtree(_TMP, ignore_errors=True)
     emit()

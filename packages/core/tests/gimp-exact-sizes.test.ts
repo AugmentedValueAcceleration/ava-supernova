@@ -28,6 +28,9 @@ describe('the exact sizes, read', () => {
     expect(parseImageSizes('64×64 and 128×128 PNG, transparent')).toEqual({ sizes: [[64, 64], [128, 128]], formats: ['png'], transparent: true });
     expect(parseImageSizes('1920x1080 JPEG, opaque')).toEqual({ sizes: [[1920, 1080]], formats: ['jpg'], transparent: false });
     expect(parseImageSizes('512 px square WebP, no transparency')).toEqual({ sizes: [[512, 512]], formats: ['webp'], transparent: false });
+    // Her own brief, 25 Dec 2026: right-sized favicons were reported as misses.
+    expect(parseImageSizes('Logo: 1600×480 PNG. favicons.ico containing 16/32/48/256, plus favicon-32.png, favicon-180.png (touch) and favicon-512.png').sizes).toEqual([[1600, 480], [32, 32], [180, 180], [512, 512]]);
+    expect(parseImageSizes('1024 x 1024 px PNG with a 20px border, and 48px').sizes).toEqual([[1024, 1024], [48, 48]]);
     expect(parseImageSizes('SVG, any size')).toEqual({ sizes: [], formats: ['svg'] });
   });
 

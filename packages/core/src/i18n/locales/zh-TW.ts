@@ -5590,4 +5590,11 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.voice.group_neutral': '自然英語',
   'dash.studio.voice.group_accent': '帶口音的英語',
   'dash.studio.voice.group_dialect': '地區性中文',
+  'studio.step.setup': '您的電腦上找不到此步驟所需的一個程式。Ava 會告訴您是哪一個。',
+  'studio.step.stopped': '已停止。',
+  'studio.step.brief': '需要先確認需求說明，因此尚未製作任何內容。',
+  'studio.step.paused': 'Ava 已暫停，以顯示目前的進度。',
+  'studio.step.stuck': 'Ava 已嘗試幾次但仍卡住。她會告訴您問題在哪裡。',
+  'studio.step.kept': '該次嘗試失敗。您的工作未變更，Ava 將檢查原因。',
+  'studio.step.tried': '該步驟未成功。Ava 將檢查原因。',
 };

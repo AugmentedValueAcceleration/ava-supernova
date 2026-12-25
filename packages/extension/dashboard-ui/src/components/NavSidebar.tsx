@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { todayLocal } from '@ava/core/dates';
 import { t, tt, useLocale, dateLocale } from '../i18n';
+import { studioFailureText } from '@ava/core/creative';
 import { post } from '../App';
 import type { Page, DashboardJournalDaySummary, HealthPlanSummary, ProviderKeyStatus } from '../types/messages';
 import {
@@ -685,7 +686,7 @@ function GenerationRail({ jobs, onOpen }: { jobs: GenerationJobLite[]; onOpen: (
           <button
             key={job.id}
             onClick={onOpen}
-            title={job.error || job.prompt}
+            title={failed ? (() => { const said = studioFailureText(job.error); return tt(said.key, said.en); })() : job.prompt}
             className="w-full text-left bg-transparent border-0 p-0 cursor-pointer flex flex-col gap-1"
           >
             <div className="flex items-baseline justify-between gap-2">

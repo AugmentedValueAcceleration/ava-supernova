@@ -86,6 +86,10 @@ export function parseImageSizes(text: string | undefined): ImageMeasures {
   const sizes: Array<[number, number]> = [];
   for (const m of low.matchAll(/(\d{1,5})\s*(?:px\s*)?[×x*]\s*(\d{1,5})/g)) sizes.push([Number(m[1]), Number(m[2])]);
   for (const m of low.matchAll(/(\d{1,5})\s*(?:px|pixels?)?\s*square/g)) sizes.push([Number(m[1]), Number(m[1])]);
+  // Icons are named by one number: "favicon-32.png", "512px".
+  const square = (n: number) => { if (n >= 16 && !sizes.some(([w, h]) => w === n && h === n)) sizes.push([n, n]); };
+  for (const m of low.matchAll(/[a-z][-_ ](\d{2,4})\.(?:png|jpe?g|webp|avif|gif)\b/g)) square(Number(m[1]));
+  for (const m of low.matchAll(/(?<![\d×x*.]\s*)\b(\d{2,4})\s*px\b(?!\s*(?:[×x*]|square|wide|tall|high|border|line|stroke|padding|margin|radius|corner))/g)) square(Number(m[1]));
   const formats = FORMATS.filter((t) => new RegExp(`\\b${t === 'jpg' ? 'jpe?g' : t}\\b`).test(low));
   const transparent = /\b(no|not|without)\s+transparen|\bopaque\b|solid background/.test(low) ? false
     : /transparen|see-through|alpha/.test(low) ? true : undefined;
@@ -562,9 +566,13 @@ const API_HINTS: Array<[RegExp, string]> = [
   [/'Layer' object has no attribute 'get_layers'/, 'A layer has no layers of its own. image.get_layers() lists them, top first, and they are not nested unless you made a group.'],
   [/has no attribute 'get_children'/, 'Use image.get_layers().'],
   [/has no attribute 'get_app'|has no attribute 'get_images'|'NoneType' object has no attribute 'get_layer/, 'Each run is a brand new GIMP with nothing open. Reach saved work with ava_image("name"); print(ava_images()) lists it.'],
+  [/'NoneType' object has no attribute/, 'ava_find gives None when there is no layer by that name; the report of your last run lists the real names.'],
   [/flatten an image without any visible layer|Nothing is visible in this image/, 'Every layer is hidden there. Check set_visible on your copy; at least one must be on.'],
   [/get_pixel|getv\(\)|get_components/, 'To read a colour, ava_pixel(image, x, y) gives the "#RRGGBB" you would really see. get_pixel reads one layer, in that layer\'s own coordinates and linear colour, which is rarely what you want.'],
-  [/too many values to unpack/, 'Several GIMP calls also return a success flag: ok, x, y = layer.get_offsets().'],
+  [/too many values to unpack/, 'Several GIMP calls also return a success flag: ok, x, y = layer.get_offsets(). To set text round a curve, ava_curved_text does the whole job.'],
+  [/not enough values to unpack|tuple index out of range|list index out of range/, 'If this was curve or offset maths, there is a helper: ava_curved_text for text round a circle, ava_stem for a tapering line, ava_leaf for a leaf or petal.'],
+  [/name '(ava_\w+)' is not defined/, 'There is no helper by that name. design_api_lookup(tool="gimp", query="ava") lists them all, with an example of each.'],
+  [/ava_\w+\(\) (got an unexpected keyword|missing \d+ required|takes )/, 'design_api_lookup(tool="gimp", query="that helper\'s name") shows exactly what it takes, with a working example.'],
   [/instances of a subclass Color/, 'Make a colour with Gegl.Color.new("#3FE8FF").'],
   [/Unsupported|No such property|property .* not found|object has no property/i, 'That filter does not have that setting. Look up the GEGL operation\'s property names for this version; dashes in names become underscores in ava_filter.'],
 ];
@@ -645,7 +653,7 @@ function runGimp(exe: string, args: string[], cwd: string, env: NodeJS.ProcessEn
 
 /** Her own print() lines, without GIMP's start-up chatter. */
 export function scriptOutput(out: string): string {
-  const noise = /^(INFO:|GIMP-Message|GIMP-Warning|A new version|It is recommended|batch command|Welcome to GIMP|@@AVA_RESULT@@|\s*$|\(.*:\d+\): )/;
+  const noise = /^(INFO:|GIMP-Message|GIMP-Warning|A new version|It is recommended|batch command|Welcome to GIMP|@@AVA_RESULT@@|Procedure 'python-fu-eval' returned|Stopping at failing batch command|\s*$|\(.*:\d+\): )/;
   // GIMP says this every time the batch Python ends, on a good run too. It is
   // not a crash, and reading it as one sent her after problems that weren't
   // there. A real crash names another plug-in, and that line stays.
@@ -654,6 +662,9 @@ export function scriptOutput(out: string): string {
 }
 
 // ── design_build_image ───────────────────────────────────────────────────────
+
+/** A script refused only for its work's name or brief, kept so it is never written twice. */
+const heldScripts = new WeakMap<object, string>();
 
 export class DesignBuildImageTool implements Tool {
   readonly name = 'design_build_image';
@@ -665,6 +676,7 @@ export class DesignBuildImageTool implements Tool {
   readonly schema: FunctionSchema = {
     name: 'design_build_image',
     description:
+      'NEEDS AN AGREED BRIEF: until they agree one for this work, the run is refused, so do not write a script before then; propose it with design_propose_image_brief. ' +
       'Run YOUR GIMP 3 Python on a piece of work and get back a preview image. Gimp, Gegl, Gio and ASSET_DIR are predefined, plus these helpers: ' +
       'ava_image(name, width, height) opens that image — its saved .xcf, INCLUDING anything the person changed by hand in GIMP — or makes a new transparent one the first time. A SET is several names in the same work. ' +
       'ava_layer(image, name, fill="#hex", mode="multiply", opacity=60) adds a layer; ava_mode(layer, "screen", opacity=80) changes how any layer or group blends (normal, multiply, screen, overlay, soft light, hard light, add, darken, lighten, difference, dodge, burn, colour, hue, saturation, luminosity; "pass through" for groups). ava_place(image, path, name) brings a file in as a layer (a Blender render, a generated reference; path relative to ASSET_DIR). ' +
@@ -674,7 +686,8 @@ export class DesignBuildImageTool implements Tool {
       'GAME WORK: ava_pixel_art(image, palette=16 or "kit" or ["#hex", ...], dither=False) makes an image pixel art for good, saved in the .xcf: hard edges for fills, strokes and text, whole-pixel scaling on export (use whole multiples, e.g. 16 to 64), and every export, final and look held to the palette while the .xcf keeps full colour; vector shapes are refused there. ava_sheet(frames, "walk.png", cols=4, padding=1, cell=(w, h), final=False) packs frames into one sprite sheet plus a .json map beside it (the TexturePacker hash layout Phaser, PixiJS, Godot and Unity importers read); frames are image names, images or files in order, or ONE image whose visible layers are the frames, bottom layer first. ' +
       'DRAWING — use these, they are the verified GIMP 3.2 calls: ava_fill(layer, shape, "#hex") and ava_cut(layer, shape) (real transparency, for negative space). A shape is a flat point list [x1,y1,x2,y2,...], dict(rect=(x,y,w,h), radius=12), dict(ellipse=(x,y,w,h)), or dict(svg="M 10 10 C 40 0, 60 0, 90 10 Z") for SMOOTH CURVES; several shapes in a tuple act together. A layer (or its name) is a shape too: its own outline. ava_gradient(layer, shape, "#top", "#bottom", y0, y1) fills top to bottom; line=(x0, y0, x1, y1) runs it in any direction, and radial=True with line=(cx, cy, x, y) spreads it from a centre. ava_stroke(layer, shape_or_layer, "#hex", width=4, join="round") paints an outline along a shape or around a layer\'s art. ' +
       'MASKS hide without erasing, and the person can repaint them in GIMP: ava_mask(layer, show=shape) shows only that part, hide=shape hides it, fade=(x0, y0, x1, y1) fades it out in any direction (radial=True from a centre), soft=8 softens the edge; they combine, and work on text, vector shapes and groups, which stay editable. Calling it again starts afresh; ava_mask_remove(layer) takes it off. Use a mask rather than ava_cut whenever it might change. ' +
-      'VECTOR SHAPES: ava_shape(image, shape, fill="#hex", stroke="#hex" or None, width=4.0, name="Badge") makes the same shapes as a vector layer: sharp at any size, editable in GIMP, a real shape in an SVG. ava_shape_style(layer, fill=, stroke=, width=) changes it later. Pixel tools (ava_fill, ava_cut, ava_gradient, ava_stroke, apply=True) refuse a vector shape, because they would turn it into pixels. ' +
+      'VECTOR SHAPES: ava_shape(image, shape, fill="#hex", stroke="#hex" or None, width=4.0, name="Badge") makes the same shapes (or an SVG path as it is, "M 10 10 C ... Z") as a vector layer: sharp at any size, editable in GIMP, a real shape in an SVG. ava_shape_style(layer, fill=, stroke=, width=) changes it later. Pixel tools (ava_fill, ava_cut, ava_gradient, ava_stroke, apply=True) refuse a vector shape, because they would turn it into pixels. Inside ONE shape, where parts overlap becomes a HOLE: to join overlapping pieces, make each its own ava_shape and group them. ' +
+      'NEVER WORK OUT CURVES BY HAND, these do it and stay sharp vectors: ava_curved_text(image, "WORDS", centre=(x, y), radius=400, font="...", size=96, colour="#hex", side="top"|"bottom", spacing=0.0, fit=150) sets text round a circle, radius to the middle of the capitals; ava_stem(image, "M 100 400 C 120 300, 200 200, 320 180" or points to pass through, width=(24, 4), fill="#hex", name="Stem") is a line that tapers or swells, for stems, tendrils and curls; ava_leaf(image, base=(x, y), tip=(x, y), width=40, bend=0, fill="#hex", name="Leaf") is a leaf, petal or simple flame. ' +
       'Choose VECTOR (ava_shape) for logos, icons, UI shapes and anything for the web or print at many sizes; choose PIXELS (ava_layer + ava_fill) for textures, painted light, glows and soft looks. SVG and PDF: ava_export / ava_final(image, "logo.svg") keep shapes as shapes. In an SVG, text becomes letter outlines, so it looks the same everywhere with no font needed (the .xcf keeps the editable text); a PDF keeps real text with its font inside. Any painted layer, any layer with an effect or a mask, and any group with an effect or a mask goes into an SVG or PDF as a picture of how it looks, and the run warns you which. ' +
       'LOOK: ava_show(image_or_file, crop=(x,y,w,h), on="#hex" or a picture, label="...") brings it back to you at up to 1024px, up to 4 per run; with none, you see the images this run touched. ava_proof(image_or_file, on=("#f4f4f4","#101014"), widths=(256,120,64)) makes the proof sheet: large on each background, plus its real small sizes. Use these and judge by eye; never measure pixels to find out whether something shows. ' +
       'LAYERS: ava_copy_layer(layer, "name", into=other_image), ava_remove(layer), ava_move(layer, to="top"|"bottom", above=other, below=other, into=group, or into=image to leave a group). GROUPS: ava_group(image, "Badge", ["Plate", "Icon", "Word"]) puts layers in a group (a folder in GIMP), keeping their order; an effect, mask, mode or opacity on the group covers all of it, so one shadow sits under a whole badge. ava_find finds layers inside groups, and the report shows the tree. ava_merged(image, layers, "name") is a merged copy as one new layer in the same image, originals untouched. ava_glow(image, layers, radius=24.0, opacity=50.0, colour="#hex", name="Glow") is a real switchable glow; call twice for bloom plus halo. ava_pixel(image, x, y) reads the true "#RRGGBB" there. ava_images() lists the saved images. os is predefined. ' +
@@ -688,12 +701,13 @@ export class DesignBuildImageTool implements Tool {
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'The name of the work, e.g. "Stat Icons". The same name continues the same work.' },
+        name: { type: 'string', description: 'The name of the work EXACTLY as on its agreed brief, e.g. "Stat Icons". Several designs or ideas are not several works: they are images inside it, ava_image("Idea A", w, h).' },
         script: { type: 'string', description: 'GIMP 3 Python for THIS step only.' },
+        use_kept_script: { type: 'boolean', description: 'Run the script you already wrote, after a refusal that said it was kept. Leave out script.' },
         description: { type: 'string', description: 'One line for the Library card.' },
         timeout_seconds: { type: 'number', description: `How long GIMP may run. Default ${DEFAULT_TIMEOUT_S}, most ${MAX_TIMEOUT_S}.` },
       },
-      required: ['name', 'script'],
+      required: ['name'],
     },
   };
 
@@ -729,23 +743,33 @@ export class DesignBuildImageTool implements Tool {
     started: (name: string, slug: string, assetDir: string) => void,
   ): Promise<ToolResult> {
     const name = String(args.name ?? '').trim();
-    const script = String(args.script ?? '');
+    const holder = context.sharedState as object | undefined;
+    const script = String(args.script ?? '') || (args.use_kept_script && holder ? heldScripts.get(holder) ?? '' : '');
     const slug = modelSlug(name);
     if (!slug) return { success: false, output: 'Missing `name` — the name of the work.' };
     if (!script.trim()) return { success: false, output: 'Missing `script` — the GIMP Python for this step.' };
 
     const brief = await readImageBrief(slug);
+    // Writing it took minutes and nothing is wrong with it: she can run it as it is.
+    if (brief?.status !== 'agreed' && holder) heldScripts.set(holder, script);
+    const kept = holder ? ' Your script is KEPT: when that is right, call this again with use_kept_script=true and no script.' : '';
     if (!brief) {
-      return { success: false, output: `Nothing was made: "${name}" has no brief yet. Research it, then propose the brief with design_propose_image_brief — the person agrees it on the card first.` };
+      // A test under its own name is how a run was lost on the first full logo.
+      const agreed = (await listImageWork()).filter((w) => w.brief?.status === 'agreed').map((w) => w.name);
+      if (/^(test|try|draft|trial|sketch)\b|\btest\b/i.test(name) && agreed.length) {
+        return { success: false, output: `Nothing was made: "${name}" is not a piece of work. A test lives inside the work it is for: run this again with name="${agreed[0]}"${agreed.length > 1 ? ` (or ${agreed.slice(1, 6).map((n) => `"${n}"`).join(', ')})` : ''} and open it with ava_image("test-...", w, h) in the script.${kept}` };
+      }
+      return { success: false, output: `Nothing was made: "${name}" has no brief yet.${agreed.length ? ` Work with an agreed brief: ${agreed.slice(0, 6).map((n) => `"${n}"`).join(', ')}; if this is a step on one of those, use its exact name. If not, research` : ' Research'} it, then propose the brief with design_propose_image_brief — the person agrees it on the card first.${kept}` };
     }
     if (brief.status !== 'agreed') {
       return {
         success: false,
         output: `Nothing was made: the brief for "${name}" is still waiting for the person to agree it on the card` +
-          `${brief.editedByPerson ? ' (they edited it — read their changes in the room context and talk them through)' : ''}.`,
+          `${brief.editedByPerson ? ' (they edited it — read their changes in the room context and talk them through)' : ''}.${kept}`,
       };
     }
 
+    if (holder) heldScripts.delete(holder);
     const refused = checkGimpScript(script);
     if (refused) return { success: false, output: refused };
 

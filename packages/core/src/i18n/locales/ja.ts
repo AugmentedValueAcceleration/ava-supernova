@@ -5591,4 +5591,11 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.voice.group_neutral': '自然な英語',
   'dash.studio.voice.group_accent': 'アクセント付き英語',
   'dash.studio.voice.group_dialect': '地域別中国語',
+  'studio.step.setup': '必要なプログラムがコンピュータ上に見つかりませんでした。Ava がどれが必要か教えてくれます。',
+  'studio.step.stopped': '停止しました。',
+  'studio.step.brief': 'ブリーフが先にあるため、まだ何も作成されていません。',
+  'studio.step.paused': 'Ava が現在の状況を示すために一時停止しました。',
+  'studio.step.stuck': 'Ava はこれを数回試みましたが、行き詰まっています。問題をお知らせします。',
+  'studio.step.kept': 'その試行は失敗しました。作業内容は変更されておらず、Ava が理由を確認します。',
+  'studio.step.tried': 'その手順は失敗しました。Ava が理由を確認します。',
 };

@@ -671,11 +671,13 @@ print("mask", ava_pixel(img, 250, 50), ava_pixel(img, 250, 150), m.get_mode().va
 s = ava_layer(img, "Frame")
 ava_stroke(s, dict(rect=(150, 120, 100, 60)), "#00ff00", 6)
 print("stroke", ava_pixel(img, 150, 150), ava_pixel(img, 200, 150))
-for bad in ('ava_fill(g, dict(rect=(0, 0, 5, 5)), "#000")', 'ava_mode(a, "pass through")', 'ava_mode(a, "sparkle")', 'ava_fill(s, dict(rect=(400, 400, 5, 5)), "#000")'):
+for bad in ('ava_fill(g, dict(rect=(0, 0, 5, 5)), "#000")', 'ava_mode(a, "sparkle")', 'ava_fill(s, dict(rect=(400, 400, 5, 5)), "#000")'):
     try:
         exec(bad); print("NO ERROR", bad)
     except ValueError as e:
         print("refused:", str(e)[:70])
+ava_mode(a, "pass through")
+print("alone", a.get_mode().value_nick)
 f = ava_image("fade", 100, 100)
 ava_layer(f, "White", fill="#ffffff")
 dark = ava_layer(f, "Dark", fill="#000000")
@@ -701,7 +703,8 @@ ava_export(img, "kit.svg")
     expect(res.output).toContain('mask #808080 #FFFFFF multiply');
     expect(res.output).toContain('stroke #00FF00 #FFFFFF');
     expect(res.output).toContain('refused: "Badge" is a group, which has no pixels');
-    expect(res.output).toContain('refused: "pass through" is only for groups');
+    expect(res.output).toContain('so "A" was left as Normal');
+    expect(res.output).toContain('alone normal');
     expect(res.output).toContain('refused: No blend mode called "sparkle"');
     expect(res.output).toContain('refused: That shape covers nothing on the canvas');
     expect(res.output).not.toContain('NO ERROR');

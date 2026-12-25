@@ -4,7 +4,7 @@ import type { ExtToDashboardMessage, ChatModel } from '../types/messages';
 import { PenNib } from '@phosphor-icons/react';
 import { post } from '../App';
 import { BrandKitsPage, type KitActions } from '../components/BrandKitsPage';
-import {
+import { BRIEF_FIRST,
   TTS_VOICE_SPEEDS, TTS_VOICE_VOLUMES, voiceSpeechRate, voiceVolume, type MediaMaker,
   PICTURE_SIZES, STARTING_VOICE, clipCost, clipLengths, clipResolutions, fitClipLength, mediaPanelLine, pictureCost, pictureSize, studioLanguages, studioVoice, voiceCost, voiceForLanguage,
 } from '@ava/core/creative';
@@ -913,11 +913,11 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     if (view === 'model' || view === 'gimp') {
       // She sees the card as it stands — including his edits — every turn.
       const roster = roomRoster(roomWork);
-      if (!activeModel) return `${roster} Nothing is on the stage: they are starting something new here. Ask what they want to make; a new piece needs a NEW name, because the same name continues the old work.`;
+      if (!activeModel) return `${roster} Nothing is on the stage: they are starting something new here. Ask what they want to make; a new piece needs a NEW name, because the same name continues the old work. ${BRIEF_FIRST}`;
       const b = activeModel.brief;
       const head = `${view === 'gimp' ? 'Work' : 'Model'} on the stage: "${activeModel.name}"${activeModel.brief?.stand_in_for ? ` (a STAND-IN: Unreal's ${activeModel.brief.mannequin === 'manny' ? 'Manny' : 'Quinn'} for the character "${activeModel.brief.stand_in_for}"; its clips are that character's)` : activeModel.brief?.kind ? ` (a ${activeModel.brief.kind})` : ''} (${activeModel.built ? 'made' : 'not made yet'})`;
-      if (!b) return `${roster} ${head} · no brief yet${activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : ''}`;
-      const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}`;
+      if (!b) return `${roster} ${head} · no brief yet. ${BRIEF_FIRST}${activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : ''}`;
+      const status = b.status === 'agreed' ? 'brief AGREED by them' : `brief waiting for their agreement${b.edited_by_person ? ' — THEY EDITED IT, work from their version' : ''}. ${BRIEF_FIRST}`;
       const art = (activeModel.references?.length ? ` · their art in references/: ${activeModel.references.join(', ')}` : '')
         + (activeModel.found?.length ? ` · pictures you found, on the card: ${activeModel.found.map((p) => p.file).join(', ')}` : '')
         + (activeModel.clips?.length ? ` · ANIMATIONS, each with its own clip brief: ${activeModel.clips.map((c) => `"${c.clip}" (${c.status === 'agreed' ? `AGREED${c.made ? ', made' : ''}` : 'waiting for their agreement'}${c.edited_by_person ? ', THEY EDITED IT, work from their version' : ''}: ${c.fields.map((f) => `${f.label}: ${f.value}`).join('; ')})`).join(' · ')}` : '');

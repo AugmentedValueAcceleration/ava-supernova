@@ -5569,4 +5569,11 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.voice.group_neutral': '自然英语',
   'dash.studio.voice.group_accent': '带口音的英语',
   'dash.studio.voice.group_dialect': '中文方言',
+  'studio.step.setup': '您的计算机上找不到此步骤所需的一个程序。Ava 会告诉您是哪一个。',
+  'studio.step.stopped': '已停止。',
+  'studio.step.brief': '需要先确定简报，因此尚未制作任何内容。',
+  'studio.step.paused': 'Ava 已暂停，以便向您展示当前进度。',
+  'studio.step.stuck': 'Ava 已尝试多次但卡住了。她会告诉您问题出在哪里。',
+  'studio.step.kept': '那次尝试未成功。您的工作保持不变，Ava 将查看原因。',
+  'studio.step.tried': '该步骤未成功。Ava 将查找原因。',
 };

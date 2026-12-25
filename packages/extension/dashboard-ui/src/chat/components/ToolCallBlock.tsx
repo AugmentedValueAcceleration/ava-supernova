@@ -10,7 +10,9 @@
  *       - everything else → JSON args + text result
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useContext, useEffect } from 'react';
+import { studioFailureText } from '@ava/core/creative';
+import { StudioRoomContext } from '../studio-room';
 import type { ToolCallDisplay } from '../../types/messages';
 import { CopyButton } from './CopyButton';
 import { getToolHeader } from './tool-header';
@@ -29,6 +31,7 @@ export function ToolCallBlock({ toolCall, onConfirmation }: ToolCallBlockProps) 
   const isFailed = toolCall.status === 'failed';
   const isPending = toolCall.status === 'pending_confirmation';
   const isRunning = toolCall.status === 'running';
+  const inStudio = useContext(StudioRoomContext);
 
   const [expanded, setExpanded] = useState(isFailed || isPending);
   useEffect(() => {
@@ -43,6 +46,19 @@ export function ToolCallBlock({ toolCall, onConfirmation }: ToolCallBlockProps) 
   const liveLineCount = liveOutput ? liveOutput.split('\n').length : 0;
 
   const resultLines = toolCall.result ? toolCall.result.split('\n').length : 0;
+
+  // The Creative Studio is for everyone: a failed step says so in plain words,
+  // and never prints the error. Ava still has all of it.
+  if (inStudio && isFailed) {
+    const said = studioFailureText(toolCall.result);
+    return (
+      <div className="my-1 flex items-start gap-2 pl-2.5 pr-2 py-1.5 text-[12px] leading-relaxed text-[var(--text-secondary)]"
+        style={{ borderLeft: '2px solid color-mix(in srgb, var(--accent) 38%, transparent)' }}>
+        <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+        <span>{tt(said.key, said.en)}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="my-1">

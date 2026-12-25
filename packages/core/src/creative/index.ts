@@ -160,6 +160,7 @@ export * from './voices.js';
 export * from './minimax-voices.js';
 export * from './media-makers.js';
 export * from './studio-panel.js';
+export * from './studio-failure.js';
 
 /**
  * Pace and loudness: the only two delivery controls this model honours.

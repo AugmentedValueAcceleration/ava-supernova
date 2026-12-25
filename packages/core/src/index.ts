@@ -650,6 +650,7 @@ export { makeImage, makeVoice, startClip, finishClip, resolveMaker, readMakerCho
 export type { MadeWith, MakerKeys, ImageRequest, VoiceRequest, ClipRequest } from './creative/make-media.js';
 export { pickMaker, makerOfModel, MEDIA_MAKERS, MEDIA_KINDS, MAKER_NAME, NO_MAKER_KEY, CLIP_SECONDS } from './creative/media-makers.js';
 export type { MediaMaker, MediaKind, MakerChoices } from './creative/media-makers.js';
+export { studioFailure, studioFailureText } from './creative/studio-failure.js';
 // Keyless image work on the user's own machine — background removal, logo vectorising (BYOK plan, 1 Nov 2026).
 export { removeWhiteBackground, vectorizeLogo, matteWhite, decodeImage, encodePng, bytesFromDataUrl } from './creative/image-local.js';
 export { readFolders, createFolder, renameFolder, moveFolder, deleteFolder, addToFolder, removeFromFolder, setMemberPick, setFolderNote, findFolder, folderPath, missingFiles, foldersFile, MAX_FOLDER_NAME, MAX_FOLDER_DEPTH, MAX_FOLDER_NOTE } from './creative/library-folders.js';

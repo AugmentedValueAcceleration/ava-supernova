@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import type { UIMessage } from '../../types/messages';
 import { MessageBubble } from './MessageBubble';
+import { StudioRoomContext } from '../studio-room';
 import { ThinkingIndicator } from './ThinkingIndicator';
 import { PersonaStatus } from './PersonaStatus';
 import { Icon } from '../../components/Icon';
@@ -65,7 +66,15 @@ interface ChatContainerProps {
 // / activeModel / models stay in ChatContainerProps for caller
 // compatibility but are no longer destructured here.
 
-export function ChatContainer({ messages, isThinking, thinkingLabel, onConfirmation, onContinue, onRate, chatEndRef, scrollRef, onScroll, initialized, conductorActive, conductorMode, activePersonas, onSuggestion, userName, userAvatarUrl, lane = 'main', designRoom = 'icon' }: ChatContainerProps) {
+export function ChatContainer(props: ChatContainerProps) {
+  return (
+    <StudioRoomContext.Provider value={props.lane === 'design'}>
+      <ChatList {...props} />
+    </StudioRoomContext.Provider>
+  );
+}
+
+function ChatList({ messages, isThinking, thinkingLabel, onConfirmation, onContinue, onRate, chatEndRef, scrollRef, onScroll, initialized, conductorActive, conductorMode, activePersonas, onSuggestion, userName, userAvatarUrl, lane = 'main', designRoom = 'icon' }: ChatContainerProps) {
   useLocale();
   // Don't render welcome screen until init message arrives — prevents setup banner flash
   if (!initialized && messages.length === 0) {

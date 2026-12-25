@@ -5587,4 +5587,11 @@ export const ptStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.voice.group_neutral': 'Inglês Natural',
   'dash.studio.voice.group_accent': 'Inglês com sotaque',
   'dash.studio.voice.group_dialect': 'Chinês Regional',
+  'studio.step.setup': 'Um programa necessário não foi encontrado no seu computador. Ava informará qual é.',
+  'studio.step.stopped': 'Parado.',
+  'studio.step.brief': 'O briefing vem primeiro, então nada foi criado ainda.',
+  'studio.step.paused': 'Ava pausou para mostrar onde chegou.',
+  'studio.step.stuck': 'Ava tentou isso algumas vezes e travou. Ela informará qual é o problema.',
+  'studio.step.kept': 'Essa tentativa não funcionou. Seu trabalho permanece inalterado e Ava verificará o motivo.',
+  'studio.step.tried': 'Esse passo não funcionou. Ava verificará o motivo.',
 };

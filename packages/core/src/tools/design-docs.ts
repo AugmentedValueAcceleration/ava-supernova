@@ -23,6 +23,7 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel, ToolOutputT
 import type { FunctionSchema } from '../providers/types.js';
 import { findBlender, blenderMissingMessage } from './blender/find-blender.js';
 import { findGimp, gimpMissingMessage } from './gimp/find-gimp.js';
+import { lookupGimpHelper } from './gimp/helper-docs.js';
 import { manualCredit, manualPathFromUrl, manualUrl, readManualPage } from './blender-manual.js';
 
 const MAX_LOOKUP = 8_000;
@@ -326,7 +327,7 @@ export class DesignApiLookupTool implements Tool {
     description:
       'Look up the REAL API in the installed Blender or GIMP before you write a script: no guessing from memory. Needs no brief and changes nothing. ' +
       'Blender: "bpy.ops.object.bake" (an operator and its options), "bpy.ops.uv" (a module\'s operators), "ShaderNodeMix" (a node\'s exact inputs and outputs), "bpy.types.Material" (properties), "driver_add" or "Object.shape_key_add" (what a thing itself can do). ' +
-      'GIMP: "Gimp.Image.select_ellipse" (the exact signature), "Gimp.ChannelOps" (values), "Gimp.TextLayer" (members), "gegl:dropshadow" (a filter\'s settings), "filters" or "filters:blur" (every effect, or those matching a word). ' +
+      'GIMP: "ava_shape" (one of your own helpers: how it works, with an example that runs; "ava" lists them all), "Gimp.Image.select_ellipse" (the exact signature), "Gimp.ChannelOps" (values), "Gimp.TextLayer" (members), "gegl:dropshadow" (a filter\'s settings), "filters" or "filters:blur" (every effect, or those matching a word). ' +
       'Any plain word searches the names, e.g. "bake" or "gradient". Use it BEFORE writing a call you are not certain of; use design_read_docs for how a technique is done.',
     parameters: {
       type: 'object',
@@ -342,8 +343,11 @@ export class DesignApiLookupTool implements Tool {
     const tool = args.tool === 'gimp' ? 'gimp' : 'blender';
     const query = String(args.query ?? '').trim();
     if (!/^[\w.:-]{1,120}$/.test(query)) {
-      return { success: false, output: 'Give one name or word to look up, e.g. "bpy.ops.object.bake", "gegl:dropshadow" or "bake".' };
+      return { success: false, output: 'Give one name or word to look up, e.g. "bpy.ops.object.bake", "gegl:dropshadow", "ava_shape" or "bake".' };
     }
+    // Our own helpers are not in GIMP, so GIMP cannot answer for them.
+    const ours = tool === 'gimp' ? lookupGimpHelper(query) : null;
+    if (ours?.exact) return { success: true, output: ours.text.slice(0, MAX_LOOKUP) };
     const id = randomUUID();
     const scriptPath = join(tmpdir(), `ava-lookup-${id}.py`);
     let out: string;
@@ -368,7 +372,7 @@ export class DesignApiLookupTool implements Tool {
     const a = out.indexOf(START);
     const b = out.indexOf(END);
     if (a < 0 || b < 0) return { success: false, output: `The lookup did not finish in ${version}. Its last output:\n${out.split(/\r?\n/).slice(-10).join('\n')}` };
-    return { success: true, output: `From the installed ${version}:\n${out.slice(a + START.length, b).trim().slice(0, MAX_LOOKUP)}` };
+    return { success: true, output: `${ours ? `${ours.text}\n\n` : ''}From the installed ${version}:\n${out.slice(a + START.length, b).trim().slice(0, MAX_LOOKUP)}` };
   }
 }
 

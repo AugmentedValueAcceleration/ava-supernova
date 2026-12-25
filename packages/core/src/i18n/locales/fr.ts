@@ -5585,4 +5585,11 @@ export const frStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.voice.group_neutral': 'Anglais naturel',
   'dash.studio.voice.group_accent': 'Anglais avec un accent',
   'dash.studio.voice.group_dialect': 'Chinois régional',
+  'studio.step.setup': 'Un programme nécessaire n\'a pas été trouvé sur votre ordinateur. Ava vous dira lequel.',
+  'studio.step.stopped': 'Arrêté.',
+  'studio.step.brief': 'Le brief vient en premier, donc rien n\'a encore été créé.',
+  'studio.step.paused': 'Ava fait une pause pour vous montrer où en est le travail.',
+  'studio.step.stuck': 'Ava a essayé cela à plusieurs reprises et est bloquée. Elle vous dira quel est le problème.',
+  'studio.step.kept': 'Cette tentative n\'a pas fonctionné. Votre travail est inchangé, et Ava va chercher pourquoi.',
+  'studio.step.tried': 'Cette étape n\'a pas fonctionné. Ava va chercher pourquoi.',
 };
