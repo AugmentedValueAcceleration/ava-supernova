@@ -297,8 +297,8 @@ describe.skipIf(!gimp)('in GIMP', () => {
   }, 120_000);
 
   it('a wrong filter or setting name says what is right', async () => {
-    const op = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_filter(img.get_layers()[0], "gegl:drop-shadow")' });
-    expect(op.output).toContain('There is no filter called "gegl:drop-shadow"');
+    const op = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_filter(img.get_layers()[0], "gegl:dropshade")' });
+    expect(op.output).toContain('There is no filter called "gegl:dropshade"');
     expect(op.output).toContain('gegl:dropshadow');
     const prop = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_filter(img.get_layers()[0], "gegl:dropshadow", blur=3.0)' });
     expect(prop.output).toContain('has no setting "blur"');

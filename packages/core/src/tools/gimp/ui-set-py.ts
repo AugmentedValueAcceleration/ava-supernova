@@ -202,7 +202,11 @@ def _note_control(name, flats, blanks, looks, label_art, words=None):
         if ink and at:
             out['label'] = {'colour': _hex([sorted(data[i * 4 + c] for i in ink)[len(ink) // 2] for c in range(3)]), 'height': _one(at[3])}
             if words is not None:   # so a screen can say something else in the same lettering
-                out['label'].update(font=words.get_font().get_name(), size=_one(words.get_font_size()[0]))
+                said = str(words.get_text() or '')
+                pt = words.get_font_size()[0]
+                # Spacing as a share of the letter size, so it holds at any size.
+                out['label'].update(font=words.get_font().get_name(), size=_one(pt), spacing=round(words.get_letter_spacing() / pt, 4) if pt else 0,
+                                    caps=len(said) > 1 and said.isupper())
     st['controls'][name] = out
 
 def _css_name(s):

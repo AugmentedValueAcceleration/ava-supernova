@@ -96,4 +96,32 @@ ava_ui_words(s, "Tiny", 20, 600, size=9)`);
     const shown = (await brandKitsForApps()).kits.find((k) => k.id === kit!.id)!;
     expect(Object.keys(shown.fileMap!)).toEqual(['pieces/ui_style/calm-set.png']);
   });
+
+  it('measures contrast as people see it, and words on a piece keep its lettering (real Ava, 26 Dec 2026)', async () => {
+    const res = await run(`b = ava_image("play", 480, 192)
+ava_shape(b, dict(points=[(24, 24), (456, 24), (456, 168), (24, 168)]), fill="#3A322C", name="Face")
+ava_text(b, "PLAY", font="Sans-serif Bold", size=54, colour="#F0E3CC", x=170, y=60, spacing=9, name="Word")
+made = ava_ui_set("iron", [dict(name="play", image="play", label="Word", states=("normal",))], use="game", on="#120F0D")
+ava_show(made)
+s = ava_ui_screen("menu", (1920, 1080), on="#120F0D")
+ava_ui_words(s, "The long ashfall", 164, 300, size=28, colour="#8A7A5C", called="kicker")
+ava_ui_words(s, "Dim", 164, 500, size=28, colour="#4A4234", called="dim")
+ava_ui_put(s, "play", 160, 600, words="New game", called="new")
+ava_ui_put(s, "play", 160, 750, words="Quit", caps=False, called="quit")
+glow = ava_layer(s, "Glow")
+ava_fill(glow, dict(ellipse=(900, 800, 200, 100)), "#FF6A1F")
+ava_filter(glow, "gauss", radius=14)
+ava_filter(glow, "dropshadow", radius=8, opacity=28)
+word = lambda n: next(l for l in s.get_layers() if l.get_name() == n + " words")
+print("SAYS", word("new").get_text(), word("quit").get_text(), round(word("new").get_letter_spacing() / word("new").get_font_size()[0], 3))
+print("GLOW", [f.get_name() for f in glow.get_filters()])
+for i in range(4): ava_show(s, label=f"look {i}")`);
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('SAYS NEW GAME Quit 0.167');
+    expect(res.output).toMatch(/GLOW \[.*Shadow/);
+    expect(res.output).not.toContain('"kicker" is hard to read');       // 4.6 to 1; it was called 1.5
+    expect(res.output).toMatch(/"dim" is hard to read: contrast 1\.9 to 1, and it needs 3/);
+    expect(res.output).toContain('menu: the whole screen, with the edges');   // never dropped by the limit
+    expect(res.output).not.toContain('"menu: the whole screen');
+  }, 240_000);
 });

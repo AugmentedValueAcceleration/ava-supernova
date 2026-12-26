@@ -74,6 +74,9 @@ def ava_ui_screen(name, size='phone', height=None, on=None, scale=None):
         w, h, safe, k = _SCREENS[size.lower()]
     else:
         (w, h), safe, k = [int(v) for v in size], (0, 0, 0, 0), 1
+        if w >= 1280 and abs(w / h - 16 / 9) < 0.01 and any(s['use'] == 'game' for s in _ui_sets().values()):
+            # A television's shape with a game's pieces is a game screen, in numbers.
+            size, safe = 'game', (round(h * 0.05), round(w * 0.05)) * 2
     h = int(height or h)
     k = int(scale or k)
     if not (50 <= w * k <= 6000 and 50 <= h * k <= 12000):
@@ -121,13 +124,15 @@ def _piece_file(piece, state, blank, want):
             return have[f], f, 'blank' in stem[len(piece):]
     return None, None, False
 
-def ava_ui_put(screen, piece, x, y, w=None, h=None, state='normal', words=None, called=None, size=None, ink=None, font=None):
+def ava_ui_put(screen, piece, x, y, w=None, h=None, state='normal', words=None, called=None, size=None, ink=None, font=None, caps=None):
     """Put a finished piece of this work's set on a screen: its visible edge at
     x, y, and w by h if it stretches, all in real-size pixels. words = what this
     one says, as live text on the blank version ("Save", "New game"); leave it out
     for the words it was drawn with. state = any state it has. called = its name
     here, e.g. "save": put it again under the same name to move it or change
-    it. size, ink and font change the words. Returns (x, y, w, h)."""
+    it. The words are set as the piece's own were: font, size, letter spacing,
+    and capitals if those were all capitals (caps=False keeps them as typed).
+    size, ink and font change them. Returns (x, y, w, h)."""
     image, note = _on_screen(screen)
     k, piece = note['scale'], _safe_name(piece)
     info = next((dict(s['controls'].get(piece) or {}, pixel=any(p == piece or p.startswith(piece + '-') for p in s['pixel']), control=piece in s['controls']) for s in _ui_sets().values() if piece in s['pieces']), None)
@@ -187,7 +192,8 @@ def ava_ui_put(screen, piece, x, y, w=None, h=None, state='normal', words=None, 
     if words:
         lab = (info or {}).get('label') or {}
         want = float(size or lab.get('size') or max(11, th / k * 0.34))
-        lay = ava_text(image, str(words), font=font or lab.get('font') or _kit_font('ui', 'body') or 'Sans-serif Bold', size=want * k, colour=ink or lab.get('colour') or '#ffffff', name=called + ' words')
+        says = str(words).upper() if (lab.get('caps') if caps is None else caps) else str(words)
+        lay = ava_text(image, says, spacing=lab.get('spacing', 0) * want * k, font=font or lab.get('font') or _kit_font('ui', 'body') or 'Sans-serif Bold', size=want * k, colour=ink or lab.get('colour') or '#ffffff', name=called + ' words')
         tx, ty, iw, ih = _ink(image, lay) or (0, 0, lay.get_width(), lay.get_height())
         drop = round((info['states'].get(state) or {}).get('move_down', 0) * k) if info and info.get('states') else 0
         lay.set_offsets(round(x * k + (tw - lay.get_width()) / 2), round(y * k + (th - lay.get_height()) / 2) + drop)
@@ -283,7 +289,8 @@ def _check_screen(name, image):
             if not any(abs(seen[i * 4 + c] - data[i * 4 + c]) > 12 for i in under for c in range(3)):
                 warn(f'"{l.get_name()}" cannot be seen: something covers it, or it is the colour of what is behind it.')
                 continue
-            colour = tuple(l.get_color().get_rgba()[:3])
+            # With no space named, GIMP hands back linear light, and every ratio comes out wrong.
+            colour = tuple(l.get_color().get_rgba_with_space(None)[:3])
             got = _contrast_of(colour, _mean_on(data, under, (1, 1, 1)))
             px = l.get_font_size()[0] / k
             need = 3 if px >= 24 else 4.5
@@ -302,6 +309,6 @@ def _check_screen(name, image):
             _block(shot, x, y, bw, bh, '#FF2D9B')
             shot.get_layers()[0].set_opacity(28)
     shot.flatten()
-    _keep_look(shot, f'{name}: the whole screen' + (', with the edges the phone or television may cover in pink (only here, not in the file)' if any(note['safe']) else ''))
+    _keep_look(shot, f'{name}: the whole screen' + (', with the edges the phone or television may cover in pink (only here, not in the file)' if any(note['safe']) else ''), must=True)
     shot.delete()
 `;

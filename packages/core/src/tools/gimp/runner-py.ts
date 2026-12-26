@@ -445,8 +445,13 @@ _EFFECT_NAMES = {'dropshadow': 'Shadow', 'gaussian-blur': 'Blur', 'color-overlay
 def _set_props(f, op, props):
     cfg = f.get_config()
     names = [p.name for p in cfg.list_properties()]
+    props = {k.replace('_', '-'): v for k, v in props.items()}
+    if 'std-dev-x' in names and 'radius' not in names:   # a blur has two sizes, and one word for both
+        for word in ('radius', 'size', 'std-dev'):
+            if word in props:
+                r = props.pop(word)
+                props = {'std-dev-x': r, 'std-dev-y': r, **props}
     for k, v in props.items():
-        k = k.replace('_', '-')
         if k not in names:
             raise ValueError(f'"{op}" has no setting "{k}". Its settings: {names}.')
         if isinstance(v, str) and v.startswith('#'):
@@ -454,10 +459,15 @@ def _set_props(f, op, props):
         # Out of range, GIMP keeps the old value and only mutters: the effect then does nothing.
         spec = next(p for p in cfg.list_properties() if p.name == k)
         low, high = getattr(spec, 'minimum', None), getattr(spec, 'maximum', None)
+        if k == 'opacity' and isinstance(v, (int, float)) and isinstance(high, (int, float)) and high <= 2 and high < v <= 100:
+            v = v / 100   # said as a percentage
         if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(low, (int, float)) and isinstance(high, (int, float)) and not low <= v <= high:
             raise ValueError(f'"{k}" of "{op}" goes from {low:g} to {high:g}, so {v:g} is not possible.')
         cfg.set_property(k, v)
     f.update()
+
+_FILTER_WORDS = {w: 'gegl:gaussian-blur' for w in ('gauss', 'gaussian', 'blur', 'gauss-blur')}
+_FILTER_WORDS.update({w: 'gegl:dropshadow' for w in ('drop-shadow', 'shadow')})
 
 def ava_filter(layer, op, name=None, apply=False, **props):
     """An effect on a layer, e.g. ava_filter(lay, 'gegl:dropshadow', x=4.0, y=4.0,
@@ -467,6 +477,9 @@ def ava_filter(layer, op, name=None, apply=False, **props):
     setting names become dashes."""
     if apply:
         _pixels(layer, 'apply=True')
+    op = _FILTER_WORDS.get(op.split(':')[-1].lower().replace('_', '-').replace(' ', '-'), op)
+    if ':' not in op and 'gegl:' + op in Gimp.DrawableFilter.operation_get_available():
+        op = 'gegl:' + op
     short = op.split(':')[-1]
     base = name or _EFFECT_NAMES.get(short) or short.replace('-', ' ').capitalize()
     taken = {f.get_name() for f in layer.get_filters()}
@@ -1118,6 +1131,9 @@ def _shape_dict(shape):
         for k in ('svg', 'd', 'path'):
             if k in shape:
                 return {'svg': _path_d(shape[k])}
+        for k in ('points', 'polygon'):
+            if k in shape:
+                return list(shape[k])
     return shape
 
 def _flat_points(shape):
@@ -1229,7 +1245,9 @@ def ava_gradient(layer, shape, start, end, y0=None, y1=None, line=None, radial=F
     start colour at row y0, end colour by row y1. line=(x0, y0, x1, y1): any
     direction, start colour at the first point, end colour at the second.
     radial=True with line: start colour at the centre (x0, y0), end colour from
-    the distance of (x1, y1) outward. Good for edge light, metal, a glowing core."""
+    the distance of (x1, y1) outward. Good for edge light, metal, a glowing core.
+    For a glow on a 'screen' or 'addition' layer, end it in pure black #000000:
+    any other dark colour leaves a hard edge where the shape stops."""
     _pixels(layer, 'ava_gradient')
     if radial and line is None:
         raise ValueError('A radial gradient needs line=(cx, cy, x, y): its centre, and a point where the end colour is reached.')
@@ -1609,8 +1627,8 @@ def _load(what):
 def _is_colour(on):
     return isinstance(on, str) and on.startswith('#')
 
-def _keep_look(img, label):
-    if len(_looks) >= MAX_LOOKS:
+def _keep_look(img, label, must=False):
+    if len(_looks) >= MAX_LOOKS and not must:
         result['warnings'].append(f'Only {MAX_LOOKS} looks come back per run; "{label}" was left out.')
         return
     os.makedirs(_LOOK_DIR, exist_ok=True)
@@ -1623,6 +1641,10 @@ def ava_show(what, crop=None, on='#24242c', label=None):
     as 'exports/logo.png'. crop=(x, y, w, h) zooms in. on= is what shows through
     transparency: a colour, or a picture in the work such as
     'references/title.png'. Hidden layers stay hidden. Up to 4 come back to you."""
+    if isinstance(what, (list, tuple, dict)) and not isinstance(what, Gimp.Item):
+        # What ava_ui_set hands back: its sheets are among the looks already.
+        result['warnings'].append('ava_show looks at one image or file at a time, so that list was passed over. A finished set comes back to you without asking.')
+        return
     img = _load(what)
     _visible(img)
     if isinstance(what, Gimp.Image) and _pixel_info(what):
