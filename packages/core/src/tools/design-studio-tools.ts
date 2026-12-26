@@ -386,7 +386,17 @@ export class DesignBrandKitTool implements Tool {
     },
   };
 
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
+  private last: Promise<unknown> = Promise.resolve();
+
+  /** One at a time, in the order asked: calls sent together run together, and "set
+   *  the logo" must not overtake the "create" before it. */
+  execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
+    const mine = this.last.then(() => this.change(args, context));
+    this.last = mine.catch(() => undefined);
+    return mine;
+  }
+
+  private async change(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
     const allowed = ['list', 'read', 'create', 'update', 'set_active', 'rename', 'delete', 'set_logo', 'link_project', 'unlink_project', 'set_piece', 'read_project'];
     const action = allowed.includes(args.action as string) ? (args.action as string) : 'read';
     const project = (context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.() ?? null;
@@ -460,7 +470,11 @@ export class DesignBrandKitTool implements Tool {
       if (action === 'set_logo') {
         const control = getControl(context);
         if (!control) return { success: false, output: NO_CANVAS };
-        const res = await control('brand_kit', { action, kit_id: args.kit_id, slot: args.slot });
+        // The canvas is told which kit, and handed it: one made a moment ago may not have
+        // reached it yet, and it then put the logo on a new "My brand" (26 Dec 2026).
+        const target = kitId ? await readBrandKit(kitId) : null;
+        if (!target) return { success: false, output: named ? 'There is no kit with that id.' : 'There is no brand kit in use yet. Make one with action="create" first, then set its logo.' };
+        const res = await control('brand_kit', { action, kit_id: target.id, kit: target, slot: args.slot });
         if (!res.ok) return { success: false, output: res.error || 'Could not set the logo.' };
         const made = res.data as { name?: string; slot?: string } | undefined;
         return { success: true, output: `Logo set — "${made?.name || 'brand'}", ${made?.slot || 'primary'} slot.`, metadata: made as Record<string, unknown> | undefined };

@@ -284,6 +284,34 @@ export function measuresReport(brief: ModelBrief | null | undefined, got: { tria
 
 const plain = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
 
+/** Everything they said in this chat, their answers to her questions included. Null when there is no chat. */
+function theirWords(context?: ToolExecutionContext): string[] | null {
+  const shared = context?.sharedState as Record<string, unknown> | undefined;
+  if (!Array.isArray(shared?.recallTranscript)) return null;
+  const said = (shared.recallTranscript as Message[])
+    .filter((m) => m.role === 'user')
+    .map((m) => getTextContent(m.content))
+    .filter((t) => t.trim() && !isMetaPrefix(t))
+    .map((t) => personsWords(t) ?? '');
+  // The transcript is taken as the turn starts, so answers given since are kept apart.
+  return [...said, ...((shared.askAnswers as string[] | undefined) ?? [])].filter((t) => t.trim());
+}
+
+/**
+ * Why "What you want to see" was refused. With their own words in front of her
+ * she can quote them; without, she asked them again for what they had already
+ * said, three times over (26 Dec 2026).
+ */
+export function notTheirWords(picture: string, context: ToolExecutionContext | undefined, ask: string): string {
+  const said = (theirWords(context) ?? []).filter((t) => t.trim().split(/\s+/).length >= 5).slice(-4)
+    .map((t) => `"${t.trim().replace(/\s+/g, ' ').slice(0, 700)}"`);
+  return (picture
+    ? '"What you want to see" has to be THEIR words, quoted word for word from what they said in this chat, and these are not. '
+    : 'The brief starts with what they want to see, in their own words, and you have not got it. ') +
+    (said.length ? `What they have said here: ${said.join(' … ')}. If that describes it, copy the part that does, exactly as written, and propose again now: don't ask them to repeat it. If it doesn't, nothing` : 'Nothing') +
+    ` is proposed until they have described it. Ask them now, in one or two plain questions: ${ask}. Then wait for their answer, and quote them.`;
+}
+
 /**
  * Whether their picture is really theirs: every piece of it (pieces joined by
  * "…" or "...", or on separate lines) found word for word in something they
@@ -291,15 +319,11 @@ const plain = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").rep
  * test): nothing to refuse on.
  */
 export function quotesThem(picture: string, context?: ToolExecutionContext): boolean | null {
-  const transcript = (context?.sharedState as Record<string, unknown> | undefined)?.recallTranscript;
-  if (!Array.isArray(transcript)) return null;
-  const said = (transcript as Message[])
-    .filter((m) => m.role === 'user')
-    .map((m) => getTextContent(m.content))
-    .filter((t) => t.trim() && !isMetaPrefix(t))
-    .map((t) => plain(personsWords(t) ?? ''))
-    .filter(Boolean);
-  const pieces = picture.split(/\u2026|\.\.\.|\n/).map(plain).filter((p) => p.length > 0);
+  const words = theirWords(context);
+  if (!words) return null;
+  const said = words.map(plain).filter(Boolean);
+  // Sentence by sentence: leaving one of theirs out does not make the rest hers.
+  const pieces = picture.split(/\u2026|\.\.\.|\n|[.!?;]\s+/).map(plain).filter((p) => p.length > 0);
   return pieces.length > 0 && pieces.every((p) => said.some((t) => t.includes(p)));
 }
 
@@ -356,10 +380,7 @@ export class DesignProposeModelBriefTool implements Tool {
     if (!picture || theirs === false) {
       return {
         success: false,
-        output: (picture
-          ? '"What you want to see" has to be THEIR words, quoted word for word from what they said in this chat, and these are not. '
-          : 'The brief starts with what they want to see, in their own words, and you have not got it. ') +
-          'Nothing is proposed until they have described it. Ask them now, in one or two plain questions: what it looks like, how it should feel, what matters most about it. Then wait for their answer, and quote them.',
+        output: notTheirWords(picture, context, 'what it looks like, how it should feel, what matters most about it'),
       };
     }
 

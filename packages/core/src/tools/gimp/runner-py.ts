@@ -1535,6 +1535,19 @@ def _path(p):
     return full
 
 def _load(what):
+    if isinstance(what, str) and not _where(what) and not os.path.isabs(what):
+        # An image of this work by its name, "Idea A", as well as a file.
+        plain = lambda s: s.lower().replace('-', '').replace(' ', '')
+        name = next((n for n in [*_open, *ava_images()] if plain(n) == plain(what)), None)
+        if name in _open:
+            return _open[name].duplicate()
+        if name:
+            what = name + '.xcf'
+    if isinstance(what, Gimp.Item):   # one layer or group, on its own
+        src = what.get_image()
+        img = Gimp.Image.new(src.get_width(), src.get_height(), src.get_base_type())
+        ava_copy_layer(what, into=img).set_visible(True)
+        return img
     if isinstance(what, str):
         return Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, _file(_path(what)))
     return what.duplicate()
@@ -1558,7 +1571,7 @@ def ava_show(what, crop=None, on='#24242c', label=None):
     'references/title.png'. Hidden layers stay hidden. Up to 4 come back to you."""
     img = _load(what)
     _visible(img)
-    if not isinstance(what, str) and _pixel_info(what):
+    if isinstance(what, Gimp.Image) and _pixel_info(what):
         img.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE)
         _palette_look(img, what, keep_indexed=False)
     if crop:
@@ -1573,7 +1586,7 @@ def ava_show(what, crop=None, on='#24242c', label=None):
         Gimp.context_set_interpolation(Gimp.InterpolationType.NONE if k > 1 else Gimp.InterpolationType.CUBIC)
         img.scale(max(1, int(W * k)), max(1, int(H * k)))
         Gimp.context_set_interpolation(Gimp.InterpolationType.CUBIC)
-    _keep_look(img, label or (what if isinstance(what, str) else 'the image'))
+    _keep_look(img, label or (what if isinstance(what, str) else what.get_name() if isinstance(what, Gimp.Item) else 'the image'))
     img.delete()
 
 def _lay_on(img, back):
@@ -1620,7 +1633,7 @@ def ava_proof(what, on=None, widths=(256, 120, 64), label=None):
         sheet.insert_layer(lay, None, 0)
         lay.scale(w, h, False)
         lay.set_offsets(x, y)
-    pixel = not isinstance(what, str) and _pixel_info(what) is not None
+    pixel = isinstance(what, Gimp.Image) and _pixel_info(what) is not None
     Gimp.context_set_interpolation(Gimp.InterpolationType.NONE if pixel else Gimp.InterpolationType.CUBIC)
     left_out = set()
     for i, back in enumerate(backs):
@@ -1686,12 +1699,13 @@ def _content(img):
     finally:
         c.delete()
 
-def ava_icon(name, art, size=1024, margin=0.06, glow=None):
+def ava_icon(name, art, size=1024, margin=0.06, glow=None, glow_strength=55.0):
     """A finished-size icon from cut-out art: opens the image called 'name', puts
     'art' ("art/campfire.png") in it as the layer "Art", centred and as big as
     the margin allows (0.06 = 6% clear each side). Every icon in a set made this
     way sits at the same size. glow="#hex" puts a soft glow of that colour BEHIND
-    the art, on its own layer, with room left for it. Run again with new art, it
+    the art, on its own layer, with room left for it; glow_strength (0-100) is how
+    strong, so there is never a filter to look up. Run again with new art, it
     swaps that layer and keeps the rest. Returns the image, for ava_icon_set."""
     if not 0 <= float(margin) < 0.45:
         raise ValueError(f'margin is a share of the icon, 0 to 0.45, not {margin}.')
@@ -1715,7 +1729,7 @@ def ava_icon(name, art, size=1024, margin=0.06, glow=None):
         for l in _all_layers(image.get_layers()):
             if l.get_name() == 'Glow':
                 l.get_image().remove_layer(l)
-        halo = ava_glow(image, [lay], radius=W * 0.03, opacity=55.0, colour=glow, name='Glow')
+        halo = ava_glow(image, [lay], radius=W * 0.03, opacity=float(glow_strength), colour=glow, name='Glow')
         halo.set_mode(Gimp.LayerMode.NORMAL)   # behind the art, on nothing: there is nothing to screen
         ava_move(halo, below=lay)
     return image
@@ -1963,7 +1977,7 @@ def _joined(strokes):
             return strokes if out is moved else out
     return strokes
 
-def _join_once(strokes):
+def _join_once(strokes, solid=lambda w: w != 0):
     """Overlapping strokes as one outline, for a letter or a whole word. Many fonts draw a letter as
     parts laid over each other, and GIMP leaves a hole wherever two parts cross.
     The curves stay curves: they are cut where they cross, and the bits inside go."""
@@ -2016,7 +2030,7 @@ def _join_once(strokes):
         for a, b, _, _ in segs:
             if (a[1] <= y) != (b[1] <= y) and (a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) > x:
                 w += 1 if b[1] > a[1] else -1
-        return w != 0
+        return solid(w)
     keep = []
     for n, (c, _, _, _) in enumerate(curves):
         done, rest, parts = 0.0, c, []
@@ -2292,7 +2306,14 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_pixel_art': ava_pixel_art, 'ava_sheet': ava_sheet}
 try:
     with open(script_path, encoding='utf-8') as f:
-        code = compile(f.read(), 'script.py', 'exec')
+        source = f.read()
+    try:
+        code = compile(source, 'script.py', 'exec')
+    except SyntaxError:
+        # dict(kind="arc", from=20): "from" is Python's own word, so it could not be written that way.
+        if not re.search(r'\bfrom\s*=(?!=)', source):
+            raise
+        code = compile(re.sub(r'\bfrom\s*=(?!=)', 'from_=', source), 'script.py', 'exec')
     exec(code, ns)
 except BaseException as e:   # the saved work must stay as it was
     result['error'] = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-12:])

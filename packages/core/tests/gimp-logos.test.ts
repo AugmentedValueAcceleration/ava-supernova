@@ -228,9 +228,58 @@ ava_curved_text(i, "Fernhollow", (600, 600), 420, font="Fraunces SemiBold", size
     expect(res.output).toMatch(/LETTERS \d+ fixed [1-9]\d* wrong \[\]/);
   }, 180_000);
 
-  it('a cut that would stick out is refused in plain words', async () => {
-    const res = await run('ava_mark(ava_image("Moon", 200, 200), dict(kind="cut", shape=dict(kind="disc", r=8), hole=dict(kind="disc", r=8, x=18)))');
-    expect(res.success).toBe(false);
-    expect(res.output).toContain('this hole sticks out');
+  it('a cut may run right across a shape or off its edge, and only the shape shows', async () => {
+    const INKS = '"#2F5D50"';
+    const res = await run(`
+t = ava_image("Tide", 240, 240)
+ava_mark(t, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="wave", width=28, amplitude=1.9, thickness=2.5, cycles=1, y=13.0))], ${INKS})
+m = ava_image("Bite", 240, 240)
+ava_mark(m, dict(kind="cut", shape=dict(kind="disc", r=10.6), hole=dict(kind="disc", r=6.8, x=16.0, y=8.0)), ${INKS})
+r = ava_image("Ringed", 240, 240)
+ava_mark(r, dict(kind="cut", shape=dict(kind="ring", r=10, thickness=3), hole=dict(kind="bar", x=0, y=10.5, width=24, height=3)), ${INKS})
+s = ava_image("Several", 240, 240)
+ava_mark(s, dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="radial", count=3, of=dict(kind="bar", x=11, y=-2, width=2, height=9))), ${INKS})`);
+    expect(res.success, res.output).toBe(true);
+    // The mark is drawn at 0.8 of the image, 24 units across: 8 pixels a unit here.
+    const at = async (f: string, spots: Array<[number, number, boolean]>) => {
+      const img = await raw(join(work, f));
+      for (const [x, y, ink] of spots) expect(img.at(120 + (x - 12) * 8, 120 + (y - 12) * 8)[3] > 128, `${f} at ${x},${y}`).toBe(ink);
+    };
+    await at('Tide.png', [[12, 5, true], [12, 20, true], [12, 13, false], [0.5, 13, false], [23.5, 13, false], [6, 6, true]]);
+    await at('Bite.png', [[7, 15, true], [16, 8, false], [21, 5, false], [12, 20, true], [22.5, 4, false]]);
+    await at('Ringed.png', [[12, 3.5, true], [12, 12, false], [3.5, 12, false], [20.5, 12, false], [12, 20.5, true], [0.5, 12, false]]);
+    await at('Several.png', [[12, 12, true], [12, 4, false], [12, 0.5, false], [12, 20, true]]);
+  }, 120_000);
+
+  it('dark= given as one colour is understood', async () => {
+    const res = await run(`
+i = ava_image("Dark One", 600, 600)
+ava_mark(i, dict(kind="disc", r=10), "#2F5D50")
+ava_logo(i, "Fernhollow", ${LOOK})
+ava_logo_set(i, "darkone", size=1024, only=("mark",), dark="#2F5D50")
+ava_logo_set(i, "darktwo", size=1024, only=("mark",), dark="#FFFFFF")`);
+    expect(res.success, res.output).toBe(true);
+    near((await final('darkone-mark-on-dark.png')).at(512, 512), CREAM);
+    near((await final('darktwo-mark-on-dark.png')).at(512, 512), [255, 255, 255]);
   }, 60_000);
+
+  it('a cut that would take the whole shape is refused in plain words', async () => {
+    const res = await run('ava_mark(ava_image("Gone", 200, 200), dict(kind="cut", shape=dict(kind="disc", r=5), hole=dict(kind="disc", r=8)))');
+    expect(res.success).toBe(false);
+    expect(res.output).toContain('it takes all of it away');
+  }, 60_000);
+
+  it('runs that failed on her words now work: from=, an image by name, one group on its own', async () => {
+    const res = await run(`
+a = ava_image("Idea Z", 300, 300)
+g = ava_mark(a, [dict(kind="arc", r=9.6, thickness=2.4, from=200, to=332)], "#2F5D50")
+ava_show("Idea Z", label="by name")
+ava_show(g, label="the group")
+print("KIDS", len(g.get_children()))`);
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('KIDS 1');
+    const again = await run('t = ava_image("Tide")\nava_show("Idea Z")');
+    expect(again.success, again.output).toBe(true);
+    expect((await run('x = 1\nimport from=2')).output).toContain('SyntaxError');
+  }, 120_000);
 });

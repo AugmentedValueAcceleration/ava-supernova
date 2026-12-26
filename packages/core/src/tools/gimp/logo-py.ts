@@ -438,7 +438,7 @@ def _mark_d(el):
             d += f'Q{p(mid)} {p(tip)}' if float(el.get('curve', 0)) > 0 else f'L{p(mid)}L{p(tip)}'
         return d + 'Z'
     if kind == 'arc':
-        ro, a, b = float(el['r']), float(el['from']), float(el['to'])
+        ro, a, b = float(el['r']), float(el['from'] if 'from' in el else el['from_']), float(el['to'])
         ri = max(0.5, ro - float(el['thickness']))
         big = 1 if abs(b - a) > 180 else 0
         return f'M{p(at(ro, a))}A{ro} {ro} 0 {big} 1 {p(at(ro, b))}L{p(at(ri, b))}A{ri} {ri} 0 {big} 0 {p(at(ri, a))}Z'
@@ -475,6 +475,41 @@ def _mark_d(el):
         return el['d']
     raise ValueError(f'A mark has no part called {kind!r}. Parts: disc, ring, polygon, star, arc, leaf, chevron, bar, drop, crescent, wave, cut, radial, mirror, path.')
 
+def _cut_away(base, holes):
+    """The shape with the holes taken off it, where they run over its edge: one true
+    outline, curves and all, cut where the two cross."""
+    k = 60.0
+    def turned(contours, way):
+        # Outlines run one way round and holes the other, whichever way they were drawn.
+        polys, out = [_flat_of(dict(c=[c])) for c in contours], []
+        for i, (tri, _) in enumerate(contours):
+            pts = polys[i][0]
+            area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+            deep = sum(1 for j, q in enumerate(polys) if j != i and _covers(dict(c=[contours[j]], fill='#000000', stroke=None, sw=0.0), pts[0]))
+            if (area > 0) != ((deep % 2 == 0) == (way > 0)):
+                tri = [(o, p, h) for h, p, o in reversed(tri)]
+            out.append(tri)
+        return out
+    solid, off = turned(base, 1), turned(holes, -1)
+    # Which way counts as up is the joiner's business: ask it with the shape alone.
+    for sign in (1, -1):
+        for nudge in (0.0, 0.11, 0.17, 0.29):
+            strokes = [([v for t in tri for q in t for v in (q[0] * k, q[1] * k)], True) for tri in solid]
+            strokes += [([v for t in tri for q in t for v in (q[0] * k + nudge, q[1] * k + nudge * 0.7)], True) for tri in off]
+            got = _join_once(strokes, lambda w: w * sign > 0)
+            if got is None or got is strokes:
+                continue
+            out = [([tuple((pts[j + n] / k, pts[j + n + 1] / k) for n in (0, 2, 4)) for j in range(0, len(pts) - 5, 6)], True) for pts, _ in got]
+            if not out:
+                continue
+            was, now = (dict(c=c, fill='#000000', stroke=None, sw=0.0) for c in (base, out))
+            hole = [dict(c=[c], fill='#000000', stroke=None, sw=0.0) for c in holes]
+            spots = _spots(was) + [q for h in hole for q in _spots(h)]
+            wrong = sum(1 for q in spots if _covers(now, q) != (_covers(was, q) and not any(_covers(h, q) for h in hole)))
+            if wrong <= len(spots) * 0.04:
+                return out
+    raise ValueError('This hole cannot be cut from that shape: it takes all of it away, or only touches it. Make the hole smaller or move it.')
+
 def _mark_parts(image, el, colour):
     """One part, or the several that radial and mirror make: [(contours, colour, name)]."""
     kind = el.get('kind')
@@ -495,10 +530,13 @@ def _mark_parts(image, el, colour):
         if len(shape) != 1:
             raise ValueError('cut takes one shape to cut from; the hole can be several (radial, mirror).')
         base = dict(c=shape[0][0], fill='#000000', stroke=None, sw=0.0)
+        through = False
         for h in holes:
             spots = _spots(dict(c=h[0], fill='#000000', stroke=None, sw=0.0))
             if sum(1 for q in spots if not _covers(base, q)) > len(spots) * 0.02:
-                raise ValueError('A cut has to sit inside the shape it is cut from: this hole sticks out, and the part outside would show as solid. Make the hole smaller or move it in. For a moon, use crescent.')
+                through = True
+        if through:   # a wave right across a disc, or a bite out of its edge
+            return [(_cut_away(shape[0][0], [c for h in holes for c in h[0]]), colour, 'Cut ' + shape[0][2].lower())]
         return [(shape[0][0] + [c for h in holes for c in h[0]], colour, 'Cut ' + shape[0][2].lower())]
     c = _contours(image, _mark_d(el))
     if kind in ('leaf', 'bar', 'chevron', 'wave') and el.get('rotate'):
@@ -512,12 +550,11 @@ def ava_mark(image, elements, colour='#111111', name='Mark'):
     not guesswork. Everything lives in a box 24 by 24, centre (12, 12), and lands
     in the middle of the image. elements is one or a list of: dict(kind="disc",
     r=10), ring (r, thickness), polygon (r, sides), star (points, outer, inner,
-    curve=1 for needle rays), arc (r, thickness, from, to in degrees, 0 is up; write
-    it {"kind": "arc", "from": 20, ...}), leaf (width, height), chevron (width,
+    curve=1 for needle rays), arc (r, thickness, from, to in degrees, 0 is up), leaf (width, height), chevron (width,
     height, thickness), bar (x, y, width, height, round), drop (r), crescent (r,
     thickness), wave (width, amplitude, thickness, cycles), path (d). Each takes x,
     y, rotate and colour. dict(kind="cut", shape=..., hole=...) is NEGATIVE SPACE,
-    the hole inside the shape; dict(kind="radial", of=..., count=5) repeats round
+    a hole in the shape, or right across or off its edge; dict(kind="radial", of=..., count=5) repeats round
     the centre; dict(kind="mirror", of=...) reflects left to right. Mixes with
     ava_stem, ava_leaf and ava_shape on the same image. Returns the group."""
     parts = [p for el in ([elements] if isinstance(elements, dict) else list(elements)) for p in _mark_parts(image, el, colour)]
@@ -678,6 +715,10 @@ def ava_logo_set(image, file, small=None, size=2048, colour=None, paper=None, da
     ink, paper = _tidy_hex(colour) or note.get('colour'), _tidy_hex(paper) or note.get('paper')
     if not ink or not paper:
         raise ValueError('This logo was laid out by hand, so say its two colours: colour="#hex" for the ink on a light background, paper="#hex" for the pale one it swaps with.')
+    if isinstance(dark, str):
+        # One colour, not a pair: a dark one is the background, which the swap already suits; a pale one is the ink to use there.
+        pale = sum(int(_tidy_hex(dark)[n:n + 2], 16) for n in (1, 3, 5)) > 384
+        dark = {ink: _tidy_hex(dark)} if pale else None
     wrong = _logo_faults(image)
     if wrong and not checked:
         raise ValueError('Not finished yet, because this logo still has something wrong:\n- ' + '\n- '.join(wrong) + '\nFix it, then call this again. If you have looked and it is meant to be that way, pass checked=True.')

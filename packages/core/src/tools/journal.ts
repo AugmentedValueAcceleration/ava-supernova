@@ -56,7 +56,8 @@ export class JournalWriteTool implements Tool {
     const jm = context.sharedState?.journalManager as JournalManager | undefined;
     if (!jm) return { success: false, output: 'Journal system not available.' };
 
-    const action = args.action as string;
+    // Left out, what she sent says which it is: words are an entry, a query a search.
+    const action = (args.action as string | undefined) ?? (args.content ? 'add_entry' : args.query ? 'search' : 'read');
     // The user's day, not UTC's — an entry written at 23:00 in New York
     // was filing under tomorrow, and one at 00:30 in British Summer Time
     // under yesterday.
@@ -77,7 +78,7 @@ export class JournalWriteTool implements Tool {
       case 'search':
         return this.handleSearch(jm, args);
       default:
-        return { success: false, output: `Unknown action: ${action}` };
+        return { success: false, output: `Unknown action: ${action}. Use add_entry, update_entry, delete_entry, read or search.` };
     }
   }
 

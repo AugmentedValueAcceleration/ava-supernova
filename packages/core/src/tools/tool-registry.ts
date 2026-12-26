@@ -909,7 +909,12 @@ export class ToolRegistry {
         if (typeof result === 'string') {
           // Answering her counts as them speaking, so the making rooms' count
           // of runs since they last spoke starts again (design-checkin.ts).
-          if (resolvedName === 'ask_user' && context.sharedState) context.sharedState.designTurnId = Symbol('answered');
+          if (resolvedName === 'ask_user' && context.sharedState) {
+            context.sharedState.designTurnId = Symbol('answered');
+            // What they answer is their own words too: a brief may quote it (theirWords, model-brief.ts).
+            const given = (context.sharedState.askAnswers as string[] | undefined) ?? [];
+            context.sharedState.askAnswers = [...given, result];
+          }
           approvalMethod = permission === 'first_time' ? 'first-time' : 'user-approved';
           this.emitAudit(name, category, tool.riskLevel, approvalMethod, 'success', argsSummary, args, result);
           return { success: true, output: result };

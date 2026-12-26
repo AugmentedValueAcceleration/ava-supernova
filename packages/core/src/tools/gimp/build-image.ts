@@ -28,7 +28,7 @@ import { imagesDir, modelSlug } from '../blender/paths.js';
 import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
-import { quotesThem } from '../blender/model-brief.js';
+import { notTheirWords, quotesThem } from '../blender/model-brief.js';
 import { readFoundPictures, type FoundPicture } from '../blender/found-pictures.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
@@ -100,8 +100,13 @@ export function parseImageSizes(text: string | undefined): ImageMeasures {
   const long = [...low.matchAll(/(\d{2,5})\s*(?:px|pixels?)?\s*(?:on|along|at)\s+(?:the|its|their)\s+(?:long(?:er|est)?|wid(?:er|est))\s+(?:side|edge)/g)].map((m) => Number(m[1]));
   for (const n of long) { const at = sizes.findIndex(([w, h]) => w === n && h === n); if (at >= 0) sizes.splice(at, 1); }
   const formats = FORMATS.filter((t) => new RegExp(`\\b${t === 'jpg' ? 'jpe?g' : t}\\b`).test(low));
-  const transparent = /\b(no|not|without)\s+transparen|\bopaque\b|solid background/.test(low) ? false
-    : /transparen|see-through|alpha/.test(low) ? true : undefined;
+  // "Opaque artwork, transparent background" asks for see-through: "opaque" there is the
+  // drawing. Read as solid, it failed eight right files, twice (26 Dec 2026).
+  const wish = low.replace(/\b(?:no|not|never|without)\s+(?:an?\s+|any\s+)?(?:solid|opaque|filled)\b(?:\s+back(?:ground|drop))?/g, ' transparent ');
+  const solid = /\b(?:no|not|without)\s+(?:any\s+)?(?:transparen|see-through|alpha)|\b(?:opaque|solid)\s+(?:\S+\s+)?back(?:ground|drop)|back(?:ground|drop)\s+(?:is\s+)?(?:opaque|solid)/.test(wish);
+  const clear = /transparen|see-through|alpha/.test(wish);
+  const transparent = solid ? false : clear ? (/\bopaque\b/.test(wish) && formats.some((t) => !CLEAR_FORMATS.has(t)) ? undefined : true)
+    : /\bopaque\b/.test(wish) ? false : undefined;
   return { sizes, formats, ...(transparent === undefined ? {} : { transparent }), ...(long.length ? { long } : {}) };
 }
 
@@ -529,10 +534,7 @@ export class DesignProposeImageBriefTool implements Tool {
     if (!picture || theirs === false) {
       return {
         success: false,
-        output: (picture
-          ? '"What you want to see" has to be THEIR words, quoted word for word from what they said in this chat, and these are not. '
-          : 'The brief starts with what they want to see, in their own words, and you have not got it. ') +
-          'Nothing is proposed until they have described it. Ask them now, in one or two plain questions: how it looks, how it should feel, what matters most about it. Then wait for their answer, and quote them.',
+        output: notTheirWords(picture, context, 'how it looks, how it should feel, what matters most about it'),
       };
     }
     const missing = IMAGE_BRIEF_FIELDS.filter(([k]) => !str(k)).map(([, label]) => label);
@@ -603,6 +605,7 @@ const API_HINTS: Array<[RegExp, string]> = [
   [/has no attribute '(lower_layer|raise_layer|reorder_layer|lower|raise)'/, 'To change the order: ava_move(layer, to="top"), to="bottom", above=other or below=other.'],
   [/'Layer' object has no attribute 'remove'/, 'To delete a layer: ava_remove(layer).'],
   [/'Layer' object has no attribute 'get_layers'/, 'A layer has no layers of its own. image.get_layers() lists them, top first, and they are not nested unless you made a group.'],
+  [/has no attribute 'children'/, "What is in a group: group.get_children()."],
   [/has no attribute 'get_children'/, 'Use image.get_layers().'],
   [/has no attribute 'get_app'|has no attribute 'get_images'|'NoneType' object has no attribute 'get_layer/, 'Each run is a brand new GIMP with nothing open. Reach saved work with ava_image("name"); print(ava_images()) lists it.'],
   [/'NoneType' object has no attribute/, 'ava_find gives None when there is no layer by that name; the report of your last run lists the real names.'],
@@ -738,7 +741,7 @@ export class DesignBuildImageTool implements Tool {
       'BRAND: KIT is the brand kit for this project: KIT.colour("primary"), KIT.font("heading") for ava_text, KIT.logo("mark") for a real file to ava_place, KIT.name. If (not KIT) there is none: ask them. ' +
       'ICONS: img = ava_icon("campfire", "art/campfire.png") centres cut-out art from design_make_icon_art at the right size with an even margin; ava_icon_set(img, "campfire") then makes EVERY finished file in one go (1024 to 16 px PNG and an .ico, sizes=(...) to change them) and shows you the small ones blown up on light and dark, so no ava_final, ava_export or ava_proof is needed for them. small=other_image uses a simpler drawing at 32 px and under. ava_icon_set works on an icon you drew too. ' +
       'LOGOS, no layout by hand and nothing to look up. Each idea is its own image, and you draw only its mark, anywhere on it, at any size: a = ava_image("Idea A", 1600, 1200); ' +
-      'ava_mark(a, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=14))], "#ink") builds exact parts in a 24 by 24 box, centre (12, 12): disc(r) ring(r, thickness) polygon(r, sides) star(points, outer, inner, curve) arc(r, thickness, from, to: write that one as {"kind": "arc", "from": 20, "to": 300, ...}) leaf(width, height) chevron(width, height, thickness) bar(x, y, width, height, round) drop(r) crescent(r, thickness) wave(width, amplitude, thickness, cycles) path(d), each with x, y, rotate and colour, plus cut(shape, hole inside it), radial(of, count) and mirror(of); ava_stem, ava_leaf and ava_shape draw anything freer. ' +
+      'ava_mark(a, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=14))], "#ink") builds exact parts in a 24 by 24 box, centre (12, 12): disc(r) ring(r, thickness) polygon(r, sides) star(points, outer, inner, curve) arc(r, thickness, from, to) leaf(width, height) chevron(width, height, thickness) bar(x, y, width, height, round) drop(r) crescent(r, thickness) wave(width, amplitude, thickness, cycles) path(d), each with x, y, rotate and colour, plus cut(shape, hole in it, or right across or off its edge), radial(of, count) and mirror(of); ava_stem, ava_leaf and ava_shape draw anything freer. ' +
       'Then ava_logo(a, "Fernhollow", line="Coffee roastery" or None, form="side"|"stacked"|"badge"|"block"|"name"|"mark", font="Bitter SemiBold", colour="#ink", paper="#pale", solid=False, spacing=0, mark_scale=1.0, gap=1.0) sizes and places everything; call it again to change it; mark="Idea A" borrows another idea\'s mark. It checks for clashes, leftovers and lost colours. ' +
       'Once they have picked: ava_logo_set("Idea A", "fernhollow", small=simpler_mark_image) makes EVERY finished file in one go: the logo, side by side, stacked, the mark and the name, on light and on dark as SVG and PNG, one-colour black and white, and the favicon sizes with an .ico, and shows you the sheet. No other export, proof or final is needed. ' +
       'FINISH: ava_final(image, "name.png", size=(w, h)) makes the finished file in final/: the real thing, shown on the stage and in the Library, and what brand kits offer. Exports are working files; every piece ends with at least one final, once they are happy. ' +

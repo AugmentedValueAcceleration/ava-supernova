@@ -246,7 +246,8 @@ export function setActiveKit(id: string): void {
 }
 
 export function upsertKit(kit: BrandKit): BrandKit[] {
-  const kits = [...loadKits()];
+  // The stand-in kit loadKits gives an empty store is for colours only: never saved beside a real one.
+  const kits = store ? [...store.kits] : [...loadKits()];
   const i = kits.findIndex(k => k.id === kit.id);
   const next = { ...kit, updatedAt: Date.now() };
   if (i >= 0) kits[i] = next; else kits.push(next);

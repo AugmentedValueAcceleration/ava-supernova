@@ -61,6 +61,21 @@ describe('their picture comes first', () => {
     const hers = { sharedState: { recallTranscript: [{ role: 'assistant', content: 'a brass handle' }] } } as unknown as ToolExecutionContext;
     expect(quotesThem('a brass handle', hers)).toBe(false);
     expect(quotesThem('anything', undefined)).toBeNull();
+    // One of their sentences left out is still them.
+    expect(quotesThem('A campfire. Warm orange flame.', chat('A campfire. It is for an app. Warm orange flame.'))).toBe(true);
+    // What they answered to her question, in this same turn, is theirs too (26 Dec 2026).
+    const asked = chat('make me an icon');
+    (asked.sharedState as Record<string, unknown>).askAnswers = ['a folded paper map with a red pin'];
+    expect(quotesThem('a folded paper map', asked)).toBe(true);
+  });
+
+  it('a refusal gives her their own words to quote, so she does not ask twice', async () => {
+    const said = 'a rusty lantern with a cracked pane and warm light';
+    const res = await new DesignProposeModelBriefTool().execute({ name: 'Lamp', kind: 'prop', ...fill(PROP_FIELDS, 'An evocative beacon of hope'), reasoning: 'r' }, chat(said, 'yes'));
+    expect(res.success).toBe(false);
+    expect(res.output).toContain(`"${said}"`);
+    expect(res.output).toContain("don't ask them to repeat it");
+    expect(res.output).not.toContain('"yes"');
   });
 });
 

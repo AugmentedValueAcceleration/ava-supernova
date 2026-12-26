@@ -428,6 +428,20 @@ describe('design_brand_kit with no studio open', () => {
   it('assigning the canvas still needs the canvas', async () => {
     expect((await run({ action: 'set_logo' })).success).toBe(false);
   });
+
+  it('a logo set in the same breath as the kit goes on that kit, never a made-up one', async () => {
+    for (const k of (await listBrandKits()).kits) await deleteBrandKit(k.id);
+    const sent: Array<Record<string, unknown>> = [];
+    const context = { cwd: '.', sharedState: { designControl: async (_c: string, args: Record<string, unknown>) => { sent.push(args); return { ok: true, data: { name: (args.kit as { name: string }).name, slot: 'primary' } }; } } } as never;
+    const none = await tool.execute({ action: 'set_logo' }, context);
+    expect(none.success).toBe(false);
+    expect(none.output).toContain('no brand kit in use');
+    expect(sent).toHaveLength(0);
+    const [made, logo] = await Promise.all([tool.execute({ action: 'create', name: 'Tidewell' }, context), tool.execute({ action: 'set_logo' }, context)]);
+    expect(made.success).toBe(true);
+    expect(logo.output).toContain('Logo set — "Tidewell"');
+    expect(sent[0].kit_id).toBe((made.metadata as { id: string }).id);
+  });
 });
 
 describe('deleting a kit', () => {

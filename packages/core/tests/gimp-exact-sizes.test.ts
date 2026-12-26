@@ -31,6 +31,12 @@ describe('the exact sizes, read', () => {
     // Her own brief, 25 Dec 2026: right-sized favicons were reported as misses.
     expect(parseImageSizes('Logo: 1600×480 PNG. favicons.ico containing 16/32/48/256, plus favicon-32.png, favicon-180.png (touch) and favicon-512.png').sizes).toEqual([[1600, 480], [32, 32], [180, 180], [512, 512]]);
     expect(parseImageSizes('1024 x 1024 px PNG with a 20px border, and 48px').sizes).toEqual([[1024, 1024], [48, 48]]);
+    // Her brief, 26 Dec 2026: "opaque" there is the drawing, and eight right files were called misses.
+    for (const [words, want] of [
+      ['1024 px PNG. Opaque artwork, transparent background', true], ['64 px PNG, no solid background', true], ['64 px PNG, transparent, never an opaque tile', true],
+      ['64 px PNG, transparent mark on an opaque background', false], ['64 px PNG, solid background', false], ['64 px PNG, opaque', false], ['64 px PNG, not transparent', false],
+      ['PNG 64 px transparent, JPG 64 px opaque', undefined],
+    ] as const) expect(parseImageSizes(words).transparent, words).toBe(want);
     expect(parseImageSizes('SVG, any size')).toEqual({ sizes: [], formats: ['svg'] });
   });
 

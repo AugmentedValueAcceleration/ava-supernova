@@ -59,6 +59,12 @@ describe('JournalWriteTool', () => {
     expect((await jm.getDay('2026-06-11'))!.entries).toHaveLength(0);
   });
 
+  it('works out what was meant when the action is left out', async () => {
+    const r = await tool.execute({ content: 'A quiet, good day' }, ctx());
+    expect(r.success, r.output).toBe(true);
+    expect((await tool.execute({ action: 'write' }, ctx())).output).toContain('Use add_entry');
+  });
+
   it('searches across entries', async () => {
     await jm.addEntry('2026-06-12', { author: 'ava', kind: 'observation', content: 'the parser is flaky' });
     const r = await tool.execute({ action: 'search', query: 'parser' }, ctx());

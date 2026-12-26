@@ -19,7 +19,7 @@ import type { Tool, ToolExecutionContext, ToolResult, ToolRiskLevel } from '../t
 import type { FunctionSchema } from '../../providers/types.js';
 import { appendMaking, avaContext, beforeChange } from '../making-record.js';
 import { modelsDir, modelSlug } from './paths.js';
-import { readModelBrief, quotesThem } from './model-brief.js';
+import { readModelBrief, notTheirWords, quotesThem } from './model-brief.js';
 import { MOVE_TERMS, MOVE_PARTS, partKind } from './check-move-py.js';
 
 export interface ClipBriefFields {
@@ -323,10 +323,7 @@ export class DesignProposeClipBriefTool implements Tool {
     if (!picture || theirs === false) {
       return {
         success: false,
-        output: (picture
-          ? '"What you want to see" has to be THEIR words, quoted word for word from what they said in this chat, and these are not. '
-          : 'A clip brief starts with what they want to see, in their own words, and you have not got it. ') +
-          'Nothing is proposed until they have described the move. Ask them now, in one or two plain questions: how it looks, how it should feel, the moment that matters. Then wait for their answer, and quote them.',
+        output: notTheirWords(picture, context, 'how the move looks, how it should feel, the moment that matters'),
       };
     }
     const missing = CLIP_FIELDS.filter(([k]) => !str(k)).map(([, label]) => label);

@@ -1462,7 +1462,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         // what's on the canvas is the one action only the canvas can do. A designed
         // LOGO on the board takes priority; otherwise a fresh image or icon.
         const targetId = typeof args.kit_id === 'string' ? args.kit_id : undefined;
-        const find = (id?: string): BrandKit => (id ? loadKits().find(k => k.id === id) : undefined) ?? activeKit();
+        const find = (id?: string): BrandKit => (id ? loadKits().find(k => k.id === id) : undefined) ?? (args.kit as BrandKit | undefined) ?? activeKit();
         {
           const slot = (['primary', 'mark', 'light', 'dark'] as const).find(s => s === args.slot) ?? 'primary';
           let asset: string | null = null;
