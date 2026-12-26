@@ -46,24 +46,46 @@ const MAX_OUTPUT = 400_000;
 export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
   // Theirs, first (brief plan, GIMP G1, 19 Dec 2026). Ava can quote it; she cannot write it.
   ['picture', 'What you want to see', 'THEIR description, in THEIR words, quoted word for word from what they said in the chat (several pieces may be joined with " … "). Never yours, never a summary: it is checked against what they said'],
-  ['what', 'What it is', 'e.g. "the stat icons for a sci-fi character screen"'],
-  ['where', 'Where it is used', 'e.g. "the stat panel, on a dark teal UI, read at a glance"'],
+  ['what', 'What it is', 'e.g. "the stat icons for a sci-fi character screen". For buttons, panels and screens say whether it is for a game, an app or a website'],
+  ['where', 'Where it is used', 'e.g. "the stat panel, on a dark teal UI, read at a glance". For game UI name the engine, for an app or website what it is built with, if they have said'],
   ['style', 'Style', 'the look — and why it suits where it lives'],
   ['sizes', 'Exact sizes', 'pixel sizes and formats, written like "64×64 and 128×128 PNG, transparent" (or "opaque"). Every finished file is measured against it. A logo is "SVG and PNG, 2048 px on the long side, transparent; favicon 512, 192, 180, 48, 32 and 16 px PNG and ICO"'],
-  ['set', 'The set', 'how many, and each item by name — or "just this one"'],
+  ['set', 'The set', 'how many, and each item by name — or "just this one". For controls, the states each one needs'],
   ['palette', 'Palette', 'the colours, as hex, taken from what it sits beside'],
   ['references', 'References', 'what you found that shows how this kind of thing is done well'],
   ['aid', 'How it is made', 'drawn in GIMP with shapes (free, sharp at any size), or art painted by the picture maker on their own key: say how many pictures, and why that way suits this piece'],
   ['purpose', 'Purpose', 'their own project, or for sale'],
 ];
 
+/**
+ * Inspired by, never copied (plan 2026-12-25, 6g): only on briefs where they named
+ * something to take after. The first is THEIRS, like the picture: what it is and what
+ * they like in it. She can quote it; she cannot decide it for them.
+ */
+export const INSPIRED_BRIEF_FIELDS: Array<[string, string, string]> = [
+  ['inspired_by', 'What you like in it', 'ONLY when they want this to take after an app, a website, a game or a picture. THEIR words, quoted word for word: what it is, what they like in it, and anything they do not want from it. Never your own idea of what is good about it'],
+  ['style_reading', 'How that style works', 'with inspired_by: how the parts THEY like are done, from the pictures you looked at (shape, depth, line weight, colour use, space, lettering, how busy it is). Plain words. Mention nothing else in it as if they had asked for it'],
+  ['made_yours', 'What makes it yours', 'with inspired_by: what is different here, so nobody could mistake it for the original: their own colours, shapes, ornaments, icons and words'],
+];
+const ALL_BRIEF_KEYS = [...IMAGE_BRIEF_FIELDS, ...INSPIRED_BRIEF_FIELDS].map(([k]) => k);
+
+/** The brief as the card shows it: the inspiration comes after their picture, and only when there is one. */
+export function imageBriefFields(brief: ImageBrief): Array<{ key: string; label: string; value: string }> {
+  const as = (f: Array<[string, string, string]>) => f.map(([key, label]) => ({ key, label, value: String(brief[key] ?? '') }));
+  const [picture, ...rest] = as(IMAGE_BRIEF_FIELDS);
+  const inspired = as(INSPIRED_BRIEF_FIELDS);
+  return [picture, ...(inspired.some((f) => f.value) ? inspired : []), ...rest];
+}
+
 export interface ImageBrief extends BriefRecord {
   [field: string]: unknown;
+  /** The pictures of the inspiration she looked at, inside the work. Empty when there were none to see. */
+  inspiredPictures?: string[];
   /** Where "what you want to see" came from: quoted from the chat, or typed by them on the card. */
   pictureFrom?: 'chat' | 'card';
 }
 
-const store = briefStore<ImageBrief>(imagesDir, () => IMAGE_BRIEF_FIELDS.map(([k]) => k), 'gimp');
+const store = briefStore<ImageBrief>(imagesDir, () => ALL_BRIEF_KEYS, 'gimp');
 export const readImageBrief = store.read;
 export const agreeImageBrief = store.agree;
 /** His edits on the card. A picture typed there is theirs by definition. */
@@ -120,7 +142,9 @@ export function imageSizesProblem(text: string): string | null {
 /** A finished file as GIMP measured it after the run. */
 export interface FinalFacts { file: string; type: string; w?: number; h?: number; sizes?: Array<[number, number]>; sheet?: boolean; alpha?: boolean; clear_corners?: number; error?: string;
   /** Part of a UI set: its size is said at 1x. `packed` is the set's one sheet, whose size is whatever fits. */
-  ui?: boolean; packed?: boolean }
+  ui?: boolean; packed?: boolean;
+  /** A whole screen: how many times real size it is drawn. */
+  scale?: number }
 
 /** What she is told after a build: each new final against the brief's exact sizes. Empty when there is nothing to measure. */
 export function imageSizesReport(brief: ImageBrief | null | undefined, facts: FinalFacts[] | undefined): string {
@@ -155,8 +179,8 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
     else if (want.formats.length) (want.formats.includes(f.type) ? good : bad).push(want.formats.includes(f.type) ? f.type.toUpperCase() : `it is ${f.type.toUpperCase()}, the brief says ${want.formats.map((t) => t.toUpperCase()).join(' or ')}`);
     const sizes = f.sizes ?? (f.w && f.h ? [[f.w, f.h] as [number, number]] : []);
     if ((want.sizes.length || want.long) && sizes.length && f.type !== 'ico') {
-      const ok = !!inSet || (inLogo(f.file) && !want.long) || sizes.every(([w, h]) => want.long?.includes(Math.max(w, h)) || want.sizes.some(([a, b]) => a === w && b === h));
-      const what = `${f.sheet ? 'each cell ' : ''}${sizes.map(([w, h]) => said(w, h)).join(', ')}`;
+      const ok = !!inSet || (inLogo(f.file) && !want.long) || sizes.every(([w, h]) => want.long?.includes(Math.max(w, h)) || want.sizes.some(([a, b]) => (a === w && b === h) || (!!f.scale && a * f.scale === w && b * f.scale === h)));
+      const what = `${f.sheet ? 'each cell ' : ''}${sizes.map(([w, h]) => said(w, h)).join(', ')}${f.scale && f.scale > 1 ? ` (${said(sizes[0][0] / f.scale, sizes[0][1] / f.scale)} at ${f.scale}x)` : ''}`;
       (ok ? good : bad).push(ok ? what : `${what}, the brief says ${[...want.sizes.map(([w, h]) => said(w, h)), ...(want.long ?? []).map((n) => `${n} px on the long side`)].join(' or ')}`);
     }
     if (want.transparent === true) {
@@ -206,9 +230,10 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
 }
 
 export const formatImageBrief = (b: ImageBrief) =>
-  IMAGE_BRIEF_FIELDS.map(([k, label]) => k === 'picture'
-    ? `What they want to see (THEIR words, what everything serves): ${(b.picture as string) || 'not given yet — ask them, in their own words, before the next step'}`
-    : `${label}: ${(b[k] as string) || '—'}`).join('\n');
+  imageBriefFields(b).map(({ key, label, value }) => key === 'picture'
+    ? `What they want to see (THEIR words, what everything serves): ${value || 'not given yet — ask them, in their own words, before the next step'}`
+    : key === 'inspired_by' ? `Inspired by (THEIR words; take these things and nothing else from it): ${value || '—'}`
+    : `${label}: ${value || '—'}`).join('\n');
 
 export interface ImageOption { label: string; file: string; note?: string }
 export interface ImageOptions {
@@ -255,6 +280,14 @@ export async function readImageFinals(slug: string): Promise<string[]> {
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((f): f is string => typeof f === 'string' && existsSync(join(imagesDir(), slug, f)));
   } catch { return []; }
+}
+
+/** The UI sets finished in a work, by name (ui-sets.json, written by ava_ui_set). */
+export async function readUiSets(slug: string): Promise<Record<string, { use: string; pieces: string[] }>> {
+  try {
+    const parsed = JSON.parse(await readFile(join(imagesDir(), slug, 'ui-sets.json'), 'utf-8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
 }
 
 const writeFinals = (slug: string, files: string[]) =>
@@ -538,6 +571,7 @@ export class DesignProposeImageBriefTool implements Tool {
       'Put the BRIEF for an image or set on the card in the room, before anything is made. FIRST THEIR PICTURE: what they want to see, in their own words. ' +
       'Until they have told you, do not call this: ask them, in one or two plain questions (how it looks, how it should feel, what matters most about it), and wait for their answer. ' +
       '"picture" is quoted word for word from what they said and is checked against it; it is refused if it is yours. ' +
+      'If they named something to take after, fill inspired_by, style_reading, made_yours and inspired_pictures too. ' +
       'Then research, and propose YOUR point of view on every other field with your reasoning, all of it serving their picture — never hand the technical questions back to them. ' +
       'They question it, may edit it on the card, and agree it there; design_build_image will not run until they have. Call again with the full brief when the discussion changes it; a changed brief has to be agreed again. You cannot agree it yourself.',
     parameters: {
@@ -545,6 +579,8 @@ export class DesignProposeImageBriefTool implements Tool {
       properties: {
         name: { type: 'string', description: 'The name of the work, e.g. "Stat Icons". The same name is used for design_build_image.' },
         ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k, label, hint]) => [k, { type: 'string', description: `${label} — ${hint}.` }])),
+        ...Object.fromEntries(INSPIRED_BRIEF_FIELDS.map(([k, label, hint]) => [k, { type: 'string', description: `${label} — ${hint}.` }])),
+        inspired_pictures: { type: 'array', items: { type: 'string' }, description: 'With inspired_by: the pictures of it you LOOKED at, e.g. ["references/their-screenshot.png", "references/found/02-menu.jpg"]. Your finished work is put beside them. An empty list only when there is nothing to see and they said to go on without one; the card then says you worked from their description.' },
         reasoning: { type: 'string', description: 'Why this brief: what you found, what you weighed and rejected. This is the part they learn from.' },
       },
       required: ['name', ...IMAGE_BRIEF_FIELDS.map(([k]) => k), 'reasoning'],
@@ -571,11 +607,16 @@ export class DesignProposeImageBriefTool implements Tool {
     const unmeasurable = imageSizesProblem(str('sizes'));
     if (unmeasurable) return { success: false, output: `Nothing is proposed: ${unmeasurable}` };
 
+    const before = await readImageBrief(slug);
+    const inspired = await this.inspiration(slug, args, before, context);
+    if ('refuse' in inspired) return { success: false, output: `Nothing is proposed: ${inspired.refuse}` };
+
     if (context?.sharedState) openWork.set(context.sharedState as object, name);
-    const wasAgreed = (await readImageBrief(slug))?.status === 'agreed';
+    const wasAgreed = before?.status === 'agreed';
     await store.propose(slug, {
       name,
       ...Object.fromEntries(IMAGE_BRIEF_FIELDS.map(([k]) => [k, str(k)])),
+      ...inspired,
       pictureFrom: 'chat',
       reasoning: str('reasoning'),
       status: 'proposed',
@@ -585,6 +626,34 @@ export class DesignProposeImageBriefTool implements Tool {
       success: true,
       output: `Brief for "${name}" is on the card${wasAgreed ? ' — it changed, so it needs agreeing again before the next step' : ''}. Talk them through your reasoning and how it serves what they described, change it where they have a point. Every finished file is measured against "Exact sizes", and a miss comes back to you. They agree it on the card; nothing is made until they do.`,
       metadata: { work: slug },
+    };
+  }
+
+  /** What they want it to take after: their words, what she saw, and what makes it theirs. */
+  private async inspiration(slug: string, args: Record<string, unknown>, before: ImageBrief | null, context?: ToolExecutionContext): Promise<{ refuse: string } | Record<string, unknown>> {
+    const [by, reading, yours] = INSPIRED_BRIEF_FIELDS.map(([k]) => (typeof args[k] === 'string' ? (args[k] as string).trim() : ''));
+    if (/^none\.?$/i.test(by)) return {};
+    if (!by && !reading && !yours) {
+      return before?.inspired_by
+        ? { refuse: `the last brief takes after something they named ("${String(before.inspired_by).slice(0, 200)}"), and this one drops it. Send inspired_by, style_reading, made_yours and inspired_pictures again, or inspired_by="none" if they no longer want it.` }
+        : {};
+    }
+    // What they typed on the card is theirs too.
+    if (!by || (by !== before?.inspired_by && quotesThem(by, context) === false)) {
+      return { refuse: 'what they like in it has to be THEIR words, quoted word for word from this chat. Ask them, in one plain question, what they like about it and whether there is anything they don\'t want from it, then wait. If they aren\'t sure, name two or three things that stand out in it and let them choose, then quote their answer.' };
+    }
+    if (!reading || !yours) return { refuse: `${!reading ? 'say how the parts they like are done (style_reading)' : 'say what makes this one theirs (made_yours)'}, so they can agree it before anything is drawn.` };
+    if (!Array.isArray(args.inspired_pictures)) return { refuse: 'you have to have SEEN what they named. Look for it (design_find_references), or ask them to add a screenshot with Add your art, then name the pictures in inspired_pictures. Never describe it from memory.' };
+    const root = resolve(imagesDir(), slug);
+    const pictures = [...new Set(args.inspired_pictures.map((p) => String(p).replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean))];
+    const wrong = pictures.filter((p) => !p.startsWith('references/') || !resolve(root, p).startsWith(join(root, 'references') + sep) || !IMAGE_FILE.test(p) || !existsSync(resolve(root, p)));
+    if (wrong.length) {
+      const have = [...(await listImageReferences(slug)).map((f) => `references/${f}`), ...(await readFoundPictures(slug, 'gimp')).map((p) => `references/found/${p.file}`)];
+      return { refuse: `there is no picture at ${wrong.join(', ')}. ${have.length ? `This work has: ${have.join(', ')}.` : 'This work has no pictures yet: look for some, or ask them for a screenshot with Add your art.'}` };
+    }
+    return {
+      inspired_by: by, made_yours: yours, inspiredPictures: pictures,
+      style_reading: pictures.length || /^From your description/.test(reading) ? reading : `From your description, not from seeing it: ${reading}`,
     };
   }
 }
@@ -692,7 +761,7 @@ async function upsertLibraryEntry(m: { slug: string; name: string; description?:
 interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string; seconds?: number;
   images: Array<{ name: string; width: number; height: number; layers: number }>;
-  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; finalFacts?: FinalFacts[];
+  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; beside?: boolean; finalFacts?: FinalFacts[];
   fonts?: Record<string, string[]>;
   /** Fonts she brought, in words they could retype, that this computer doesn't have. */
   ourFonts?: string[]; placed?: string[]; kit_logos?: string[];
@@ -770,6 +839,7 @@ export class DesignBuildImageTool implements Tool {
       'ICONS: img = ava_icon("campfire", "art/campfire.png") centres cut-out art from design_make_icon_art at the right size with an even margin; ava_icon_set(img, "campfire") then makes EVERY finished file in one go (1024 to 16 px PNG and an .ico, sizes=(...) to change them) and shows you the small ones blown up on light and dark, so no ava_final, ava_export or ava_proof is needed for them. small=other_image uses a simpler drawing at 32 px and under. ava_icon_set works on an icon you drew too. ' +
       'CONTROLS (buttons, tabs, slots, switches): draw the normal one, then ava_ui_states(img, "button-play", label="the words layer", accent="#hex", on="#the background", change=dict(pressed=dict(move=3), hover=dict(glow="#hex")), own=dict(disabled="another image"), stretch=True) makes every finished file: normal, hover, pressed, disabled, focused and selected, the same size and place, with and without the label, checked and shown side by side. Leave clear space round the drawing for the focus ring, a glow or a move. ' +
       'A WHOLE SET (more than a couple of pieces, or any kit): draw every piece as its own image at the biggest scale, then finish them in ONE call: ava_ui_set("name", [dict(name="button-play", kind="control", image="play", label="Word", stretch=True), dict(name="panel", kind="panel", image="panel"), dict(name="tick", image="tick")], use="game" or "app" or "website", on="#the background", accent="#hex"). Every piece at 1x, 2x and 3x, SVG where it is all shapes, one packed sheet for a game, a CSS and JSON design file for an app or website, all checked and shown together. Use timeout_seconds=400. ' +
+      'SCREENS and pages: finish the set first, then s = ava_ui_screen("home", "phone"|"android"|"tablet"|"desktop"|"page"|"game"|"phone game" or (w, h), on="#hex"), ava_ui_put(s, "button-play", x, y, w=, h=, words="Start", state="hover", called="start") for each piece and ava_ui_words(s, "Good morning", x, y, w=, size=, colour=) for text, all in real-size pixels, then ava_final(s, "home.png"). Putting something again under the same called= name moves it. What is wrong with the screen is checked and shown at the end of the run. ' +
       'PANELS, frames and bars that stretch: ava_ui_panel(img, "panel", borders=None or (left, top, right, bottom), android=False) finds the borders, writes them for Unity, Unreal, Godot and CSS, and shows it stretched. Keep the middle plain; words and ornaments that must not stretch go in the corners or on top. ' +
       'LOGOS, no layout by hand and nothing to look up. Each idea is its own image, and you draw only its mark, anywhere on it, at any size: a = ava_image("Idea A", 1600, 1200); ' +
       'ava_mark(a, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=14))], "#ink") builds exact parts in a 24 by 24 box, centre (12, 12): disc(r) ring(r, thickness) polygon(r, sides) star(points, outer, inner, curve) arc(r, thickness, from, to) leaf(width, height) chevron(width, height, thickness) bar(x, y, width, height, round) drop(r) crescent(r, thickness) wave(width, amplitude, thickness, cycles) path(d), each with x, y, rotate and colour, plus cut(shape, hole in it, or right across or off its edge), radial(of, count) and mirror(of); ava_stem, ava_leaf and ava_shape draw anything freer. ' +
@@ -873,7 +943,8 @@ export class DesignBuildImageTool implements Tool {
     const runnerPath = join(tmpdir(), `ava-gimp-runner-${runId}.py`);
     const jobPath = join(tmpdir(), `ava-gimp-job-${runId}.json`);
     await writeFile(runnerPath, GIMP_RUNNER_PY, 'utf-8');
-    await writeFile(jobPath, JSON.stringify({ assetDir, name, fonts: ourFontsForRunner(), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()) }), 'utf-8');
+    await writeFile(jobPath, JSON.stringify({ assetDir, name, fonts: ourFontsForRunner(), kit: await kitForScripts((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.()),
+      inspired: brief.inspired_by ? (brief.inspiredPictures ?? []).filter((p) => existsSync(join(assetDir, p))).slice(0, 3) : [] }), 'utf-8');
 
     const timeoutS = Math.min(MAX_TIMEOUT_S, Math.max(30, Number(args.timeout_seconds) || DEFAULT_TIMEOUT_S));
     // -n: a GIMP the person has open must not swallow the batch. JSON.stringify
@@ -961,6 +1032,11 @@ export class DesignBuildImageTool implements Tool {
       const set = logoSetsIn(result.newFinals)[0];
       if (inUse.kit && set) lines.push(`KIT: ask in one line whether to save this logo to "${inUse.kit.name}". Once they say yes, one call fills every logo slot: design_save_to_kit(tool="gimp", work="${name}", logo_set="${set}").`);
     }
+    const madeSet = /\bava_ui_set\(/.test(script) && result.newFinals?.length ? Object.keys(await readUiSets(slug)).pop() : undefined;
+    if (madeSet) {
+      const inUse = await kitForProject((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.());
+      if (inUse.kit && inUse.kit.kind !== 'business') lines.push(`KIT: ask in one line whether to save this set to "${inUse.kit.name}". Once they say yes: design_save_to_kit(tool="gimp", work="${name}", ui_set="${madeSet}").`);
+    }
     // Said when a piece is finished, not on every step.
     if (result.newFinals?.length && result.ourFonts?.length) {
       const one = result.ourFonts.length === 1;
@@ -982,6 +1058,9 @@ export class DesignBuildImageTool implements Tool {
     }
     if (!looks.length && result.files.includes('preview.png')) {
       try { looks.push((await readFile(join(assetDir, 'preview.png'))).toString('base64')); } catch { /* none */ }
+    }
+    if (brief.inspired_by && result.newFinals?.length) {
+      lines.push(`INSPIRED BY, NEVER COPIED: ${result.beside ? 'one picture below shows what you just finished beside what inspired it. ' : ''}Ask yourself two things before you show them. Does it have what THEY liked in it ("${String(brief.inspired_by).slice(0, 300)}")? And could anyone mistake it for the original? If they could, change the shapes, colours or ornaments until they couldn't. Tell them in a line or two what you took and what is theirs.`);
     }
     lines.push(`The agreed brief:\n${formatImageBrief(brief)}`);
     if (result.looks?.length) lines.push(`You are looking at, in order: ${result.looks.map((l) => l.label).join('; ')}.`);

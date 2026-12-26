@@ -5546,4 +5546,7 @@ export const jaStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': '新しいブランドキットを作りましょう。',
   'dash.studio.starter.kit.2': 'プロジェクト用のもの',
   'dash.studio.starter.kit.2_p': '取り組んでいるプロジェクト用のブランドキットを作りましょう。',
+  'dash.studio.model.field.inspired_by': "気に入っている点",
+  'dash.studio.model.field.style_reading': "そのスタイルの仕組み",
+  'dash.studio.model.field.made_yours': "あなたらしさになる点",
 };

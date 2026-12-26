@@ -5544,4 +5544,7 @@ export const viStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'Hãy cùng tạo một bộ thương hiệu mới.',
   'dash.studio.starter.kit.2': 'Một cái cho dự án của tôi',
   'dash.studio.starter.kit.2_p': 'Hãy cùng tạo bộ thương hiệu cho một dự án tôi đang thực hiện.',
+  'dash.studio.model.field.inspired_by': 'Điều bạn thích ở nó',
+  'dash.studio.model.field.style_reading': 'Cách phong cách đó hoạt động',
+  'dash.studio.model.field.made_yours': 'Điều khiến nó thuộc về bạn',
 };

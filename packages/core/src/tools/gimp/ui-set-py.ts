@@ -170,7 +170,7 @@ def _paint(look):
     far = max(abs(p - q) for p, q in zip(look['top'][:3], look['low'][:3]))
     return a if far <= 8 else f'linear-gradient({a}, {b})'
 
-def _note_control(name, flats, blanks, looks, label_art):
+def _note_control(name, flats, blanks, looks, label_art, words=None):
     """Measure a control for the design file."""
     st, out = _set[0], {'states': {}}
     for s in flats:
@@ -201,6 +201,8 @@ def _note_control(name, flats, blanks, looks, label_art):
         at = _content(label_art)
         if ink and at:
             out['label'] = {'colour': _hex([sorted(data[i * 4 + c] for i in ink)[len(ink) // 2] for c in range(3)]), 'height': _one(at[3])}
+            if words is not None:   # so a screen can say something else in the same lettering
+                out['label'].update(font=words.get_font().get_name(), size=_one(words.get_font_size()[0]))
     st['controls'][name] = out
 
 def _css_name(s):
@@ -497,6 +499,8 @@ def ava_ui_set(name, pieces, use='game', on='#24242c', accent=None, scales=(1, 2
         _set_sheet(name, order, on)
         if st['controls']:
             _set_states_sheet(name, on)
+        if final:
+            _note_set(name, use, [n for n, *_ in plan])
     finally:
         _set[0] = None
     if final:

@@ -5544,4 +5544,7 @@ export const trStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'Yeni bir marka kiti yapalım.',
   'dash.studio.starter.kit.2': 'Projem için bir tane',
   'dash.studio.starter.kit.2_p': 'Üzerinde çalıştığım bir proje için bir marka kiti yapalım.',
+  'dash.studio.model.field.inspired_by': "Nesini beğendiğin",
+  'dash.studio.model.field.style_reading': "O stil nasıl işliyor",
+  'dash.studio.model.field.made_yours': "Onu sana özel yapan",
 };

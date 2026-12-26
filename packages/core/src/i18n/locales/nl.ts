@@ -5544,4 +5544,7 @@ export const nlStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'Laten we een nieuw merkpakket maken.',
   'dash.studio.starter.kit.2': 'Eén voor mijn project',
   'dash.studio.starter.kit.2_p': 'Laten we een merkpakket maken voor een project waar ik aan werk.',
+  'dash.studio.model.field.inspired_by': "Wat je er mooi aan vindt",
+  'dash.studio.model.field.style_reading': "Hoe die stijl werkt",
+  'dash.studio.model.field.made_yours': "Wat het van jou maakt",
 };

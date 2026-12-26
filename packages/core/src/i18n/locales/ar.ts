@@ -5544,4 +5544,7 @@ export const arStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'لنقم بصنع مجموعة علامة تجارية جديدة.',
   'dash.studio.starter.kit.2': 'واحدة لمشروعي',
   'dash.studio.starter.kit.2_p': 'لنقم بصنع مجموعة علامة تجارية لمشروع أعمل عليه.',
+  'dash.studio.model.field.inspired_by': 'ما تحبه فيه',
+  'dash.studio.model.field.style_reading': 'كيف يعمل هذا الأسلوب',
+  'dash.studio.model.field.made_yours': 'ما يجعله خاصًا بك',
 };

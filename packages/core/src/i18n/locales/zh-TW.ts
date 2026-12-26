@@ -5545,4 +5545,7 @@ export const zhTWStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': '讓我們製作新的品牌套件。',
   'dash.studio.starter.kit.2': '為我的專案製作一份',
   'dash.studio.starter.kit.2_p': '讓我們為我正在進行的專案製作品牌套件。',
+  'dash.studio.model.field.inspired_by': "您喜歡它的什麼",
+  'dash.studio.model.field.style_reading': "這種風格如何運作",
+  'dash.studio.model.field.made_yours': "什麼讓它成為您的",
 };

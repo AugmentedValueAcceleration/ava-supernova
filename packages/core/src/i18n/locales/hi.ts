@@ -5544,4 +5544,7 @@ export const hiStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'आइए एक नया ब्रांड किट बनाएं।',
   'dash.studio.starter.kit.2': 'मेरे प्रोजेक्ट के लिए एक',
   'dash.studio.starter.kit.2_p': 'आइए एक ऐसे प्रोजेक्ट के लिए ब्रांड किट बनाएं जिस पर मैं काम कर रहा हूँ।',
+  'dash.studio.model.field.inspired_by': "इसमें आपको क्या पसंद है",
+  'dash.studio.model.field.style_reading': "वह शैली कैसे काम करती है",
+  'dash.studio.model.field.made_yours': "इसे आपका क्या बनाता है",
 };

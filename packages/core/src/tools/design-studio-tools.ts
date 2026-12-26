@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { imagesDir, modelSlug, modelsDir } from './blender/paths.js';
-import { readImageFinals } from './gimp/build-image.js';
+import { readImageFinals, readUiSets } from './gimp/build-image.js';
 import { logoSetsIn } from '../creative/icon-sizes.js';
 import { loadFreshDesignContext } from '../agent/design-reinjection.js';
 import { missingFonts, missingFontsNote, oneWeightNote } from './design-fonts.js';
@@ -311,7 +311,7 @@ export class DesignSaveToKitTool implements Tool {
     name: 'design_save_to_kit',
     description:
       'Save a FINISHED file into the brand kit: it becomes that piece of the kit, and the piece shows Agreed. ALWAYS ask them first and only call this once they have said yes. ' +
-      'GIMP files must be finals (final/...). For one logo file, pass logo_slot and it also becomes the kit\'s logo, usable through KIT.logo. For a whole set from ava_logo_set, pass logo_set instead of file: one call fills every logo slot.',
+      'GIMP files must be finals (final/...). For one logo file, pass logo_slot and it also becomes the kit\'s logo, usable through KIT.logo. For a whole set from ava_logo_set, pass logo_set instead of file: one call fills every logo slot. For a whole UI set from ava_ui_set, pass ui_set the same way.',
     parameters: {
       type: 'object',
       properties: {
@@ -321,6 +321,7 @@ export class DesignSaveToKitTool implements Tool {
         work: { type: 'string', description: 'The name of the work.' },
         file: { type: 'string', description: 'The file, relative to the work, e.g. "final/logo.png".' },
         logo_set: { type: 'string', description: 'A finished logo set, e.g. "final/fernhollow". Fills primary, mark, light and dark, adds the SVGs, and the favicon if the kit has that piece. Leave out file and piece.' },
+        ui_set: { type: 'string', description: 'A finished UI set by its name, e.g. "quest". Saves the picture of the set together, and its design file, as the kit\'s UI piece. Leave out file and piece.' },
         logo_slot: { type: 'string', enum: ['primary', 'mark', 'light', 'dark'], description: 'For a logo: which logo this is.' },
       },
       required: ['tool', 'work'],
@@ -336,6 +337,7 @@ export class DesignSaveToKitTool implements Tool {
     if (kit.status === 'proposed') return { success: false, output: `"${kit.name}" isn't agreed yet, so nothing can be saved to it.` };
     const defs = kitPieceDefs(kit.kind);
     if (typeof args.logo_set === 'string' && args.logo_set.trim()) return this.saveLogoSet(kitId, kit.name, defs, args);
+    if (typeof args.ui_set === 'string' && args.ui_set.trim()) return this.saveUiSet(kitId, kit.name, defs, args);
     const piece = String(args.piece ?? '');
     if (!defs.some((d) => d.id === piece)) return { success: false, output: `This kit has no piece "${piece}". It has: ${defs.map((d) => d.id).join(', ')}.` };
 
@@ -350,6 +352,20 @@ export class DesignSaveToKitTool implements Tool {
     const slot = (['primary', 'mark', 'light', 'dark'] as const).find((s) => s === args.logo_slot) as BrandLogoSlot | undefined;
     await saveFileToKit(kitId, piece, full, slot);
     return { success: true, output: `Saved to "${kit.name}": ${defs.find((d) => d.id === piece)?.label} is agreed${slot ? `, and it's the ${slot} logo` : ''}.` };
+  }
+
+  /** A UI set as one piece: the set together to look at, and the design to build from. */
+  private async saveUiSet(kitId: string, kitName: string, defs: ReturnType<typeof kitPieceDefs>, args: Record<string, unknown>): Promise<ToolResult> {
+    const slug = modelSlug(String(args.work ?? ''));
+    const sets = slug ? await readUiSets(slug) : {};
+    const set = String(args.ui_set).trim();
+    if (!Object.hasOwn(sets, set)) return { success: false, output: `There is no finished UI set called "${set}" in that work. ${Object.keys(sets).length ? `It has: ${Object.keys(sets).join(', ')}.` : 'Make one with ava_ui_set first.'}` };
+    const piece = defs.find((d) => d.id === 'ui_frames' || d.id === 'ui_style');
+    if (!piece) return { success: false, output: `"${kitName}" has no piece for buttons and controls: game, app and website kits do.` };
+    const files = [`final/${set}-design.json`, `final/${set}-design.css`, `exports/${set}-set.png`].map((f) => resolve(imagesDir(), slug, f)).filter((f) => existsSync(f));
+    if (!files.length) return { success: false, output: `The files of "${set}" are gone from that work. Make the set again with ava_ui_set.` };
+    for (const f of files) await saveFileToKit(kitId, piece.id, f);
+    return { success: true, output: `Saved to "${kitName}": ${piece.label} is agreed, with the set together${files.length > 1 ? ' and its design file' : ''}. The pieces themselves stay in the Library.` };
   }
 
   /** Every logo slot in one go. PNGs go in the slots, since Blender and other tools read those; the SVGs sit with them. */

@@ -5544,4 +5544,7 @@ export const thStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'มาทำชุดแบรนด์ใหม่กันเถอะ',
   'dash.studio.starter.kit.2': 'อันหนึ่งสำหรับโปรเจกต์ของฉัน',
   'dash.studio.starter.kit.2_p': 'มาทำชุดแบรนด์สำหรับโปรเจกต์ที่กำลังทำงานอยู่กันเถอะ',
+  'dash.studio.model.field.inspired_by': "สิ่งที่คุณชอบในนั้น",
+  'dash.studio.model.field.style_reading': "สไตล์นั้นทำงานอย่างไร",
+  'dash.studio.model.field.made_yours': "สิ่งที่ทำให้เป็นของคุณ",
 };

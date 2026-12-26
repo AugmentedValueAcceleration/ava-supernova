@@ -5524,4 +5524,7 @@ export const zhCNStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': '我们来创建一套新品牌套件。',
   'dash.studio.starter.kit.2': '用于我的项目',
   'dash.studio.starter.kit.2_p': '我们来为我正在做的项目创建一套品牌套件。',
+  'dash.studio.model.field.inspired_by': '您喜欢它的什么',
+  'dash.studio.model.field.style_reading': '这种风格如何运作',
+  'dash.studio.model.field.made_yours': '什么让它成为您的',
 };

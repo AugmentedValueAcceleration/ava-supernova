@@ -728,7 +728,7 @@ export { brandKitsFile, brandKitsForApps, importBrandKits, saveBrandKit, deleteB
 export { contrastRatio, agreeBrandKit, setBrandPiece, kitLibraryChoices, isLibraryFile, addPieceFromLibrary, addPieceUpload, removePieceFile } from './brand/brand-kits.js';
 export { toolRequestInWords } from './tools/tool-request-words.js';
 export { fontChoices, installFontTheyChose } from './tools/design-fonts.js';
-export { readImageHistory, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, readImageBrief, agreeImageBrief, saveImageBriefEdits, listImageWork, pickImageOption, addImageReference, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS } from './tools/gimp/build-image.js';
+export { readImageHistory, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, readImageBrief, agreeImageBrief, saveImageBriefEdits, imageBriefFields, listImageWork, pickImageOption, addImageReference, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS } from './tools/gimp/build-image.js';
 export type { ImageBrief, ImageWorkSummary, ImageOption, ImageOptions } from './tools/gimp/build-image.js';
 export { imagesDir } from './tools/blender/paths.js';
 

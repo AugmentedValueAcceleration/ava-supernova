@@ -63,6 +63,7 @@ export const BRAND_KIT_PIECES: Record<BrandKitKind, BrandPieceDef[]> = {
   ],
   app: [
     { id: 'app_icon', label: 'App icon', room: 'gimp' },
+    { id: 'ui_style', label: 'Buttons and controls', room: 'gimp' },
     { id: 'themes', label: 'Light and dark themes', room: 'kit' },
     { id: 'interface_type', label: 'Interface fonts', room: 'kit' },
     { id: 'store_images', label: 'Store images', room: 'gimp' },
@@ -70,6 +71,7 @@ export const BRAND_KIT_PIECES: Record<BrandKitKind, BrandPieceDef[]> = {
   website: [
     { id: 'logo', label: 'Logo', room: 'gimp', slot: 'primary' },
     { id: 'favicon', label: 'Favicon', room: 'gimp' },
+    { id: 'ui_style', label: 'Buttons and controls', room: 'gimp' },
     { id: 'web_fonts', label: 'Web fonts', room: 'kit' },
     { id: 'hero_style', label: 'Hero image style', room: 'gimp' },
     { id: 'social_images', label: 'Social images', room: 'gimp' },
@@ -239,7 +241,8 @@ async function forApps(kits: BrandKitRecord[]): Promise<BrandKitRecord[]> {
     for (const piece of Object.values(kit.pieces ?? {})) {
       for (const file of piece.files ?? []) {
         const full = join(kitFolder(kit.id), file);
-        if (existsSync(full)) fileMap[file] = full;
+        // A design file is for building from, not a picture to show.
+        if (existsSync(full) && !/\.(json|css)$/i.test(file)) fileMap[file] = full;
       }
     }
     if (!kit.logo) return { ...kit, fileMap };

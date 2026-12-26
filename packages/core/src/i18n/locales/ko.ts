@@ -5544,4 +5544,7 @@ export const koStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': '새로운 브랜드 키트를 만들어 보겠습니다.',
   'dash.studio.starter.kit.2': '프로젝트용 키트',
   'dash.studio.starter.kit.2_p': '진행 중인 프로젝트용 브랜드 키트를 만들어 보겠습니다.',
+  'dash.studio.model.field.inspired_by': "마음에 드는 점",
+  'dash.studio.model.field.style_reading': "그 스타일의 작동 방식",
+  'dash.studio.model.field.made_yours': "나만의 것으로 만드는 점",
 };

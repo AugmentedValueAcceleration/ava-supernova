@@ -805,8 +805,10 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
   // and proposal. Blender briefs, and GIMP's since 19 Dec 2026 (plan G1).
   const modelBrief = saveType === 'save_model_brief';
   const picture = brief.fields.find((f) => f.key === 'picture');
-  const rest = picture ? brief.fields.filter((f) => f.key !== 'picture') : brief.fields;
-  const labelOf = (f: { key: string; label: string }) => !modelBrief ? (f.key === 'picture' ? tt('dash.studio.model.field.picture', f.label) : f.label)
+  // What they like in something they named is theirs too, and sits with their picture.
+  const theirs = brief.fields.filter((f) => f.key === 'picture' || f.key === 'inspired_by');
+  const rest = brief.fields.filter((f) => !theirs.includes(f));
+  const labelOf = (f: { key: string; label: string }) => !modelBrief ? (['picture', 'inspired_by', 'style_reading', 'made_yours'].includes(f.key) ? tt(`dash.studio.model.field.${f.key}`, f.label) : f.label)
     : tt(`dash.studio.model.field.${brief.kind === 'character' && (f.key === 'what' || f.key === 'movement') ? `character_${f.key}` : !brief.kind && f.key === 'movement' ? 'movement_any' : f.key}`, f.label);
   const fieldInput = (key: string) => (
     <textarea
@@ -856,8 +858,8 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
             {tt('dash.studio.model.stand_in_note', 'Unreal’s {who} is standing in until the character’s body is built. Its animations belong to the character, and come across to it later.').replace('{who}', brief.mannequin === 'manny' ? 'Manny' : 'Quinn')}
           </p>
         )}
-        {picture && (
-          <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3 py-2">
+        {theirs.map((picture) => (
+          <div key={picture.key} className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3 py-2">
             <div className="flex items-center gap-2">
               <p className="text-[10.5px] font-medium text-[var(--text-secondary)]">{labelOf(picture)}</p>
               <span className="ml-auto text-[10px] text-[var(--text-muted)]">
@@ -870,7 +872,7 @@ function BriefCard({ model, agreeType, saveType }: { model: DesignModelSummary; 
               </p>
             )}
           </div>
-        )}
+        ))}
         {picture && (
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{tt('dash.studio.model.proposal', 'Ava\u2019s research and proposal')}</p>
         )}

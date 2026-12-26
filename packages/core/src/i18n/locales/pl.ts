@@ -5524,4 +5524,7 @@ export const plStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'Stwórzmy nowy zestaw marki.',
   'dash.studio.starter.kit.2': 'Jeden dla mojego projektu',
   'dash.studio.starter.kit.2_p': 'Stwórzmy zestaw marki dla projektu, nad którym pracuję.',
+  'dash.studio.model.field.inspired_by': "Co ci się w tym podoba",
+  'dash.studio.model.field.style_reading': "Jak działa ten styl",
+  'dash.studio.model.field.made_yours': "Co czyni to twoim",
 };

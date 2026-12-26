@@ -340,7 +340,7 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
                 made += _save_piece(img, image, folder, f'{name}-{"" if words else "blank-"}{s}')
         if _set[0]:
             made += _save_svg(image, folder, name) + (_save_svg(image, folder, f'{name}-blank', hide) if hide else [])
-            _note_control(name, flats, blanks, looks, label_art)
+            _note_control(name, flats, blanks, looks, label_art, next((l for l in _all_layers(image.get_layers()) if l.get_name() in hide and l.is_text_layer()), None) if hide else None)
         # ── the checks ──
         for s in own:
             b = _solid_box(flats[s])
@@ -581,11 +581,11 @@ def _stretched(img, b, w, h):
     return out
 
 def _stretch_sheet(img, b, name, on):
+    """As made with its cut lines, then wide, tall, and as small as it goes."""
     if _set[0]:   # in a set, the first one is looked at and the rest are only checked
         _set[0]['stretched'] += 1
         if _set[0]['stretched'] > 1:
             return
-    """As made with its cut lines, then wide, tall, and as small as it goes."""
     W, H = img.get_width(), img.get_height()
     l, t, r, bo = b
     across, down = l + r < W - 2, t + bo < H - 2

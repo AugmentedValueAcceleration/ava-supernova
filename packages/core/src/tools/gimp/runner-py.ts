@@ -8,6 +8,7 @@ import { KIT_PY } from '../../brand/kit-py.js';
 import { LOGO_PY } from './logo-py.js';
 import { UI_PY } from './ui-py.js';
 import { UI_SET_PY } from './ui-set-py.js';
+import { UI_SCREEN_PY } from './ui-screen-py.js';
 
 // prettier-ignore
 export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_build_image as:
@@ -976,11 +977,14 @@ def ava_export(image, filename, size=None, quality=None, lossless=False, sizes=N
 
 
 _new_finals = []
+_screen_finals = {}   # finished screens, and how many times real size each is drawn
 
 def _final_facts(rel):
     if _ui_files.get(rel):   # a set measured it as it wrote it
         return {'file': rel, 'type': 'png', 'ui': True, **_ui_files[rel]}
     out = _facts_of(rel)
+    if rel in _screen_finals:
+        out['scale'] = _screen_finals[rel]
     if rel in _ui_files:
         out['ui'] = True
         m = re.search(r'@(\d)x(?:\.9)?\.\w+$', rel)
@@ -1073,6 +1077,9 @@ def ava_final(image, filename, size=None, quality=None, lossless=False, sizes=No
     _not_blank(image, filename)
     _write_out(image, 'final/' + filename, size, quality, lossless, sizes)
     _new_finals.append('final/' + filename)
+    screen = None if size else _screen_note(image)
+    if screen:
+        _screen_finals['final/' + filename] = screen['scale']
     print(f'AVA_FINAL: final/{filename}')
     return 'final/' + filename
 
@@ -1636,6 +1643,39 @@ def ava_show(what, crop=None, on='#24242c', label=None):
     _keep_look(img, label or (what if isinstance(what, str) else what.get_name() if isinstance(what, Gimp.Item) else 'the image'))
     img.delete()
 
+def _beside_look(theirs, ours):
+    """What they were inspired by on the left, what was just finished on the right:
+    does it share the feel, and could anyone mistake one for the other?"""
+    ours = [f for f in ours if f.lower().endswith(('.png', '.jpg', '.webp')) and '-sheet' not in f][:9]
+    if not ours:
+        return
+    sheet = Gimp.Image.new(1024, 640, Gimp.ImageBaseType.RGB)
+    _lay_on(sheet, '#808080')
+    for x0, files in ((0, theirs), (516, ours)):
+        cols = 1 if len(files) == 1 else 2 if len(files) <= 4 else 3
+        rows = -(-len(files) // cols)
+        cw, ch = 508 // cols, 640 // rows
+        for i, f in enumerate(files):
+            lay = Gimp.file_load_layer(Gimp.RunMode.NONINTERACTIVE, sheet, _file(_where(f)))
+            sheet.insert_layer(lay, None, 0)
+            k = min((cw - 20) / lay.get_width(), (ch - 20) / lay.get_height(), 3)
+            w, h = max(1, int(lay.get_width() * k)), max(1, int(lay.get_height() * k))
+            lay.scale(w, h, False)
+            lay.set_offsets(x0 + (i % cols) * cw + (cw - w) // 2, (i // cols) * ch + (ch - h) // 2)
+    line = Gimp.Layer.new(sheet, 'line', 4, 640, Gimp.ImageType.RGBA_IMAGE, 100, Gimp.LayerMode.NORMAL)
+    sheet.insert_layer(line, None, 0)
+    Gimp.context_set_foreground(Gegl.Color.new('#FFFFFF'))
+    line.fill(Gimp.FillType.FOREGROUND)
+    line.set_offsets(510, 0)
+    sheet.flatten()
+    # Never left out, however many looks she asked for: it is the check that keeps this honest.
+    os.makedirs(_LOOK_DIR, exist_ok=True)
+    path = os.path.join(_LOOK_DIR, 'beside.png')
+    Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, sheet, _file(path), None)
+    _looks.append({'file': 'beside.png', 'label': 'left, what inspired it; right, what you just finished'})
+    sheet.delete()
+    result['beside'] = True
+
 def _lay_on(img, back):
     """Put a colour or a picture behind everything, as a real bottom layer, so
     Screen glows and the like composite against it as they will in use."""
@@ -1847,6 +1887,7 @@ def _icon_sheet(name, sizes):
 ${LOGO_PY}
 ${UI_PY}
 ${UI_SET_PY}
+${UI_SCREEN_PY}
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
@@ -2346,6 +2387,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
       'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set, 'ava_mark': ava_mark, 'ava_logo': ava_logo, 'ava_logo_set': ava_logo_set,
       'ava_ui_states': ava_ui_states, 'ava_ui_panel': ava_ui_panel, 'ava_ui_set': ava_ui_set,
+      'ava_ui_screen': ava_ui_screen, 'ava_ui_put': ava_ui_put, 'ava_ui_words': ava_ui_words,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
@@ -2427,6 +2469,12 @@ try:
     sets = [b for b in _logo_bases(finals) if _where(f'exports/{b}-logo-sheet.png')]
     shown = [_where(f'exports/{b}-logo-sheet.png') for b in sets]
     shown += [_where(f) for f in _one_each([f for f in finals if not any(f.startswith(f'final/{b}-') for b in sets)]) if _where(f)]
+    if not sets:
+        # A UI set is one thing to look at too: the set together, then any screens made from it.
+        ui = [(n, s) for n, s in _ui_sets().items() if _where(f'exports/{n}-set.png') and any(f'final/{p}.png' in finals or f'final/{p}-normal.png' in finals for p in s['pieces'])]
+        if ui:
+            part = lambda f: any(re.match(r'final/' + re.escape(p) + r'(?:-(?:blank-)?(?:' + '|'.join(UI_STATES) + r')|-blank)?(?:@\dx)?(?:\.9)?\.\w+$', f) for _, s in ui for p in s['pieces']) or any(re.match(r'final/' + re.escape(n) + r'-sheet(?:@\dx)?\.png$', f) for n, _ in ui)
+            shown = [_where(f'exports/{n}-set.png') for n, _ in ui] + [_where(f) for f in _one_each([f for f in finals if not part(f)]) if _where(f)]
     if not shown:
         saved_names = ava_images()
         pieces = [n for n in saved_names if not _is_test(n)]
@@ -2459,10 +2507,15 @@ try:
     sheet.delete()
     # What comes back to her: what she asked to see, else what this run touched.
     try:
+        for name, img in list(_open.items()):
+            if _screen_note(img):
+                _check_screen(name, img)
         if not _looks:
             for name, img in list(_open.items())[:MAX_LOOKS]:
                 if img.get_layers() and any(l.get_visible() for l in img.get_layers()):
                     ava_show(img, label=name)
+        if _new_finals and JOB.get('inspired'):
+            _beside_look(JOB['inspired'], _one_each(_new_finals))
         result['looks'] = _looks
     except Exception as e:
         result['warnings'].append(f'Could not prepare the look: {e}')

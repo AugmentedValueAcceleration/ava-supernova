@@ -51,7 +51,7 @@ import {
   BlenderLive, blenderLiveWanted, setBlenderLiveWanted,
   listModels, checkOutsideChanges, agreeModelBrief, saveModelBriefEdits, briefFieldsFor, removeFoundPicture, agreeClipBrief, saveClipBriefEdits, clipCardFields, pickModelOption, addModelReference, MODEL_ART_TYPES, UnsavedInBlenderError,
   findGimp, setGimpPath, gimpStatus, gimpMissingMessage, GIMP_DOWNLOAD_URL,
-  listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, IMAGE_BRIEF_FIELDS,
+  listImageWork, restoreImageStep, chooseImageMain, keepImageVersion, deleteImageVersion, agreeImageBrief, saveImageBriefEdits, pickImageOption, addImageReference, deleteDesignWork, readImageFinals, removeImageFinal, imageBriefFields,
   // Library folders + their own uploads (Library folders and packs, Phase 1).
   readFolders, createFolder, renameFolder, moveFolder, deleteFolder, addToFolder, removeFromFolder, setMemberPick, missingFiles, uploadToLibrary, UPLOAD_KINDS,
   exportFolder, previewFolderExport, setFolderNote, STORE_PROFILES, STORE_TRADEMARK_NOTICE,
@@ -3756,7 +3756,7 @@ export class DashboardPanel {
               status: w.brief.status,
               edited_by_person: w.brief.editedByPerson,
               reasoning: w.brief.reasoning,
-              fields: IMAGE_BRIEF_FIELDS.map(([key, label]) => ({ key, label, value: String(w.brief![key] ?? '') })),
+              fields: imageBriefFields(w.brief),
             } : null,
           };
         }),

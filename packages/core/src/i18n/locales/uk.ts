@@ -5524,4 +5524,7 @@ export const ukStrings: Partial<Record<StringKey, string>> = {
   'dash.studio.starter.kit.1_p': 'Давай створимо новий бренд-кит.',
   'dash.studio.starter.kit.2': 'Для мого проекту',
   'dash.studio.starter.kit.2_p': 'Давай створимо бренд-кит для проекту, над яким я працюю.',
+  'dash.studio.model.field.inspired_by': 'Що вам подобається в ньому',
+  'dash.studio.model.field.style_reading': 'Як працює цей стиль',
+  'dash.studio.model.field.made_yours': 'Що робить його вашим',
 };
