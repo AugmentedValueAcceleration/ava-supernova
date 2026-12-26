@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { imagesDir, modelSlug, modelsDir } from './blender/paths.js';
 import { readImageFinals } from './gimp/build-image.js';
+import { logoSetsIn } from '../creative/icon-sizes.js';
 import { loadFreshDesignContext } from '../agent/design-reinjection.js';
 import { missingFonts, missingFontsNote, oneWeightNote } from './design-fonts.js';
 import { BRAND_KIT_KINDS, saveFileToKit, type BrandLogoSlot, knownProjects, projectKey, proposeBrandKit, brandKitSummary, checkPairings, kitPieceDefs, setBrandPiece, type BrandKitKind, type BrandPieceState, createBrandKit, deleteBrandKit, kitForProject, linkBrandKit, listBrandKits, readBrandKit, setActiveBrandKit, unlinkBrandKit, updateBrandKit, type BrandKitFields, type BrandKitRecord } from '../brand/brand-kits.js';
@@ -510,7 +511,7 @@ export class DesignSaveToKitTool implements Tool {
     name: 'design_save_to_kit',
     description:
       'Save a FINISHED file into the brand kit: it becomes that piece of the kit, and the piece shows Agreed. ALWAYS ask them first and only call this once they have said yes. ' +
-      'GIMP files must be finals (final/...). For a logo, pass logo_slot and it also becomes the kit\'s logo, usable through KIT.logo.',
+      'GIMP files must be finals (final/...). For one logo file, pass logo_slot and it also becomes the kit\'s logo, usable through KIT.logo. For a whole set from ava_logo_set, pass logo_set instead of file: one call fills every logo slot.',
     parameters: {
       type: 'object',
       properties: {
@@ -519,9 +520,10 @@ export class DesignSaveToKitTool implements Tool {
         tool: { type: 'string', enum: ['gimp', 'blender'], description: 'Which room made it.' },
         work: { type: 'string', description: 'The name of the work.' },
         file: { type: 'string', description: 'The file, relative to the work, e.g. "final/logo.png".' },
+        logo_set: { type: 'string', description: 'A finished logo set, e.g. "final/fernhollow". Fills primary, mark, light and dark, adds the SVGs, and the favicon if the kit has that piece. Leave out file and piece.' },
         logo_slot: { type: 'string', enum: ['primary', 'mark', 'light', 'dark'], description: 'For a logo: which logo this is.' },
       },
-      required: ['piece', 'tool', 'work', 'file'],
+      required: ['tool', 'work'],
     },
   };
 
@@ -532,8 +534,9 @@ export class DesignSaveToKitTool implements Tool {
     const kit = await readBrandKit(kitId);
     if (!kit) return { success: false, output: 'There is no kit with that id.' };
     if (kit.status === 'proposed') return { success: false, output: `"${kit.name}" isn't agreed yet, so nothing can be saved to it.` };
-    const piece = String(args.piece ?? '');
     const defs = kitPieceDefs(kit.kind);
+    if (typeof args.logo_set === 'string' && args.logo_set.trim()) return this.saveLogoSet(kitId, kit.name, defs, args);
+    const piece = String(args.piece ?? '');
     if (!defs.some((d) => d.id === piece)) return { success: false, output: `This kit has no piece "${piece}". It has: ${defs.map((d) => d.id).join(', ')}.` };
 
     const gimp = args.tool === 'gimp';
@@ -547,6 +550,36 @@ export class DesignSaveToKitTool implements Tool {
     const slot = (['primary', 'mark', 'light', 'dark'] as const).find((s) => s === args.logo_slot) as BrandLogoSlot | undefined;
     await saveFileToKit(kitId, piece, full, slot);
     return { success: true, output: `Saved to "${kit.name}": ${defs.find((d) => d.id === piece)?.label} is agreed${slot ? `, and it's the ${slot} logo` : ''}.` };
+  }
+
+  /** Every logo slot in one go. PNGs go in the slots, since Blender and other tools read those; the SVGs sit with them. */
+  private async saveLogoSet(kitId: string, kitName: string, defs: ReturnType<typeof kitPieceDefs>, args: Record<string, unknown>): Promise<ToolResult> {
+    const slug = modelSlug(String(args.work ?? ''));
+    const set = String(args.logo_set).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^(?!final\/)/, 'final/').replace(/-logo(-on-(light|dark)\.(png|svg))?$/, '');
+    const finals = slug ? await readImageFinals(slug) : [];
+    const sets = logoSetsIn(finals);
+    if (!sets.includes(set)) return { success: false, output: `There is no finished logo set called "${set}" in that work. ${sets.length ? `It has: ${sets.join(', ')}.` : 'Make one with ava_logo_set first.'}` };
+    const full = (file: string) => resolve(imagesDir(), slug, file);
+    const has = (file: string) => finals.includes(file) && existsSync(full(file));
+    // The piece this kit keeps its logo under: its own logo piece, or its list of versions.
+    const piece = (defs.find((d) => d.slot === 'primary') ?? defs.find((d) => d.id === 'logo_versions'))?.id ?? 'logo';
+    const filled: string[] = [];
+    const put = async (file: string, slot?: BrandLogoSlot) => {
+      if (!has(file)) return;
+      await saveFileToKit(kitId, piece, full(file), slot);
+      if (slot) filled.push(slot);
+    };
+    for (const p of ['logo', 'mark']) for (const look of ['on-light', 'on-dark']) await put(`${set}-${p}-${look}.svg`);
+    await put(`${set}-mark-on-light.png`, 'mark');
+    await put(`${set}-logo-on-dark.png`, 'dark');
+    await put(`${set}-logo-on-light.png`, 'light');
+    await put(`${set}-logo-on-light.png`, 'primary');
+    const icon = defs.some((d) => d.id === 'favicon') && has(`${set}-favicon-512.png`);
+    if (icon) for (const f of [`${set}-favicon-512.png`, `${set}-favicon.ico`]) if (has(f)) await saveFileToKit(kitId, 'favicon', full(f));
+    return {
+      success: true,
+      output: `Saved to "${kitName}": the ${filled.reverse().join(', ')} logos are filled, with their SVGs${icon ? ', and the favicon' : ''}. "light" is the logo for light backgrounds, "dark" the one for dark backgrounds.${filled.includes('mark') ? '' : ' This logo has no separate mark, so that slot was left as it was.'}`,
+    };
   }
 }
 

@@ -49,6 +49,9 @@ export const HELPER_EXAMPLES: Record<string, string> = {
   ava_final: 'ava_final(img, "badge.png", size=(512, 512))',
   ava_icon: 'campfire = ava_icon("campfire", "exports/badge-64.png", size=512)',
   ava_icon_set: 'ava_icon_set(campfire, "campfire", sizes=(512, 64, 32, 16))',
+  ava_mark: 'ava_mark(ava_image("Idea A", 1600, 1200), [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=13)), dict(kind="bar", x=11.4, y=14, width=1.2, height=6, colour="#2F5D50")], "#2F5D50")',
+  ava_logo: 'ava_logo("Idea A", "Fernhollow", line="Coffee roastery", form="side", font="Bitter SemiBold", colour="#2F5D50", paper="#F4E9D8")',
+  ava_logo_set: 'ava_logo_set("Idea A", "fernhollow", size=512)',
   ava_pixel_art: 'ava_pixel_art(ava_image("sprite", 16, 16), palette=8)',
   ava_sheet: 'ava_layer(ava_image("sprite"), "Body", fill="#F97316")\nava_sheet(["sprite", "sprite"], "walk.png", cols=2)',
 };

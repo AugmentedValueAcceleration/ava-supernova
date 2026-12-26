@@ -35,7 +35,7 @@ import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
 import { ourFontsForRunner, withOurFonts } from './our-fonts.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
-import { iconSizeOf } from '../../creative/icon-sizes.js';
+import { iconSizeOf, logoPieceOf, logoSetsIn } from '../../creative/icon-sizes.js';
 
 const DEFAULT_TIMEOUT_S = 180;
 const MAX_TIMEOUT_S = 600;
@@ -49,7 +49,7 @@ export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
   ['what', 'What it is', 'e.g. "the stat icons for a sci-fi character screen"'],
   ['where', 'Where it is used', 'e.g. "the stat panel, on a dark teal UI, read at a glance"'],
   ['style', 'Style', 'the look — and why it suits where it lives'],
-  ['sizes', 'Exact sizes', 'pixel sizes and formats, written like "64×64 and 128×128 PNG, transparent" (or "opaque"). Every finished file is measured against it'],
+  ['sizes', 'Exact sizes', 'pixel sizes and formats, written like "64×64 and 128×128 PNG, transparent" (or "opaque"). Every finished file is measured against it. A logo is "SVG and PNG, 2048 px on the long side, transparent; favicon 512, 192, 180, 48, 32 and 16 px PNG and ICO"'],
   ['set', 'The set', 'how many, and each item by name — or "just this one"'],
   ['palette', 'Palette', 'the colours, as hex, taken from what it sits beside'],
   ['references', 'References', 'what you found that shows how this kind of thing is done well'],
@@ -80,7 +80,7 @@ const FORMATS = ['png', 'jpg', 'webp', 'avif', 'gif', 'ico', 'svg', 'pdf', 'psd'
 /** What can hold see-through pixels. */
 const CLEAR_FORMATS = new Set(['png', 'webp', 'avif', 'gif', 'ico', 'svg', 'psd']);
 
-export interface ImageMeasures { sizes: Array<[number, number]>; formats: string[]; transparent?: boolean }
+export interface ImageMeasures { sizes: Array<[number, number]>; formats: string[]; transparent?: boolean; /** "2048 px on the long side": any shape, that long. */ long?: number[] }
 
 /** The brief's "Exact sizes", read: the pixel sizes, the file types, and whether the background is see-through. */
 export function parseImageSizes(text: string | undefined): ImageMeasures {
@@ -97,17 +97,19 @@ export function parseImageSizes(text: string | undefined): ImageMeasures {
     if (/\bico\b[^.;+]*$/.test(low.slice(0, m.index))) continue;
     for (const n of m[1].matchAll(/\d{2,4}/g)) square(Number(n[0]));
   }
+  const long = [...low.matchAll(/(\d{2,5})\s*(?:px|pixels?)?\s*(?:on|along|at)\s+(?:the|its|their)\s+(?:long(?:er|est)?|wid(?:er|est))\s+(?:side|edge)/g)].map((m) => Number(m[1]));
+  for (const n of long) { const at = sizes.findIndex(([w, h]) => w === n && h === n); if (at >= 0) sizes.splice(at, 1); }
   const formats = FORMATS.filter((t) => new RegExp(`\\b${t === 'jpg' ? 'jpe?g' : t}\\b`).test(low));
   const transparent = /\b(no|not|without)\s+transparen|\bopaque\b|solid background/.test(low) ? false
     : /transparen|see-through|alpha/.test(low) ? true : undefined;
-  return { sizes, formats, ...(transparent === undefined ? {} : { transparent }) };
+  return { sizes, formats, ...(transparent === undefined ? {} : { transparent }), ...(long.length ? { long } : {}) };
 }
 
 /** Why "Exact sizes" cannot be measured, said plainly; null when it can. */
 export function imageSizesProblem(text: string): string | null {
   const m = parseImageSizes(text);
-  if (m.formats.length && (m.sizes.length || m.formats.every((f) => f === 'svg' || f === 'pdf'))) return null;
-  return `"Exact sizes" cannot be measured as written: it needs ${m.sizes.length ? '' : 'the pixel sizes (e.g. 64×64)'}${!m.sizes.length && !m.formats.length ? ' and ' : ''}${m.formats.length ? '' : 'the file type (PNG, JPG, WebP, SVG …)'}. Write it like "64×64 and 128×128 PNG, transparent".`;
+  if (m.formats.length && (m.sizes.length || m.long || m.formats.every((f) => f === 'svg' || f === 'pdf'))) return null;
+  return `"Exact sizes" cannot be measured as written: it needs ${m.sizes.length || m.long ? '' : 'the pixel sizes (e.g. 64×64)'}${!m.sizes.length && !m.long && !m.formats.length ? ' and ' : ''}${m.formats.length ? '' : 'the file type (PNG, JPG, WebP, SVG …)'}. Write it like "64×64 and 128×128 PNG, transparent".`;
 }
 
 /** A finished file as GIMP measured it after the run. */
@@ -117,7 +119,7 @@ export interface FinalFacts { file: string; type: string; w?: number; h?: number
 export function imageSizesReport(brief: ImageBrief | null | undefined, facts: FinalFacts[] | undefined): string {
   if (!brief || !facts?.length) return '';
   const want = parseImageSizes(brief.sizes as string | undefined);
-  if (!want.sizes.length && !want.formats.length && want.transparent === undefined) return '';
+  if (!want.sizes.length && !want.long && !want.formats.length && want.transparent === undefined) return '';
   const said = (w: number, h: number) => `${w}×${h}`;
   let missed = 0;
   // An icon's set carries every size on purpose: its extra sizes and its .ico are not
@@ -128,17 +130,22 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
     if (s?.size && f.w === s.size && f.h === s.size) families.set(s.base, (families.get(s.base) ?? new Set()).add(s.size));
   }
   const setOf = (file: string) => { const s = iconSizeOf(file); const got = s && families.get(s.base); return got && got.size >= 3 ? got : null; };
-  const lines = facts.map((f) => {
+  // A logo set is thirty files of a few shapes: one line when they are right. Its SVGs
+  // fit any size, so only a long side the brief names is held against its PNGs.
+  const logos = new Set(logoSetsIn(facts.map((f) => f.file)));
+  const inLogo = (file: string) => { const p = logoPieceOf(file); return !!p && logos.has(p.set); };
+  const rightLogos = new Map<string, number>();
+  const lines = facts.flatMap((f) => {
     if (f.error) return `${f.file}: could not be measured (${f.error}).`;
     const bad: string[] = []; const good: string[] = [];
     const inSet = setOf(f.file);
     if (inSet && f.type === 'ico') good.push('ICO, for Windows');
     else if (want.formats.length) (want.formats.includes(f.type) ? good : bad).push(want.formats.includes(f.type) ? f.type.toUpperCase() : `it is ${f.type.toUpperCase()}, the brief says ${want.formats.map((t) => t.toUpperCase()).join(' or ')}`);
     const sizes = f.sizes ?? (f.w && f.h ? [[f.w, f.h] as [number, number]] : []);
-    if (want.sizes.length && sizes.length && f.type !== 'ico') {
-      const ok = !!inSet || sizes.every(([w, h]) => want.sizes.some(([a, b]) => a === w && b === h));
+    if ((want.sizes.length || want.long) && sizes.length && f.type !== 'ico') {
+      const ok = !!inSet || (inLogo(f.file) && !want.long) || sizes.every(([w, h]) => want.long?.includes(Math.max(w, h)) || want.sizes.some(([a, b]) => a === w && b === h));
       const what = `${f.sheet ? 'each cell ' : ''}${sizes.map(([w, h]) => said(w, h)).join(', ')}`;
-      (ok ? good : bad).push(ok ? what : `${what}, the brief says ${want.sizes.map(([w, h]) => said(w, h)).join(' or ')}`);
+      (ok ? good : bad).push(ok ? what : `${what}, the brief says ${[...want.sizes.map(([w, h]) => said(w, h)), ...(want.long ?? []).map((n) => `${n} px on the long side`)].join(' or ')}`);
     }
     if (want.transparent === true) {
       if (!CLEAR_FORMATS.has(f.type)) bad.push(`${f.type.toUpperCase()} cannot be see-through, and the brief asks for a transparent background`);
@@ -147,12 +154,19 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
       else if (f.clear_corners !== undefined) good.push('see-through background');
     } else if (want.transparent === false && f.clear_corners) bad.push(`${f.clear_corners} of its corners are see-through, and the brief asks for a solid background`);
     if (bad.length) missed++;
+    else if (inLogo(f.file)) { const s = logoPieceOf(f.file)!.set; rightLogos.set(s, (rightLogos.get(s) ?? 0) + 1); return []; }
     return `${f.file}: ${bad.length ? `MISSES — ${bad.join('; ')}${good.length ? ` (right: ${good.join(', ')})` : ''}` : `right — ${good.join(', ') || 'nothing to measure'}`}.`;
   });
+  for (const [set, n] of rightLogos) lines.unshift(`${set}: the logo set, ${n} files, all right.`);
+  const made = (w: number, h: number) => facts.some((f) => f.w === w && f.h === h);
   for (const [base, got] of families) {
-    if (got.size < 3) continue;
-    const lacks = want.sizes.filter(([w, h]) => w === h && !got.has(w)).map(([w]) => w);
+    if (got.size < 3 || logos.size) continue; // beside a logo set, a size it lacks is the logo's: said below
+    const lacks = want.sizes.filter(([w, h]) => w === h && !got.has(w) && !made(w, h)).map(([w]) => w);
     if (lacks.length) { missed++; lines.push(`${base}: MISSES — the brief also asks for ${lacks.map((n) => said(n, n)).join(', ')}, and this set has none. Give ava_icon_set those sizes too.`); }
+  }
+  if (logos.size) {
+    const lacks = want.sizes.filter(([w, h]) => !made(w, h));
+    if (lacks.length) { missed++; lines.push(`The brief also asks for ${lacks.map(([w, h]) => said(w, h)).join(', ')}, and the logo set has none that size: make it with ava_final(image, "name.png", size=(w, h)), or say why the SVG covers it.`); }
   }
   return `MEASURED AGAINST THE AGREED BRIEF'S EXACT SIZES (core does this for every new final):\n${lines.map((l) => `- ${l}`).join('\n')}` +
     (missed ? '\nFIX THE MISSES BEFORE YOU SHOW THEM: make the final again at the agreed size, type or background; it is measured again. If the brief is what is wrong, say so plainly and why, and propose the change.' : '');
@@ -527,6 +541,7 @@ export class DesignProposeImageBriefTool implements Tool {
     const unmeasurable = imageSizesProblem(str('sizes'));
     if (unmeasurable) return { success: false, output: `Nothing is proposed: ${unmeasurable}` };
 
+    if (context?.sharedState) openWork.set(context.sharedState as object, name);
     const wasAgreed = (await readImageBrief(slug))?.status === 'agreed';
     await store.propose(slug, {
       name,
@@ -691,6 +706,8 @@ export function scriptOutput(out: string): string {
 
 /** A script refused only for its work's name or brief, kept so it is never written twice. */
 const heldScripts = new WeakMap<object, string>();
+/** The work she last built or briefed in this chat: a script sent without a name is for that one. */
+const openWork = new WeakMap<object, string>();
 
 export class DesignBuildImageTool implements Tool {
   readonly name = 'design_build_image';
@@ -720,6 +737,10 @@ export class DesignBuildImageTool implements Tool {
       'Layer OPACITY IS 0-100: set_opacity(55.0), never 0.55. ' +
       'BRAND: KIT is the brand kit for this project: KIT.colour("primary"), KIT.font("heading") for ava_text, KIT.logo("mark") for a real file to ava_place, KIT.name. If (not KIT) there is none: ask them. ' +
       'ICONS: img = ava_icon("campfire", "art/campfire.png") centres cut-out art from design_make_icon_art at the right size with an even margin; ava_icon_set(img, "campfire") then makes EVERY finished file in one go (1024 to 16 px PNG and an .ico, sizes=(...) to change them) and shows you the small ones blown up on light and dark, so no ava_final, ava_export or ava_proof is needed for them. small=other_image uses a simpler drawing at 32 px and under. ava_icon_set works on an icon you drew too. ' +
+      'LOGOS, no layout by hand and nothing to look up. Each idea is its own image, and you draw only its mark, anywhere on it, at any size: a = ava_image("Idea A", 1600, 1200); ' +
+      'ava_mark(a, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=14))], "#ink") builds exact parts in a 24 by 24 box, centre (12, 12): disc(r) ring(r, thickness) polygon(r, sides) star(points, outer, inner, curve) arc(r, thickness, from, to: write that one as {"kind": "arc", "from": 20, "to": 300, ...}) leaf(width, height) chevron(width, height, thickness) bar(x, y, width, height, round) drop(r) crescent(r, thickness) wave(width, amplitude, thickness, cycles) path(d), each with x, y, rotate and colour, plus cut(shape, hole inside it), radial(of, count) and mirror(of); ava_stem, ava_leaf and ava_shape draw anything freer. ' +
+      'Then ava_logo(a, "Fernhollow", line="Coffee roastery" or None, form="side"|"stacked"|"badge"|"block"|"name"|"mark", font="Bitter SemiBold", colour="#ink", paper="#pale", solid=False, spacing=0, mark_scale=1.0, gap=1.0) sizes and places everything; call it again to change it; mark="Idea A" borrows another idea\'s mark. It checks for clashes, leftovers and lost colours. ' +
+      'Once they have picked: ava_logo_set("Idea A", "fernhollow", small=simpler_mark_image) makes EVERY finished file in one go: the logo, side by side, stacked, the mark and the name, on light and on dark as SVG and PNG, one-colour black and white, and the favicon sizes with an .ico, and shows you the sheet. No other export, proof or final is needed. ' +
       'FINISH: ava_final(image, "name.png", size=(w, h)) makes the finished file in final/: the real thing, shown on the stage and in the Library, and what brand kits offer. Exports are working files; every piece ends with at least one final, once they are happy. ' +
       'TEXT: ava_text(image, "Words", font="Sans-serif Bold", size=96, colour="#hex", x=0, y=0, spacing=0.0, line_spacing=0.0, align="left"|"centre"|"right"|"justify", width=None, outline=None, outline_width=4.0) makes a real editable text layer; width= wraps it in a box that wide with its height fitted, outline="#hex" adds a live outline around the letters; font= takes one that comes with you (they need no installing: Fraunces SemiBold, Playfair Display Bold, Bitter SemiBold, Great Vibes and 16 more, all in ava_fonts()) or any installed one; print(ava_fonts("match")) finds them by name. ' +
       'After your script the tool saves every image you touched as layered .xcf, writes a PNG of each, renders preview.png, and reports every layer with anything that looks wrong. Each run is a new GIMP with nothing open: ava_image is the only way to reach saved work, and ava_image() with no name opens the main image. Write ONLY this step: saved work is reopened, never rebuild it. Keep layers named and separate: the person owns this file and may open it. ' +
@@ -769,11 +790,12 @@ export class DesignBuildImageTool implements Tool {
     context: ToolExecutionContext,
     started: (name: string, slug: string, assetDir: string) => void,
   ): Promise<ToolResult> {
-    const name = String(args.name ?? '').trim();
     const holder = context.sharedState as object | undefined;
+    const name = String(args.name ?? '').trim() || (holder && openWork.get(holder)) || '';
     const script = String(args.script ?? '') || (args.use_kept_script && holder ? heldScripts.get(holder) ?? '' : '');
     const slug = modelSlug(name);
     if (!slug) return { success: false, output: 'Missing `name` — the name of the work.' };
+    if (holder) openWork.set(holder, name);
     if (!script.trim()) return { success: false, output: 'Missing `script` — the GIMP Python for this step.' };
 
     const brief = await readImageBrief(slug);
@@ -902,6 +924,8 @@ export class DesignBuildImageTool implements Tool {
       const inUse = await kitForProject((context.sharedState?.designProject as (() => string | null | undefined) | undefined)?.());
       const open = inUse.kit ? kitPieceStates(inUse.kit).filter((p) => p.state !== 'agreed' && p.room !== 'kit') : [];
       if (inUse.kit && open.length) lines.push(`KIT: if this is one of "${inUse.kit.name}"'s pieces (${open.map((p) => `${p.label} [${p.id}]`).join(', ')}), ask whether to save it to the kit, then call design_save_to_kit once they say yes.`);
+      const set = logoSetsIn(result.newFinals)[0];
+      if (inUse.kit && set) lines.push(`KIT: ask in one line whether to save this logo to "${inUse.kit.name}". Once they say yes, one call fills every logo slot: design_save_to_kit(tool="gimp", work="${name}", logo_set="${set}").`);
     }
     // Said when a piece is finished, not on every step.
     if (result.newFinals?.length && result.ourFonts?.length) {

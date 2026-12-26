@@ -5,6 +5,7 @@
  * second image joining the set, and every guard refusal confirmed.
  */
 import { KIT_PY } from '../../brand/kit-py.js';
+import { LOGO_PY } from './logo-py.js';
 
 // prettier-ignore
 export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_build_image as:
@@ -755,10 +756,10 @@ def _write_ico(image, rel, size, sizes, pick=None):
         c = src.duplicate()
         _visible(c)
         _flat(c)
-        W, H = src.get_width(), src.get_height()
-        k = s / max(W, H)
-        w, h = max(1, round(W * k)), max(1, round(H * k))
-        if (w, h) != (W, H):
+        sw, sh = src.get_width(), src.get_height()
+        k = s / max(sw, sh)
+        w, h = max(1, round(sw * k)), max(1, round(sh * k))
+        if (w, h) != (sw, sh):
             _scale(c, src, w, h)
         c.resize(s, s, (s - w) // 2, (s - h) // 2)
         lay = c.get_layers()[0]
@@ -1782,6 +1783,7 @@ def _icon_sheet(name, sizes):
     _keep_look(sheet, f'{name}: large, then {", ".join(str(s) for s in tiny)}px blown up, then those at their real size; on light and on dark')
     sheet.delete()
 
+${LOGO_PY}
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
@@ -1797,6 +1799,7 @@ def _report(name, img):
     layers = img.get_layers()
     total = sum(1 for _ in _all_layers(layers))
     state = {'hiding': None, 'listed': 0}
+    logo = _logo_note(img) is not None   # laid out by ava_logo: its parts are enough to name
     def walk(items, depth, seen):
         for l in items:
             if state['listed'] >= _REPORT_CAP:
@@ -1820,7 +1823,8 @@ def _report(name, img):
             except Exception:
                 fx = []
             mask = l.get_mask()
-            lines.append('  ' * (depth + 1) + f'"{n}" {kind}{w}×{h} at {x},{y} · {mode} · opacity {op:g} · {"on" if on else "HIDDEN"}' +
+            if not (logo and depth):
+              lines.append('  ' * (depth + 1) + f'"{n}" {kind}{w}×{h} at {x},{y} · {mode} · opacity {op:g} · {"on" if on else "HIDDEN"}' +
                          (f' · covers {ink * w * h / (W * H) * 100:.1f}% of the canvas' if ink is not None else '') +
                          (f' · effects: {", ".join(fx)}' if fx else '') +
                          ((' · mask' if l.get_apply_mask() else ' · mask (off)') if mask is not None else ''))
@@ -1947,6 +1951,107 @@ def _glyph(image, ch, f):
         got = path.stroke_get_points(st)
         out.append((list(got[1]), bool(got[2])))
     image.remove_layer(lay)
+    return _joined(out)
+
+def _joined(strokes):
+    for nudge in (0.0, 0.11, 0.17, 0.29):
+        # Parts lying exactly along each other have no crossing to cut at: moved a
+        # ten-thousandth of the letter apart, they do.
+        moved = strokes if not nudge else [([v + nudge * (math.cos(k * 2.4 + 0.7) if n % 2 else math.sin(k * 2.4 + 0.7)) for n, v in enumerate(pts)], closed) for k, (pts, closed) in enumerate(strokes)]
+        out = _join_once(moved)
+        if out is not None:
+            return strokes if out is moved else out
+    return strokes
+
+def _join_once(strokes):
+    """Overlapping strokes as one outline, for a letter or a whole word. Many fonts draw a letter as
+    parts laid over each other, and GIMP leaves a hole wherever two parts cross.
+    The curves stay curves: they are cut where they cross, and the bits inside go."""
+    mix = lambda a, b, t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+    def cut(c, t):
+        ab, bc, cd = mix(c[0], c[1], t), mix(c[1], c[2], t), mix(c[2], c[3], t)
+        abc, bcd = mix(ab, bc, t), mix(bc, cd, t)
+        m = mix(abc, bcd, t)
+        return (c[0], ab, abc, m), (m, bcd, cd, c[3])
+    curves, segs, lines = [], [], []
+    for k, (pts, closed) in enumerate(strokes):
+        tri = [(tuple(pts[j:j + 2]), tuple(pts[j + 2:j + 4]), tuple(pts[j + 4:j + 6])) for j in range(0, len(pts) - 5, 6)]
+        ring = [(a[1], a[2], b[0], b[1]) for a, b in zip(tri, tri[1:] + tri[:1]) if a[1] != b[1]]
+        for n, c in enumerate(ring):
+            line, at = [c[0]], len(curves)
+            for i in range(1, 13):
+                line.append(cut(c, i / 12)[0][3] if i < 12 else c[3])
+            lines.append(line)
+            for i in range(12):
+                segs.append((line[i], line[i + 1], at, i / 12))
+            curves.append((c, k, n, len(ring)))
+    splits = {}
+    segs.sort(key=lambda s: min(s[0][0], s[1][0]))   # so each looks only at those it could reach
+    for i, (a, b, ca, ta) in enumerate(segs):
+        ax0, ax1, ay0, ay1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
+        for j in range(i + 1, len(segs)):
+            p, q, cb, tb = segs[j]
+            if min(p[0], q[0]) > ax1:
+                break
+            if ca == cb or max(p[0], q[0]) < ax0 or max(p[1], q[1]) < ay0 or min(p[1], q[1]) > ay1:
+                continue
+            _, k1, n1, size = curves[ca]
+            _, k2, n2, _ = curves[cb]
+            if k1 == k2 and (n1 - n2) % size in (1, size - 1):
+                continue
+            rx, ry, sx, sy = b[0] - a[0], b[1] - a[1], q[0] - p[0], q[1] - p[1]
+            d = rx * sy - ry * sx
+            if abs(d) < 1e-9:
+                continue
+            u = ((p[0] - a[0]) * sy - (p[1] - a[1]) * sx) / d
+            v = ((p[0] - a[0]) * ry - (p[1] - a[1]) * rx) / d
+            if 0 <= u < 1 and 0 <= v < 1:
+                at = (a[0] + rx * u, a[1] + ry * u)
+                splits.setdefault(ca, []).append((ta + u / 12, at))
+                splits.setdefault(cb, []).append((tb + v / 12, at))
+    if not splits:
+        return strokes
+    def inside(x, y):
+        w = 0
+        for a, b, _, _ in segs:
+            if (a[1] <= y) != (b[1] <= y) and (a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) > x:
+                w += 1 if b[1] > a[1] else -1
+        return w != 0
+    keep = []
+    for n, (c, _, _, _) in enumerate(curves):
+        done, rest, parts = 0.0, c, []
+        for t, at in sorted(splits.get(n, [])) + [(1.0, None)]:
+            # Judged on the same straight steps the crossings were found on.
+            g = min(11.999, (done + t) * 6)
+            a, b = lines[n][int(g)], lines[n][int(g) + 1]
+            where = (mix(a, b, g % 1), (b[0] - a[0], b[1] - a[1]))
+            if at is None:
+                parts.append((rest, where))
+                break
+            one, two = cut(rest, max(0.0, min(1.0, (t - done) / (1 - done))) if done < 1 else 1.0)
+            parts.append(((one[0], one[1], one[2], at), where))
+            rest, done = (at, two[1], two[2], two[3]), t
+        for c, ((x, y), (dx, dy)) in parts:
+            if math.dist(c[0], c[3]) < 0.02 and math.dist(c[0], c[1]) < 0.02:
+                continue
+            far = math.hypot(dx, dy) or 1.0
+            ox, oy = -dy / far * 0.01, dx / far * 0.01
+            if inside(x + ox, y + oy) != inside(x - ox, y - oy):
+                keep.append(c)
+    out = []
+    while keep:
+        loop = [keep.pop(0)]
+        while math.dist(loop[-1][3], loop[0][0]) > 0.6:
+            near = min(keep, key=lambda c: math.dist(c[0], loop[-1][3]), default=None)
+            if near is None or math.dist(near[0], loop[-1][3]) > 0.6:
+                return None   # edges lying exactly on each other
+            keep.remove(near)
+            loop.append(near)
+        pts = []
+        for was, c in zip(loop[-1:] + loop[:-1], loop):
+            pts += [*was[2], *c[0], *c[1]]
+        if len(loop) > 1:
+            out.append((pts, True))
     return out
 
 def ava_curved_text(image, text, centre, radius, font='Sans-serif Bold', size=96, colour='#ffffff', side='top', spacing=0.0, at=0.0, fit=None, name=None):
@@ -1993,7 +2098,7 @@ def ava_curved_text(image, text, centre, radius, font='Sans-serif Bold', size=96
         base = float(Gimp.text_get_extents_font('H', _BIG, f)[3])
         middle = (min(caps) + max(caps)) / 2 if caps else base * 0.65
         width = ends[-1] * k + spacing * (len(text) - 1)
-        seen, d = {}, []
+        seen, placed, d = {}, [], []
         for i, ch in enumerate(text):
             if ch.isspace():
                 continue
@@ -2008,18 +2113,21 @@ def ava_curved_text(image, text, centre, radius, font='Sans-serif Bold', size=96
                 px, py, turn = cx + radius * math.sin(a), cy + radius * math.cos(a), -a
             c, s_ = math.cos(turn), math.sin(turn)
             def put(x, y):
-                lx, ly = (x - adv / 2) * k, (y - middle) * k
-                return f'{px + lx * c - ly * s_:.3f} {py + lx * s_ + ly * c:.3f}'
-            for pts, closed in strokes:
-                # GIMP keeps each point as handle in, point, handle out.
-                tri = [pts[j:j + 6] for j in range(0, len(pts) - 5, 6)]
-                if len(tri) < 2:
-                    continue
-                d.append('M ' + put(tri[0][2], tri[0][3]))
-                for n in range(1, len(tri) + (1 if closed else 0)):
-                    was, now = tri[n - 1], tri[n % len(tri)]
-                    d.append(f'C {put(was[4], was[5])} {put(now[0], now[1])} {put(now[2], now[3])}')
-                d.append('Z')
+                lx, ly = x - adv / 2, y - middle
+                return (px / k + lx * c - ly * s_, py / k + lx * s_ + ly * c)
+            placed += [([v for j in range(0, len(pts) - 1, 2) for v in put(pts[j], pts[j + 1])], closed) for pts, closed in strokes]
+        # Letters that touch, as in a script, become one piece too.
+        say = lambda x, y: f'{x * k:.3f} {y * k:.3f}'
+        for pts, closed in _joined(placed):
+            # GIMP keeps each point as handle in, point, handle out.
+            tri = [pts[j:j + 6] for j in range(0, len(pts) - 5, 6)]
+            if len(tri) < 2:
+                continue
+            d.append('M ' + say(tri[0][2], tri[0][3]))
+            for n in range(1, len(tri) + (1 if closed else 0)):
+                was, now = tri[n - 1], tri[n % len(tri)]
+                d.append(f'C {say(was[4], was[5])} {say(now[0], now[1])} {say(now[2], now[3])}')
+            d.append('Z')
     finally:
         pad.delete()
     lay = ava_shape(image, ' '.join(d), fill=colour, name=name or text[:40])
@@ -2173,7 +2281,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'Gimp': Gimp, 'Gegl': Gegl, 'Gio': Gio, 'os': os, 'math': math, 'KIT': KIT,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
-      'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set,
+      'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set, 'ava_mark': ava_mark, 'ava_logo': ava_logo, 'ava_logo_set': ava_logo_set,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,
@@ -2216,6 +2324,8 @@ try:
         result['images'].append({'name': name, 'width': img.get_width(), 'height': img.get_height(),
                                  'layers': len(img.get_layers())})
         lines, warns = _report(name, img)
+        if _logo_note(img) is not None or (_part(img, 'Mark') is not None and _part(img, 'Name') is not None):
+            warns = warns + [f'{name}: {w}' for w in _logo_faults(img)]
         result['report'] += lines
         result['warnings'] += warns
         result['fonts'][name] = _fonts_in(img)
@@ -2242,7 +2352,10 @@ try:
     # worked on: what this run touched, leaving out her tests, so the person can
     # always tell what the focus is. Every image at once told them nothing.
     # One icon in seven sizes is one thing to look at: the largest stands for it.
-    shown = [_where(f) for f in _one_each(finals) if _where(f)]
+    # A logo's 30 files are one sheet, on light and on dark.
+    sets = [b for b in _logo_bases(finals) if _where(f'exports/{b}-logo-sheet.png')]
+    shown = [_where(f'exports/{b}-logo-sheet.png') for b in sets]
+    shown += [_where(f) for f in _one_each([f for f in finals if not any(f.startswith(f'final/{b}-') for b in sets)]) if _where(f)]
     if not shown:
         saved_names = ava_images()
         pieces = [n for n in saved_names if not _is_test(n)]
