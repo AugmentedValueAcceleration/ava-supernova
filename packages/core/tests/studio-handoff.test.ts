@@ -6,7 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { toolPassesModeGate, MODE_ALLOWED_TOOLS } from '../src/agent/agent.js';
-import { getTeachModePrefix } from '../src/agent/system-prompt.js';
+import { getDesignStudioPrefix, getTeachModePrefix } from '../src/agent/system-prompt.js';
+import { ToolRegistry } from '../src/tools/tool-registry.js';
 import { OpenDesignStudioTool, STUDIO_ROOMS } from '../src/tools/open-design-studio.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
@@ -38,6 +39,42 @@ describe('room hand-offs have a button', () => {
       for (const room of STUDIO_ROOMS) expect(src, `${f}: ${room}`).toMatch(new RegExp(`\\b${room}: '`));
     }
     expect((new OpenDesignStudioTool().schema.parameters as any).properties.room.enum).toEqual([...STUDIO_ROOMS]);
+  });
+});
+
+describe('the Icon and Logo tabs are gone (26 Dec 2026)', () => {
+  const GONE = ['design_find_shape', 'design_generate_icon', 'design_generate_set', 'design_generate_logo', 'design_explore_logos', 'design_save'];
+
+  it('she has none of their tools, and is never told to use one', () => {
+    const reg = new ToolRegistry();
+    reg.registerBuiltins();
+    const names = new Set(reg.getSchemas().map((x) => x.function.name));
+    for (const t of GONE) {
+      expect(names.has(t), t).toBe(false);
+      for (const room of ['gimp', 'model', 'image', 'video', 'voice', 'brandkit', undefined] as const) {
+        expect(getDesignStudioPrefix('Design me a logo.', undefined, room), `${room}: ${t}`).not.toMatch(new RegExp(`\\b${t}\\b`));
+      }
+    }
+  });
+
+  it('every room knows icons and logos are made in GIMP', () => {
+    for (const room of ['gimp', 'model', 'image', 'video', 'voice', 'brandkit'] as const) {
+      expect(getDesignStudioPrefix('Design me a logo.', undefined, room), room).toContain('an icon or a logo starts in the GIMP room');
+    }
+  });
+
+  it('a card from an older chat that names one still opens a room, in both apps', () => {
+    for (const f of ['extension/dashboard-ui/src/lib/studio-handoff.ts', 'ide/src/lib/studio-handoff.ts']) {
+      let src: string;
+      try { src = read(f); } catch { continue; }
+      expect(src, f).toContain("icon: 'gimp', logo: 'gimp'");
+    }
+  });
+
+  it('neither sidebar offers them', () => {
+    expect(read('extension/dashboard-ui/src/lib/design-types.ts')).toMatch(/type ViewId =[^;]*;/);
+    expect(read('extension/dashboard-ui/src/lib/design-types.ts').match(/type ViewId =[^;]*;/)![0]).not.toMatch(/icon|logo/);
+    try { expect(read('ide/src/components/DesignStudio.tsx').match(/type ViewId =[^;]*;/)![0]).not.toMatch(/icon|logo/); } catch (e) { if (!(e as Error).message.includes('ENOENT')) throw e; }
   });
 });
 

@@ -2,13 +2,13 @@ import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './ty
 import type { FunctionSchema } from '../providers/types.js';
 
 /** The rooms a hand-off can open. The apps map these to their own views (studioRoomView). */
-export const STUDIO_ROOMS = ['gimp', 'blender', 'image', 'icon', 'logo', 'video', 'voice'] as const;
+export const STUDIO_ROOMS = ['gimp', 'blender', 'image', 'video', 'voice'] as const;
 
 /**
  * Hand off any creative request from the MAIN chat to the focused Creative
  * Studio. Creative generation — icons, images, short videos, voiceovers — is
- * done in the Studio, the dedicated space with the shape library, brand kit,
- * canvas, Open Canvas and the Design Architect. When the user asks for one of
+ * done in the Studio, the dedicated space with the GIMP and Blender rooms, brand
+ * kits, Open Canvas and the Design Architect. When the user asks for one of
  * these in the main chat, Ava calls this instead of generating it here; the
  * surface renders a button that takes them straight there. Mirror of
  * OpenHealthRoomTool / OpenLearningRoomTool.
@@ -23,9 +23,9 @@ export class OpenDesignStudioTool implements Tool {
   readonly schema: FunctionSchema = {
     name: 'open_design_studio',
     description:
-      'Offer the user a one-tap jump to the Creative Studio (the focused space for creative work — icons with the ' +
-      'shape library and brand kit, plus images, short videos and voiceovers on the Open Canvas, with the Design ' +
-      'Architect — and the GIMP room for game art and the Blender room for 3D models). Call this in the main chat ' +
+      'Offer the user a one-tap jump to the Creative Studio (the focused space for creative work: the GIMP room for ' +
+      'icons, logos and game art, the Blender room for 3D models, and the Open Canvas for images, short videos and ' +
+      'voiceovers). Call this in the main chat ' +
       'or the Learning room when they ask you to make, or a lesson needs, an icon, logo, image, video, voiceover, sprite, texture or 3D model — the ' +
       'Studio is where these are built. Pair it with a short, warm one-liner; do NOT attempt to generate the asset ' +
       'yourself in the main chat.',
@@ -36,9 +36,9 @@ export class OpenDesignStudioTool implements Tool {
           type: 'string',
           enum: [...STUDIO_ROOMS],
           description:
-            'Which room to open. "gimp": layered 2D art — sprites, tilesets, game UI, textures, web graphics (uses GIMP on ' +
+            'Which room to open. "gimp": icons, logos and layered 2D art — sprites, tilesets, game UI, textures, web graphics (uses GIMP on ' +
             'their computer, no extra key). "blender": 3D models, characters and animation (uses Blender on their computer, ' +
-            'no extra key). "logo": drawn on their computer. "image", "icon", "video", "voice": generated, and need their Qwen or MiniMax key.',
+            'no extra key). "image", "video", "voice": generated, and need their Qwen or MiniMax key.',
         },
         primer: {
           type: 'string',

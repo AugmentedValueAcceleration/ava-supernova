@@ -38,7 +38,7 @@ const ROOMS = {
     titleKey: 'dash.studio.gimp.title', title: 'GIMP (Headless)',
     subtitleKey: 'dash.studio.gimp.subtitle', subtitle: 'Made in GIMP on your computer — free. The brief comes first, and you keep layered files you can open and change yourself.',
     openKey: 'library.gimp.open_in_gimp', open: 'Open in GIMP',
-    emptySub: 'Icons, sets, game UI, sprites, textures, web graphics. She\u2019ll put a brief here for you to question and agree before anything is made.',
+    emptySub: 'Logos, icons, game UI, sprites, textures, web graphics. She\u2019ll put a brief here for you to question and agree before anything is made.',
   },
 } as const;
 

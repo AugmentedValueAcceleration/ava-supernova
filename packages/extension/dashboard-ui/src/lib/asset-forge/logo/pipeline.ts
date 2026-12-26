@@ -1,14 +1,9 @@
-// ─── Logo pipeline (webview side) ────────────────────────────────────────────
+// ─── Ava's bundled fonts (webview side) ──────────────────────────────────────
 //
-// The two host round-trips the logo make needs: trace a symbol raster → SVG
-// (server vtracer, host-proxied because the webview has no platform key), and
-// load a bundled wordmark font's bytes (host reads the file → base64, CSP-free —
-// no fetch). Symbol GENERATION reuses the shared asset_forge lane in
-// DesignStudio (its own pending flag), so it's not here.
+// Loads a bundled font's bytes (the host reads the file → base64, CSP-free — no
+// fetch) so Brand Kits can show each name in its own typeface.
 
 import { post } from '../../../App';
-import * as opentype from 'opentype.js';
-import { parseFont } from './wordmark';
 import { WORDMARK_FONTS } from './fonts';
 
 /** One-shot request/response over the window message channel. */
@@ -32,15 +27,6 @@ function once<T>(
   });
 }
 
-/** Trace a flat symbol raster (data URL) → clean SVG via the server vectorizer. */
-export function vectorizeSymbol(imageUrl: string, mode: 'bw' | 'color' = 'bw'): Promise<string> {
-  return once<string>(
-    (m) => m.type === 'asset_forge_vectorize_result',
-    (m) => { if (!m.success || !m.svg) throw new Error((m.error as string) || 'Vectorize failed'); return m.svg as string; },
-    () => post({ type: 'asset_forge_vectorize', imageUrl, mode } as never),
-  );
-}
-
 const bytesCache = new Map<string, Uint8Array>();
 
 /** Fetch a bundled font's raw bytes (host reads the file → base64). Cached. */
@@ -55,18 +41,6 @@ async function loadFontBytes(file: string): Promise<Uint8Array> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   bytesCache.set(file, bytes);
   return bytes;
-}
-
-const fontCache = new Map<string, opentype.Font>();
-
-/** Load a bundled wordmark font by filename as a parsed opentype Font. Cached. */
-export async function loadFont(file: string): Promise<opentype.Font> {
-  const cached = fontCache.get(file);
-  if (cached) return cached;
-  const bytes = await loadFontBytes(file);
-  const font = parseFont(bytes.buffer as ArrayBuffer);
-  fontCache.set(file, font);
-  return font;
 }
 
 const registeredFaces = new Set<string>();

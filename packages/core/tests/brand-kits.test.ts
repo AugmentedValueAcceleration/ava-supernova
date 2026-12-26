@@ -25,7 +25,7 @@ import {
   readBrandKit, saveBrandKit, setActiveBrandKit, setBrandLogoFromFile, updateBrandKit, type BrandKitRecord,
 } from '../src/brand/brand-kits.js';
 import {
-  DesignBrandKitTool, DesignProposeKitTool, DesignSaveToKitTool, DesignExploreLogosTool, DesignGenerateIconTool, DesignGenerateLogoTool, DesignGenerateSetTool,
+  DesignBrandKitTool, DesignProposeKitTool, DesignSaveToKitTool, 
   DesignGenerateVideoTool, DesignGenerateVoiceTool, DesignGenerateImageTool,
 } from '../src/tools/design-studio-tools.js';
 
@@ -473,9 +473,7 @@ describe('deleting a kit', () => {
 describe('the GIMP and Blender rooms make things by hand', () => {
   const inRoom = (room: string, control: () => Promise<unknown>) => ({ cwd: '.', sharedState: { designRoom: () => room, designControl: control } });
   const makers: Array<[string, { execute(a: Record<string, unknown>, c: never): Promise<{ success: boolean; output: string }> }]> = [
-    ['icon', new DesignGenerateIconTool() as never], ['set', new DesignGenerateSetTool() as never],
     ['video', new DesignGenerateVideoTool() as never], ['voice', new DesignGenerateVoiceTool() as never],
-    ['logo', new DesignGenerateLogoTool() as never], ['explore', new DesignExploreLogosTool() as never],
   ];
 
   it.each(makers)('%s refuses in both, and never reaches the canvas', async (_name, tool) => {
@@ -501,7 +499,7 @@ describe('the GIMP and Blender rooms make things by hand', () => {
   it('has her stop after a kit is agreed and leave the choice of piece to them', () => {
     const p = getDesignStudioPrefix('I have agreed the kit.', undefined, 'brandkit');
     expect(p).toContain('The choice is theirs');
-    expect(p).not.toContain('design_generate_logo,');
+    expect(p).not.toContain('design_generate_image,');
     expect(p).not.toContain('design_propose_image_brief,');
   });
 
@@ -512,7 +510,7 @@ describe('the GIMP and Blender rooms make things by hand', () => {
   it('they still work in their own rooms', async () => {
     let reached = false;
     const control = async () => { reached = true; return { ok: true, data: {} }; };
-    await new DesignGenerateLogoTool().execute({ direction: 'x', brand_name: 'x' }, inRoom('logo', control) as never);
+    await new DesignGenerateVideoTool().execute({ prompt: 'x' }, inRoom('video', control) as never);
     expect(reached).toBe(true);
   });
 

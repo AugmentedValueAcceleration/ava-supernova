@@ -92,16 +92,16 @@ describe('saving the set to a brand kit', () => {
 });
 
 describe('what she is told about logos', () => {
-  const gimp = getDesignStudioPrefix('Make a logo.', undefined, 'gimp'), logo = getDesignStudioPrefix('Make a logo.', undefined, 'logo');
-  it('the GIMP room has the steps, and the Logo room keeps its own', () => {
+  const gimp = getDesignStudioPrefix('Make a logo.', undefined, 'gimp'), image = getDesignStudioPrefix('Make a logo.', undefined, 'image');
+  it('the GIMP room has the steps, and the other rooms send logos there', () => {
     expect(gimp).toContain('\n## Logos in GIMP\n');
     expect(gimp).toContain('Three or four ideas, in ONE run');
-    expect(logo).not.toContain('\n## Logos in GIMP\n');
-    expect(logo).toContain('## Constructing a mark');
+    expect(image).not.toContain('\n## Logos in GIMP\n');
+    expect(image).toContain('an icon or a logo starts in the GIMP room');
     expect(getDesignStudioPrefix('Make a chest.', undefined, 'model')).not.toContain('NEGATIVE SPACE');
   });
-  it('both are told the same about what makes a mark and its lettering good', () => {
+  it('the GIMP room is told once what makes a mark and its lettering good', () => {
     for (const line of ['NEGATIVE SPACE is the strongest device you have', 'VARY THE CONSTRUCTION', '## The wordmark and its voice', 'USE THE EXPRESSIVE END'])
-      for (const p of [gimp, logo]) expect(p.split(line)).toHaveLength(2);
+      expect(gimp.split(line)).toHaveLength(2);
   });
 });

@@ -618,14 +618,13 @@ export const MODE_ALLOWED_TOOLS: Record<string, Set<string>> = {
     'switch_mode',
   ]),
   // Design Studio — Ava the Design Architect, focused entirely on making the
-  // user on-brand icons. Same Ava, design-scoped: the shape/generate/brand/save
-  // tools are her kit, memory carries their taste, journal her read on their eye.
+  // user's art. Same Ava, design-scoped: the making and brand tools are her
+  // kit, memory carries their taste, journal her read on their eye.
   // Coding / file / shell tools are deliberately OUT — this room makes assets,
-  // it doesn't touch the codebase. Scope is icons for now.
+  // it doesn't touch the codebase.
   design: new Set([
-    'design_find_shape', 'design_generate_icon', 'design_generate_set',
     'design_generate_video', 'design_generate_image', 'design_generate_voice',
-    'design_generate_logo', 'design_explore_logos', 'design_brand_kit', 'design_propose_kit', 'design_save_to_kit', 'design_save',
+    'design_brand_kit', 'design_propose_kit', 'design_save_to_kit',
     // 3D in headless Blender — free, local, guarded (Design Studio 3D plan, 3 Nov 2026).
     'design_propose_model_brief', 'design_build_model', 'design_duplicate_model', 'design_model_options', 'design_look_at_art',
     // Real reference pictures, with their credits (brief plan, Phase 2, 18 Dec 2026).
@@ -1030,7 +1029,7 @@ export const CHANGING_TOOLS: Set<string> = new Set([
  */
 export const DESIGN_TALK_TOOLS: ReadonlySet<string> = new Set([
   'design_propose_model_brief', 'design_propose_clip_brief', 'design_propose_image_brief', 'design_propose_kit',
-  'design_find_shape', 'design_look_at_art', 'design_find_references', 'design_live_look', 'design_live_setup_check', 'design_open_in_blender',
+  'design_look_at_art', 'design_find_references', 'design_live_look', 'design_live_setup_check', 'design_open_in_blender',
   'design_api_lookup', 'design_read_docs', 'design_fonts', 'design_search_manual', 'design_blender_knowledge',
   'design_brand_kit', 'design_folder', // only the actions below
   'browse_library', 'web_search', 'ask_user', 'get_datetime',

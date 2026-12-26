@@ -255,6 +255,23 @@ const enHash = (v) => createHash('sha1').update(String(v)).digest('hex').slice(0
 const enNow = new Map(englishEntries.map(([k, v]) => [k, enHash(v)]));
 const enWas = store.__en || {};
 
+// Keys are positions, so taking one paragraph out renumbers every one below it.
+// A line that only MOVED keeps the translation it already had: translating it
+// again costs money and swaps checked wording for unchecked (26 Dec 2026).
+const keyOfHash = new Map(Object.entries(enWas).map(([k, h]) => [h, k]));
+const before = structuredClone(store);
+let moved = 0;
+for (const [k, h] of enNow) {
+  const from = keyOfHash.get(h);
+  if (enWas[k] === h || !from) continue;
+  const locs = Object.keys(LOCALES);
+  if (!locs.every((loc) => typeof before[loc]?.[from] === 'string')) continue;
+  for (const loc of locs) store[loc][k] = before[loc][from];
+  enWas[k] = h;
+  moved++;
+}
+if (moved) console.log('kept', moved, 'translations whose English only moved');
+
 // Prune anything the English no longer has — otherwise a removed sentence keeps
 // its translation in all nineteen locales forever.
 let pruned = 0;

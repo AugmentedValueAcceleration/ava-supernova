@@ -4,15 +4,14 @@ import { ToolRegistry } from '../src/tools/tool-registry.js';
 /**
  * Image, video and voice generation spend the user's Qwen or MiniMax key. With neither, the
  * tools are withheld from the model, so Ava never offers to make something she
- * cannot (his call, 2 Nov 2026). Logos are drawn on the user's machine and
+ * cannot (his call, 2 Nov 2026). GIMP and Blender run on the user's machine and
  * need no key.
  */
 // The live media tools — Ava makes images, video and voice through the Design
 // Studio. (The standalone generate_image / _video / _voice classes are not
 // registered on any surface.)
 const MAKER_TOOLS = [
-  'design_generate_icon', 'design_generate_set', 'design_generate_image',
-  'design_generate_video', 'design_generate_voice',
+  'design_generate_image', 'design_generate_video', 'design_generate_voice',
 ];
 
 const names = (reg: ToolRegistry, state?: Record<string, unknown>) =>
@@ -25,8 +24,8 @@ describe('tools that spend a maker\'s key', () => {
   it('are withheld when there is no key for either maker', () => {
     const shown = names(reg, { getProviderKey: (p: string) => (p === 'mistral' ? 'k' : undefined) });
     for (const t of MAKER_TOOLS) expect(shown.has(t), t).toBe(false);
-    // Logos and brand kits need no key.
-    expect(shown.has('design_generate_logo')).toBe(true);
+    // GIMP, Blender and brand kits need no key.
+    expect(shown.has('design_build_image')).toBe(true);
     expect(shown.has('design_brand_kit')).toBe(true);
   });
 

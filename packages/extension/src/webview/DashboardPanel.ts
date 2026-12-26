@@ -722,13 +722,6 @@ export class DashboardPanel {
         break;
       }
 
-      // ─── Logo lane: trace a symbol raster → SVG (server vtracer) ────────────
-      case 'asset_forge_vectorize': {
-        const m = msg as any;
-        this.handleAssetForgeVectorize(m.imageUrl, m.mode).catch(() => {});
-        break;
-      }
-
       // ─── Logo lane: read a bundled wordmark font off disk → base64 (CSP-free)
       case 'load_logo_font': {
         const m = msg as any;
@@ -5404,8 +5397,7 @@ export class DashboardPanel {
    * Design Architect tool → canvas bridge. The design_* tools (running in the
    * agent) call this via sharedState.designControl. We post the command to the
    * Design Studio webview and resolve when it replies with design_tool_result.
-   * generate_icon / generate_set are slow (Qwen + matte), so the timeout is
-   * generous; reads are quick. If the canvas isn't mounted, nothing replies and
+   * Making something is slow, so those get a long timeout; the rest are quick. If the canvas isn't mounted, nothing replies and
    * we resolve with a clear "open the Studio" message when the timer fires.
    */
   public requestFromDesign(
@@ -5413,9 +5405,6 @@ export class DashboardPanel {
     args: Record<string, unknown>,
   ): Promise<{ ok: boolean; data?: unknown; error?: string }> {
     const requestId = `dtr-${++this.designReqSeq}`;
-    const slow = command === 'generate_icon' || command === 'generate_set' || command === 'generate_image';
-    // A set can be many icons back-to-back — scale the ceiling with count.
-    const setCount = command === 'generate_set' && Array.isArray(args.shapes) ? (args.shapes as unknown[]).length : 1;
     // Video is async on Wan, and the tool must outlast the POLL — otherwise it
     // reports "the canvas didn't respond" while the clip is still coming, and
     // then the clip lands on the stage anyway, contradicting what it just said.
@@ -5423,15 +5412,13 @@ export class DashboardPanel {
     // numbers drifted apart the moment the poll went from 8 minutes to 45.
     const timeoutMs =
       command === 'generate_video' ? VIDEO_POLL_CEILING_MS + 60_000
-      // Logo chains symbol-gen (Qwen) → server vectorize → compose — well past
-      // the 12s default, so give it a generous ceiling like the other slow lanes.
-      : command === 'generate_logo' ? 240_000
-      : command === 'explore_logos' ? 240_000   // renders up to 5 candidates
       // A read plus proxying the audio to a data: URL can pass 12s on a long
       // script, and a timeout costs us the synthesis AND tells the user it did
       // not happen. Still short enough that a real hang is obvious.
       : command === 'generate_voice' ? 90_000
-      : slow ? Math.min(600_000, 90_000 * Math.max(1, setCount))
+      // Too short here and Ava hears "failed" and makes it again while the first is
+      // still on its way. The same as the IDE's.
+      : command === 'generate_image' ? 300_000
       : 12_000;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -5502,24 +5489,6 @@ export class DashboardPanel {
       this.post({ type: 'asset_forge_result', success: true, dataUrl, rawUrl: gen.url, model: gen.model } as any);
     } catch (err) {
       this.post({ type: 'asset_forge_result', success: false, error: err instanceof Error ? err.message : 'Generation failed' } as any);
-    }
-  }
-
-  /**
-   * Logo lane — trace a symbol raster to a clean SVG ON THIS MACHINE (core's
-   * vendored vtracer). Needs no key and sends nothing anywhere.
-   */
-  private async handleAssetForgeVectorize(imageUrl: string, mode?: 'bw' | 'color'): Promise<void> {
-    try {
-      const { vectorizeLogo } = await import('@ava/core/creative/image-local');
-      const svg = await vectorizeLogo(await this.imageBytes(imageUrl), mode || 'bw');
-      if (!svg) {
-        this.post({ type: 'asset_forge_vectorize_result', success: false, error: 'No SVG returned' });
-        return;
-      }
-      this.post({ type: 'asset_forge_vectorize_result', success: true, svg });
-    } catch (err) {
-      this.post({ type: 'asset_forge_vectorize_result', success: false, error: err instanceof Error ? err.message : 'Vectorize failed' });
     }
   }
 

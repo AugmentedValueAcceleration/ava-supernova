@@ -254,10 +254,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
   private sharedState?: Record<string, unknown>;
   private activeModelDef?: ModelDefinition;
   /** Which Design Studio room the operator is standing in when they message the
-   *  Design Architect ('icon' | 'video' | 'voice'). Threaded from the dashboard
+   *  Design Architect (see DesignRoom). Threaded from the dashboard
    *  send_message payload so getDesignStudioPrefix leads with the active room.
-   *  Defaults to 'icon' (the Web/App lane). */
-  private activeDesignRoom: DesignRoom = 'icon';
+   *  Defaults to 'video', where the Studio opens. */
+  private activeDesignRoom: DesignRoom = 'video';
   /** What the room's right-hand panel is set to — so Ava designs from the dials
    *  the operator actually set, instead of guessing and overriding them. */
   private activeDesignPanel: string | undefined;
@@ -929,7 +929,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
           : undefined;
         // Remember which Design Studio room the design-lane turn came from so the
         // Design Architect prefix reflects where the operator is standing.
-        if (msg.designRoom === 'video' || msg.designRoom === 'voice' || msg.designRoom === 'icon' || msg.designRoom === 'image' || msg.designRoom === 'logo' || msg.designRoom === 'model' || msg.designRoom === 'gimp' || msg.designRoom === 'brandkit') {
+        if (msg.designRoom === 'video' || msg.designRoom === 'voice' || msg.designRoom === 'image' || msg.designRoom === 'model' || msg.designRoom === 'gimp' || msg.designRoom === 'brandkit') {
           this.activeDesignRoom = msg.designRoom;
         }
         this.activeDesignPanel = typeof msg.designPanel === 'string' && msg.designPanel.trim() ? msg.designPanel.trim() : undefined;
@@ -2015,10 +2015,10 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         }
         return { days: (data as { days?: unknown[] }).days ?? [] };
       },
-      // Design Studio control — the Design Architect's tools (design_find_shape,
-      // design_generate_icon, …) drive the open Design Studio canvas through
+      // Design Studio control — the Design Architect's tools (design_generate_image,
+      // design_generate_video, …) drive the open Design Studio canvas through
       // this callback. It relays the command to the dashboard webview (which
-      // owns the shape library, brand kit, and the shape-as-dial generate path)
+      // owns the canvas and the brand kit)
       // and resolves with what the canvas did. Absent → the tool says the canvas
       // isn't open rather than pretending. Mirror of generateHealthPlanDays.
       designRoom: () => this.activeDesignRoom,
@@ -4404,7 +4404,7 @@ export class AvaViewProvider implements vscode.WebviewViewProvider {
         // she only knew it if she looked it up, which is how one brand's colours
         // landed on another's logo. Unreadable kits fail soft: she is told nothing.
         const kitSummary = await kitForProject(this.projectRoot).then(brandKitSummary).catch(() => undefined);
-        prefixed = getDesignStudioPrefix(text || 'Help me design an icon.', kitSummary, this.activeDesignRoom, (await missingAppLine(this.activeDesignRoom)) + (this.activeDesignPanel ?? '') || undefined, projectContext, talk);
+        prefixed = getDesignStudioPrefix(text || 'Help me make something.', kitSummary, this.activeDesignRoom, (await missingAppLine(this.activeDesignRoom)) + (this.activeDesignPanel ?? '') || undefined, projectContext, talk);
         break;
       }
       default:

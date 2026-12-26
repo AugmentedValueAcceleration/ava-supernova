@@ -1,15 +1,18 @@
-// ─── Design Studio asset taxonomy (single source of truth) ───────────────────
+// ─── Creative Studio asset taxonomy (single source of truth) ─────────────────
 //
-// The nav groups (Open Canvas / Web / App / Game) and the specific asset types
-// within them. BOTH the Design Studio left-nav AND the Library Assets filter
-// derive from this list, so "sort the library by type" always mirrors exactly
-// where the asset was made — one list to maintain, never two to keep in sync.
+// The rooms in the Studio's sidebar, and the groups the Library sorts by. Both
+// come from here, so there is one list to maintain, never two to keep in sync.
+// 'icon' and 'logo' are Library types only: their tabs went on 26 Dec 2026 (GIMP
+// makes both now), and what people made in them is still there to find.
 
 export type ViewId =
-  | 'icon' | 'logo' | 'model' | 'gimp'
+  | 'model' | 'gimp'
   | 'image' | 'video' | 'voice' | 'brandkit';
 
-export interface DesignTypeItem { id: ViewId; label: string; badge?: string }
+/** Everything the Library sorts by: the rooms, and the two that no longer have one. */
+export type DesignTypeId = ViewId | 'icon' | 'logo';
+
+export interface DesignTypeItem { id: DesignTypeId; label: string; badge?: string }
 export interface DesignGroup { labelKey: string; label: string; accent: string; items: DesignTypeItem[] }
 
 // The groups (his call, 3 Nov 2026): Open Canvas · Brand & Web · 2D · 3D. No
@@ -44,13 +47,14 @@ export const ALL_DESIGN_GROUPS: DesignGroup[] = [
   ] },
 ];
 
-/** The Design Studio sidebar: only groups with a working room. */
-export const DESIGN_GROUPS: DesignGroup[] = ALL_DESIGN_GROUPS.filter((g) => g.items.length > 0);
+/** The Studio's sidebar: the rooms, without the Library-only types. */
+export const DESIGN_GROUPS = ALL_DESIGN_GROUPS
+  .map((g) => ({ ...g, items: g.items.filter((i): i is DesignTypeItem & { id: ViewId } => i.id !== 'icon' && i.id !== 'logo') }))
+  .filter((g) => g.items.length > 0);
 
-/** The lanes that generate on the user's Qwen or MiniMax key (image, video,
- *  voice, and the icon lane's picture). With neither they are greyed out; Logo is
- *  drawn on the user's computer and Brand Kit generates nothing. */
-export const KEY_VIEWS: readonly ViewId[] = ['video', 'voice', 'image', 'icon'];
+/** The lanes that generate on the user's Qwen or MiniMax key. With neither they
+ *  are greyed out. GIMP, Blender and Brand Kit need no key. */
+export const KEY_VIEWS: readonly ViewId[] = ['video', 'voice', 'image'];
 
 // Flat id → { label, group } lookup, built once from the groups above.
 const TYPE_INDEX: Record<string, { label: string; group: string }> = (() => {

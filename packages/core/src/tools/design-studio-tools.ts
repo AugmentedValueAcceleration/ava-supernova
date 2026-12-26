@@ -16,13 +16,12 @@ import {
 import { resolveMaker } from '../creative/make-media.js';
 
 /**
- * Design Studio tools — Ava the Design Architect's kit. Same shape-as-dial
- * pipeline the canvas already runs (Lucide armature → qwen-image-3.0-pro →
- * server matte), driven by Ava instead of a button click. Scope: icons.
+ * Design Studio tools — Ava the Design Architect's kit: pictures, clips and
+ * voices made by Qwen or MiniMax, and the brand kits. Icons and logos are made
+ * in the GIMP room (gimp/), since 26 Dec 2026 when their own tabs went.
  *
- * These tools are deliberately THIN. The actual work (searching shapes,
- * rendering the armature, calling the platform, saving the PNG, reading the
- * brand kit) lives in the Design Studio surface, which owns that code and the
+ * These tools are deliberately THIN. The actual work (calling the maker, saving
+ * the piece, reading the brand kit) lives in the Design Studio surface, which owns that code and the
  * open canvas. The tool hands a command to the surface via the host-injected
  * `designControl` callback on shared state and reports back what happened —
  * exactly the pattern health_plan_create uses with `generateHealthPlanDays`.
@@ -76,9 +75,6 @@ function headlessRoomRefusal(context: ToolExecutionContext): ToolResult | null {
 const NO_CANVAS =
   'The Creative Studio canvas isn\'t open here, so I can\'t drive it. This tool works inside the Creative Studio in the app.';
 
-// ── design_find_shape ────────────────────────────────────────────────────────
-// Discovery step — pull the Lucide armature(s) that match a subject. The shape
-// is the stick-man; Ava picks one, then generates onto it.
 // ── Names (29 Nov 2026, his call) ────────────────────────────────────────────
 // Everything made here is saved to the Library under a name Ava suggests from
 // the brief, instead of the first words of the prompt or "camera-metal". She
@@ -105,217 +101,6 @@ function savedAs(name: string | undefined): string {
     : 'Saved to their Library, named from the prompt. Suggest a proper name, and rename it with library_rename if they like it.';
 }
 
-export class DesignFindShapeTool implements Tool {
-  readonly name = 'design_find_shape';
-  readonly description =
-    'Find a known-good Lucide shape (the armature) that matches an icon subject. Always call this before generating — the shape hands the model correct geometry so the icon reads as the thing.';
-  readonly riskLevel: ToolRiskLevel = 'safe';
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_find_shape',
-    description:
-      'Search the Lucide shape library for an icon armature matching a subject (e.g. "camera", "shopping cart"). ' +
-      'Returns candidate shapes with their ids and labels. Use the id with design_generate_icon. ' +
-      'Call this first — never generate from a blank prompt.',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          description: 'The subject to find a shape for — a plain noun works best ("bell", "camera", "lock").',
-        },
-      },
-      required: ['query'],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    const query = (args.query as string | undefined)?.trim();
-    if (!query) return { success: false, output: 'Missing `query` — the icon subject to search for.' };
-    try {
-      const res = await control('find_shape', { query });
-      if (!res.ok) return { success: false, output: res.error || `No shapes found for "${query}".` };
-      const shapes = (res.data as { shapes?: { id: string; label: string }[] })?.shapes ?? [];
-      if (shapes.length === 0) {
-        return { success: true, output: `No clean Lucide shape matches "${query}". Tell the user, and offer the closest alternative subject.` };
-      }
-      const list = shapes.map((s) => `${s.label} (id: ${s.id})`).join(', ');
-      return {
-        success: true,
-        output: `Shapes for "${query}": ${list}. Pick the id that best fits and pass it to design_generate_icon.`,
-        metadata: { shapes },
-      };
-    } catch (err) {
-      return { success: false, output: `Shape search failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
-// ── design_generate_icon ─────────────────────────────────────────────────────
-// The core move: render the shape to a white-silhouette armature and let
-// the image model restyle it in the material + colour, then matte it to a
-// transparent icon. A real charge on the user's own key — the persona asks first.
-export class DesignGenerateIconTool implements Tool {
-  readonly name = 'design_generate_icon';
-  readonly requiresProviderKey = MEDIA_MAKERS;
-  readonly description =
-    'Generate one on-brand icon from a shape armature: pick shape + material + colour, run shape-as-dial (Lucide → image model → matte). Each one is a real charge on their own account — say what you will make and get a yes first.';
-  readonly riskLevel: ToolRiskLevel = 'write';
-  // The persona quotes the cost and gets a yes in conversation, so no extra modal.
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_generate_icon',
-    description:
-      'Generate a single icon on the canvas. YOU write the look (art_direction); the shape becomes a reference the ' +
-      'model paints onto, then the result is matted to a clean transparent PNG. The system locks the matte-critical ' +
-      'rules (silhouette, white background, isolation, no text) — you own the finish, material, lighting and mood. ' +
-      'Each one is a real charge on their own account — say what you will make and get a yes first.',
-    parameters: {
-      type: 'object',
-      properties: {
-        shape: {
-          type: 'string',
-          description: 'The Lucide shape id from design_find_shape (e.g. "Camera"). A plain subject also works — the canvas resolves the closest shape.',
-        },
-        art_direction: {
-          type: 'string',
-          description:
-            'YOU author this — the creative heart. Describe the LOOK the way a designer briefs an illustrator: material, ' +
-            'finish, surface detail, lighting, mood, depth. Write from what you gauged the user wants, e.g. "brushed ' +
-            'stainless steel with a soft top-down key light and a faint cool rim, premium and industrial, subtle bevel". ' +
-            'Only describe surface/finish/lighting — the shape itself is fixed by the armature. Prefer this over `material`; ' +
-            'the system wraps it in the locked isolation rules so you can\'t break the matte.',
-        },
-        material: {
-          type: 'string',
-          enum: ['glass', 'clay', 'glossy', 'metal', 'neon3d'],
-          description: 'Optional preset shortcut when you don\'t need custom art_direction. glass/metal = premium; clay/glossy = friendly 3D; neon3d = glowing. Used only if art_direction is omitted. There is no flat — that belongs in the free Library.',
-        },
-        colour: {
-          type: 'string',
-          description: 'Primary colour as a hex (e.g. "#A855F7"). Omit to use the brand-kit colour already on the canvas.',
-        },
-        size: {
-          type: 'number',
-          enum: [1024, 512, 256, 128, 64, 32],
-          description: 'Export size in px (generated at a 1024 master). Optional — defaults to the current canvas size.',
-        },
-        name: NAME_PARAM,
-      },
-      required: ['shape'],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const refused = headlessRoomRefusal(context);
-    if (refused) return refused;
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    const shape = (args.shape as string | undefined)?.trim();
-    if (!shape) return { success: false, output: 'Missing `shape` — the icon subject or Lucide id.' };
-    try {
-      const res = await control('generate_icon', {
-        shape,
-        art_direction: args.art_direction,
-        material: args.material,
-        colour: args.colour,
-        size: args.size,
-        name: pieceName(args.name),
-      });
-      if (!res.ok) return { success: false, output: res.error || 'Generation failed.' };
-      const d = res.data as { label?: string; material?: string; credits?: number } | undefined;
-      const label = d?.label || shape;
-      return {
-        success: true,
-        output: `Generated a ${d?.material || ''} "${label}" icon — it's on the canvas, matted clean. ${savedAs(pieceName(args.name))}`.replace(/\s+/g, ' ').trim(),
-        metadata: d,
-      };
-    } catch (err) {
-      return { success: false, output: `Generation failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
-// ── design_generate_set ──────────────────────────────────────────────────────
-// A matched family — same material/colour/lighting held constant, only the
-// subject varies. N images on the user's own key; the persona says how many first.
-export class DesignGenerateSetTool implements Tool {
-  readonly name = 'design_generate_set';
-  readonly requiresProviderKey = MEDIA_MAKERS;
-  readonly description =
-    'Generate a matched set of icons — same material, colour and lighting held constant so they sit together as a family. One image per icon on their own key — say how many and get a yes first.';
-  readonly riskLevel: ToolRiskLevel = 'write';
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_generate_set',
-    description:
-      'Generate a consistent icon set (2–12). Hold material + colour constant across all so they read as a family — ' +
-      'only the subject varies. Each icon is a real image on their own key — say how many ("six icons") and get a yes ' +
-      'before calling. Each icon lands on the canvas in turn.',
-    parameters: {
-      type: 'object',
-      properties: {
-        shapes: {
-          type: 'array',
-          description: 'The subjects/Lucide ids for the set, in order (e.g. ["Home","Search","Bell","User"]).',
-          items: { type: 'string' },
-        },
-        art_direction: {
-          type: 'string',
-          description:
-            'YOU author this — ONE look description applied to every icon so the set reads as a family (material, finish, ' +
-            'lighting, mood held constant; only the subject varies). e.g. "soft matte clay, gentle top light, friendly and ' +
-            'rounded". Prefer this over `material`. The system locks the isolation rules per icon.',
-        },
-        material: {
-          type: 'string',
-          enum: ['glass', 'clay', 'glossy', 'metal', 'neon3d'],
-          description: 'Optional preset shortcut for the whole set when you don\'t need custom art_direction (never plain flat). Used only if art_direction is omitted.',
-        },
-        colour: {
-          type: 'string',
-          description: 'One primary hex colour for the whole set. Omit to use the brand-kit colour.',
-        },
-        name: {
-          type: 'string',
-          description: 'A name for the set that you suggest, e.g. "Tavern icons". Each icon is saved to their Library as "<name> — <subject>". Say it when you show them; they can ask for another.',
-        },
-      },
-      required: ['shapes'],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const refused = headlessRoomRefusal(context);
-    if (refused) return refused;
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    const shapes = Array.isArray(args.shapes) ? (args.shapes as unknown[]).map(String).map((s) => s.trim()).filter(Boolean) : [];
-    if (shapes.length === 0) return { success: false, output: 'Missing `shapes` — the list of subjects for the set.' };
-    if (shapes.length > 12) return { success: false, output: 'A set is capped at 12 icons. Split larger runs into batches so the cost stays legible.' };
-    try {
-      const res = await control('generate_set', { shapes, art_direction: args.art_direction, material: args.material, colour: args.colour, name: pieceName(args.name) });
-      if (!res.ok) return { success: false, output: res.error || 'Set generation failed.' };
-      const d = res.data as { made?: number; failed?: string[]; credits?: number } | undefined;
-      const made = d?.made ?? 0;
-      const parts = [`Made ${made} of ${shapes.length} icons as a matched set.`];
-      if (d?.failed?.length) parts.push(`Couldn't place: ${d.failed.join(', ')}.`);
-      const setName = pieceName(args.name);
-      parts.push(setName
-        ? `They're on the canvas, and saved to their Library as "${setName} — <subject>". Tell them; they can ask for different names.`
-        : 'They\'re on the canvas and saved to their Library, named by subject. Suggest a name for the set if they want one.');
-      return { success: true, output: parts.join(' '), metadata: d };
-    } catch (err) {
-      return { success: false, output: `Set generation failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
 // ── design_brand_kit ─────────────────────────────────────────────────────────
 // Read (default) or update the persistent brand kit every tool composes from.
 export class DesignBrandKitTool implements Tool {
@@ -335,7 +120,7 @@ export class DesignBrandKitTool implements Tool {
       'words + logo) and Voice (tone, do/don\'t rules, default hashtags/link). Actions: "list" all kits; "read" ' +
       'a kit (the active one, or a given kit_id); "create" a new kit; "set_active" to switch which kit is in use; ' +
       '"update" a kit\'s fields; "rename"; "delete". A standing brand colour belongs in a kit; a one-off colour ' +
-      'goes on design_generate_icon instead.',
+      'belongs in the brief for that piece instead.',
     parameters: {
       type: 'object',
       properties: {
@@ -661,43 +446,6 @@ export class DesignProposeKitTool implements Tool {
   }
 }
 
-// ── design_save ──────────────────────────────────────────────────────────────
-// Save the icon currently on the canvas to the local creative library.
-export class DesignSaveTool implements Tool {
-  readonly name = 'design_save';
-  readonly description =
-    'Save the icon currently on the canvas to the user\'s local creative library (transparent PNG). Local-first, on their machine.';
-  readonly riskLevel: ToolRiskLevel = 'write';
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_save',
-    description:
-      'Save the icon currently shown on the canvas to the local creative library as a transparent PNG. ' +
-      'Call after the user is happy with a generated icon. There must be a generated icon on the canvas.',
-    parameters: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', description: 'Optional filename/title (e.g. "camera-metal"). A sensible name is derived if omitted.' },
-      },
-      required: [],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    try {
-      const res = await control('save', { title: args.title });
-      if (!res.ok) return { success: false, output: res.error || 'Nothing on the canvas to save yet — generate an icon first.' };
-      const d = res.data as { title?: string } | undefined;
-      return { success: true, output: `Saved${d?.title ? ` "${d.title}"` : ''} to their creative library.`, metadata: d };
-    } catch (err) {
-      return { success: false, output: `Save failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
 // ── design_generate_video ────────────────────────────────────────────────────
 // A short video, by the maker they chose (Qwen or MiniMax). YOU author the prompt — the shot, subject,
 // motion, mood, lighting — from what you gauged the user wants. It runs on the
@@ -782,24 +530,23 @@ export class DesignGenerateVideoTool implements Tool {
 }
 
 // ── design_generate_image ────────────────────────────────────────────────────
-// A free-form image via the same route the icons use, but full-frame
-// (NO matte, no armature). YOU author the whole prompt — subject, style,
+// A free-form, full-frame image. YOU author the whole prompt — subject, style,
 // composition, lighting, mood — from what you gauged the user wants. It renders
 // to the Open Canvas Image stage. This is NOT the icon pipeline.
 export class DesignGenerateImageTool implements Tool {
   readonly name = 'design_generate_image';
   readonly requiresProviderKey = MEDIA_MAKERS;
   readonly description =
-    'Generate a free-form image on the Open Canvas from an authored prompt (subject / style / composition / lighting / mood). YOU write the full prompt from what you gauged the user wants. This is NOT an icon — no armature, no matte. It is a real charge on their own account — say what you will make and get a yes first.';
+    'Generate a free-form image on the Open Canvas from an authored prompt (subject / style / composition / lighting / mood). YOU write the full prompt from what you gauged the user wants. This is NOT for icons or logos, which are made in the GIMP room. It is a real charge on their own account — say what you will make and get a yes first.';
   readonly riskLevel: ToolRiskLevel = 'write';
   readonly requiresConfirmation = false;
 
   readonly schema: FunctionSchema = {
     name: 'design_generate_image',
     description:
-      'Generate a single free-form image on the canvas (a hero shot, illustration, background, scene) — NOT an icon. ' +
+      'Generate a single free-form image on the canvas (a hero shot, illustration, background, scene). Icons and logos are made in the GIMP room instead. ' +
       'YOU author the full prompt: describe the subject, style, composition, lighting and mood the way a designer briefs ' +
-      'an image, drawn from what you gauged the user wants. It renders full-frame with no matte and no shape armature. ' +
+      'an image, drawn from what you gauged the user wants. It renders full-frame. ' +
       'It is a real charge on their own account — say what you will make and get a yes first.',
     parameters: {
       type: 'object',
@@ -842,215 +589,6 @@ export class DesignGenerateImageTool implements Tool {
       };
     } catch (err) {
       return { success: false, output: `Image generation failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
-// ── design_generate_logo ─────────────────────────────────────────────────────
-// A full logo SYSTEM: a generative symbol (traced to clean vector) paired with a
-// real-font wordmark, composed into the pro variant set. Brand name, palette and
-// feel come from the ACTIVE brand kit; Ava authors the symbol concept + font.
-export class DesignGenerateLogoTool implements Tool {
-  readonly name = 'design_generate_logo';
-  readonly description =
-    'Design a full LOGO SYSTEM for the active brand — a mark YOU construct as exact vector geometry, plus a real-font wordmark, composed into lockups, symbol-only, wordmark-only, mono (light/dark) and favicon. No image model, instant, and free — it runs on this machine. Name/palette/feel come from the active brand kit. After it renders, offer to set it as the brand logo (design_brand_kit set_logo).';
-  readonly riskLevel: ToolRiskLevel = 'write';
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_generate_logo',
-    description:
-      'Design a complete logo system for the active brand kit. YOU construct the mark — parametric vector geometry you compose yourself (see the mark primitives in your Logo-room brief) — and the brand NAME is typeset in a real bundled font. Both are exact vector: nothing is generated as pixels, nothing is traced, and it renders instantly, free, on this machine. ' +
-      'Whatever you leave out, the operator\'s panel supplies. Author the `direction` (what the mark means) and choose a `font` by brand feel. After it renders, offer to make it the brand logo.',
-    parameters: {
-      type: 'object',
-      properties: {
-        form: {
-          type: 'string',
-          enum: ['combination', 'emblem'],
-          description: 'The logo\'s FORM. "combination" = the mark beside/above the name (the default). "emblem" = a badge: everything enclosed in a ring, the name curved over the top, the mark centred, an optional tagline curved under the bottom — right for coffee, breweries, craft, heritage, institutions. Choose the form deliberately; it is a big part of a logo\'s character. Omit to use the panel.',
-        },
-        tagline: {
-          type: 'string',
-          description: 'Emblem only — the small curved text under the bottom: a tagline, date or locale ("ROASTERS", "EST 2026", "LONDON"). Optional.',
-        },
-        mark_type: {
-          type: 'string',
-          enum: ['geometry', 'letter', 'icon'],
-          description:
-            '"geometry" = a mark YOU construct via mark_spec — where distinctiveness lives, and the preferred choice. "letter" = a lettermark from the brand initial in its own font (always clean, always safe). "icon" = a Lucide shape (find it with design_find_shape first) for when a literal object genuinely fits. Omit to use the panel.',
-        },
-        mark_spec: {
-          type: 'string',
-          description:
-            'For mark_type "geometry" — a JSON string: {"concept":"one line on what the mark means","elements":[ ... ]}. Elements are the primitives from your Logo-room brief (disc, ring, polygon, star, arc, leaf, chevron, bar, drop, cut, radial). Everything sits in a 24x24 box centred on (12,12). Reach for "cut" — negative space is the single strongest device you have. Two or three elements, never five.',
-        },
-        container: {
-          type: 'string',
-          enum: ['none', 'ring'],
-          description: 'For a lettermark only: "none" (the letter alone) or "ring" (the letter set inside an emblem ring).',
-        },
-        mark: {
-          type: 'string',
-          description: 'For mark_type "icon" only — a Lucide id from design_find_shape. Pick laterally, not literally.',
-        },
-        direction: {
-          type: 'string',
-          description:
-            'YOU author this — the concept a designer would brief: what the mark evokes and why. e.g. "a rising arc suggesting momentum", "a leaf cut from a disc — growth, and the space it grows into". One simple idea; great marks are minimal.',
-        },
-        style: {
-          type: 'string',
-          enum: ['flat', 'gradient', 'line', 'duotone'],
-          description: 'How the mark is painted — a real vector paint, not a prompt word. "flat" (solid fill), "gradient" (a true SVG gradient between the two colours), "line" (an even monoline outline), "duotone" (two-tone). Omit to use the panel.',
-        },
-        colour: { type: 'string', description: 'The mark\'s colour as #rrggbb. Omit to use the panel / brand primary.' },
-        secondary: { type: 'string', description: 'Second colour as #rrggbb — used by the gradient and duotone styles. Omit to use the panel / brand accent.' },
-        wordmark_colour: {
-          type: 'string',
-          description: 'The WORDMARK\'s colour, which is its own decision: "ink" (a deep tint of the brand hue — the usual choice, keeps the mark dominant), "brand" (the brand colour itself — bolder, can fight the mark), or an explicit #rrggbb. Omit to use the panel.',
-        },
-        font: {
-          type: 'string',
-          description:
-            'Wordmark font, chosen by brand feel. Sans: Montserrat, Sora, Inter, Space Grotesk, Archivo, Work Sans, DM Sans. Serif/slab: Fraunces, Playfair Display, Zilla Slab, Bitter. Display: Bricolage Grotesque, Anton, Bebas Neue (CAPS ONLY), Righteous. Script/cursive: Great Vibes (formal calligraphy), Lobster (retro sign-painter), Pacifico (casual brush), Sacramento (delicate monoline — weak at small sizes). Mono: Space Mono. A script or display face is a real commitment — pick one when the brand genuinely calls for it, not by default. Omit to auto-pick from the brand style words.',
-        },
-        brand_name: { type: 'string', description: "The name to typeset. Omit to use the active brand kit's name." },
-      },
-      required: ['direction'],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const refused = headlessRoomRefusal(context);
-    if (refused) return refused;
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    const direction = (args.direction as string | undefined)?.trim();
-    if (!direction) return { success: false, output: 'Missing `direction` — the concept of the mark, authored by you.' };
-    // Fail here rather than in the canvas: a bad spec should tell her exactly what broke.
-    if (args.mark_type === 'geometry' && typeof args.mark_spec === 'string') {
-      try {
-        const parsed = JSON.parse(args.mark_spec) as { elements?: unknown };
-        if (!Array.isArray(parsed.elements) || parsed.elements.length === 0) {
-          return { success: false, output: 'mark_spec parsed but has no `elements` array. Compose the mark from the primitives — two or three elements.' };
-        }
-      } catch (err) {
-        return { success: false, output: `mark_spec is not valid JSON (${err instanceof Error ? err.message : String(err)}). Send it as a JSON string: {"concept":"…","elements":[…]}` };
-      }
-    }
-    try {
-      const res = await control('generate_logo', {
-        direction, form: args.form, tagline: args.tagline, mark_type: args.mark_type, mark_spec: args.mark_spec,
-        container: args.container, mark: args.mark, style: args.style, colour: args.colour, secondary: args.secondary,
-        wordmark_colour: args.wordmark_colour, font: args.font, brand_name: args.brand_name,
-      });
-      if (!res.ok) return { success: false, output: res.error || 'Logo generation failed.' };
-      const d = res.data as { brandName?: string; font?: string; variants?: number; markType?: string; style?: string; concept?: string; preview?: string } | undefined;
-      // The rendered lockup comes back as base64 so the agent's vision pipeline
-      // feeds it to Ava as an image — she SEES what she made instead of designing
-      // blind, which is the whole difference between iterating and re-describing.
-      const { preview, ...meta } = d ?? {};
-      return {
-        success: true,
-        output: `Designed the logo for "${d?.brandName ?? 'the brand'}" — ${d?.markType ?? 'a'} mark${d?.concept ? ` (${d.concept})` : ''}, ${d?.style ?? 'flat'} style, set in ${d?.font ?? 'a real font'}; ${d?.variants ?? 'several'} variants on the canvas.` +
-          (preview
-            ? ` LOOK at the image of the primary lockup now. Judge it honestly as a designer would: does the mark read and feel distinctive (not a generic star/blob)? Does the TYPE suit the brand's emotion, or is it a safe default? Do the mark and word sit well together? If any of that is weak, say so plainly and remake it BETTER — a different font register, a stronger mark idea — don't just re-describe the same thing. If it genuinely works, say why, then offer to set it as the brand logo.`
-            : ` Describe what you made and why, then offer to set it as the brand logo or try another direction.`),
-        metadata: {
-          ...meta,
-          ...(preview ? { base64_image: preview, mime_type: 'image/png' } : {}),
-        } as Record<string, unknown>,
-      };
-    } catch (err) {
-      return { success: false, output: `Logo generation failed: ${err instanceof Error ? err.message : String(err)}` };
-    }
-  }
-}
-
-// ── design_explore_logos ─────────────────────────────────────────────────────
-// Best-of-N. YOU author several DISTINCT directions; this renders them all into
-// one numbered contact sheet and returns it as an image so you can SEE them side
-// by side and pick — the way a designer works, not one blind shot.
-export class DesignExploreLogosTool implements Tool {
-  readonly name = 'design_explore_logos';
-  readonly description =
-    'Explore several logo DIRECTIONS at once. You author 3–4 genuinely different candidates (different mark ideas, forms, fonts); it renders them all into one numbered grid and returns it as an image so you can compare and pick the strongest. Instant and free — it runs on this machine. Use this to lead with real options instead of one guess.';
-  readonly riskLevel: ToolRiskLevel = 'write';
-  readonly requiresConfirmation = false;
-
-  readonly schema: FunctionSchema = {
-    name: 'design_explore_logos',
-    description:
-      'Render 2–5 DISTINCT logo directions into one numbered contact sheet (returned as an image) so you can compare them and pick. Author candidates that genuinely differ — vary the mark concept, the form (combination vs emblem), and the font — don\'t submit five near-identical marks. After you see them, pick the strongest, say why, and make it with design_generate_logo. Brand name/palette come from the active kit unless a candidate overrides.',
-    parameters: {
-      type: 'object',
-      properties: {
-        brand_name: { type: 'string', description: "The name to typeset across all candidates. Omit to use the active brand kit's name." },
-        candidates: {
-          type: 'array',
-          description: '2–5 distinct directions. Each is the same shape as a design_generate_logo call: { direction, form?, tagline?, mark_type?, mark_spec?, container?, mark?, style?, colour?, secondary?, wordmark_colour?, font? }. Make them genuinely different from each other.',
-          items: {
-            type: 'object',
-            properties: {
-              direction: { type: 'string', description: 'The concept of this candidate — what the mark means.' },
-              form: { type: 'string', enum: ['combination', 'emblem'] },
-              tagline: { type: 'string' },
-              mark_type: { type: 'string', enum: ['geometry', 'letter', 'icon'] },
-              mark_spec: { type: 'string', description: 'For geometry — the JSON mark spec string.' },
-              container: { type: 'string', enum: ['none', 'ring'] },
-              mark: { type: 'string' },
-              style: { type: 'string', enum: ['flat', 'gradient', 'line', 'duotone'] },
-              colour: { type: 'string' },
-              secondary: { type: 'string' },
-              wordmark_colour: { type: 'string' },
-              font: { type: 'string' },
-            },
-            required: ['direction'],
-          },
-        },
-      },
-      required: ['candidates'],
-    },
-  };
-
-  async execute(args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolResult> {
-    const refused = headlessRoomRefusal(context);
-    if (refused) return refused;
-    const control = getControl(context);
-    if (!control) return { success: false, output: NO_CANVAS };
-    const candidates = Array.isArray(args.candidates) ? args.candidates as Record<string, unknown>[] : [];
-    if (candidates.length < 2) return { success: false, output: 'Give at least two distinct candidates to explore.' };
-    // Validate any geometry specs up front so a bad one names itself.
-    for (let i = 0; i < candidates.length; i++) {
-      const c = candidates[i];
-      if (c.mark_type === 'geometry' && typeof c.mark_spec === 'string') {
-        try {
-          const parsed = JSON.parse(c.mark_spec) as { elements?: unknown };
-          if (!Array.isArray(parsed.elements) || parsed.elements.length === 0) return { success: false, output: `Candidate ${i + 1}: mark_spec has no elements.` };
-        } catch (err) {
-          return { success: false, output: `Candidate ${i + 1}: mark_spec is not valid JSON (${err instanceof Error ? err.message : String(err)}).` };
-        }
-      }
-    }
-    try {
-      const res = await control('explore_logos', { brand_name: args.brand_name, candidates });
-      if (!res.ok) return { success: false, output: res.error || 'Exploration failed.' };
-      const d = res.data as { count?: number; preview?: string } | undefined;
-      const { preview, ...meta } = d ?? {};
-      return {
-        success: true,
-        output: `Rendered ${d?.count ?? 'several'} directions into one grid, numbered left to right, top to bottom.` +
-          (preview
-            ? ` LOOK at the image now and judge them as a designer: which mark is most distinctive, which type best fits the brand's emotion, which lockup sits best? Pick the strongest (or the best parts of two), say plainly WHY it wins over the others, then make it properly with design_generate_logo. If none are good enough, say so and explore a fresh set.`
-            : ` Compare them, pick the strongest, and make it with design_generate_logo.`),
-        metadata: {
-          ...meta,
-          ...(preview ? { base64_image: preview, mime_type: 'image/png' } : {}),
-        } as Record<string, unknown>,
-      };
-    } catch (err) {
-      return { success: false, output: `Exploration failed: ${err instanceof Error ? err.message : String(err)}` };
     }
   }
 }

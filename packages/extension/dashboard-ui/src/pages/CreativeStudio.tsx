@@ -8,9 +8,8 @@ import type { ExtToDashboardMessage, ChatModel } from '../types/messages';
  * most.
  *
  * It is not the page code that makes it heavy — it is what the page drags in.
- * `lib/asset-forge/` is reachable from nowhere else, and it pulls `lucide`
- * (imported as the whole `icons` barrel, 722KB, untreeshakeable) and
- * `opentype.js` (475KB) for logo and shape generation. Measured on 7 Oct 2026,
+ * (The two biggest packages, `lucide` and `opentype.js`, went with the Icon and
+ * Logo tabs on 26 Dec 2026.) Measured on 7 Oct 2026, before that,
  * this single lazy() took the dashboard's main bundle from 5,422KB to 4,391KB
  * — 1,031KB, 19%, off what every user parses before anything paints, whether
  * or not they ever open Creative Studio.

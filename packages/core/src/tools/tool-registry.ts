@@ -81,16 +81,10 @@ import { OpenBrainstormRoomTool } from './open-brainstorm-room.js';
 import { OpenDesignStudioTool } from './open-design-studio.js';
 import { isUserMcpTool, mcpToolNeedsAsking } from '../mcp/permissions.js';
 import {
-  DesignFindShapeTool,
-  DesignGenerateIconTool,
-  DesignGenerateSetTool,
   DesignGenerateVideoTool,
   DesignGenerateImageTool,
   DesignGenerateVoiceTool,
-  DesignGenerateLogoTool,
-  DesignExploreLogosTool,
   DesignBrandKitTool, DesignProposeKitTool, DesignSaveToKitTool,
-  DesignSaveTool,
 } from './design-studio-tools.js';
 import { DesignFontsTool, DesignInstallFontTool } from './design-fonts.js';
 import { DesignRestoreImageTool } from './gimp/build-image.js';
@@ -232,11 +226,8 @@ export const TOOL_CATEGORY_MAP: Record<string, ToolCategory> = {
   design_search_manual: 'blender', design_blender_knowledge: 'blender',
   // Design — GIMP, logos, icons, brand kits, fonts, and the studio's own files.
   open_design_studio: 'design',
-  design_find_shape: 'design', design_generate_icon: 'design',
-  design_generate_set: 'design', design_generate_logo: 'design',
-  design_explore_logos: 'design',
   design_brand_kit: 'design', design_propose_kit: 'design', design_save_to_kit: 'design',
-  design_save: 'design', design_folder: 'design',
+  design_folder: 'design',
   design_propose_image_brief: 'design', design_build_image: 'design',
   design_duplicate_image: 'design', design_restore_image: 'design',
   design_show_options: 'design', design_mark_final: 'design',
@@ -507,17 +498,11 @@ export class ToolRegistry {
       new OpenLearningRoomTool(),
       new OpenBrainstormRoomTool(),
       new OpenDesignStudioTool(),
-      new DesignFindShapeTool(),
-      new DesignGenerateIconTool(),
-      new DesignGenerateSetTool(),
       new DesignGenerateVideoTool(),
       new DesignGenerateImageTool(),
       new DesignMakeIconArtTool(),
       new DesignGenerateVoiceTool(),
-      new DesignGenerateLogoTool(),
-      new DesignExploreLogosTool(),
       new DesignBrandKitTool(),
-      new DesignSaveTool(),
       new DesignProposeModelBriefTool(),
       new DesignBuildModelTool(),
       new DesignGetSkeletonTool(),

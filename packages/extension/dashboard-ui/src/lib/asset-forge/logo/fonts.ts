@@ -1,12 +1,10 @@
 // ─── Curated wordmark fonts ──────────────────────────────────────────────────
 //
-// Research-vetted set for typesetting brand names as REAL type (never generated
-// pixels — the #1 AI-logo failure). Every family here is SIL Open Font License
-// 1.1: genuinely free for commercial logos AND bundleable with the app. (We
-// deliberately avoid Fontshare faces — Clash/General Sans etc. — which are a
-// custom licence, not OFL.) The .ttf files ship under public/fonts/ with their
-// OFL.txt; opentype.js reads them to convert a wordmark to paths so exported
-// SVGs need no font installed.
+// Every family here is SIL Open Font License 1.1: free for commercial logos AND
+// bundleable with the app. (We deliberately avoid Fontshare faces — Clash/General
+// Sans etc. — which are a custom licence, not OFL.) The .ttf files ship under
+// public/fonts/ with their OFL.txt. Brand Kits shows these names in their own
+// typeface; GIMP uses the same files (core's our-fonts).
 
 export type FontCategory = 'geometric' | 'grotesque' | 'humanist' | 'serif' | 'slab' | 'display' | 'script' | 'mono';
 
@@ -47,29 +45,3 @@ export const WORDMARK_FONTS: WordmarkFont[] = [
   { id: 'Sacramento',          label: 'Sacramento',          category: 'script',    weight: 400, file: 'Sacramento-Regular.ttf',        feel: 'delicate monoline handwriting — personal, feminine; NOTE: very light, weak at small sizes' },
   { id: 'Space Mono',          label: 'Space Mono',          category: 'mono',      weight: 700, file: 'SpaceMono-Bold.ttf',            feel: 'fixed-width machine type — dev tools, security, deliberately technical' },
 ];
-
-export function fontById(id: string): WordmarkFont {
-  return WORDMARK_FONTS.find((f) => f.id === id) ?? WORDMARK_FONTS[0];
-}
-
-/** Suggest a font from the brand's style words — a light heuristic Ava (or the
- *  user) can override. Falls back to Montserrat, the safe default. */
-export function suggestFont(styleTags?: string[]): WordmarkFont {
-  const tags = (styleTags ?? []).map((t) => t.toLowerCase());
-  const has = (...words: string[]) => words.some((w) => tags.some((t) => t.includes(w)));
-  // Most specific first — a script or a display face is a real commitment, so it
-  // only wins on words that genuinely ask for one.
-  if (has('script', 'cursive', 'handwritten', 'calligraph', 'signature')) return fontById('Great Vibes');
-  if (has('retro', 'vintage', 'nostalgic', 'diner', 'brewery')) return fontById('Lobster');
-  if (has('casual', 'surf', 'relaxed', 'fun', 'unserious')) return fontById('Pacifico');
-  if (has('condensed', 'poster', 'loud', 'sport', 'urban', 'streetwear')) return fontById('Bebas Neue');
-  if (has('deco', 'futurist', 'rounded')) return fontById('Righteous');
-  if (has('mono', 'code', 'developer', 'terminal', 'security', 'hacker')) return fontById('Space Mono');
-  if (has('luxury', 'elegant', 'premium', 'fashion', 'editorial')) return fontById('Playfair Display');
-  if (has('warm', 'friendly', 'approachable', 'wellness', 'calm', 'gentle')) return fontById('DM Sans');
-  if (has('tech', 'ai', 'engineer', 'precise', 'fintech', 'web3')) return fontById('Sora');
-  if (has('bold', 'strong', 'sturdy', 'impact')) return fontById('Archivo');
-  if (has('playful', 'creative', 'quirky', 'art')) return fontById('Bricolage Grotesque');
-  if (has('corporate', 'trust', 'professional', 'enterprise')) return fontById('Inter');
-  return fontById('Montserrat');
-}

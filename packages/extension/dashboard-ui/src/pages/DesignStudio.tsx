@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode, type CSSProperties } from 'react';
 import { useLibraryFolders, folderContextLine } from './LibraryFolders';
 import type { ExtToDashboardMessage, ChatModel } from '../types/messages';
-import { PenNib } from '@phosphor-icons/react';
 import { post } from '../App';
 import { BrandKitsPage, type KitActions } from '../components/BrandKitsPage';
 import { BRIEF_FIRST, groupFinals,
@@ -16,182 +15,27 @@ import { ModelSelector } from '../chat/components/ModelSelector';
 type DesignModelState = { models: ChatModel[]; activeModel: string | null; needsSetup: boolean };
 import { Select } from '../components/Select';
 import { t, tt, useLocale } from '../i18n';
-import { buildShapeSvg, svgToPngDataUrl } from '../lib/asset-forge/icon-svg';
-import { searchShapes, getShape, type ShapeHit } from '../lib/asset-forge/shape-library';
 import { activeKit, loadKits, upsertKit, connectKitStore, applyStoreKits, storeKits, type BrandKit, type PieceDef } from '../lib/asset-forge/brand-kit';
-import { MATERIALS, armatureSvg, composeIconPrompt, ICON_NEGATIVE, withBrandDirection } from '../lib/asset-forge/generate';
-import { buildLettermark } from '../lib/asset-forge/logo/lettermark';
-import { typesetWordmark } from '../lib/asset-forge/logo/wordmark';
-import { composeLogoSystem, brandInk } from '../lib/asset-forge/logo/compose';
-import { emblemVariants } from '../lib/asset-forge/logo/emblem';
-import { fontById, suggestFont, WORDMARK_FONTS } from '../lib/asset-forge/logo/fonts';
-import { loadFont, registerWordmarkFonts } from '../lib/asset-forge/logo/pipeline';
-import { renderMark, renderElements, type MarkSpec, type MarkStyle } from '../lib/asset-forge/logo/mark-primitives';
-import type { LogoBrief, LogoSystem, LogoVariant } from '../lib/asset-forge/logo/types';
+import { withBrandDirection } from '../lib/asset-forge/generate';
 import { DESIGN_GROUPS, KEY_VIEWS, type ViewId } from '../lib/design-types';
-import { peekStudioHandoff, takeStudioHandoff, viewWithoutKey, STUDIO_HANDOFF_EVENT } from '../lib/studio-handoff';
+import { peekStudioHandoff, takeStudioHandoff, STUDIO_HANDOFF_EVENT } from '../lib/studio-handoff';
 import { ModelRoom, roomRoster } from '../components/ModelRoom';
 import type { DesignModelSummary } from '../types/messages';
 import { toWebp } from '../lib/compress';
 
-type GenOutcome = { ok: boolean; dataUrl?: string; error?: string; model?: string };
-
 /**
- * Design Studio — the user-facing home for guided asset generation, ported from
- * the operator hub's proven "Asset Forge". Slice A = the workspace layout + the
- * FREE deterministic vector lane (Lucide shape × style × brand colours, pure
- * client-side SVG — no backend). The generated (Qwen shape-as-dial) lane and the
- * Design Architect dock land in the next slices, wired host-side to the
- * platform /api/asset-forge/* routes. AI designs, code renders.
+ * Creative Studio — where things get made with Ava. Pictures, clips and voices on
+ * the Open Canvas (the user's own Qwen or MiniMax key), and the GIMP and Blender
+ * rooms (ModelRoom), which make real files on their own computer. Icons and logos
+ * are made in the GIMP room: their own tabs went on 26 Dec 2026.
  */
-
-const CHECKER = 'repeating-conic-gradient(#221a30 0% 25%, #181123 0% 50%) 50% / 16px 16px';
-
-const PNG_SIZES = [1024, 512, 256, 128, 64, 32];
 
 // Collapsed height of the chat dock (just the handle + static composer). The
 // dock is bottom-anchored and animates its height to this ⇄ 58%, so the
 // composer stays pinned at the bottom while the conversation slides above it.
 const DOCK_COLLAPSED = 108;
 
-// Logo styles — REAL vector paints from the shape engine, not prompt words. A
-// gradient logo is a true SVG gradient: still scalable, still exact, no model.
-const LOGO_STYLES: { id: MarkStyle; label: string }[] = [
-  { id: 'flat', label: 'Solid' },
-  { id: 'gradient', label: 'Gradient' },
-  { id: 'line', label: 'Monoline' },
-  { id: 'duotone', label: 'Duotone' },
-];
-/** Styles that paint with a second colour. */
-const TWO_TONE = (s: MarkStyle) => s === 'gradient' || s === 'duotone';
-
-/** How the mark gets made. */
-const MARK_TYPES: { id: 'letter' | 'geometry' | 'icon'; label: string }[] = [
-  { id: 'geometry', label: 'Constructed' },
-  { id: 'letter', label: 'Lettermark' },
-  { id: 'icon', label: 'Icon' },
-];
-
-// Compose N logo lockups into ONE contact-sheet SVG — a numbered grid Ava can
-// see all at once to compare and pick (best-of-N). Each lockup is embedded as a
-// nested <svg> with its own viewBox, so preserveAspectRatio fits it cleanly.
-function contactSheetSvg(items: { svg: string; label: string }[]): { svg: string; w: number; h: number } {
-  const n = items.length;
-  const cols = n <= 2 ? n : 2;
-  const rows = Math.ceil(n / cols);
-  const CELL = 380, PAD = 22, LBL = 36;
-  const W = cols * CELL + (cols + 1) * PAD;
-  const H = rows * (CELL + LBL) + (rows + 1) * PAD;
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const parts = [`<rect width="${W}" height="${H}" fill="#ffffff"/>`];
-  items.forEach((it, i) => {
-    const vbM = /viewBox="([\d.\-]+) ([\d.\-]+) ([\d.]+) ([\d.]+)"/.exec(it.svg);
-    const vb = vbM ? `${vbM[1]} ${vbM[2]} ${vbM[3]} ${vbM[4]}` : '0 0 100 100';
-    const inner = it.svg.replace(/^[\s\S]*?<svg[^>]*>/i, '').replace(/<\/svg>\s*$/i, '');
-    const col = i % cols, row = Math.floor(i / cols);
-    const x = PAD + col * (CELL + PAD), y = PAD + row * (CELL + LBL + PAD);
-    parts.push(`<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="12" fill="#f5f5f7"/>`);
-    parts.push(`<svg x="${x + 26}" y="${y + 26}" width="${CELL - 52}" height="${CELL - 52}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet">${inner}</svg>`);
-    parts.push(`<text x="${x + CELL / 2}" y="${y + CELL + 24}" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#111111">${i + 1}. ${esc(it.label)}</text>`);
-  });
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${parts.join('')}</svg>`, w: W, h: H };
-}
-
-// HSV↔hex helpers for the custom colour picker.
 function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, n)); }
-function hsvToHex(h: number, s: number, v: number): string {
-  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
-  let r = 0, g = 0, b = 0;
-  if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
-  else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
-  else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
-  const to = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0');
-  return `#${to(r)}${to(g)}${to(b)}`.toUpperCase();
-}
-function hexToHsv(hex: string): { h: number; s: number; v: number } {
-  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex);
-  if (!m) return { h: 0, s: 0, v: 1 };
-  const int = parseInt(m[1], 16);
-  const r = ((int >> 16) & 255) / 255, g = ((int >> 8) & 255) / 255, b = (int & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) { if (max === r) h = ((g - b) / d) % 6; else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
-  return { h, s: max ? d / max : 0, v: max };
-}
-
-// On-brand custom colour picker — a bespoke popover (saturation/value square +
-// hue slider, fully our design, NO OS dialog), plus one-click Brand-Kit
-// swatches and a hex field. Replaces the raw <input type="color">.
-function ColorField({ value, onChange, swatches }: { value: string; onChange: (v: string) => void; swatches: string[] }) {
-  const [open, setOpen] = useState(false);
-  const [hex, setHex] = useState(value.toUpperCase());
-  const [hsv, setHsv] = useState(() => hexToHsv(value));
-  const ref = useRef<HTMLDivElement>(null);
-  const svRef = useRef<HTMLDivElement>(null);
-  const hueRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => setHex(value.toUpperCase()), [value]);
-  // Re-derive HSV from the value only when the picker opens, so square/hue drags
-  // keep a stable hue instead of fighting the round-tripped hex.
-  useEffect(() => { if (open) setHsv(hexToHsv(value)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-
-  const commit = (next: { h: number; s: number; v: number }) => { setHsv(next); onChange(hsvToHex(next.h, next.s, next.v)); };
-  const onSv = (e: { clientX: number; clientY: number }) => {
-    const r = svRef.current?.getBoundingClientRect(); if (!r) return;
-    commit({ ...hsv, s: clamp((e.clientX - r.left) / r.width, 0, 1), v: clamp(1 - (e.clientY - r.top) / r.height, 0, 1) });
-  };
-  const onHue = (e: { clientX: number }) => {
-    const r = hueRef.current?.getBoundingClientRect(); if (!r) return;
-    commit({ ...hsv, h: clamp((e.clientX - r.left) / r.width, 0, 1) * 360 });
-  };
-  const pickExternal = (v: string) => { onChange(v); setHsv(hexToHsv(v)); };
-  const norm = value.toUpperCase();
-
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(o => !o)} title={tt('dash.studio.change_colour','Change colour')} aria-label={tt('dash.studio.change_colour','Change colour')}
-        className="w-7 h-7 rounded-md cursor-pointer border border-[var(--border-card)]" style={{ background: value }} />
-      {open && (
-        <div className="absolute z-[60] top-9 left-0 w-[200px] rounded-lg border border-[var(--border-card)] bg-[#1a1028] p-2.5 shadow-lg select-none">
-          <div ref={svRef}
-            onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); onSv(e); }}
-            onPointerMove={e => { if (e.buttons) onSv(e); }}
-            className="relative w-full h-[120px] rounded-md cursor-crosshair mb-2"
-            style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))` }}>
-            <div className="absolute w-3 h-3 rounded-full border-2 border-white shadow -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%` }} />
-          </div>
-          <div ref={hueRef}
-            onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); onHue(e); }}
-            onPointerMove={e => { if (e.buttons) onHue(e); }}
-            className="relative w-full h-3 rounded-full cursor-pointer mb-2.5"
-            style={{ background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' }}>
-            <div className="absolute top-1/2 w-3.5 h-3.5 rounded-full border-2 border-white shadow -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ left: `${(hsv.h / 360) * 100}%` }} />
-          </div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-6 h-6 rounded-md border border-[var(--border-card)] shrink-0" style={{ background: value }} />
-            <input value={hex}
-              onChange={e => { const v = e.target.value.toUpperCase(); setHex(v); if (/^#[0-9A-F]{6}$/.test(v)) pickExternal(v); }}
-              className="flex-1 min-w-0 px-2 py-1 rounded-md text-[11px] bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-card)] outline-none focus:border-[var(--accent)]" />
-          </div>
-          <div className="flex gap-1.5">
-            {swatches.map((sw, i) => (
-              <button key={i} onClick={() => pickExternal(sw)} title={sw.toUpperCase()} aria-label={sw}
-                className="w-6 h-6 rounded-md cursor-pointer border" style={{ background: sw, borderColor: norm === sw.toUpperCase() ? 'var(--accent)' : 'var(--border-card)' }} />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // Collapsible inspector group — clickable uppercase header + chevron, remembers
 // its own open state. defaultOpen=false starts collapsed (the vector styles).
@@ -220,7 +64,7 @@ function fmtTime(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// A bespoke horizontal drag bar — same pointer technique as ColorField's hue
+// A bespoke horizontal drag bar — pointer capture, like a hue
 // slider (onPointerDown → setPointerCapture, onPointerMove while buttons held,
 // fraction derived from the track's bounding rect). Accent-filled progress + a
 // draggable circular thumb. Used for the video scrubber and the volume control.
@@ -263,7 +107,7 @@ const iconBtnStyle: CSSProperties = { display: 'inline-flex', alignItems: 'cente
 // Dark stage + hand-built transport (NO <video controls>). A hidden <video ref>
 // is wired so the controls "just work" the day a real src is set; with no src we
 // drive a fake playhead over the chosen placeholder duration so the design is
-// fully feelable. Scrubber = DragBar (ColorField pointer technique).
+// fully feelable. Scrubber = DragBar.
 function VideoStage({ durationSec, src, generating, onDownload }: { durationSec: number; src?: string; generating?: boolean; onDownload?: () => void }) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0); // 0..1
@@ -400,7 +244,7 @@ function VideoStage({ durationSec, src, generating, onDownload }: { durationSec:
 // The signature element: a custom-drawn waveform on a devicePixelRatio-aware
 // <canvas>. Bars are a DETERMINISTIC function of index (no Math.random → stable
 // render). The waveform IS the scrubber: pointer down/move on it seeks (same
-// setPointerCapture technique as ColorField). Played bars bright accent,
+// setPointerCapture technique as DragBar). Played bars bright accent,
 // unplayed dimmed. No <audio controls> — a fake playhead sweeps on play.
 function deterministicAmp(i: number): number {
   // Layered sines over the bar index → an organic-but-stable envelope in 0..1.
@@ -674,7 +518,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       post({ type: 'brand_kit_library', requestId, everything });
     }),
   }), []);
-  const KIT_BTN_GHOST = 'px-2.5 py-1 rounded-md text-[11px] border border-[var(--border-card)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] hover:border-[var(--text-muted)]';
   // The shared store. Its answers, and changes from Ava or the other app, land
   // here; the kit open in the drawer follows unless it was just deleted.
   useEffect(() => {
@@ -703,23 +546,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       return sessionStorage.getItem('ava-open-work') ? 'gimp' : 'video';
     } catch { return 'video'; }
   });
-  // Without a Qwen or MiniMax key the image, video, voice and icon lanes can't
-  // make anything, so the Studio opens on Logo instead.
+  // Without a Qwen or MiniMax key the image, video and voice lanes can't make
+  // anything, so the Studio opens on GIMP instead, which needs neither.
   const hasMakerKey = makerKeys.qwen || makerKeys.minimax;
   const needsKey = (id: ViewId) => !hasMakerKey && KEY_VIEWS.includes(id);
   const { makerOf, choose: chooseMaker } = useMakers(makerKeys);
   useEffect(() => { if (view !== 'gimp' && view !== 'model') setPieceStart(false); }, [view]);
-  // Came here by a hand-off: art that needed the key goes to GIMP, not Logo.
-  const handedRef = useRef(peekStudioHandoff() !== null);
-  useEffect(() => {
-    if (!needsKey(view)) return;
-    const other = handedRef.current ? (viewWithoutKey(view) as ViewId) : 'logo';
-    setView(needsKey(other) ? 'logo' : other);
-  }, [hasMakerKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
-  // Which room the Design Architect chat should reflect. The Open-Canvas Video
-  // and Voiceover views map to their own rooms; everything else is the icon
-  // studio (greeting / chips / heading / persona all follow this).
-  const designRoom: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit' = view === 'video' ? 'video' : view === 'voice' ? 'voice' : view === 'image' ? 'image' : view === 'logo' ? 'logo' : view === 'model' ? 'model' : view === 'gimp' ? 'gimp' : view === 'brandkit' ? 'brandkit' : 'icon';
+  useEffect(() => { if (needsKey(view)) setView('gimp'); }, [hasMakerKey, view]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // Which room the Design Architect chat reflects: greeting, chips, heading and persona.
+  const designRoom = view;
   // The model on the 3D room's stage — its brief goes to Ava with every turn.
   const [activeModel, setActiveModel] = useState<DesignModelSummary | null>(null);
   // Library folders: when the piece on the stage is in one, Ava is told so (Phase 3).
@@ -728,15 +563,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
   const [roomWork, setRoomWork] = useState<string[]>([]);
   // A kit piece was just opened: its room starts on a clean stage.
   const [pieceStart, setPieceStart] = useState(false);
-
-  const [query, setQuery] = useState('');
-  const [shapeId, setShapeId] = useState('Bell');
-  const [color, setColor] = useState<string>(kit.palette.primary);
-  const [boardBg, setBoardBg] = useState(CHECKER);
-  // Icons follow the ACTIVE brand: the icon lane predates brand kits, so its
-  // colour was set once at mount and never tracked the kit. Re-sync to the brand
-  // primary whenever the active kit switches or its palette is edited.
-  useEffect(() => { setColor(kit.palette.primary); }, [kit.id, kit.palette.primary]);
 
   // ── Video lane (Wan 2.5 via host: submit → poll → clip) ──
   // 2-30s. The old '5 | 10' was wan2.5's ceiling, which outlived the model by
@@ -785,14 +611,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     setVoicePicks((p) => ({ ...p, [voiceMaker]: voiceForLanguage(voiceMaker, p[voiceMaker], language) }));
   }, [voiceMaker]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Design Studio is a GENERATION surface — the free deterministic vector-icon
-  // styling moves to the Library tab (all the free icon packs, usable in any
-  // project). Here: pick a shape → a material → your colour → generate.
-  const [materialId, setMaterialId] = useState('glass');
-  const [genResult, setGenResult] = useState<string | null>(null);
-  const [genStatus, setGenStatus] = useState<string | null>(null);
-  const [genError, setGenError] = useState<string | null>(null);
-  const [genSize, setGenSize] = useState(512);
   const [dockOpen, setDockOpen] = useState(false);
   // Unread badge: Ava produced content while the dock was collapsed. We never
   // force the dock open on her activity — we flag it and let the operator open it.
@@ -825,7 +643,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     const take = (opening: boolean) => {
       const h = takeStudioHandoff();
       if (!h) return;
-      handedRef.current = true;
       // On opening, the first view already came from it (useState above).
       if (h.view && !opening) setView(h.view as ViewId);
       setDockOpen(true);
@@ -848,63 +665,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     const t = window.setTimeout(() => setRenderConv(false), 320);
     return () => window.clearTimeout(t);
   }, [dockOpen]);
-  const material = MATERIALS.find(m => m.id === materialId) ?? MATERIALS[0];
   // The real Ava avatar — the host injects it as a webview URI on #root, the
   // same one the chat bubbles use (relative paths don't load in a webview).
   const avaAvatarUri = typeof document !== 'undefined' ? document.getElementById('root')?.dataset.avaAvatarUri : '';
 
-  const hits = useMemo(() => searchShapes(query, 24), [query]);
-  const shape = useMemo(() => getShape(shapeId), [shapeId]);
-
-  // A generated result belongs to one (shape × material × colour); invalidate.
-  useEffect(() => { setGenResult(null); setGenError(null); }, [shapeId, materialId, color]);
-
-  // One generation in flight → one resolver. runGeneration parks the resolver
-  // here; the asset_forge_result listener below fulfils it. Both the Generate
-  // button and the Design Architect's tools await the same path.
-  const genResolverRef = useRef<((r: GenOutcome) => void) | null>(null);
-  // Latest generated PNG, read by design_save / set auto-save without stale closures.
-  const genResultRef = useRef<string | null>(null);
-  useEffect(() => { genResultRef.current = genResult; }, [genResult]);
-  // Which AI model made the picture on the canvas, so a later Save records it.
-  const genModelRef = useRef<string | undefined>(undefined);
-
-  // ── Image lane resolver — shares the `asset_forge_result` message with the
-  // icon lane, so route by a flag. pendingImageRef is set true while a free-form
-  // image gen is in flight; the shared listener below hands that result to the
-  // image lane (imageResolverRef) instead of the icon lane.
+  // ── Image lane resolver — the host answers with `asset_forge_result`. ──
   type ImageOutcome = { ok: boolean; dataUrl?: string; error?: string; model?: string };
   const imageResolverRef = useRef<((r: ImageOutcome) => void) | null>(null);
   const pendingImageRef = useRef(false);
   const lastImageTitleRef = useRef('Image'); // names the "Download a copy" file for the current image
-  const [logoSystem, setLogoSystem] = useState<LogoSystem | null>(null);
-  const [logoBusy, setLogoBusy] = useState(false);
-  // The results MODAL is only for logos Ava makes from chat while the operator is
-  // on another view. A logo made in the Logo room shows inline; without this flag
-  // the leftover system re-popped as a modal on every other page.
-  const [logoShowModal, setLogoShowModal] = useState(false);
-  const [logoFontId, setLogoFontId] = useState('');                          // font OPTION Ava respects
-  const [logoVariant, setLogoVariant] = useState<LogoVariant>('primary');    // which variant is on the board
-  const [logoExplore, setLogoExplore] = useState<LogoSystem[] | null>(null); // best-of-N candidates on the board; click to pick
-  // The dials. These are TWO-WAY, exactly like the icon lane: they are fed into
-  // Ava's brief so she designs from what's set, and whatever she chooses is
-  // synced back here after a make — so the panel always shows the real logo.
-  const [logoMark, setLogoMark] = useState('Star');                          // Lucide shape id (markType 'icon')
-  const [logoQuery, setLogoQuery] = useState('');                            // shape search
-  const [logoStyle, setLogoStyle] = useState<MarkStyle>('flat');
-  const [logoColour, setLogoColour] = useState<string>(kit.palette.primary); // the mark's brand colour
-  const [logoSecondary, setLogoSecondary] = useState<string>(kit.palette.accent || kit.palette.primary);
-  const [logoForm, setLogoForm] = useState<'combination' | 'emblem'>('combination');
-  const [logoTagline, setLogoTagline] = useState('');   // emblem bottom text
-  const [logoMarkType, setLogoMarkType] = useState<'letter' | 'geometry' | 'icon'>('geometry');
-  // The wordmark's colour is its OWN decision — a gradient mark has no single hue
-  // for the word to borrow. 'ink' is a deep tint of the brand, not flat black.
-  const [logoWordColour, setLogoWordColour] = useState<'ink' | 'brand' | string>('ink');
-  const [logoContainer, setLogoContainer] = useState<'none' | 'ring'>('none');
-  const [logoSpec, setLogoSpec] = useState<MarkSpec | null>(null);           // the construction Ava last authored
-  const [logoBoard, setLogoBoard] = useState(CHECKER); // check-against board; defaults to the first option (checker), never forced white
-  const logoHits = useMemo(() => searchShapes(logoQuery, 24), [logoQuery]);
-
   // What the right-hand panel is set to, in one line, sent with every design-lane
   // turn. This is the half that was missing: the dials were only ever a silent
   // fallback, so Ava designed blind and her arguments always won. Now she sees
@@ -936,95 +705,29 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     if (view === 'image') return mediaPanelLine('image', makerOf('image'), { size: imageSize });
     if (view === 'video') return mediaPanelLine('video', videoMaker, { seconds: videoDuration, aspect: videoAspect, resolution: videoResolution });
     if (view === 'voice') return mediaPanelLine('voice', voiceMaker, { voice: voiceName, language: voiceLanguage });
-    if (view !== 'logo') return undefined;
-    const bits = [
-      `form: ${logoForm}`,
-      logoForm === 'emblem' ? `tagline: ${logoTagline || '(none)'}` : '',
-      `mark type: ${logoMarkType}`,
-      logoMarkType === 'icon' ? `shape: ${logoMark}` : '',
-      logoMarkType === 'letter' ? `container: ${logoContainer}` : '',
-      logoMarkType === 'geometry' && logoSpec ? `current construction: ${logoSpec.concept}` : '',
-      `style: ${logoStyle}`,
-      `colour: ${logoColour}`,
-      TWO_TONE(logoStyle) ? `second colour: ${logoSecondary}` : '',
-      `wordmark font: ${logoFontId || suggestFont(kit.styleTags).id}`,
-      `wordmark colour: ${logoWordColour}`,
-    ].filter(Boolean);
-    return bits.join(' · ');
-  }, [view, activeModel, libraryFolders, libraryPlans, roomWork, openKit, kit, logoForm, logoTagline, logoMarkType, logoMark, logoContainer, logoSpec, logoStyle, logoColour, logoSecondary, logoWordColour, logoFontId, kit.styleTags, makerOf('image'), videoMaker, voiceMaker, voiceName, voiceLanguage, imageSize, videoDuration, videoAspect, videoResolution]);
-  // Register the bundled wordmark fonts (from bytes) when the Logo room opens, so
-  // the font picker previews each name in its own typeface.
-  useEffect(() => { if (view === 'logo') void registerWordmarkFonts(); }, [view]);
-  // Set the generated logo as the active brand's logo (its primary lockup, as an
-  // SVG data URL). Manual mirror of Ava's set_logo.
-  const setLogoAsBrand = () => {
-    if (!logoSystem) return;
-    const primary = logoSystem.assets.find(a => a.variant === 'primary') ?? logoSystem.assets[0];
-    if (!primary) return;
-    const dataUrl = 'data:image/svg+xml,' + encodeURIComponent(primary.svg);
-    const next: BrandKit = { ...kit, logo: { ...(kit.logo ?? {}), primary: dataUrl }, updatedAt: Date.now() };
-    upsertKit(next); setKit(next);
-  };
-
-  // The host runs the pipeline and posts the matted PNG back here. We update the
-  // canvas AND resolve whatever generation is awaiting (button or tool).
+    return undefined;
+  }, [view, activeModel, libraryFolders, libraryPlans, roomWork, openKit, kit, makerOf('image'), videoMaker, voiceMaker, voiceName, voiceLanguage, imageSize, videoDuration, videoAspect, videoResolution]);
+  // The host makes the picture and posts it back here. We put it on the canvas
+  // AND resolve whatever generation is awaiting (Ava's tool).
   useEffect(() => {
     const handler = (e: MessageEvent) => {
       const m = e.data as { type?: string; success?: boolean; dataUrl?: string; error?: string; model?: string };
-      if (!m || m.type !== 'asset_forge_result') return;
-      // Route to the free-form image lane when an image gen is in flight (it
-      // reuses this same message, but full-frame — no matte, its own stage).
-      if (pendingImageRef.current) {
-        pendingImageRef.current = false;
-        setImageGenerating(false);
-        const ok = !!m.success && !!m.dataUrl;
-        if (ok) { setImageSrc(m.dataUrl!); setDockOpen(false); } // image ready → slide the chat down, reveal it
-        const resolveImg = imageResolverRef.current;
-        if (resolveImg) {
-          imageResolverRef.current = null;
-          resolveImg(ok ? { ok: true, dataUrl: m.dataUrl, model: m.model } : { ok: false, error: m.error || 'Image generation failed' });
-        }
-        return;
-      }
-      if (m.success && m.dataUrl) { genModelRef.current = m.model; setGenResult(m.dataUrl); setDockOpen(false); } // icon's ready → slide the chat down, reveal it on the canvas
-      else setGenError(m.error || 'Generation failed');
-      setGenStatus(null);
-      const resolve = genResolverRef.current;
-      if (resolve) {
-        genResolverRef.current = null;
-        resolve(m.success && m.dataUrl ? { ok: true, dataUrl: m.dataUrl, model: m.model } : { ok: false, error: m.error || 'Generation failed' });
+      if (!m || m.type !== 'asset_forge_result' || !pendingImageRef.current) return;
+      pendingImageRef.current = false;
+      setImageGenerating(false);
+      const ok = !!m.success && !!m.dataUrl;
+      if (ok) { setImageSrc(m.dataUrl!); setDockOpen(false); } // image ready → slide the chat down, reveal it
+      const resolveImg = imageResolverRef.current;
+      if (resolveImg) {
+        imageResolverRef.current = null;
+        resolveImg(ok ? { ok: true, dataUrl: m.dataUrl, model: m.model } : { ok: false, error: m.error || 'Image generation failed' });
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   }, []);
 
-  // Shape-as-dial: render the shape to a white-silhouette armature, hand it to
-  // the host with an art-director prompt → Qwen-Image-edit-max → server matte.
-  // Returns a promise so a caller can await the matted result.
-  // `look` is Ava's authored art direction (or a material preset's text). The
-  // prompt composer wraps it in the locked, matte-critical isolation frame.
-  const runGeneration = (shapeHit: ShapeHit, look: string, colorHex: string): Promise<GenOutcome> => {
-    return new Promise<GenOutcome>((resolve) => {
-      genResolverRef.current = resolve;
-      setGenError(null); setGenResult(null);
-      setGenStatus('Preparing…');
-      svgToPngDataUrl(armatureSvg(shapeHit), 1024, 1024)
-        .then((armature) => {
-          const prompt = composeIconPrompt(shapeHit.label, look, colorHex, kit.styleTags);
-          setGenStatus('Generating with Qwen-Image…');
-          post({ type: 'asset_forge_generate', body: { prompt, referenceImage: armature, size: '1024*1024', negativePrompt: ICON_NEGATIVE } });
-        })
-        .catch((e) => {
-          genResolverRef.current = null;
-          const err = e instanceof Error ? e.message : 'Generation failed';
-          setGenError(err); setGenStatus(null);
-          resolve({ ok: false, error: err });
-        });
-    });
-  };
-
-  // ── Video lane wiring (mirror of the icon runGeneration/resolver pattern) ──
+  // ── Video lane wiring ──
   // One video in flight → one parked resolver. runVideoGeneration posts to the
   // host and awaits `asset_forge_video_result`; the listener below fulfils it.
   type VideoOutcome = { ok: boolean; url?: string; error?: string };
@@ -1102,110 +805,8 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     });
   };
 
-  // ── Logo lane ──────────────────────────────────────────────────────────
-  // The mark is CONSTRUCTED — exact vector, instantly, for nothing. No image
-  // model, no matte, no trace. Three sources of geometry, one renderer:
-  //   letter    the brand initial, set in the wordmark's own font
-  //   geometry  the construction Ava authored from primitives
-  //   icon      a Lucide shape, when a literal object genuinely fits
-  // MONO is a second render of the SAME geometry rather than a repaint, so the
-  // one-colour test can actually fail and tell us something.
-  const runLogoGeneration = async (brief: LogoBrief): Promise<{ ok: boolean; system?: LogoSystem; error?: string }> => {
-    try {
-      const font = fontById(brief.fontId);
-      const otf = await loadFont(font.file);
-      const wordmark = typesetWordmark(otf, brief.brandName);
-      const ink = ['#111111'];
-      const paint = [brief.palette.primary, brief.palette.accent ?? brief.palette.primary];
-
-      let symbolSvg: string;
-      let symbolMonoSvg: string;
-      if (brief.markType === 'letter') {
-        const letter = (color: string) => buildLettermark({ font: otf, text: brief.brandName, container: brief.container ?? 'none', color });
-        symbolSvg = letter(brief.palette.primary);
-        symbolMonoSvg = letter(ink[0]);
-      } else if (brief.markType === 'geometry') {
-        if (!brief.markSpec?.elements?.length) return { ok: false, error: 'No construction to build from — Ava must author a mark spec, or switch to a lettermark.' };
-        symbolSvg = renderMark(brief.markSpec, brief.style, paint);
-        symbolMonoSvg = renderMark(brief.markSpec, 'flat', ink);
-      } else {
-        const shape = resolveShape(brief.mark || brief.symbolDirection || brief.brandName);
-        if (!shape) return { ok: false, error: 'No shape found — search one (design_find_shape), construct a mark, or use a lettermark.' };
-        symbolSvg = renderElements(shape.elements, brief.style, paint);
-        symbolMonoSvg = renderElements(shape.elements, 'flat', ink);
-      }
-
-      const wordmarkColor =
-        brief.wordmarkColor === 'ink' ? brandInk(brief.palette.primary)
-        : brief.wordmarkColor === 'brand' ? brief.palette.primary
-        : brief.wordmarkColor;
-
-      const form = brief.form ?? 'combination';
-      let assets = composeLogoSystem({ symbolSvg, symbolMonoSvg, wordmark, primary: brief.palette.primary, wordmarkColor });
-      if (form === 'emblem') {
-        assets = emblemVariants(assets, {
-          font: otf, brandName: brief.brandName, tagline: brief.tagline,
-          markSvg: symbolSvg, markMonoSvg: symbolMonoSvg, color: brief.palette.primary,
-        });
-      }
-      return {
-        ok: true,
-        system: {
-          brandName: brief.brandName, fontId: brief.fontId, symbolSvg,
-          markType: brief.markType, form, style: brief.style, markSpec: brief.markSpec,
-          assets, rationale: brief.symbolDirection || undefined,
-        },
-      };
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Logo generation failed' };
-    }
-  };
-
-  // Resolve a logo BRIEF from tool args, falling back to the panel dials for
-  // anything Ava leaves unset. Shared by the single make (generate_logo) and the
-  // multi-candidate explore (explore_logos) so they can never drift apart.
-  const resolveLogoBrief = (args: Record<string, unknown>): { brief: LogoBrief } | { error: string } => {
-    const form: NonNullable<LogoBrief['form']> =
-      (args.form === 'combination' || args.form === 'emblem') ? args.form : logoForm;
-    const markType: LogoBrief['markType'] =
-      (args.mark_type === 'letter' || args.mark_type === 'geometry' || args.mark_type === 'icon') ? args.mark_type : logoMarkType;
-    const style: MarkStyle = LOGO_STYLES.some(s => s.id === args.style) ? (args.style as MarkStyle) : logoStyle;
-    const primary = (typeof args.colour === 'string' && /^#[0-9a-f]{6}$/i.test(args.colour)) ? args.colour : (logoColour || kit.palette.primary);
-    const accent = (typeof args.secondary === 'string' && /^#[0-9a-f]{6}$/i.test(args.secondary)) ? args.secondary : logoSecondary;
-    const wordmarkColor =
-      (args.wordmark_colour === 'ink' || args.wordmark_colour === 'brand' || (typeof args.wordmark_colour === 'string' && /^#[0-9a-f]{6}$/i.test(args.wordmark_colour)))
-        ? args.wordmark_colour as string : logoWordColour;
-    let markSpec: MarkSpec | undefined = logoSpec ?? undefined;
-    if (typeof args.mark_spec === 'string' && args.mark_spec.trim()) {
-      try {
-        const parsed = JSON.parse(args.mark_spec) as MarkSpec;
-        if (!Array.isArray(parsed?.elements) || !parsed.elements.length) throw new Error('spec has no elements');
-        markSpec = parsed;
-      } catch (e) {
-        return { error: `That mark spec isn't valid JSON: ${e instanceof Error ? e.message : String(e)}` };
-      }
-    }
-    return {
-      brief: {
-        brandName: (typeof args.brand_name === 'string' && args.brand_name.trim()) ? args.brand_name.trim() : kit.name,
-        fontId: (typeof args.font === 'string' && args.font) ? args.font : (logoFontId || suggestFont(kit.styleTags).id),
-        markType,
-        container: (args.container === 'ring' || args.container === 'none') ? args.container : logoContainer,
-        mark: (typeof args.mark === 'string' && args.mark.trim()) ? args.mark.trim() : logoMark,
-        markSpec,
-        form,
-        tagline: typeof args.tagline === 'string' ? args.tagline.trim() : logoTagline,
-        style,
-        wordmarkColor,
-        symbolDirection: typeof args.direction === 'string' ? args.direction : (markSpec?.concept ?? ''),
-        palette: { primary, accent },
-        styleTags: kit.styleTags,
-      },
-    };
-  };
-
   // ── Voice lane wiring (mirror of runVideoGeneration — its OWN resolver, no
-  // collision with icon/image/video) ──
+  // collision with image/video) ──
   // One voiceover in flight → one parked resolver. runVoiceGeneration posts to
   // the host and awaits `asset_forge_voice_result`; the listener below fulfils
   // it. Qwen3-TTS is synchronous host-side, so this returns in a few seconds.
@@ -1260,13 +861,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     return () => window.removeEventListener('message', handler);
   }, []);
 
-  // Resolve a Lucide id ("Camera") or a plain subject ("camera") to a shape.
-  const resolveShape = (idOrSubject: string): ShapeHit | null => {
-    const s = idOrSubject.trim();
-    if (!s) return null;
-    return getShape(s) ?? searchShapes(s, 1)[0] ?? null;
-  };
-
   // Save an image to the local creative library. WebP-compress it first — lossless
   // (q1.0, alpha-safe) for icons/flat art, high-quality lossy (q0.9) for photos —
   // then hand the host the smaller bytes. toWebp falls back to the original on any
@@ -1279,25 +873,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     const encoded = await toWebp(dataUrl, designType === 'image' ? 0.9 : 1.0);
     const ext = encoded.startsWith('data:image/webp') ? 'webp' : 'png';
     post({ type: 'save_creative_to_disk', url: encoded, filename: `${title}.${ext}`, assetType: 'image', designType, prompt: title, origin: 'generated', aiModel } as any);
-  };
-  // Save the WHOLE logo system to the Library — every variant, kept as SVG (true
-  // vector), under a shared group id so the Library shows them as ONE logo card.
-  const saveLogoSystemToLibrary = (system: LogoSystem) => {
-    const group = `logo_${Date.now()}`;
-    const brand = system.brandName || 'logo';
-    for (const a of system.assets) {
-      post({
-        type: 'save_creative_to_disk',
-        id: `${group}_${a.variant}`,
-        url: 'data:image/svg+xml,' + encodeURIComponent(a.svg),
-        filename: `${brand} — ${a.label}`,
-        assetType: 'image',
-        designType: 'logo',
-        prompt: `${brand} logo — ${a.label}`,
-        // Built by code from shapes and fonts, not generated as a picture.
-        origin: 'composed',
-      } as any);
-    }
   };
   // Media (video / voiceover) save straight to the local creative gallery — no
   // saveMediaToLibrary lived here and is gone: both callers (video and voice)
@@ -1322,157 +897,15 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
       post({ type: 'design_tool_result', requestId: m.requestId, ok, data, error } as any);
     const args = m.args || {};
     try {
-      if (m.command === 'find_shape') {
-        const q = String(args.query ?? '').trim();
-        const shapes = searchShapes(q, 8).map((s) => ({ id: s.id, label: s.label }));
-        reply(true, { shapes });
-        return;
-      }
-      if (m.command === 'generate_icon') {
-        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
-        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
-        const resolved = resolveShape(String(args.shape ?? ''));
-        if (!resolved) { reply(false, undefined, `No shape matches "${String(args.shape ?? '')}".`); return; }
-        const artDir = typeof args.art_direction === 'string' ? args.art_direction.trim() : '';
-        const matArg = MATERIALS.find((x) => x.id === args.material);
-        const mat = matArg ?? material; // for the inspector preset display
-        const look = artDir || mat.prompt; // Ava's authored look wins; material preset is the fallback
-        const col = typeof args.colour === 'string' && /^#[0-9a-fA-F]{6}$/.test(args.colour) ? args.colour : color;
-        // Sync the inspector so the user sees what she's making.
-        setView('icon'); setShapeId(resolved.id); if (matArg) setMaterialId(matArg.id);
-        setColor(col); if (typeof args.size === 'number') setGenSize(args.size);
-        const out = await runGeneration(resolved, look, col);
-        if (out.ok && out.dataUrl) {
-          // Auto-save to the Library, like every other lane (the set already does).
-          const title = name || `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-');
-          saveToLibrary(out.dataUrl, title, 'icon', out.model);
-          reply(true, { label: resolved.label, material: artDir ? 'custom-direction' : mat.label, title });
-        } else reply(false, undefined, out.error || 'Generation failed.');
-        return;
-      }
-      if (m.command === 'generate_set') {
-        // The name Ava suggested for it (29 Nov 2026); without one, the old derived name.
-        const name = typeof args.name === 'string' && args.name.trim() ? args.name.replace(/\s+/g, ' ').trim().slice(0, 80) : undefined;
-        const list = Array.isArray(args.shapes) ? (args.shapes as unknown[]).map(String) : [];
-        const artDir = typeof args.art_direction === 'string' ? args.art_direction.trim() : '';
-        const matArg = MATERIALS.find((x) => x.id === args.material);
-        const mat = matArg ?? material;
-        const look = artDir || mat.prompt; // one look held constant across the whole family
-        const col = typeof args.colour === 'string' && /^#[0-9a-fA-F]{6}$/.test(args.colour) ? args.colour : color;
-        setView('icon'); if (matArg) setMaterialId(matArg.id); setColor(col);
-        let made = 0; const failed: string[] = [];
-        for (const s of list) {
-          const resolved = resolveShape(s);
-          if (!resolved) { failed.push(s); continue; }
-          setShapeId(resolved.id);
-          const out = await runGeneration(resolved, look, col);
-          if (out.ok && out.dataUrl) { made++; saveToLibrary(out.dataUrl, name ? `${name} — ${resolved.label}` : `${resolved.label}-${mat.label}`.toLowerCase().replace(/\s+/g, '-'), 'icon', out.model); }
-          else failed.push(resolved.label);
-        }
-        reply(true, { made, failed });
-        return;
-      }
-      if (m.command === 'generate_logo') {
-        // Full logo make. The PANEL is the starting brief — whatever Ava leaves
-        // unset, the dials supply. Whatever she does set is synced back into them
-        // afterwards, so the panel always describes the logo actually on screen.
-        const resolved = resolveLogoBrief(args);
-        if ('error' in resolved) { reply(false, undefined, resolved.error); return; }
-        const brief = resolved.brief;
-        const { markSpec } = brief;
-        const primary = brief.palette.primary;
-        const accent = brief.palette.accent ?? primary;
-        const wordColour = brief.wordmarkColor;
-        setLogoBusy(true); setLogoSystem(null); setLogoExplore(null); setLogoVariant('primary');
-        setLogoShowModal(view !== 'logo');   // pop the modal only when made from elsewhere
-        const out = await runLogoGeneration(brief);
-        setLogoBusy(false);
-        if (out.ok && out.system) {
-          setLogoSystem(out.system);
-          saveLogoSystemToLibrary(out.system);        // auto-save to the Library, like every other lane
-          if (view === 'logo') setDockOpen(false);   // reveal the result on the canvas, like every other lane
-          // Sync the dials to what Ava actually built — the icon lane's pattern.
-          setLogoMarkType(brief.markType);
-          setLogoStyle(brief.style);
-          setLogoColour(primary);
-          setLogoSecondary(accent);
-          setLogoWordColour(wordColour);
-          setLogoForm(brief.form ?? 'combination');
-          setLogoTagline(brief.tagline ?? '');
-          setLogoFontId(brief.fontId);
-          if (brief.container) setLogoContainer(brief.container);
-          if (brief.markType === 'icon' && brief.mark) setLogoMark(brief.mark);
-          if (markSpec) setLogoSpec(markSpec);
-          // Rasterise the primary lockup so Ava SEES what she made — fed back to
-          // her via the tool's base64_image so she can actually judge the type
-          // and the mark instead of designing blind. On white (the lockup's ground).
-          let preview: string | undefined;
-          try {
-            const primary = out.system.assets.find(a => a.variant === 'primary') ?? out.system.assets[0];
-            if (primary) {
-              const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(primary.svg);
-              const w = vb ? Math.round(parseFloat(vb[1])) : 640;
-              const h = vb ? Math.round(parseFloat(vb[2])) : 200;
-              const scale = Math.min(3, 900 / Math.max(w, 1));
-              const onWhite = primary.svg.replace(/(<svg[^>]*>)/, '$1<rect width="100%" height="100%" fill="#ffffff"/>');
-              const dataUrl = await svgToPngDataUrl(onWhite, Math.round(w * scale), Math.round(h * scale));
-              preview = dataUrl.replace(/^data:image\/png;base64,/, '');
-            }
-          } catch { /* preview is best-effort — the make already succeeded */ }
-          reply(true, { brandName: brief.brandName, markType: brief.markType, style: brief.style, concept: brief.symbolDirection, font: brief.fontId, variants: out.system.assets.length, preview });
-        }
-        else reply(false, undefined, out.error || 'Logo generation failed.');
-        return;
-      }
-      if (m.command === 'explore_logos') {
-        // Best-of-N: render several DIRECTIONS at once into one contact sheet so
-        // Ava can SEE them together and pick. Exploration only — it does NOT touch
-        // the canvas; the winner gets made properly via generate_logo afterwards.
-        const cands = Array.isArray(args.candidates) ? (args.candidates as Record<string, unknown>[]) : [];
-        if (cands.length < 2) { reply(false, undefined, 'Give at least two candidates to explore.'); return; }
-        const brandName = (typeof args.brand_name === 'string' && args.brand_name.trim()) ? args.brand_name.trim() : kit.name;
-        setLogoBusy(true); setLogoSystem(null); setLogoExplore(null); setLogoShowModal(false);
-        const systems: LogoSystem[] = [];
-        for (const c of cands.slice(0, 5)) {
-          const co: Record<string, unknown> = { ...c, brand_name: (c.brand_name as string) ?? brandName };
-          const rb = resolveLogoBrief(co);
-          if ('error' in rb) continue;
-          const out = await runLogoGeneration(rb.brief);
-          if (out.ok && out.system) systems.push(out.system);
-        }
-        setLogoBusy(false);
-        if (systems.length < 2) { reply(false, undefined, 'Could not render enough candidates — check the mark specs.'); return; }
-        setLogoExplore(systems);          // show the options to the operator on the canvas
-        setDockOpen(false);               // slide the chat down so they can see them
-        // Contact sheet for Ava's eyes uses the STACKED lockup — for a long name a
-        // horizontal lockup shrinks the mark to nothing; stacked keeps it prominent.
-        const cell = (s: LogoSystem) => s.assets.find(a => a.variant === 'stacked')?.svg ?? s.assets.find(a => a.variant === 'primary')!.svg;
-        const items = systems.map(s => ({ svg: cell(s), label: `${fontById(s.fontId).label}${s.form === 'emblem' ? ' · emblem' : ''}` }));
-        const sheet = contactSheetSvg(items);
-        let preview: string | undefined;
-        try {
-          const dataUrl = await svgToPngDataUrl(sheet.svg, sheet.w, sheet.h);
-          preview = dataUrl.replace(/^data:image\/png;base64,/, '');
-        } catch { /* best-effort */ }
-        reply(true, { count: systems.length, preview });
-        return;
-      }
       if (m.command === 'brand_kit') {
         // Everything else in design_brand_kit goes straight to the store. Assigning
-        // what's on the canvas is the one action only the canvas can do. A designed
-        // LOGO on the board takes priority; otherwise a fresh image or icon.
+        // what's on the canvas is the one action only the canvas can do.
         const targetId = typeof args.kit_id === 'string' ? args.kit_id : undefined;
         const find = (id?: string): BrandKit => (id ? loadKits().find(k => k.id === id) : undefined) ?? (args.kit as BrandKit | undefined) ?? activeKit();
         {
           const slot = (['primary', 'mark', 'light', 'dark'] as const).find(s => s === args.slot) ?? 'primary';
-          let asset: string | null = null;
-          if (logoSystem) {
-            const v = logoSystem.assets.find(x => x.variant === logoVariant)
-              ?? logoSystem.assets.find(x => x.variant === 'primary') ?? logoSystem.assets[0];
-            if (v) asset = 'data:image/svg+xml,' + encodeURIComponent(v.svg);
-          }
-          if (!asset) asset = imageSrc || genResultRef.current || null;
-          if (!asset) { reply(false, undefined, 'Nothing on the canvas to assign — design a logo, or make/open an image or icon first, then set it as the logo.'); return; }
+          const asset = imageSrc;
+          if (!asset) { reply(false, undefined, 'There is no picture on the canvas to use. Make one in the Image room first. A logo made in the GIMP room is saved to a kit from there instead.'); return; }
           const target = find(targetId);
           const next: BrandKit = { ...target, logo: { ...(target.logo ?? {}), [slot]: asset } };
           upsertKit(next);
@@ -1545,23 +978,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         else reply(false, undefined, out.error || 'Voice generation failed.');
         return;
       }
-      if (m.command === 'save') {
-        // A logo on the board saves as the WHOLE system (all forms) → one Library
-        // card. Otherwise the single icon.
-        if (logoSystem) {
-          saveLogoSystemToLibrary(logoSystem);
-          reply(true, { title: logoSystem.brandName, forms: logoSystem.assets.length });
-          return;
-        }
-        const url = genResultRef.current;
-        if (!url) { reply(false, undefined, 'Nothing on the canvas to save yet.'); return; }
-        const title = (typeof args.title === 'string' && args.title.trim())
-          ? args.title.trim()
-          : `${(getShape(shapeId)?.label ?? 'icon')}-${material.label}`.toLowerCase().replace(/\s+/g, '-');
-        await saveToLibrary(url, title, view, genModelRef.current);
-        reply(true, { title });
-        return;
-      }
       reply(false, undefined, `Unknown design command: ${m.command}`);
     } catch (e) {
       reply(false, undefined, e instanceof Error ? e.message : 'Design command failed');
@@ -1577,12 +993,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
-
-  const boards: { bg: string; label: string }[] = [
-    { bg: CHECKER, label: 'checker' }, { bg: '#000000', label: 'black' },
-    { bg: '#ffffff', label: 'white' }, { bg: kit.palette.surface, label: 'brand surface' },
-  ];
-
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -1646,37 +1056,7 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
           />
           <div className="flex-1" />
         </div>
-        {view === 'icon' ? (
-          <div className="flex-1 min-h-0 px-6 py-5 flex flex-col overflow-hidden">
-            <div className="mb-3">
-              <h2 className="text-[17px] font-normal text-[var(--text-primary)]">{tt('dash.studio.icon.title', 'Icon')}</h2>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">{tt('dash.studio.icon.subtitle', 'Your shape, your brand, any material — generated and matted to a clean transparent icon.')}</p>
-            </div>
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="text-[11px] text-[var(--text-muted)]">{tt('dash.studio.check_against', 'Check against')}</span>
-              {boards.map(b => (
-                <button key={b.label} onClick={() => setBoardBg(b.bg)} title={b.label} aria-label={b.label}
-                  className="w-5 h-5 rounded cursor-pointer" style={{ background: b.bg, border: `1px solid ${boardBg === b.bg ? '#fff' : 'var(--border-card)'}` }} />
-              ))}
-            </div>
-            <div className="flex-1 min-h-[240px] rounded-xl border border-[var(--border-card)] flex flex-col items-center justify-center gap-3.5 relative" style={{ background: boardBg }}>
-              {genResult && <img src={genResult} alt={tt('dash.studio.generated_icon','Generated icon')} className="w-[200px] h-[200px] object-contain" />}
-              {!genResult && !genStatus && shape && (
-                <>
-                  <div className="w-[132px] h-[132px] opacity-80" dangerouslySetInnerHTML={{ __html: buildShapeSvg(shape.elements, 'flat', ['#8b93b8'], 2.6) }} />
-                  <p className="text-[12px] text-[var(--text-muted)] max-w-[320px] text-center leading-relaxed"><b className="text-[var(--text-secondary)] font-medium">{material.label}</b> — Qwen restyles this shape into the material, then mattes it to a clean transparent icon.</p>
-                </>
-              )}
-              {genStatus && (
-                <div className="flex flex-col items-center gap-2.5 text-[12.5px] text-[var(--text-secondary)]">
-                  <div className="w-[22px] h-[22px] rounded-full border-2 border-[var(--border-card)] border-t-[var(--accent)] animate-spin" />
-                  {genStatus}
-                </div>
-              )}
-            </div>
-            {genError && <p className="text-[12px] text-red-400 mt-2.5">{genError}</p>}
-          </div>
-        ) : view === 'video' ? (
+        {view === 'video' ? (
           <div className="flex-1 min-h-0 px-6 py-5 flex flex-col overflow-hidden">
             <div className="mb-3.5">
               <h2 className="text-[17px] font-normal text-[var(--text-primary)]">{tt('dash.studio.video.title', 'Video')}</h2>
@@ -1726,93 +1106,19 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
               </div>
             )}
           </div>
-        ) : view === 'logo' ? (
-          <div className="flex-1 min-h-0 px-6 py-5 flex flex-col overflow-hidden">
-            <div className="mb-3">
-              <h2 className="text-[17px] font-normal text-[var(--text-primary)]">{tt('dash.studio.logo.title', 'Logo')}</h2>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">{tt('dash.studio.logo.subtitle', "Your brand's whole identity — one system, all its forms. Talk to Ava to design it; check every form against light and dark right here.")}</p>
-            </div>
-            {/* Check against — the logo's own board (light by default so the dark-ink lockup reads); a logo must hold on light AND dark. */}
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="text-[11px] text-[var(--text-muted)]">{tt('dash.studio.check_against', 'Check against')}</span>
-              {boards.map(b => (
-                <button key={b.label} onClick={() => setLogoBoard(b.bg)} title={b.label} aria-label={b.label}
-                  className="w-5 h-5 rounded cursor-pointer" style={{ background: b.bg, border: `1px solid ${logoBoard === b.bg ? '#fff' : 'var(--border-card)'}` }} />
-              ))}
-            </div>
-            <style>{`.logo-stage svg{max-height:150px;max-width:82%;width:auto;height:auto;display:block}.logo-chip svg{max-height:34px;max-width:100%;width:auto;height:auto;display:block}.logo-cand svg{max-height:120px;max-width:88%;width:auto;height:auto;display:block}`}</style>
-            <div className="flex-1 min-h-[220px] rounded-xl border border-[var(--border-card)] flex items-center justify-center relative overflow-hidden" style={{ background: logoBoard }}>
-              {/* Best-of-N: the options grid. Click one to pick it as the logo. */}
-              {logoExplore && !logoBusy && (
-                <div className="w-full h-full overflow-y-auto p-4">
-                  <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${logoExplore.length <= 2 ? logoExplore.length : 2}, 1fr)` }}>
-                    {logoExplore.map((s, i) => {
-                      // Show the SAME variant the pick will land on, so it's never deceiving.
-                      const shown = s.assets.some(x => x.variant === 'stacked') ? 'stacked' as const : 'primary' as const;
-                      const a = s.assets.find(x => x.variant === shown)!;
-                      return (
-                        <button key={i} onClick={() => { setLogoSystem(s); setLogoVariant(shown); setLogoExplore(null); saveLogoSystemToLibrary(s); }} title={`Pick ${i + 1}`}
-                          style={{ background: logoBoard }}
-                          className="group rounded-lg border border-[var(--border-card)] hover:border-[var(--accent)] cursor-pointer p-4 flex flex-col items-center gap-2 transition">
-                          <div className="logo-cand flex items-center justify-center w-full h-[150px]" dangerouslySetInnerHTML={{ __html: a.svg.replace(/\s(width|height)="[^"]*"/g, '') }} />
-                          <div className="text-[10.5px] text-[var(--text-muted)] font-medium">{i + 1}. {fontById(s.fontId).label}{s.form === 'emblem' ? ' · emblem' : ''}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-center text-[11px] text-[var(--text-muted)] mt-3">{tt('dash.studio.logo.pick_hint', "Click a direction to pick it — or ask Ava which she'd choose.")}</p>
-                </div>
-              )}
-              {logoSystem && !logoExplore && !logoBusy && (() => {
-                const a = logoSystem.assets.find(x => x.variant === logoVariant) ?? logoSystem.assets[0];
-                return <div className="logo-stage flex items-center justify-center w-full h-full p-8" dangerouslySetInnerHTML={{ __html: a.svg.replace(/\s(width|height)="[^"]*"/g, '') }} />;
-              })()}
-              {!logoSystem && !logoExplore && !logoBusy && (
-                <div className="flex flex-col items-center gap-2.5 text-center px-8 pointer-events-none">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v10M7 12h10" opacity="0.5" /></svg>
-                  <div className="text-[13.5px] text-[var(--text-secondary)]">{tt('dash.studio.logo.empty_title', "Let's design a logo for")} {kit.name}</div>
-                  <div className="text-[12px] text-[var(--text-muted)] max-w-[360px] leading-relaxed">{tt('dash.studio.logo.empty_desc', "Tell Ava about the brand — what it does, who it's for, the one idea the mark should carry. She'll design it and it lands here.")}</div>
-                </div>
-              )}
-              {logoBusy && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3" style={{ background: 'rgba(12,8,20,0.6)' }}>
-                  <div className="w-[26px] h-[26px] rounded-full border-2 border-[var(--border-card)] border-t-[var(--accent)] animate-spin" />
-                  <div className="text-[12.5px] text-[var(--text-secondary)]">{tt('dash.studio.logo.busy', 'Constructing the mark → wordmark → variants…')}</div>
-                </div>
-              )}
-            </div>
-            {/* Variant strip — pick which form sits on the board. */}
-            {logoSystem && !logoExplore && !logoBusy && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {logoSystem.assets.map(a => (
-                  <button key={a.variant} onClick={() => setLogoVariant(a.variant)} title={a.label}
-                    className={`shrink-0 w-[76px] rounded-lg border overflow-hidden transition ${logoVariant === a.variant ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/40' : 'border-[var(--border-card)] hover:border-[var(--text-muted)]'}`}>
-                    <div className="logo-chip flex items-center justify-center h-11 px-2" style={{ background: a.variant === 'mono-light' ? '#1b1b22' : '#ffffff' }} dangerouslySetInnerHTML={{ __html: a.svg.replace(/\s(width|height)="[^"]*"/g, '') }} />
-                    <div className="px-1 py-1 text-[8.5px] text-[var(--text-muted)] border-t border-[var(--border-card)] truncate text-center">{a.label}</div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         ) : view === 'model' ? (
           <ModelRoom key="blender" tool="blender" startFresh={pieceStart} busy={designBusy} onActiveModel={setActiveModel} onRoster={setRoomWork} />
         ) : view === 'gimp' ? (
           <ModelRoom key="gimp" tool="gimp" startFresh={pieceStart} busy={designBusy} onActiveModel={setActiveModel} onRoster={setRoomWork} />
         ) : view === 'brandkit' ? (
           <BrandKitsPage actions={kitActions} onOpenKit={setOpenKit} />
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-center px-10 text-[var(--text-muted)]">
-            <PenNib weight="duotone" size={26} style={{ color: 'var(--accent)' }} />
-            <span className="text-[15px] text-[var(--text-secondary)]">{DESIGN_GROUPS.flatMap(g => g.items).find(i => i.id === view)?.label}</span>
-            <span className="max-w-[420px] text-[13px] leading-relaxed">{tt('dash.studio.coming_soon','Being brought over from the hub. The Icon lane is live — this one lands in an upcoming slice.')}</span>
-          </div>
-        )}
+        ) : null}
 
         {/* DESIGN ARCHITECT DOCK — bottom-anchored. The composer stays STATIC at
             the bottom while the conversation slides UP above it: the dock grows
             upward (height animates COLLAPSED ⇄ 58%), so the composer never moves.
             Auto: slides up when you focus the composer to type, slides down when
-            an icon finishes generating. The height transition IS the slide. */}
+            a piece finishes generating. The height transition IS the slide. */}
         <div data-design-dock
           className="absolute left-0 right-0 bottom-0 z-30 flex flex-col overflow-hidden transition-[height] duration-300 ease-out"
           style={{ height: dockOpen ? '58%' : DOCK_COLLAPSED, background: 'rgba(13,9,22,0.97)' }}
@@ -1853,65 +1159,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
           </div>
         </div>
       </div>
-
-      {/* RIGHT RAIL — the inspector (icon lane) */}
-      {view === 'icon' && (
-        <aside className="w-[320px] shrink-0 border-l border-[var(--border-card)] flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-[18px]">
-            <Section title={tt('dash.studio.icon.shape', 'Shape')}>
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder={tt('dash.studio.icon.shape_search_ph', 'Search 1,990 shapes… "bell"')}
-                className="w-full px-3 py-2 rounded-lg text-[12px] outline-none bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-card)] box-border" />
-              <div className="grid grid-cols-4 gap-[7px] mt-2.5">
-                {hits.map((h: ShapeHit) => {
-                  const on = h.id === shapeId;
-                  return (
-                    <button key={h.id} onClick={() => setShapeId(h.id)} title={h.label} aria-label={h.label}
-                      className="aspect-square rounded-lg cursor-pointer p-[9px]" style={{ background: on ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--bg-input)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border-card)'}` }}
-                      dangerouslySetInnerHTML={{ __html: buildShapeSvg(h.elements, 'line', [on ? '#c9a2ff' : '#8b93b8']) }} />
-                  );
-                })}
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.icon.shape_credit', 'Lucide · 1,990 shapes · licence-clean (ISC)')}</p>
-            </Section>
-
-            <Section title={tt('dash.studio.icon.material', 'Material (generated)')}>
-              <div className="grid grid-cols-2 gap-2">
-                {MATERIALS.map(m => {
-                  const on = materialId === m.id;
-                  return (
-                    <button key={m.id} onClick={() => setMaterialId(m.id)} title={m.label}
-                      className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${
-                        on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'
-                      }`}>{tt('dash.studio.material.' + m.id, m.label)}</button>
-                  );
-                })}
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.icon.material_hint', 'The shape becomes a reference the model paints onto — then matted to a transparent icon. Runs on your Qwen or MiniMax key.')}</p>
-            </Section>
-
-            <Section title={tt('dash.studio.colour_brand', 'Colour — from Brand Kit')}>
-              <div className="flex items-center gap-2.5 py-1 text-[12px] text-[var(--text-secondary)]">
-                <ColorField value={color} onChange={setColor} swatches={Object.values(kit.palette)} />
-                {tt('dash.studio.icon.icon_colour', 'Icon colour')}
-                <code className="ml-auto text-[10.5px] text-[var(--text-muted)]">{color.toUpperCase()}</code>
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1">{tt('dash.studio.icon.colour_hint', 'The material is rendered in this colour.')}</p>
-            </Section>
-
-            <Section title={tt('dash.studio.output', 'Output')}>
-              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
-                <span>{tt('dash.studio.icon.size', 'Icon size')}</span>
-                <Select size="sm" className="w-[118px]" value={String(genSize)} onChange={v => setGenSize(Number(v))}
-                  options={PNG_SIZES.map(s => ({ value: String(s), label: `${s} × ${s}` }))} />
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)]">{tt('dash.studio.icon.output_hint', 'Generated at a 1024 master, exported at your chosen size. Save / export land next.')}</p>
-            </Section>
-          </div>
-
-          {/* No Generate button — Ava generates now. Ask her in the dock; she
-              sets these controls and fires the shape-as-dial pipeline herself. */}
-        </aside>
-      )}
 
       {/* RIGHT RAIL — the inspector (video lane) */}
       {view === 'video' && (
@@ -2016,192 +1263,6 @@ export function DesignStudio({ onRegisterDesignChatDispatch, designModelState, o
         </aside>
       )}
 
-      {/* RIGHT RAIL — the inspector (logo lane). Options + finish ONLY. You
-          design by talking to Ava in the dock — she gauges and proposes; this
-          panel just tunes and exports (no prompt box, like every other lane). */}
-      {view === 'logo' && (
-        <aside className="w-[320px] shrink-0 border-l border-[var(--border-card)] flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-[18px]">
-            <Section title={tt('dash.studio.logo.form', 'Form')}>
-              <div className="grid grid-cols-2 gap-2">
-                {([['combination', tt('dash.studio.logo.form.combination', 'Mark + name')], ['emblem', tt('dash.studio.logo.form.emblem', 'Emblem')]] as const).map(([id, label]) => {
-                  const on = logoForm === id;
-                  return (
-                    <button key={id} onClick={() => setLogoForm(id as 'combination' | 'emblem')}
-                      className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'}`}>{label}</button>
-                  );
-                })}
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">
-                {logoForm === 'emblem' ? tt('dash.studio.logo.form.emblem_desc', 'A badge — name curved over the top, mark centred, tagline under the bottom.') : tt('dash.studio.logo.form.combination_desc', 'The mark beside or above the name.')}
-              </p>
-              {logoForm === 'emblem' && (
-                <input value={logoTagline} onChange={e => setLogoTagline(e.target.value)} placeholder={tt('dash.studio.logo.tagline_ph', 'Tagline / date — "EST 2026", "ROASTERS"')}
-                  className="w-full mt-2 px-3 py-2 rounded-lg text-[12px] outline-none bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-card)] box-border" />
-              )}
-            </Section>
-
-            <Section title={tt('dash.studio.logo.mark_type', 'Mark type')}>
-              <div className="grid grid-cols-3 gap-2">
-                {MARK_TYPES.map(mt => {
-                  const on = logoMarkType === mt.id;
-                  return (
-                    <button key={mt.id} onClick={() => setLogoMarkType(mt.id)}
-                      className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'}`}>{tt('dash.studio.marktype.' + mt.id, mt.label)}</button>
-                  );
-                })}
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">
-                {logoMarkType === 'letter'
-                  ? tt('dash.studio.marktype.letter_desc', 'Your initial, built from the wordmark font — clean and distinctively yours.')
-                  : logoMarkType === 'icon'
-                  ? tt('dash.studio.marktype.icon_desc', 'A shape from the icon library, for when a literal object fits.')
-                  : tt('dash.studio.marktype.geometry_desc', 'Ava draws the mark herself, as exact vector geometry. Where the good ones come from.')}
-              </p>
-            </Section>
-
-            {logoMarkType === 'letter' ? (
-              <Section title={tt('dash.studio.logo.emblem_ring', 'Emblem')}>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['none', 'ring'] as const).map(c => {
-                    const on = logoContainer === c;
-                    return (
-                      <button key={c} onClick={() => setLogoContainer(c)}
-                        className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'}`}>{c === 'none' ? tt('dash.studio.logo.container.none', 'Letter') : tt('dash.studio.logo.container.ring', 'In a ring')}</button>
-                    );
-                  })}
-                </div>
-              </Section>
-            ) : logoMarkType === 'icon' ? (
-              <Section title={tt('dash.studio.logo.mark_shape', 'Mark shape')}>
-                <input value={logoQuery} onChange={e => setLogoQuery(e.target.value)} placeholder={tt('dash.studio.logo.shape_search_ph', 'Search 1,990 shapes… "star"')}
-                  className="w-full px-3 py-2 rounded-lg text-[12px] outline-none bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-card)] box-border" />
-                <div className="grid grid-cols-4 gap-[7px] mt-2.5">
-                  {logoHits.map((h: ShapeHit) => {
-                    const on = h.id === logoMark;
-                    return (
-                      <button key={h.id} onClick={() => setLogoMark(h.id)} title={h.label} aria-label={h.label}
-                        className="aspect-square rounded-lg cursor-pointer p-[9px]" style={{ background: on ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--bg-input)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border-card)'}` }}
-                        dangerouslySetInnerHTML={{ __html: buildShapeSvg(h.elements, 'line', [on ? '#c9a2ff' : '#8b93b8']) }} />
-                    );
-                  })}
-                </div>
-                <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.logo.shape_hint', 'The shape Ava builds the mark from — set one to lock it.')}</p>
-              </Section>
-            ) : (
-              <Section title={tt('dash.studio.logo.construction', 'Construction')}>
-                <p className="text-[11.5px] text-[var(--text-secondary)] leading-[1.5]">
-                  {logoSpec ? logoSpec.concept : tt('dash.studio.logo.construction_hint', 'Ask Ava for a direction — she composes the geometry herself, and it lands here.')}
-                </p>
-              </Section>
-            )}
-
-            <Section title={tt('dash.studio.logo.style', 'Style')}>
-              <div className="grid grid-cols-2 gap-2">
-                {LOGO_STYLES.map(s => {
-                  const on = logoStyle === s.id;
-                  return (
-                    <button key={s.id} onClick={() => setLogoStyle(s.id)} title={tt('dash.studio.style.' + s.id, s.label)}
-                      className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'}`}>{tt('dash.studio.style.' + s.id, s.label)}</button>
-                  );
-                })}
-              </div>
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1.5">{tt('dash.studio.logo.style_hint', 'True vector, every one — a gradient logo stays infinitely scalable.')}</p>
-            </Section>
-
-            <Section title={tt('dash.studio.colour_brand', 'Colour — from Brand Kit')}>
-              <div className="flex items-center gap-2.5 py-1 text-[12px] text-[var(--text-secondary)]">
-                <ColorField value={logoColour} onChange={setLogoColour} swatches={Object.values(kit.palette)} />
-                {tt('dash.studio.logo.mark_colour', 'Mark colour')}
-                <code className="ml-auto text-[10.5px] text-[var(--text-muted)]">{logoColour.toUpperCase()}</code>
-              </div>
-              {TWO_TONE(logoStyle) && (
-                <div className="flex items-center gap-2.5 py-1 text-[12px] text-[var(--text-secondary)]">
-                  <ColorField value={logoSecondary} onChange={setLogoSecondary} swatches={Object.values(kit.palette)} />
-                  {tt('dash.studio.logo.second_colour', 'Second colour')}
-                  <code className="ml-auto text-[10.5px] text-[var(--text-muted)]">{logoSecondary.toUpperCase()}</code>
-                </div>
-              )}
-            </Section>
-
-            <Section title={tt('dash.studio.logo.wordmark', 'Wordmark')}>
-              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] py-[5px]">
-                <span>{tt('dash.studio.logo.font', 'Font')}</span>
-                <Select size="sm" className="w-[150px]" value={logoFontId || suggestFont(kit.styleTags).id} onChange={v => setLogoFontId(v)}
-                  options={WORDMARK_FONTS.map(f => ({ value: f.id, label: f.label, fontFamily: f.id }))} />
-              </div>
-              <div className="grid grid-cols-3 gap-2 mt-1.5">
-                {([['ink', tt('dash.studio.logo.wc.ink', 'Ink')], ['brand', tt('dash.studio.logo.wc.brand', 'Brand')], ['custom', tt('dash.studio.logo.wc.custom', 'Custom')]] as const).map(([id, label]) => {
-                  const isCustom = logoWordColour !== 'ink' && logoWordColour !== 'brand';
-                  const on = id === 'custom' ? isCustom : logoWordColour === id;
-                  return (
-                    <button key={id} onClick={() => setLogoWordColour(id === 'custom' ? (isCustom ? logoWordColour : brandInk(logoColour)) : id)}
-                      className={`px-2.5 py-[7px] rounded-lg cursor-pointer text-[11.5px] text-center border ${on ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]' : 'border-[var(--border-card)] bg-[var(--bg-input)] text-[var(--text-secondary)]'}`}>{label}</button>
-                  );
-                })}
-              </div>
-              {logoWordColour !== 'ink' && logoWordColour !== 'brand' && (
-                <div className="flex items-center gap-2.5 py-1 mt-1 text-[12px] text-[var(--text-secondary)]">
-                  <ColorField value={logoWordColour} onChange={setLogoWordColour} swatches={Object.values(kit.palette)} />
-                  {tt('dash.studio.logo.wordmark_colour', 'Wordmark colour')}
-                  <code className="ml-auto text-[10.5px] text-[var(--text-muted)]">{logoWordColour.toUpperCase()}</code>
-                </div>
-              )}
-              <p className="text-[10.5px] text-[var(--text-muted)] mt-1">
-                {logoWordColour === 'ink' ? tt('dash.studio.logo.wc.ink_desc', 'A deep tint of your brand colour — reads as ink, stays on-palette.') : logoWordColour === 'brand' ? tt('dash.studio.logo.wc.brand_desc', 'The wordmark in the brand colour itself.') : tt('dash.studio.logo.wc.custom_desc', 'A colour of your choosing.')}
-              </p>
-            </Section>
-
-            {logoSystem && !logoBusy && (
-              <Section title={tt('dash.studio.finish', 'Finish')}>
-                <button onClick={setLogoAsBrand} className={`${KIT_BTN_GHOST} w-full`}>{tt('dash.studio.logo.set_as_logo', 'Set as {name}’s logo').replace('{name}', kit.name)}</button>
-                <button onClick={() => { saveLogoSystemToLibrary(logoSystem); }} className={`${KIT_BTN_GHOST} w-full mt-1.5`}>
-                  {tt('dash.studio.logo.save_all', 'Save all forms to Library')}
-                </button>
-                <button
-                  onClick={() => { const a = logoSystem.assets.find(x => x.variant === logoVariant) ?? logoSystem.assets[0]; saveAssetCopy('data:image/svg+xml,' + encodeURIComponent(a.svg), `${logoSystem.brandName}-${a.variant}.svg`); }}
-                  className={`${KIT_BTN_GHOST} w-full mt-1.5`}
-                >
-                  {tt('dash.studio.logo.download', 'Download {label} (SVG)').replace('{label}', logoSystem.assets.find(x => x.variant === logoVariant)?.label ?? 'SVG')}
-                </button>
-              </Section>
-            )}
-
-            <p className="text-[10.5px] text-[var(--text-muted)] m-0">{tt('ext.studio.icon_lane_intro','Talk to Ava — she gauges the brand, proposes the mark, designs it and tells you why.')}</p>
-          </div>
-        </aside>
-      )}
-
-      {/* Logo results modal — only when triggered from OUTSIDE the Logo view
-          (e.g. Ava from chat while on another view). The Logo view renders its
-          own inline results. */}
-      {logoShowModal && view !== 'logo' && (logoBusy || logoSystem) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(3px)' }} onClick={() => { if (!logoBusy) setLogoShowModal(false); }}>
-          <style>{`.logo-tile svg{max-height:80px;max-width:100%;width:auto;height:auto;display:block}`}</style>
-          <div className="relative w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] shadow-2xl p-6" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setLogoShowModal(false)} disabled={logoBusy} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center border-none cursor-pointer disabled:opacity-40">×</button>
-            <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1">{logoSystem ? `Logo — ${logoSystem.brandName}` : 'Designing your logo…'}</h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">{logoBusy ? 'Symbol → trace → wordmark → variants.' : 'The full system — lockups, symbol, wordmark, mono, favicon.'}</p>
-            {logoBusy && (
-              <div className="flex flex-col items-center justify-center gap-3 py-16">
-                <div className="w-7 h-7 rounded-full border-2 border-[var(--border-card)] border-t-[var(--accent)] animate-spin" />
-                <span className="text-xs text-[var(--text-secondary)]">Composing…</span>
-              </div>
-            )}
-            {logoSystem && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {logoSystem.assets.map(a => (
-                  <div key={a.variant} className="rounded-xl border border-[var(--border-card)] overflow-hidden">
-                    <div className="logo-tile flex items-center justify-center p-4 h-28" style={{ background: a.variant === 'mono-light' ? '#1b1b22' : '#ffffff' }}
-                      dangerouslySetInnerHTML={{ __html: a.svg.replace(/\s(width|height)="[^"]*"/g, '') }} />
-                    <div className="px-2.5 py-1.5 text-[10px] text-[var(--text-muted)] border-t border-[var(--border-card)]">{a.label}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

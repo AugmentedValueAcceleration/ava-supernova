@@ -7,14 +7,12 @@ export interface StudioHandoff { view: string | null; primer: string | null }
 const KEY = 'ava-design-handoff';
 export const STUDIO_HANDOFF_EVENT = 'ava-design-handoff';
 
-/** The tool's room names (core STUDIO_ROOMS) as the Studio's own views. */
+/** The tool's room names (core STUDIO_ROOMS) as the Studio's own views. Icon and
+ *  logo have no room of their own now; a card from an older chat opens GIMP. */
 const VIEW_OF: Record<string, string> = {
-  gimp: 'gimp', blender: 'model', image: 'image', icon: 'icon', logo: 'logo', video: 'video', voice: 'voice',
+  gimp: 'gimp', blender: 'model', image: 'image', icon: 'gimp', logo: 'gimp', video: 'video', voice: 'voice',
 };
 export const studioRoomView = (room: unknown): string | null => (typeof room === 'string' ? VIEW_OF[room] ?? null : null);
-
-/** Without a Qwen key, art asked for in Image or Icon goes to the GIMP room, which needs none. */
-export const viewWithoutKey = (view: string | null): string | null => (view === 'image' || view === 'icon' ? 'gimp' : view);
 
 export function storeStudioHandoff(room: unknown, primer: unknown): void {
   const h: StudioHandoff = { view: studioRoomView(room), primer: typeof primer === 'string' && primer.trim() ? primer.trim() : null };

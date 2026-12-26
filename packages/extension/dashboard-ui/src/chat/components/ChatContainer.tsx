@@ -56,8 +56,8 @@ interface ChatContainerProps {
   /** For the design lane: which Design Studio room the operator is standing in.
    *  Drives the room-aware greeting, starter chips and heading so the Design
    *  Architect reflects the active Open-Canvas view (Video / Voiceover) instead
-   *  of always greeting about icons. Defaults to 'icon'. */
-  designRoom?: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit';
+   *  of always greeting the same way. */
+  designRoom?: 'video' | 'voice' | 'image' | 'model' | 'gimp' | 'brandkit';
 }
 
 // SUGGESTIONS / CAPABILITIES / MODE_INFO arrays removed — they backed
@@ -74,7 +74,7 @@ export function ChatContainer(props: ChatContainerProps) {
   );
 }
 
-function ChatList({ messages, isThinking, thinkingLabel, onConfirmation, onContinue, onRate, chatEndRef, scrollRef, onScroll, initialized, conductorActive, conductorMode, activePersonas, onSuggestion, userName, userAvatarUrl, lane = 'main', designRoom = 'icon' }: ChatContainerProps) {
+function ChatList({ messages, isThinking, thinkingLabel, onConfirmation, onContinue, onRate, chatEndRef, scrollRef, onScroll, initialized, conductorActive, conductorMode, activePersonas, onSuggestion, userName, userAvatarUrl, lane = 'main', designRoom = 'video' }: ChatContainerProps) {
   useLocale();
   // Don't render welcome screen until init message arrives — prevents setup banner flash
   if (!initialized && messages.length === 0) {
@@ -183,7 +183,7 @@ function ChatList({ messages, isThinking, thinkingLabel, onConfirmation, onConti
  * Date is appended in conversational form ("Tuesday") rather than full
  * ISO so it reads like a human picking up a conversation.
  */
-function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | 'learning' | 'design' | 'brainstorm' = 'main', designRoom: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit' = 'icon'): string {
+function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | 'learning' | 'design' | 'brainstorm' = 'main', designRoom: 'video' | 'voice' | 'image' | 'model' | 'gimp' | 'brandkit' = 'video'): string {
   const now = new Date();
   const h = now.getHours();
   const day = now.toLocaleDateString(dateLocale(), { weekday: 'long' });
@@ -203,7 +203,7 @@ function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | '
   }
   // The Design Studio room — Ava as the Design Architect. No code talk. The
   // greeting follows the operator into the Open Canvas: filming in the Video
-  // room, voicing in the Voiceover room, else the default icon studio.
+  // room, voicing in the Voiceover room, and so on.
   if (lane === 'design') {
     if (designRoom === 'video') {
       return `Hey${name} — Design Architect here, and we're on the Open Canvas. What are we filming? Give me the shot — subject, mood, the motion you want — and I'll direct it and render it right here.`;
@@ -215,15 +215,12 @@ function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | '
       return `Hey${name} — Design Architect here, on the Open Canvas. What are we making? Describe the image — subject, style, mood — and I'll compose it and render it right here.`;
     }
     if (designRoom === 'gimp') {
-      return `Hey${name} — let's make something in GIMP. Tell me what you need and where it'll be seen: a set of icons, game UI, a sprite sheet, a texture, web graphics. I'll look at what it has to sit beside, put a brief on the card for you to question, then we make it together in layers you can open and change yourself.`;
+      return `Hey${name} — let's make something in GIMP. Tell me what you need and where it'll be seen: a logo, an icon or a whole set, game UI, a sprite sheet, a texture, web graphics. I'll look at what it has to sit beside, put a brief on the card for you to question, then we make it together in layers you can open and change yourself.`;
     }
     if (designRoom === 'model') {
       return `Hey${name} — let's build something in 3D. Tell me what it is and where it'll live — a prop for your game, a product shot, something to print — and I'll research it, find real references and measurements, and put a brief on the card for you to question before we touch Blender. Then we build it together, step by step, and I'll talk you through every one.`;
     }
-    if (designRoom === 'logo') {
-      return `Hey${name} — Design Architect here, and this is the big one: your brand's identity. A logo isn't one picture, it's a system — so let's design it properly. Tell me about the brand: what does it do, who's it for, and what should it feel like? Or just say the word and I'll work from your brand kit. And here's the real question — what's the one idea the mark should carry? The best ones say a lot with a little.`;
-    }
-    return `Hey${name} — your Design Architect here. What are we making? An icon, a whole set, a logo? Tell me the vibe and I'll design it with you, on brand.`;
+    return `Hey${name} — let's build your brand. Tell me what it's for: a game, an app, a website or a business. I'll look into it, then propose the colours, fonts and voice for you to question and agree.`;
   }
 
   if (h >= 5 && h < 12) {
@@ -253,7 +250,7 @@ function buildSeededWelcome(userName: string | null, lane: 'main' | 'health' | '
  * chips with prefix-coloured tokens so the modes are recognisable on
  * sight. Aim is "warm partner" not "onboarding tooltip".
  */
-function StarterHelper({ onSuggestion, lane = 'main', designRoom = 'icon' }: { onSuggestion: (prompt: string) => void; lane?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; designRoom?: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit' }) {
+function StarterHelper({ onSuggestion, lane = 'main', designRoom = 'video' }: { onSuggestion: (prompt: string) => void; lane?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; designRoom?: 'video' | 'voice' | 'image' | 'model' | 'gimp' | 'brandkit' }) {
   useLocale();
   const isHealth = lane === 'health';
   const isLearning = lane === 'learning';
@@ -262,12 +259,6 @@ function StarterHelper({ onSuggestion, lane = 'main', designRoom = 'icon' }: { o
   // Design room: plain-prompt chips (no mode prefix — the room is Ava's design
   // hat). They prefill the composer so the user can edit before sending. The
   // set follows the operator into the Open Canvas (Video / Voiceover).
-  const iconChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
-    { label: t('ext.chat.starter.icon.1_l'), prefix: '✦', prompt: t('ext.chat.starter.icon.1_p'), color: 'var(--accent)' },
-    { label: t('ext.chat.starter.icon.2_l'), prefix: '✦', prompt: t('ext.chat.starter.icon.2_p'), color: '#f9e2af' },
-    { label: t('ext.chat.starter.icon.3_l'), prefix: '✦', prompt: t('ext.chat.starter.icon.3_p'), color: '#60a5fa' },
-    { label: t('ext.chat.starter.icon.4_l'), prefix: '✦', prompt: t('ext.chat.starter.icon.4_p'), color: '#94e2d5' },
-  ];
   const videoChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
     { label: t('ext.chat.starter.video.1_l'), prefix: '✦', prompt: t('ext.chat.starter.video.1_p'), color: 'var(--accent)' },
     { label: t('ext.chat.starter.video.2_l'), prefix: '✦', prompt: t('ext.chat.starter.video.2_p'), color: '#f9e2af' },
@@ -286,26 +277,14 @@ function StarterHelper({ onSuggestion, lane = 'main', designRoom = 'icon' }: { o
     { label: t('ext.chat.starter.image.3_l'), prefix: '✦', prompt: t('ext.chat.starter.image.3_p'), color: '#60a5fa' },
     { label: t('ext.chat.starter.image.4_l'), prefix: '✦', prompt: t('ext.chat.starter.image.4_p'), color: '#94e2d5' },
   ];
-  const logoChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
-    { label: t('ext.chat.starter.logo.1_l'), prefix: '✦', prompt: t('ext.chat.starter.logo.1_p'), color: 'var(--accent)' },
-    { label: t('ext.chat.starter.logo.2_l'), prefix: '✦', prompt: t('ext.chat.starter.logo.2_p'), color: '#f9e2af' },
-    { label: t('ext.chat.starter.logo.3_l'), prefix: '✦', prompt: t('ext.chat.starter.logo.3_p'), color: '#60a5fa' },
-    { label: t('ext.chat.starter.logo.4_l'), prefix: '✦', prompt: t('ext.chat.starter.logo.4_p'), color: '#94e2d5' },
-  ];
-  // English for now, like the room itself; the extractor picks these up at release.
-  const modelChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
-    { label: 'A prop for my game', prefix: '◆', prompt: 'I need a prop for my game — help me work out the brief.', color: '#f0a24b' },
-    { label: 'A worn wooden crate', prefix: '◆', prompt: 'Let’s make a worn wooden supply crate, game-ready.', color: 'var(--accent)' },
-    { label: 'A product for a render', prefix: '◆', prompt: 'I want a 3D model of a product for a clean studio render.', color: '#60a5fa' },
-    { label: 'Something to 3D print', prefix: '◆', prompt: 'I want to design something to 3D print — help me get it right.', color: '#94e2d5' },
-  ];
-  const gimpChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
-    { label: 'A matching icon set', prefix: '◆', prompt: 'I need a matching set of icons — help me work out the brief.', color: '#f0a24b' },
-    { label: 'Game UI', prefix: '◆', prompt: 'I need UI for my game: buttons, frames and bars that match.', color: 'var(--accent)' },
-    { label: 'A sprite sheet', prefix: '◆', prompt: 'I want to make a sprite sheet — help me get it right.', color: '#60a5fa' },
-    { label: 'Web graphics', prefix: '◆', prompt: 'I need graphics for my website, sized properly.', color: '#94e2d5' },
-  ];
-  const designChips = designRoom === 'video' ? videoChips : designRoom === 'voice' ? voiceChips : designRoom === 'image' ? imageChips : designRoom === 'logo' ? logoChips : designRoom === 'model' ? modelChips : designRoom === 'gimp' ? gimpChips : iconChips;
+  const CHIP_COLOURS = ['#f0a24b', 'var(--accent)', '#60a5fa', '#94e2d5', '#f9e2af', '#f38ba8'];
+  const studioChips = (room: string, ids: Array<string | number>) => ids.map((id, i) => ({
+    label: t(`dash.studio.starter.${room}.${id}`), prefix: '◆', prompt: t(`dash.studio.starter.${room}.${id}_p`), color: CHIP_COLOURS[i],
+  }));
+  const designChips = designRoom === 'video' ? videoChips : designRoom === 'voice' ? voiceChips : designRoom === 'image' ? imageChips
+    : designRoom === 'model' ? studioChips('model', [1, 2, 3, 4])
+    : designRoom === 'gimp' ? studioChips('gimp', ['logo', 'icon', 'set', 'ui', 'sprites', 'web'])
+    : studioChips('kit', [1, 2]);
   // Health room: plain-prompt chips (no mode prefix — the room is locked to
   // health). They prefill the composer so the user can edit before sending.
   const healthChips: { label: string; prefix: React.ReactNode; prompt: string; color: string }[] = [
@@ -342,8 +321,8 @@ function StarterHelper({ onSuggestion, lane = 'main', designRoom = 'icon' }: { o
     { label: t('dash.chat.starter.chat'),        prefix: '..', prompt: '.. ',                                     color: '#a6adc8' },
   ];
   const chips = isHealth ? healthChips : isLearning ? learningChips : isBrainstorm ? brainstormChips : isDesign ? designChips : codeChips;
-  // Design heading follows the room: Direct (video) / Voice (voiceover) / Design (icon).
-  const designHeading = designRoom === 'video' ? 'Direct with Ava' : designRoom === 'voice' ? 'Voice with Ava' : designRoom === 'image' ? 'Compose with Ava' : designRoom === 'logo' ? 'Design your logo with Ava' : 'Design with Ava';
+  // Design heading follows the room.
+  const designHeading = designRoom === 'video' ? 'Direct with Ava' : designRoom === 'voice' ? 'Voice with Ava' : designRoom === 'image' ? 'Compose with Ava' : designRoom === 'brandkit' ? 'Build your brand with Ava' : 'Design with Ava';
 
   return (
     <div

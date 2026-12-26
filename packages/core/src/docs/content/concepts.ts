@@ -60,7 +60,7 @@ export const CONCEPT_PAGES: DocPage[] = [
         'A message to Ava — a little, on whichever model handles it.',
         'A bigger job with a specialist team — several model calls, so more than a single message.',
         'Images, voiceovers and video — more per item. Ava always says what she will make and waits for your yes.',
-        'Background removal and logo vectorising — free. They run on your own machine.',
+        'Background removal, and logos and drawn icons made in GIMP — free. They run on your own machine.',
         'Web search — free with DuckDuckGo, or add your own Brave Search key for better results.',
       ]},
       { type: 'heading', level: 3, text: 'Spending less' },

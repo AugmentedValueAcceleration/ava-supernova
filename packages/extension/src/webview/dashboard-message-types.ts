@@ -1969,9 +1969,7 @@ export type ExtToDashboardMessage =
   // Asset Forge / Design Studio generation result (handleAssetForgeGenerate):
   // the matted transparent PNG data URL (or the raw url if the matte fell back).
   | { type: 'asset_forge_result'; success: boolean; dataUrl?: string; rawUrl?: string; error?: string }
-  // Logo lane: a traced symbol SVG back from the server vectorizer, and a bundled
-  // wordmark font's bytes (base64) read off disk by the host (CSP-free — no fetch).
-  | { type: 'asset_forge_vectorize_result'; success: boolean; svg?: string; error?: string }
+  // A bundled font's bytes (base64) read off disk by the host (CSP-free — no fetch).
   | { type: 'logo_font_loaded'; file: string; success: boolean; base64?: string; error?: string }
   // Design Studio video lane (Wan 2.5 async → poll → finished clip URL). Mirror
   // of asset_forge_result but for the video pipeline: `url` is the finished clip.
@@ -2256,9 +2254,7 @@ export type DashboardToExtMessage =
   | { type: 'load_latest_release' }
   // Design Studio generate lane (shape-as-dial → Qwen → matte), host-proxied.
   | { type: 'asset_forge_generate'; body: { prompt: string; referenceImage?: string; size?: string; negativePrompt?: string; matte?: boolean } }
-  // Logo lane: trace a flat symbol raster → SVG (server vtracer), and load a
-  // bundled wordmark font by filename (host reads dist/dashboard/fonts/<file>).
-  | { type: 'asset_forge_vectorize'; imageUrl: string; mode?: 'bw' | 'color' }
+  // Load a bundled font by filename (host reads dist/dashboard/fonts/<file>).
   | { type: 'load_logo_font'; file: string }
   // Design Studio video lane (submit to Wan 2.5 + poll status, host-proxied).
   | { type: 'asset_forge_video'; body: { prompt: string; duration?: number | string; resolution?: string } }
@@ -2270,7 +2266,7 @@ export type DashboardToExtMessage =
   // Design Architect tool → canvas: the webview's reply to a requestFromDesign.
   | { type: 'design_tool_result'; requestId: string; ok: boolean; data?: unknown; error?: string }
   // ── Chat messages (forwarded to AvaViewProvider) ────────────────────────
-  | { type: 'send_message'; text: string; mode: AvaMode | string; attachments?: Array<{ type: 'image'; data: string; name: string }>; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string; designRoom?: 'icon' | 'video' | 'voice' | 'image' | 'logo' | 'model' | 'gimp' | 'brandkit'; /** Code mode's Talk switch: read and discuss, change nothing. */ talk?: boolean }
+  | { type: 'send_message'; text: string; mode: AvaMode | string; attachments?: Array<{ type: 'image'; data: string; name: string }>; surface?: 'main' | 'health' | 'learning' | 'design' | 'brainstorm'; courseId?: string; designRoom?: 'video' | 'voice' | 'image' | 'model' | 'gimp' | 'brandkit'; /** Code mode's Talk switch: read and discuss, change nothing. */ talk?: boolean }
   // Command palette — a pre-classified user-aid intent fired by a palette
   // button. `action` is 'create' for most tools; 'image'|'music'|'video'|
   // 'voice' for `creative`. See COMMAND_PALETTE_PLAN.md. `surface: 'health'`
