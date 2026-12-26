@@ -14,6 +14,7 @@ import {
   PICTURE_SIZES,
 } from '../creative/index.js';
 import { resolveMaker } from '../creative/make-media.js';
+import { noteMade } from '../creative/just-made.js';
 
 /**
  * Design Studio tools — Ava the Design Architect's kit: pictures, clips and
@@ -418,7 +419,7 @@ export class DesignProposeKitTool implements Tool {
     },
   };
 
-  async execute(args: Record<string, unknown>): Promise<ToolResult> {
+  async execute(args: Record<string, unknown>, context?: ToolExecutionContext): Promise<ToolResult> {
     const reasoning = String(args.reasoning ?? '').trim();
     if (!reasoning) return { success: false, output: 'Give your reasoning: it is what they question.' };
     if (!BRAND_KIT_KINDS.some((k) => k.id === args.kind)) return { success: false, output: `A kit's kind is one of: ${BRAND_KIT_KINDS.map((k) => k.id).join(', ')}.` };
@@ -438,9 +439,14 @@ export class DesignProposeKitTool implements Tool {
     const weak = checkPairings(made).filter((p) => p.verdict === 'too low').map((p) => `${p.ink} on ${p.on} is only ${p.ratio}:1`);
     const fontNames = Object.values((args.fonts ?? {}) as Record<string, unknown>).filter((f): f is string => typeof f === 'string');
     const fontNote = missingFontsNote(await missingFonts(fontNames)) + await oneWeightNote(fontNames);
+    // The kit is only in front of them on the Brand Kits page. From any other room they have to be told where it is.
+    const room = (context?.sharedState?.designRoom as (() => string) | undefined)?.();
+    const where = !room || room === 'brandkit'
+      ? `is in front of them [${made.id}]. Talk them through it in a few lines, and stop: they agree it in the kit panel.`
+      : `is waiting for them in Brand Kits [${made.id}]. They can't see it from this room: talk them through it in a few lines, tell them to click Brand Kit at the bottom of the Studio's sidebar to look at it, change it and agree it, and stop.`;
     return {
       success: true,
-      output: `"${made.name}" is in front of them [${made.id}]. Talk them through it in a few lines, and stop: they agree it in the kit panel.${fontNote}${weak.length ? ` Fix before they see it: ${weak.join('; ')}.` : ''}`,
+      output: `"${made.name}" ${where}${fontNote}${weak.length ? ` Fix before they see it: ${weak.join('; ')}.` : ''}`,
       metadata: { kit_id: made.id },
     };
   }
@@ -508,6 +514,7 @@ export class DesignGenerateVideoTool implements Tool {
     const prompt = (args.prompt as string | undefined)?.trim();
     if (!prompt) return { success: false, output: 'Missing `prompt` — the shot you want, authored by you.' };
     try {
+      const startedAt = Date.now();
       const res = await control('generate_video', {
         prompt,
         duration: args.duration,
@@ -516,6 +523,7 @@ export class DesignGenerateVideoTool implements Tool {
         name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Video generation failed.' };
+      noteMade('video', pieceName(args.name), startedAt);
       const d = res.data as { duration?: string; credits?: number } | undefined;
       const secs = d?.duration ? `${d.duration}s ` : '';
       return {
@@ -575,12 +583,14 @@ export class DesignGenerateImageTool implements Tool {
     const prompt = (args.prompt as string | undefined)?.trim();
     if (!prompt) return { success: false, output: 'Missing `prompt` — the image you want, authored by you.' };
     try {
+      const startedAt = Date.now();
       const res = await control('generate_image', {
         prompt,
         size: args.size,
         name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Image generation failed.' };
+      noteMade('image', pieceName(args.name), startedAt);
       const d = res.data as { credits?: number } | undefined;
       return {
         success: true,
@@ -694,6 +704,7 @@ export class DesignGenerateVoiceTool implements Tool {
     const script = (args.script as string | undefined)?.trim();
     if (!script) return { success: false, output: 'Missing `script` — the words to speak, authored by you.' };
     try {
+      const startedAt = Date.now();
       const res = await control('generate_voice', {
         script,
         voice,
@@ -704,6 +715,7 @@ export class DesignGenerateVoiceTool implements Tool {
         name: pieceName(args.name),
       });
       if (!res.ok) return { success: false, output: res.error || 'Voice generation failed.' };
+      noteMade('voice', pieceName(args.name), startedAt);
       const d = res.data as { voice?: string; credits?: number } | undefined;
       return {
         success: true,

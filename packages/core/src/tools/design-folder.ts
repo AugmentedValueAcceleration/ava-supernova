@@ -7,6 +7,9 @@
  * — before she proposes a brief for the next piece. She can file the piece on
  * the stage into a folder when they say so, and keep the folder's style note.
  *
+ * From every room, since 26 Dec 2026: a picture, clip or voiceover goes in a
+ * folder the same way GIMP and Blender work does.
+ *
  * What she cannot do: decide on her own. Filing happens when they ask; the
  * style note is theirs and she saves one only after they say yes to it (his
  * call, 9 Nov). The brief still comes first — matching the set never skips it.
@@ -17,7 +20,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { Tool, ToolResult, ToolExecutionContext, ToolRiskLevel } from './types.js';
 import type { FunctionSchema } from '../providers/types.js';
-import { metadataFile, modelSlug } from './blender/paths.js';
+import { creativeDir, metadataFile, modelSlug } from './blender/paths.js';
+import { readLibrary, KIND_LABEL, type Item as Piece, type Kind } from './browse-library.js';
+import { allMade, lastMade, type CanvasKind } from '../creative/just-made.js';
 import { readImageBrief, readImageFinals } from './gimp/build-image.js';
 import { readModelBrief } from './blender/model-brief.js';
 import { decodeImage, encodePng } from '../creative/image-local.js';
@@ -109,7 +114,25 @@ async function describe(m: FolderMember, lib: Map<string, Item>): Promise<{ line
   return { line: `${item.title} — ${item.kind ?? 'file'}${made ? `, ${made}` : ''}`, picturePath: item.absolutePath };
 }
 
+/** What each room's work is called in the Library. */
+const ROOM_KINDS: Record<string, Kind[]> = {
+  image: ['image', 'icon'], video: ['video'], voice: ['audio'], gimp: ['design'], blender: ['model', 'animation'],
+};
+const isCanvas = (t: string | null): t is CanvasKind => t === 'image' || t === 'video' || t === 'voice';
+
+/** Names as people say them: any case, and without a file ending. */
+const plainName = (s: string) => s.replace(/\.(webp|png|jpe?g|mp4|webm|mov|mp3|wav|ogg|m4a)$/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** What a folder keeps for a piece, or null when it has no card in the Library to point at. */
+function refOf(piece: Piece, lib: Map<string, unknown>): string | null {
+  if (piece.kind === 'logo') return `logo:${piece.key}`;
+  return lib.has(piece.key) ? `creative:${piece.key}` : null;
+}
+
 export class DesignFolderTool implements Tool {
+  /** How long to wait for a piece made a moment ago to reach the Library. A clip has to download first. */
+  settleMs = 20_000;
+
   readonly name = 'design_folder';
   readonly description = 'See a Library folder (a pack) and its finished pieces, file the work on the stage into a folder when they ask, and keep a folder\'s style note.';
   readonly riskLevel: ToolRiskLevel = 'write';
@@ -134,8 +157,8 @@ export class DesignFolderTool implements Tool {
       properties: {
         action: { type: 'string', enum: ['list', 'look', 'file', 'set_note', 'create', 'plan', 'start_item'] },
         folder: { type: 'string', description: 'The folder\'s name, or its path for one inside another ("Pack / Icons"). Not needed for list.' },
-        work: { type: 'string', description: 'file: the name of the work on the stage, e.g. "Stat Icons".' },
-        tool: { type: 'string', enum: ['gimp', 'blender'], description: 'file: which room made it.' },
+        work: { type: 'string', description: 'file: the name of the piece, e.g. "Stat Icons" or "Launch trailer", or its id from browse_library. Leave it out for the picture, clip or voiceover you have just made.' },
+        tool: { type: 'string', enum: ['gimp', 'blender', 'image', 'video', 'voice'], description: 'file: which room made it. start_item: gimp or blender.' },
         create: { type: 'boolean', description: 'file: make the folder first if it doesn\'t exist — only when they asked for a new folder.' },
         note: { type: 'string', description: 'set_note: the style note they agreed, in one line. Empty clears it.' },
         parent: { type: 'string', description: 'create: the folder to make it inside. Omit for the top level.' },
@@ -182,11 +205,12 @@ export class DesignFolderTool implements Tool {
 
     if (action === 'file') {
       const work = String(args.work ?? '').trim();
-      const slug = modelSlug(work);
-      const tool = args.tool === 'blender' ? 'blender' : args.tool === 'gimp' ? 'gimp' : null;
-      if (!slug || !tool) return { success: false, output: 'Say which work (its name) and which room made it (gimp or blender).' };
-      const id = tool === 'gimp' ? `gimp_${slug}` : `model_${slug}`;
-      if (!(await library()).has(id)) return { success: false, output: `"${work}" isn't in the Library yet: it gets there once something has been made. Make it first, then file it.` };
+      const room = typeof args.tool === 'string' && args.tool in ROOM_KINDS ? args.tool : null;
+      if (!work && !(isCanvas(room) && lastMade(room))) {
+        return { success: false, output: 'Say which piece: its name, and which room made it (gimp, blender, image, video or voice).' };
+      }
+      const found = await this.find(work, room);
+      if ('error' in found) return { success: false, output: found.error };
       let folder = findFolder(folders, String(args.folder ?? ''));
       if (!folder && args.create === true) {
         const made = await createFolder(String(args.folder ?? ''), null);
@@ -194,9 +218,9 @@ export class DesignFolderTool implements Tool {
         folder = made.value;
       }
       if (!folder) return { success: false, output: `There is no folder called "${args.folder}". Their folders: ${names()}. If they want a new one, call again with create: true.` };
-      const res = await addToFolder(folder.id, [{ ref: `creative:${id}` }]);
+      const res = await addToFolder(folder.id, [{ ref: found.ref }]);
       if (!res.ok) return { success: false, output: res.error };
-      return { success: true, output: `"${work}" is in "${folder.name}". Nothing moved: the folder points at it, so it stays in the Library and in the room as it was.` };
+      return { success: true, output: `"${found.title}" is in "${folder.name}". Nothing moved: the folder points at it, so it stays in the Library and in the room as it was.` };
     }
 
     if (action === 'create') {
@@ -242,7 +266,7 @@ export class DesignFolderTool implements Tool {
       return { success: true, output: res.value.note ? `The style note for "${folder.name}" is now: "${res.value.note}".` : `The style note for "${folder.name}" is cleared.` };
     }
 
-    if (action !== 'look') return { success: false, output: 'action is list, look, file or set_note.' };
+    if (action !== 'look') return { success: false, output: 'action is list, look, file, create, plan, start_item or set_note.' };
 
     const lib = await library();
     const inside = folders.filter((f) => f.parentId === folder.id);
@@ -280,5 +304,48 @@ export class DesignFolderTool implements Tool {
         more_images: pictures.slice(1).map((p) => p.b64), more_mime_types: pictures.slice(1).map((p) => p.mime),
       } : undefined,
     };
+  }
+
+  /** The piece they mean, once it has reached the Library. */
+  private async find(work: string, room: string | null): Promise<{ ref: string; title: string } | { error: string }> {
+    // GIMP and Blender work keeps the name it was made under, whatever its card says now.
+    const slug = work ? modelSlug(work) : '';
+    if (slug && (room === 'gimp' || room === 'blender')) {
+      const id = room === 'gimp' ? `gimp_${slug}` : `model_${slug}`;
+      if ((await library()).has(id)) return { ref: `creative:${id}`, title: work };
+    }
+    const last = isCanvas(room) ? lastMade(room)
+      : !room ? allMade().find((m) => m.name && plainName(m.name) === plainName(work)) : undefined;
+    // Made a moment ago, by this name or by none: only a card that new will do.
+    const fresh = last && (!work || (last.name && plainName(last.name) === plainName(work))) ? last : undefined;
+    const kinds = room ? ROOM_KINDS[room] : fresh ? ROOM_KINDS[fresh.kind] : null;
+    // Counted from when it was made: something from an hour ago is not still on its way.
+    const until = fresh ? fresh.at + this.settleMs : 0;
+    for (;;) {
+      const lib = await library();
+      const pieces = (await readLibrary(creativeDir())).items
+        .filter((i) => (!kinds || kinds.includes(i.kind)) && (!fresh || i.when >= fresh.since))
+        .sort((a, b) => b.when - a.when);
+      const asked = work || fresh?.name || '';
+      const exact = asked ? pieces.filter((i) => i.key === asked || plainName(i.title) === plainName(asked)) : pieces;
+      // The newest of that name is the take they are looking at; two kinds of thing sharing a name is a real question.
+      if (exact.length && new Set(exact.map((i) => i.kind)).size > 1 && !room) return { error: this.which(work, exact) };
+      if (exact.length) {
+        const ref = refOf(exact[0], lib);
+        if (ref) return { ref, title: exact[0].title };
+        return { error: `"${exact[0].title}" is an older file with no card in the Library, so a folder can't point at it. Give it a name with library_rename first, then file it.` };
+      }
+      if (!fresh) {
+        const near = pieces.filter((i) => plainName(i.title).includes(plainName(work)));
+        if (near.length) return { error: this.which(work, near) };
+        return { error: `"${work}" isn't in the Library yet: it gets there once something has been made. Make it first, then file it. If it goes by another name, browse_library has the list.` };
+      }
+      if (Date.now() >= until) return { error: 'That piece isn\'t in the Library. If it was made a moment ago it may still be saving: tell them, and file it when they next ask. Don\'t make it again.' };
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+
+  private which(work: string, pieces: Piece[]): string {
+    return `Which one is "${work}"? ${pieces.slice(0, 8).map((i) => `"${i.title}" (${KIND_LABEL[i.kind]}, id ${i.key})`).join('; ')}. If you can't tell from what they said, ask; then pass its id.`;
   }
 }
