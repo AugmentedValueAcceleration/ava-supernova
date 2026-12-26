@@ -45,7 +45,7 @@ import { readModelBrief } from '../tools/blender/model-brief.js';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { blenderFor } from '../tools/blender/blender-for-file.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
-import { sideFilesOf } from './icon-sizes.js';
+import { sideFilesOf, uiScaleOf, uiStateOf } from './icon-sizes.js';
 import { readFolders, type LibraryFolder, type FolderMember } from './library-folders.js';
 import { buildMakingReport, MAKING_RECORD_FILE, type ReportPiece } from './making-report.js';
 export { MAKING_RECORD_FILE };
@@ -87,6 +87,31 @@ export function safeName(raw: string, fallback = 'Untitled'): string {
     .slice(0, 60)
     .replace(/[-._]+$/, '');
   return n || fallback;
+}
+
+/** A finished file's name without its type, safe, keeping the "@2x" that apps and websites look for. */
+export function safeStem(stem: string): string {
+  const m = /^(.*?)(@\dx)?(\.9)?$/.exec(stem)!;
+  return `${safeName(m[1])}${m[2] ?? ''}${m[3] ?? ''}`;
+}
+
+/**
+ * The design files (colours, sizes, corners, states) of the UI sets these finals
+ * belong to. They are not pictures, so they are never finals themselves.
+ */
+export async function designFilesFor(folder: string, finals: readonly string[]): Promise<string[]> {
+  const bases = new Set(finals.map((f) => uiStateOf(f)?.control ?? uiScaleOf(f).base));
+  const out: string[] = [];
+  for (const n of (await readdir(join(folder, 'final')).catch(() => [])).filter((f) => f.endsWith('-design.json'))) {
+    try {
+      const { pieces } = JSON.parse(await readFile(join(folder, 'final', n), 'utf-8')) as { pieces?: unknown };
+      if (!Array.isArray(pieces) || !pieces.some((p) => bases.has(`final/${p}`))) continue;
+      out.push(`final/${n}`);
+      const css = `final/${n.replace(/json$/, 'css')}`;
+      if (existsSync(join(folder, css))) out.push(css);
+    } catch { /* not one of ours */ }
+  }
+  return out;
 }
 
 /** A name not yet used in this folder (case-insensitive, as Windows and macOS are). */
@@ -206,7 +231,7 @@ async function plan(folderId: string): Promise<{ root: LibraryFolder; ops: Op[];
       const inner = finals.length === 1 ? used : new Set<string>();
       for (const f of finals) {
         const ext = extname(f).toLowerCase();
-        const stem = finals.length === 1 ? name : safeName(basename(f, extname(f)));
+        const stem = finals.length === 1 ? name : safeStem(basename(f, extname(f)));
         const to = join(dir, claim(inner, stem, ext));
         ops.push({ kind: 'copy', from: join(item.absoluteFolder, f), to });
         // A sprite sheet's map goes with it (GIMP room, 14 Dec 2026).
@@ -216,6 +241,10 @@ async function plan(folderId: string): Promise<{ root: LibraryFolder; ops: Op[];
         const borders = join(item.absoluteFolder, sideFilesOf(f)[1]);
         const beside = join(dir, finals.length === 1 ? `${name}-borders.json` : basename(borders));
         if (existsSync(borders) && !ops.some((o) => o.to === beside)) ops.push({ kind: 'copy', from: borders, to: beside });
+      }
+      // And the design an app or website is built from.
+      for (const f of await designFilesFor(item.absoluteFolder, finals)) {
+        ops.push({ kind: 'copy', from: join(item.absoluteFolder, f), to: join(dir, claim(inner, basename(f, extname(f)), extname(f))) });
       }
       return;
     }

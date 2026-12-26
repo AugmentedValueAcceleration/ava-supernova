@@ -220,7 +220,7 @@ def _state_image(image, hide, how, words, room):
     out.set_name('Art')
     return img
 
-def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change=None, own=None, on='#24242c', stretch=None, final=True):
+def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change=None, own=None, on='#24242c', stretch=None, final=True, _folder=None):
     """Every state of a button, tab, slot or other control from ONE drawing, each
     file the same size with the piece in the same place, so nothing jumps:
     name-normal.png, name-hover.png, name-pressed.png and so on. Draw the normal
@@ -271,6 +271,8 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
     dark = tone < 0.03 and not glass
     lit = sum(1 for i in body if max(data[i * 4:i * 4 + 3]) > 40) / max(1, len(body)) > 0.15
     line = max(2, round(min(bw, bh) * 0.035)) if _pixel_info(image) is None else 1
+    if _set[0]:   # 2 px at real size, the least WCAG asks of a focus line
+        line = max(line, math.ceil(2 * _set[0]['at']))
     clear = min(bx, by, W - bx - bw, H - by - bh)
     outside = clear >= line * 3
     if accent:
@@ -311,7 +313,7 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
             looks[s] = {k: v for k, v in looks[s].items() if k not in ('gain', 'thicker')}
         looks[s] = {**looks[s], **how}
     warn = lambda t: result['warnings'].append(f'{name}: {t}')
-    folder = 'final/' if final else 'exports/'
+    folder = _folder or ('final/' if final else 'exports/')
     made, flats, blanks = [], {}, {}
     label_art = _only(image, set(hide)) if hide else None
     size = dict(size=min(bw, bh))
@@ -335,12 +337,10 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
                 else:
                     img = _state_image(image, hide, looks[s], label_art if words else None, size)
                 keep[s] = img
-                rel = f'{folder}{name}-{"" if words else "blank-"}{s}.png'
-                copy = img.duplicate()
-                _palette_look(copy, image, keep_indexed=True)
-                _save(copy, rel)
-                copy.delete()
-                made.append(rel)
+                made += _save_piece(img, image, folder, f'{name}-{"" if words else "blank-"}{s}')
+        if _set[0]:
+            made += _save_svg(image, folder, name) + (_save_svg(image, folder, f'{name}-blank', hide) if hide else [])
+            _note_control(name, flats, blanks, looks, label_art)
         # ── the checks ──
         for s in own:
             b = _solid_box(flats[s])
@@ -367,7 +367,7 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
         if hide:
             ink = _content(label_art)
             word, n, m = _bytes(label_art, 512)
-            tall = ink[3] if ink else 0
+            tall = (ink[3] if ink else 0) / (_set[0]['at'] if _set[0] else 1)
             # Letters with their own outline carry their contrast with them.
             tones = sorted((sum(word[i * 4:i * 4 + 3]), i) for i in range(n * m) if word[i * 4 + 3] > 230)
             ends = [_mean_on(word, [i for _, i in part], back) for part in (tones[:max(1, len(tones) // 8)], tones[-max(1, len(tones) // 8):])] if tones else None
@@ -382,7 +382,7 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
                     break
                 got = _contrast_of(_mean_on(_bytes(flats[s], 512)[0], at, back), _mean_on(_bytes(blanks[s], 512)[0], at, back))
                 if got < need:
-                    warn(f'the label is hard to read when {s}: contrast {got:.1f} to 1, and it needs {need:g}. Make the label lighter or darker, or the piece behind it.')
+                    warn(f'the label is hard to read when {s}: contrast {got:.1f} to 1, and it needs {need:g}. ' + ('The letters are the same colour as what is behind them: is there a second copy of the words under the label? Images are reopened as you left them, so drawing again adds to them.' if got < 1.15 else 'Make the label lighter or darker, or the piece behind it.'))
         if _contrast_of(colour, back) < 3 and not any(_contrast_of(c, back) >= 3 for c in _edge_colours(flats['normal'], box, back)):
             warn(f'it is hard to see on {on}: under 3 to 1. If it really sits on that colour, give it an edge that stands out; if not, pass on= the right one.')
         if stretch:
@@ -402,12 +402,16 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
                         warn(f'when {", ".join(s for s, _ in worse)}: {worse[0][1][0]}')
             made_json = f'{folder}{name}-borders.json'
             _write_borders(made_json, W, H, edges)
-            print(f'"{name}" {_ways(edges, W, H)} with borders left {edges[0]}, top {edges[1]}, right {edges[2]}, bottom {edges[3]} px, the same for every state: {made_json}')
+            if _set[0] is None:
+                print(f'"{name}" {_ways(edges, W, H)} with borders left {edges[0]}, top {edges[1]}, right {edges[2]}, bottom {edges[3]} px, the same for every state: {made_json}')
             _stretch_sheet(use, edges, name, on)
-        _states_sheet(flats, name, on)
+        if _set[0] is None:
+            _states_sheet(flats, name, on)
     finally:
         for img in [*flats.values(), *blanks.values(), *([label_art] if label_art else [])]:
             img.delete()
+    if _set[0]:
+        return made
     if final:
         _new_finals.extend(f for f in made if f not in _new_finals)
     print(f'AVA_{"FINAL" if final else "EXPORT"}: {len(made)} files for "{name}" in {folder}: {", ".join(states)}{", each with and without its label" if hide else ""}. All {W}x{H}.'
@@ -539,12 +543,18 @@ def _smears(img, b, warn, read=None):
             warn(f'something between {axis} = {bad[0]} and {axis} = {bad[-1] + 1} gets dragged out of shape when it is made {way}. Put a corner or an ornament inside the borders; take a pattern out of the middle.')
 
 def _write_borders(rel, W, H, b):
+    st, scales = _set[0], None
+    if st:   # the numbers at 1x, and beside them each other scale's
+        st['borders'][os.path.basename(rel)[:-len('-borders.json')]] = b
+        sized = lambda f: [math.ceil(v * f / st['at']) for v in b]
+        scales = {f'{f}x': dict(zip(('left', 'top', 'right', 'bottom'), sized(f))) for f in st['scales'] if f != 1}
+        W, H, b = round(W / st['at']), round(H / st['at']), sized(1)
     l, t, r, bo = b
     part = lambda v, of: round(v / of, 5)
     with open(_staged(rel), 'w', encoding='utf-8') as fh:
         json.dump({
             'size': {'w': W, 'h': H}, 'stretches': 'width only' if t + bo >= H - 2 else 'height only' if l + r >= W - 2 else 'both ways', 'smallest': {'w': l + r, 'h': t + bo},
-            'borders_px': {'left': l, 'top': t, 'right': r, 'bottom': bo},
+            'borders_px': {'left': l, 'top': t, 'right': r, 'bottom': bo}, **({'borders_px_at': scales} if scales else {}),
             'unity': {'spriteBorder_left_bottom_right_top': [l, bo, r, t], 'meshType': 'Full Rect', 'imageType': 'Sliced'},
             'unreal': {'drawAs': 'Box', 'margin': {'left': part(l, W), 'top': part(t, H), 'right': part(r, W), 'bottom': part(bo, H)}},
             'godot': {'NinePatchRect': {'patch_margin_left': l, 'patch_margin_top': t, 'patch_margin_right': r, 'patch_margin_bottom': bo},
@@ -571,6 +581,10 @@ def _stretched(img, b, w, h):
     return out
 
 def _stretch_sheet(img, b, name, on):
+    if _set[0]:   # in a set, the first one is looked at and the rest are only checked
+        _set[0]['stretched'] += 1
+        if _set[0]['stretched'] > 1:
+            return
     """As made with its cut lines, then wide, tall, and as small as it goes."""
     W, H = img.get_width(), img.get_height()
     l, t, r, bo = b
@@ -607,7 +621,7 @@ def _stretch_sheet(img, b, name, on):
     _keep_look(sheet, f'{name}: as made with its cut lines in pink, wide, as small as it goes; under it tall, then big both ways, if it stretches that way')
     sheet.delete()
 
-def ava_ui_panel(image, name, borders=None, android=False, on='#24242c', final=True):
+def ava_ui_panel(image, name, borders=None, android=False, on='#24242c', final=True, _folder=None):
     """A panel, frame, bar or button that stretches without spoiling its corners
     (9-slice). Leave borders out and they are found from the drawing, or give
     one number, or (left, top, right, bottom) in pixels. It makes name.png and
@@ -626,28 +640,37 @@ def ava_ui_panel(image, name, borders=None, android=False, on='#24242c', final=T
         _visible(flat)
         _flat(flat).resize_to_image_size()
         b = _borders(flat, borders, lambda t: result['warnings'].append(f'{name}: {t}'))
-        folder = 'final/' if final else 'exports/'
-        made = [f'{folder}{name}.png']
-        copy = flat.duplicate()
-        _palette_look(copy, image, keep_indexed=True)
-        _save(copy, made[0])
-        copy.delete()
-        if android:
-            nine = Gimp.Image.new(W + 2, H + 2, Gimp.ImageBaseType.RGB)
-            _put(nine, flat, 1, 1, W, H)
+        folder = _folder or ('final/' if final else 'exports/')
+        made = _save_piece(flat, image, folder, name)
+        st = _set[0]
+        if st:
+            made += _save_svg(image, folder, name)
+            look = _look_of(flat)
+            if look:
+                st['panels'][name] = {'size': _size_of(look), 'radius': _one(look['radius']), 'background': _paint(look), **_border_of(look)}
+        for f in ((st['scales'] if st else (1,)) if android else ()):
+            by = f / st['at'] if st else 1
+            pic, w9, h9 = _at_scale(flat, image, by)
+            l9, t9, r9, b9 = (math.ceil(v * by) for v in b)
+            nine = Gimp.Image.new(w9 + 2, h9 + 2, Gimp.ImageBaseType.RGB)
+            _put(nine, pic, 1, 1, w9, h9)
+            pic.delete()
             nine.get_layers()[0].resize_to_image_size()
-            for x, y, w, h in ((1 + b[0], 0, W - b[0] - b[2], 1), (0, 1 + b[1], 1, H - b[1] - b[3])):
+            for x, y, w, h in ((1 + l9, 0, w9 - l9 - r9, 1), (0, 1 + t9, 1, h9 - t9 - b9)):
                 _block(nine, x, y, w, h, '#000000')
             _flat(nine)
-            made.append(f'{folder}{name}.9.png')
-            _save(nine, made[1])
+            made.append(f'{folder}{name}{_tag(f)}.9.png')
+            _save(nine, made[-1])
             nine.delete()
+        if android:
             if not re.fullmatch(r'[a-z][a-z0-9_]*', name):
                 result['warnings'].append(f'{name}: Android only takes small letters, numbers and _ in a file name, so call it "{re.sub(r"[^a-z0-9]+", "_", name.lower())}" for Android.')
         _write_borders(f'{folder}{name}-borders.json', W, H, b)
         _stretch_sheet(flat, b, name, on)
     finally:
         flat.delete()
+    if _set[0]:
+        return made
     if final:
         _new_finals.extend(f for f in made if f not in _new_finals)
     print(f'AVA_{"FINAL" if final else "EXPORT"}: {", ".join(made)} + {name}-borders.json. Borders: left {b[0]}, top {b[1]}, right {b[2]}, bottom {b[3]} px: it {_ways(b, W, H).split('; ')[0].replace('stretches', 'stretches both ways')}. Never use it smaller than {b[0] + b[2]}x{b[1] + b[3]}.')

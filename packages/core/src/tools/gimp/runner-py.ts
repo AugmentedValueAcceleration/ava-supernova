@@ -7,6 +7,7 @@
 import { KIT_PY } from '../../brand/kit-py.js';
 import { LOGO_PY } from './logo-py.js';
 import { UI_PY } from './ui-py.js';
+import { UI_SET_PY } from './ui-set-py.js';
 
 // prettier-ignore
 export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_build_image as:
@@ -14,7 +15,7 @@ export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_
 # with AVA_GIMP_JOB pointing at the job file. It installs the guard, runs Ava's
 # script, then saves every image she touched as .xcf, exports a PNG of each and
 # builds a preview. The last line it prints is the result.
-import math, sys, os, re, json, time, traceback, shutil
+import math, sys, os, re, json, time, traceback, shutil, struct, zlib
 import gi
 gi.require_version('Gimp', '3.0')
 gi.require_version('Gegl', '0.4')
@@ -578,13 +579,32 @@ def _bake_for_vector(img):
     walk(img.get_layers())
     return why
 
-def _text_to_outlines(img):
+def _letters_path(img, t):
+    """The letters of a text layer as a path, or None when its words were resized
+    or painted on after typing: GIMP still calls it text, but it is pixels."""
+    try:
+        return Gimp.Path.new_from_text_layer(img, t)
+    except TypeError:
+        return None
+
+def _text_to_outlines(img, why):
     """Swap each visible text layer for a vector shape of its letters, so the
     SVG looks the same on a computer without the font. Effects stay on text."""
     for t in [l for l in _all_layers(img.get_layers()) if l.is_text_layer() and l.get_visible()]:
         if t.get_filters():
             continue   # it becomes a picture either way
-        path = Gimp.Path.new_from_text_layer(img, t)
+        path = _letters_path(img, t)
+        if path is None:
+            flat = Gimp.Layer.new(img, t.get_name(), t.get_width(), t.get_height(), Gimp.ImageType.RGBA_IMAGE, t.get_opacity(), t.get_mode())
+            img.insert_layer(flat, t.get_parent(), img.get_item_position(t))
+            _, ox, oy = t.get_offsets()
+            flat.set_offsets(ox, oy)
+            area = Gegl.Rectangle.new(0, 0, t.get_width(), t.get_height())
+            flat.get_buffer().set(area, "R'G'B'A u8", bytes(t.get_buffer().get(area, 1.0, "R'G'B'A u8", Gegl.AbyssPolicy.NONE)))
+            flat.update(0, 0, t.get_width(), t.get_height())
+            why[t.get_name()] = 'its words were resized or painted on after typing, which turns them into a picture: type them again at the right size'
+            img.remove_layer(t)
+            continue
         img.insert_path(path, None, 0)
         path.set_name(t.get_name())
         v = Gimp.VectorLayer.new(img, path)
@@ -636,7 +656,7 @@ def _write_out(image, rel, size, quality=None, lossless=False, sizes=None):
         # SVG text is always outlines: GIMP 3.2.6 writes a <text> with the layer's top
         # as its baseline, so it lands too high, and it needs the font installed.
         if low.endswith('.svg'):
-            _text_to_outlines(copy)
+            _text_to_outlines(copy, why)
         _vector_notes(copy, rel, why)
         _save(copy, rel)
         copy.delete()
@@ -958,6 +978,17 @@ def ava_export(image, filename, size=None, quality=None, lossless=False, sizes=N
 _new_finals = []
 
 def _final_facts(rel):
+    if _ui_files.get(rel):   # a set measured it as it wrote it
+        return {'file': rel, 'type': 'png', 'ui': True, **_ui_files[rel]}
+    out = _facts_of(rel)
+    if rel in _ui_files:
+        out['ui'] = True
+        m = re.search(r'@(\d)x(?:\.9)?\.\w+$', rel)
+        if m and 'w' in out:   # name@2x.png is the same piece, twice the size
+            out['w'], out['h'] = round(out['w'] / int(m.group(1))), round(out['h'] / int(m.group(1)))
+    return out
+
+def _facts_of(rel):
     """A finished file as it is on disk: its type, size and whether its corners
     are see-through. A sprite sheet is measured by its cell. Never fails the run."""
     out = {'file': rel, 'type': os.path.splitext(rel)[1].lower().lstrip('.').replace('jpeg', 'jpg')}
@@ -968,6 +999,8 @@ def _final_facts(rel):
         sheet = os.path.splitext(full)[0] + '.json'
         if os.path.exists(sheet):
             meta = json.load(open(sheet, encoding='utf-8')).get('meta', {})
+            if 'cell' not in meta:   # a UI set's packed sheet: its size is whatever fits
+                return {**out, 'ui': True, 'packed': True}
             out['sheet'] = True
             out['w'], out['h'] = int(meta['cell']['w']), int(meta['cell']['h'])
         if out['type'] == 'pdf':
@@ -1015,6 +1048,9 @@ def _one_each(finals):
             hide |= {f for _, f in got} - {max(got)[1]} | {base + '.ico'}
     # A control's states are one control: its normal one stands for them.
     for f in finals:
+        if re.search(r'@\dx(?:\.9)?\.png$', f) or (f.endswith('.svg') and any(o in finals for o in (f[:-4] + '.png', f[:-4] + '-normal.png', re.sub(r'-blank\.svg$', '-normal.png', f)))):
+            hide.add(f)
+            continue
         m = re.match(r'(.*?)-(?:blank-)?(hover|pressed|disabled|focused|selected|normal)\.png$', f)
         if m and f'{m.group(1)}-normal.png' in finals and f != f'{m.group(1)}-normal.png':
             hide.add(f)
@@ -1810,6 +1846,7 @@ def _icon_sheet(name, sizes):
 
 ${LOGO_PY}
 ${UI_PY}
+${UI_SET_PY}
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
@@ -2308,7 +2345,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
       'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set, 'ava_mark': ava_mark, 'ava_logo': ava_logo, 'ava_logo_set': ava_logo_set,
-      'ava_ui_states': ava_ui_states, 'ava_ui_panel': ava_ui_panel,
+      'ava_ui_states': ava_ui_states, 'ava_ui_panel': ava_ui_panel, 'ava_ui_set': ava_ui_set,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,

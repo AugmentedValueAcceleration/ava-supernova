@@ -35,7 +35,7 @@ import { fileLinkedWork } from '../../creative/library-folders.js';
 import { findGimp, gimpMissingMessage } from './find-gimp.js';
 import { ourFontsForRunner, withOurFonts } from './our-fonts.js';
 import { GIMP_RUNNER_PY } from './runner-py.js';
-import { iconSizeOf, logoPieceOf, logoSetsIn, uiControlsIn, uiStateOf } from '../../creative/icon-sizes.js';
+import { iconSizeOf, logoPieceOf, logoSetsIn, uiControlsIn, uiScaleOf, uiStateOf } from '../../creative/icon-sizes.js';
 
 const DEFAULT_TIMEOUT_S = 180;
 const MAX_TIMEOUT_S = 600;
@@ -118,11 +118,15 @@ export function imageSizesProblem(text: string): string | null {
 }
 
 /** A finished file as GIMP measured it after the run. */
-export interface FinalFacts { file: string; type: string; w?: number; h?: number; sizes?: Array<[number, number]>; sheet?: boolean; alpha?: boolean; clear_corners?: number; error?: string }
+export interface FinalFacts { file: string; type: string; w?: number; h?: number; sizes?: Array<[number, number]>; sheet?: boolean; alpha?: boolean; clear_corners?: number; error?: string;
+  /** Part of a UI set: its size is said at 1x. `packed` is the set's one sheet, whose size is whatever fits. */
+  ui?: boolean; packed?: boolean }
 
 /** What she is told after a build: each new final against the brief's exact sizes. Empty when there is nothing to measure. */
 export function imageSizesReport(brief: ImageBrief | null | undefined, facts: FinalFacts[] | undefined): string {
   if (!brief || !facts?.length) return '';
+  const setFacts = facts.filter((f) => f.ui);
+  facts = facts.filter((f) => !f.ui);
   const want = parseImageSizes(brief.sizes as string | undefined);
   if (!want.sizes.length && !want.long && !want.formats.length && want.transparent === undefined) return '';
   const said = (w: number, h: number) => `${w}×${h}`;
@@ -169,6 +173,24 @@ export function imageSizesReport(brief: ImageBrief | null | undefined, facts: Fi
   });
   for (const [control, { n, good }] of rightStates) lines.unshift(`${control}: ${n} state files, all right${good ? ` — ${good}` : ''}.`);
   for (const [set, n] of rightLogos) lines.unshift(`${set}: the logo set, ${n} files, all right.`);
+  // A UI set is every piece, state and scale: one line a piece. Its pictures carry clear
+  // space for a focus ring or a glow, so a size unlike the brief's is said, not called a miss.
+  const pieces = new Map<string, FinalFacts[]>();
+  for (const f of setFacts) {
+    const drawn = /^(.*?)(?:-blank)?\.svg$/i.exec(f.file)?.[1];
+    const base = uiStateOf(f.file)?.control ?? drawn ?? uiScaleOf(f.file).base;
+    pieces.set(base, [...(pieces.get(base) ?? []), f]);
+  }
+  for (const [base, got] of pieces) {
+    const broken = got.filter((f) => f.error);
+    const solid = want.transparent === true && got.some((f) => f.alpha === false);
+    if (broken.length || solid) { missed++; lines.push(`${base}: MISSES — ${broken.length ? `${broken.map((f) => f.file).join(', ')} could not be measured (${broken[0].error})` : 'it has no transparency at all, and the brief asks for it'}.`); continue; }
+    const one = got.find((f) => f.w && f.h && f.type === 'png');
+    const named = one && want.sizes.some(([a, b]) => a === one.w && b === one.h);
+    lines.push(got.some((f) => f.packed) ? `${base}: the packed sheet, ${got.length === 1 ? 'one scale' : `${got.length} scales`}.`
+      : `${base}: ${got.length} files${one ? `, the picture is ${said(one.w!, one.h!)} at real size${want.sizes.length && !named ? ' *' : ''}` : ''}.`);
+  }
+  if (lines.some((l) => l.endsWith(' *.'))) lines.push('* These sizes take in the clear space round the piece, so check the piece itself against the brief.');
   const made = (w: number, h: number) => facts.some((f) => f.w === w && f.h === h);
   for (const [base, got] of families) {
     if (got.size < 3 || logos.size) continue; // beside a logo set, a size it lacks is the logo's: said below
@@ -747,6 +769,7 @@ export class DesignBuildImageTool implements Tool {
       'BRAND: KIT is the brand kit for this project: KIT.colour("primary"), KIT.font("heading") for ava_text, KIT.logo("mark") for a real file to ava_place, KIT.name. If (not KIT) there is none: ask them. ' +
       'ICONS: img = ava_icon("campfire", "art/campfire.png") centres cut-out art from design_make_icon_art at the right size with an even margin; ava_icon_set(img, "campfire") then makes EVERY finished file in one go (1024 to 16 px PNG and an .ico, sizes=(...) to change them) and shows you the small ones blown up on light and dark, so no ava_final, ava_export or ava_proof is needed for them. small=other_image uses a simpler drawing at 32 px and under. ava_icon_set works on an icon you drew too. ' +
       'CONTROLS (buttons, tabs, slots, switches): draw the normal one, then ava_ui_states(img, "button-play", label="the words layer", accent="#hex", on="#the background", change=dict(pressed=dict(move=3), hover=dict(glow="#hex")), own=dict(disabled="another image"), stretch=True) makes every finished file: normal, hover, pressed, disabled, focused and selected, the same size and place, with and without the label, checked and shown side by side. Leave clear space round the drawing for the focus ring, a glow or a move. ' +
+      'A WHOLE SET (more than a couple of pieces, or any kit): draw every piece as its own image at the biggest scale, then finish them in ONE call: ava_ui_set("name", [dict(name="button-play", kind="control", image="play", label="Word", stretch=True), dict(name="panel", kind="panel", image="panel"), dict(name="tick", image="tick")], use="game" or "app" or "website", on="#the background", accent="#hex"). Every piece at 1x, 2x and 3x, SVG where it is all shapes, one packed sheet for a game, a CSS and JSON design file for an app or website, all checked and shown together. Use timeout_seconds=400. ' +
       'PANELS, frames and bars that stretch: ava_ui_panel(img, "panel", borders=None or (left, top, right, bottom), android=False) finds the borders, writes them for Unity, Unreal, Godot and CSS, and shows it stretched. Keep the middle plain; words and ornaments that must not stretch go in the corners or on top. ' +
       'LOGOS, no layout by hand and nothing to look up. Each idea is its own image, and you draw only its mark, anywhere on it, at any size: a = ava_image("Idea A", 1600, 1200); ' +
       'ava_mark(a, [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=14))], "#ink") builds exact parts in a 24 by 24 box, centre (12, 12): disc(r) ring(r, thickness) polygon(r, sides) star(points, outer, inner, curve) arc(r, thickness, from, to) leaf(width, height) chevron(width, height, thickness) bar(x, y, width, height, round) drop(r) crescent(r, thickness) wave(width, amplitude, thickness, cycles) path(d), each with x, y, rotate and colour, plus cut(shape, hole in it, or right across or off its edge), radial(of, count) and mirror(of); ava_stem, ava_leaf and ava_shape draw anything freer. ' +

@@ -54,6 +54,7 @@ export const HELPER_EXAMPLES: Record<string, string> = {
   ava_logo_set: 'ava_logo_set("Idea A", "fernhollow", size=512)',
   ava_ui_states: 'btn = ava_image("play", 320, 120)\nava_shape(btn, dict(rect=(20, 16, 280, 84), radius=24), fill="#2F5D50", name="Face")\nava_text(btn, "Play", font="Sans-serif Bold", size=44, colour="#FFFFFF", x=112, y=30, name="Word")\nava_ui_states(btn, "button-play", label="Word", accent="#F97316", change=dict(pressed=dict(move=3)), stretch=True)',
   ava_ui_panel: 'panel = ava_image("panel", 240, 200)\nava_shape(panel, dict(rect=(4, 4, 232, 192), radius=28), fill="#24433B", stroke="#F4E9D8", width=6, name="Frame")\nava_ui_panel(panel, "panel")',
+  ava_ui_set: 'ava_ui_set("hud", [dict(name="play", kind="control", image="play", label="Word", stretch=True), dict(name="frame", kind="panel", image="panel")], use="game", drawn_at=1, scales=(1,))',
   ava_pixel_art: 'ava_pixel_art(ava_image("sprite", 16, 16), palette=8)',
   ava_sheet: 'ava_layer(ava_image("sprite"), "Body", fill="#F97316")\nava_sheet(["sprite", "sprite"], "walk.png", cols=2)',
 };
@@ -67,7 +68,7 @@ export function gimpHelpers(): HelperDoc[] {
   const out: HelperDoc[] = [];
   for (const m of src.matchAll(/^def (ava_\w+)\(((?:(?!\):\n)[\s\S])*)\):\n\s+"""([\s\S]*?)"""/gm)) {
     if (!offered.has(m[1])) continue;
-    out.push({ name: m[1], call: `${m[1]}(${m[2].replace(/\s+/g, ' ')})`, about: m[3].replace(/\s+/g, ' ').trim() });
+    out.push({ name: m[1], call: `${m[1]}(${m[2].replace(/\s+/g, ' ').replace(/, _\w+=[^,)]*/g, '')})`, about: m[3].replace(/\s+/g, ' ').trim() });
   }
   return out;
 }

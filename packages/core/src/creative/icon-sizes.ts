@@ -33,7 +33,14 @@ export function logoSetsIn(files: readonly string[]): string[] {
     .filter((s) => files.includes(`${s}-logo-on-light.png`) && files.includes(`${s}-logo-on-dark.png`));
 }
 
-const STATE = /^(.+?)-(blank-)?(normal|hover|pressed|disabled|focused|selected)\.(png|webp|svg)$/i;
+const STATE = /^(.+?)-(blank-)?(normal|hover|pressed|disabled|focused|selected)(?:@\dx)?\.(png|webp|svg)$/i;
+
+/** A UI set's files carry their scale: "final/panel@2x.png" is "final/panel" at twice the size.
+ *  The 1x file has no mark, so its scale is 1. */
+export function uiScaleOf(file: string): { base: string; scale: number } {
+  const m = /^(.*?)(?:@(\d)x)?(?:\.9)?\.[^./\\]+$/.exec(file);
+  return { base: m?.[1] ?? file, scale: Number(m?.[2] ?? 1) };
+}
 
 /** "final/play-blank-hover.png" is the hover state of the control "final/play". Null for anything else. */
 export function uiStateOf(file: string): { control: string; state: string; blank: boolean } | null {
@@ -52,7 +59,7 @@ export function uiControlsIn(files: readonly string[]): string[] {
  *  a panel or control that stretches. Names only; whether they exist is the caller's to check. */
 export function sideFilesOf(file: string): string[] {
   const stem = file.replace(/(\.9)?\.[^./\\]+$/, '');
-  return [`${stem}.json`, `${uiStateOf(file)?.control ?? stem}-borders.json`];
+  return [`${stem}.json`, `${uiStateOf(file)?.control ?? uiScaleOf(file).base}-borders.json`];
 }
 
 export interface FinalTile<T> { item: T; files: string[] }
@@ -60,7 +67,8 @@ export interface FinalTile<T> { item: T; files: string[] }
 /** Finished files as tiles, in order: an icon's sizes are one tile, shown by its largest,
  *  each
  *  piece of a logo set is one, shown by its PNG for light backgrounds, and so is a
- *  control with its states, shown by its normal one. */
+ *  control with its states, shown by its normal one. A UI piece at several scales is
+ *  one too, with its SVG, shown by its real-size file. */
 export function groupFinals<T extends { file: string }>(finals: readonly T[]): Array<FinalTile<T>> {
   const count = new Map<string, number>();
   for (const f of finals) { const s = iconSizeOf(f.file); if (s?.size) count.set(s.base, (count.get(s.base) ?? 0) + 1); }
@@ -68,6 +76,7 @@ export function groupFinals<T extends { file: string }>(finals: readonly T[]): A
   const at = new Map<string, FinalTile<T>>();
   const sets = new Set(logoSetsIn(finals.map((f) => f.file)));
   const controls = new Set(uiControlsIn(finals.map((f) => f.file)));
+  const scaled = new Set(finals.map((f) => uiScaleOf(f.file)).filter((s) => s.scale > 1).map((s) => s.base));
   for (const item of finals) {
     const l = logoPieceOf(item.file);
     if (l && sets.has(l.set)) {
@@ -79,12 +88,24 @@ export function groupFinals<T extends { file: string }>(finals: readonly T[]): A
       continue;
     }
     const u = uiStateOf(item.file);
-    if (u && controls.has(u.control)) {
-      const key = `${u.control}|states`;
+    // A control's SVG carries no state: play.svg, and play-blank.svg without its words.
+    const drawn = /^(.*?)(?:-blank)?\.svg$/i.exec(item.file)?.[1];
+    const control = u && controls.has(u.control) ? u.control : drawn && controls.has(drawn) ? drawn : null;
+    if (control) {
+      const key = `${control}|states`;
       const have = at.get(key);
       if (!have) { const tile = { item, files: [item.file] }; tiles.push(tile); at.set(key, tile); continue; }
       have.files.push(item.file);
-      if (u.state === 'normal' && !u.blank) have.item = item;
+      if (u?.state === 'normal' && !u.blank && uiScaleOf(item.file).scale === 1) have.item = item;
+      continue;
+    }
+    const { base, scale } = uiScaleOf(item.file);
+    if (scaled.has(base)) {
+      const key = `${base}|scales`;
+      const have = at.get(key);
+      if (!have) { const tile = { item, files: [item.file] }; tiles.push(tile); at.set(key, tile); continue; }
+      have.files.push(item.file);
+      if (scale === 1 && /[^9]\.png$/i.test(item.file) && !/\.9\.png$/i.test(item.file)) have.item = item;
       continue;
     }
     const s = iconSizeOf(item.file);

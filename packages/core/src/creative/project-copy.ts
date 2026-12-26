@@ -30,7 +30,7 @@ import { basename, dirname, extname, join, relative } from 'node:path';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
 import { sideFilesOf } from './icon-sizes.js';
-import { exportModel, safeName, wantsEngineFiles, type ExportWarning } from './folder-export.js';
+import { designFilesFor, exportModel, safeName, safeStem, wantsEngineFiles, type ExportWarning } from './folder-export.js';
 
 export type ProjectEngine = 'unity' | 'unreal' | 'godot' | null;
 
@@ -130,9 +130,10 @@ export async function copyWorkToProject(item: WorkToCopy, projectRoot: string): 
     await mkdir(out, { recursive: true });
     for (const f of finals) {
       const ext = extname(f).toLowerCase();
-      await copyFile(join(folder, f), join(out, free(out, safeName(basename(f, extname(f))), ext)));
+      await copyFile(join(folder, f), join(out, free(out, safeStem(basename(f, extname(f))), ext)));
       await copySides(folder, f, (side) => join(out, basename(side)));
     }
+    for (const f of await designFilesFor(folder, finals)) await copyFile(join(folder, f), join(out, basename(f)));
     return { ok: true, relPath: rel(out), absPath: out, engine, warnings };
   }
 

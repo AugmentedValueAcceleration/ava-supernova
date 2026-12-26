@@ -230,4 +230,4 @@ export function pickRandom<T>(items: T[], n: number): T[] {
   return out;
 }
 export { missingAppSteps, ROOM_APPS, type RoomApp } from './missing-app.js';
-export { groupFinals, iconSizeOf, logoPieceOf, logoSetsIn, sideFilesOf, uiControlsIn, uiStateOf, type FinalTile } from './icon-sizes.js';
+export { groupFinals, iconSizeOf, logoPieceOf, logoSetsIn, sideFilesOf, uiControlsIn, uiStateOf, uiScaleOf, type FinalTile } from './icon-sizes.js';
