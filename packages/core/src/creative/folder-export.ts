@@ -45,6 +45,7 @@ import { readModelBrief } from '../tools/blender/model-brief.js';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { blenderFor } from '../tools/blender/blender-for-file.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
+import { sideFilesOf } from './icon-sizes.js';
 import { readFolders, type LibraryFolder, type FolderMember } from './library-folders.js';
 import { buildMakingReport, MAKING_RECORD_FILE, type ReportPiece } from './making-report.js';
 export { MAKING_RECORD_FILE };
@@ -211,6 +212,10 @@ async function plan(folderId: string): Promise<{ root: LibraryFolder; ops: Op[];
         // A sprite sheet's map goes with it (GIMP room, 14 Dec 2026).
         const map = join(item.absoluteFolder, f.slice(0, -ext.length) + '.json');
         if (existsSync(map)) ops.push({ kind: 'map', from: map, to: to.slice(0, -ext.length) + '.json', image: basename(to) });
+        // So do the borders of a panel or control that stretches (plan part 6).
+        const borders = join(item.absoluteFolder, sideFilesOf(f)[1]);
+        const beside = join(dir, finals.length === 1 ? `${name}-borders.json` : basename(borders));
+        if (existsSync(borders) && !ops.some((o) => o.to === beside)) ops.push({ kind: 'copy', from: borders, to: beside });
       }
       return;
     }

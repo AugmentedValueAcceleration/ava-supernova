@@ -52,6 +52,8 @@ export const HELPER_EXAMPLES: Record<string, string> = {
   ava_mark: 'ava_mark(ava_image("Idea A", 1600, 1200), [dict(kind="cut", shape=dict(kind="disc", r=10), hole=dict(kind="leaf", width=6, height=13)), dict(kind="bar", x=11.4, y=14, width=1.2, height=6, colour="#2F5D50")], "#2F5D50")',
   ava_logo: 'ava_logo("Idea A", "Fernhollow", line="Coffee roastery", form="side", font="Bitter SemiBold", colour="#2F5D50", paper="#F4E9D8")',
   ava_logo_set: 'ava_logo_set("Idea A", "fernhollow", size=512)',
+  ava_ui_states: 'btn = ava_image("play", 320, 120)\nava_shape(btn, dict(rect=(20, 16, 280, 84), radius=24), fill="#2F5D50", name="Face")\nava_text(btn, "Play", font="Sans-serif Bold", size=44, colour="#FFFFFF", x=112, y=30, name="Word")\nava_ui_states(btn, "button-play", label="Word", accent="#F97316", change=dict(pressed=dict(move=3)), stretch=True)',
+  ava_ui_panel: 'panel = ava_image("panel", 240, 200)\nava_shape(panel, dict(rect=(4, 4, 232, 192), radius=28), fill="#24433B", stroke="#F4E9D8", width=6, name="Frame")\nava_ui_panel(panel, "panel")',
   ava_pixel_art: 'ava_pixel_art(ava_image("sprite", 16, 16), palette=8)',
   ava_sheet: 'ava_layer(ava_image("sprite"), "Body", fill="#F97316")\nava_sheet(["sprite", "sprite"], "walk.png", cols=2)',
 };

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DesignBuildImageTool, DesignProposeImageBriefTool, agreeImageBrief, gimpApiHint, IMAGE_BRIEF_FIELDS } from '../src/tools/gimp/build-image.js';
 import { gimpHelpers, lookupGimpHelper, HELPER_EXAMPLES } from '../src/tools/gimp/helper-docs.js';
+import { GIMP_RUNNER_PY } from '../src/tools/gimp/runner-py.js';
 import { DesignApiLookupTool } from '../src/tools/design-docs.js';
 import { findGimp } from '../src/tools/gimp/find-gimp.js';
 
@@ -24,6 +25,10 @@ describe('looking up our own helpers', () => {
     expect(all.length).toBeGreaterThan(35);
     expect(all.map((h) => h.name).sort()).toEqual(Object.keys(HELPER_EXAMPLES).sort());
     for (const h of all) expect(h.about.length, h.name).toBeGreaterThan(10);
+  });
+  it('no two parts of the runner use one name: the later would quietly replace the earlier', () => {
+    const names = [...GIMP_RUNNER_PY.matchAll(/^def (\w+)\(/gm)].map((m) => m[1]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
   it('answers for a helper without opening GIMP', async () => {
     const t0 = Date.now();

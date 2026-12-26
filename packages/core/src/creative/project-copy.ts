@@ -29,6 +29,7 @@ import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { findBlender } from '../tools/blender/find-blender.js';
 import { readImageFinals } from '../tools/gimp/build-image.js';
+import { sideFilesOf } from './icon-sizes.js';
 import { exportModel, safeName, wantsEngineFiles, type ExportWarning } from './folder-export.js';
 
 export type ProjectEngine = 'unity' | 'unreal' | 'godot' | null;
@@ -82,6 +83,11 @@ async function filesUnder(dir: string, base = dir): Promise<string[]> {
   return out;
 }
 
+/** A sprite sheet's map and a panel's borders go wherever the picture goes. */
+async function copySides(folder: string, file: string, to: (side: string) => string): Promise<void> {
+  for (const side of sideFilesOf(file)) if (existsSync(join(folder, side))) await copyFile(join(folder, side), to(side));
+}
+
 export interface WorkToCopy {
   id: string;
   kind?: string;
@@ -117,6 +123,7 @@ export async function copyWorkToProject(item: WorkToCopy, projectRoot: string): 
       const ext = extname(finals[0]).toLowerCase();
       const to = join(dir, free(dir, name, ext));
       await copyFile(join(folder, finals[0]), to);
+      await copySides(folder, finals[0], (f) => (f.endsWith('-borders.json') ? to.slice(0, -ext.length) + '-borders.json' : to.slice(0, -ext.length) + '.json'));
       return { ok: true, relPath: rel(to), absPath: to, engine, warnings };
     }
     const out = join(dir, free(dir, name));
@@ -124,6 +131,7 @@ export async function copyWorkToProject(item: WorkToCopy, projectRoot: string): 
     for (const f of finals) {
       const ext = extname(f).toLowerCase();
       await copyFile(join(folder, f), join(out, free(out, safeName(basename(f, extname(f))), ext)));
+      await copySides(folder, f, (side) => join(out, basename(side)));
     }
     return { ok: true, relPath: rel(out), absPath: out, engine, warnings };
   }

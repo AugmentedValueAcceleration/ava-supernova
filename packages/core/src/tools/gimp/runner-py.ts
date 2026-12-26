@@ -6,6 +6,7 @@
  */
 import { KIT_PY } from '../../brand/kit-py.js';
 import { LOGO_PY } from './logo-py.js';
+import { UI_PY } from './ui-py.js';
 
 // prettier-ignore
 export const GIMP_RUNNER_PY = String.raw`# Ava's GIMP runner. Started by design_build_image as:
@@ -984,6 +985,9 @@ def _final_facts(rel):
                 return out
             if not out.get('sheet'):
                 out['w'], out['h'] = img.get_width(), img.get_height()
+                if rel.endswith('.9.png'):   # Android's guide lines are a pixel all round, not part of the picture
+                    out['w'], out['h'] = out['w'] - 2, out['h'] - 2
+                    return out
             lay = img.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE) if len(img.get_layers()) > 1 else img.get_layers()[0]
             out['alpha'] = bool(lay.has_alpha())
             if out['alpha']:
@@ -1009,6 +1013,13 @@ def _one_each(finals):
     for base, got in sizes.items():
         if len(got) > 1:
             hide |= {f for _, f in got} - {max(got)[1]} | {base + '.ico'}
+    # A control's states are one control: its normal one stands for them.
+    for f in finals:
+        m = re.match(r'(.*?)-(?:blank-)?(hover|pressed|disabled|focused|selected|normal)\.png$', f)
+        if m and f'{m.group(1)}-normal.png' in finals and f != f'{m.group(1)}-normal.png':
+            hide.add(f)
+        elif f.endswith('.9.png') and f[:-6] + '.png' in finals:
+            hide.add(f)
     return [f for f in finals if f not in hide]
 
 def _not_blank(image, filename):
@@ -1798,6 +1809,7 @@ def _icon_sheet(name, sizes):
     sheet.delete()
 
 ${LOGO_PY}
+${UI_PY}
 # ── The report after every run ───────────────────────────────────────────────
 # What the file really is, so a mistake shows without guessing: her glow sat at
 # opacity 0.55 of 100 for about 12 runs, and opaque layers hid her wordmark for 12.
@@ -2296,6 +2308,7 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_copy_layer': ava_copy_layer, 'ava_remove': ava_remove, 'ava_move': ava_move, 'ava_merged': ava_merged,
       'ava_glow': ava_glow, 'ava_pixel': ava_pixel, 'ava_images': ava_images, 'ava_show': ava_show, 'ava_proof': ava_proof, 'ava_final': ava_final,
       'ava_icon': ava_icon, 'ava_icon_set': ava_icon_set, 'ava_mark': ava_mark, 'ava_logo': ava_logo, 'ava_logo_set': ava_logo_set,
+      'ava_ui_states': ava_ui_states, 'ava_ui_panel': ava_ui_panel,
       'ava_image': ava_image, 'ava_layer': ava_layer, 'ava_place': ava_place,
       'ava_filter': ava_filter, 'ava_effect': ava_effect, 'ava_effects': ava_effects, 'ava_effect_off': ava_effect_off,
       'ava_effect_on': ava_effect_on, 'ava_effect_remove': ava_effect_remove, 'ava_find': ava_find, 'ava_export': ava_export, 'ava_fill': ava_fill, 'ava_cut': ava_cut,

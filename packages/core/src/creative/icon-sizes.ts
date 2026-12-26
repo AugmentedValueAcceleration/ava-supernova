@@ -33,16 +33,41 @@ export function logoSetsIn(files: readonly string[]): string[] {
     .filter((s) => files.includes(`${s}-logo-on-light.png`) && files.includes(`${s}-logo-on-dark.png`));
 }
 
+const STATE = /^(.+?)-(blank-)?(normal|hover|pressed|disabled|focused|selected)\.(png|webp|svg)$/i;
+
+/** "final/play-blank-hover.png" is the hover state of the control "final/play". Null for anything else. */
+export function uiStateOf(file: string): { control: string; state: string; blank: boolean } | null {
+  const m = STATE.exec(file);
+  return m ? { control: m[1], state: m[3].toLowerCase(), blank: !!m[2] } : null;
+}
+
+/** The controls among these files: the ones with a normal state and at least one more. */
+export function uiControlsIn(files: readonly string[]): string[] {
+  const got = files.flatMap((f) => { const s = uiStateOf(f); return s && !s.blank ? [s] : []; });
+  return [...new Set(got.filter((s) => s.state === 'normal').map((s) => s.control))]
+    .filter((c) => got.some((s) => s.control === c && s.state !== 'normal'));
+}
+
+/** The files that belong beside a finished one: a sprite sheet's map, and the borders of
+ *  a panel or control that stretches. Names only; whether they exist is the caller's to check. */
+export function sideFilesOf(file: string): string[] {
+  const stem = file.replace(/(\.9)?\.[^./\\]+$/, '');
+  return [`${stem}.json`, `${uiStateOf(file)?.control ?? stem}-borders.json`];
+}
+
 export interface FinalTile<T> { item: T; files: string[] }
 
 /** Finished files as tiles, in order: an icon's sizes are one tile, shown by its largest,
- *  and each piece of a logo set is one, shown by its PNG for light backgrounds. */
+ *  each
+ *  piece of a logo set is one, shown by its PNG for light backgrounds, and so is a
+ *  control with its states, shown by its normal one. */
 export function groupFinals<T extends { file: string }>(finals: readonly T[]): Array<FinalTile<T>> {
   const count = new Map<string, number>();
   for (const f of finals) { const s = iconSizeOf(f.file); if (s?.size) count.set(s.base, (count.get(s.base) ?? 0) + 1); }
   const tiles: Array<FinalTile<T>> = [];
   const at = new Map<string, FinalTile<T>>();
   const sets = new Set(logoSetsIn(finals.map((f) => f.file)));
+  const controls = new Set(uiControlsIn(finals.map((f) => f.file)));
   for (const item of finals) {
     const l = logoPieceOf(item.file);
     if (l && sets.has(l.set)) {
@@ -51,6 +76,15 @@ export function groupFinals<T extends { file: string }>(finals: readonly T[]): A
       if (!have) { const tile = { item, files: [item.file] }; tiles.push(tile); at.set(key, tile); continue; }
       have.files.push(item.file);
       if (l.look === 'on-light' && l.type === 'png') have.item = item;
+      continue;
+    }
+    const u = uiStateOf(item.file);
+    if (u && controls.has(u.control)) {
+      const key = `${u.control}|states`;
+      const have = at.get(key);
+      if (!have) { const tile = { item, files: [item.file] }; tiles.push(tile); at.set(key, tile); continue; }
+      have.files.push(item.file);
+      if (u.state === 'normal' && !u.blank) have.item = item;
       continue;
     }
     const s = iconSizeOf(item.file);
