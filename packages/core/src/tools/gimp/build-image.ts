@@ -63,7 +63,7 @@ export const IMAGE_BRIEF_FIELDS: Array<[string, string, string]> = [
  * they like in it. She can quote it; she cannot decide it for them.
  */
 export const INSPIRED_BRIEF_FIELDS: Array<[string, string, string]> = [
-  ['inspired_by', 'What you like in it', 'ONLY when they want this to take after an app, a website, a game or a picture. THEIR words, quoted word for word: what it is, what they like in it, and anything they do not want from it. Never your own idea of what is good about it'],
+  ['inspired_by', 'What you like in it', 'ONLY when they want this to take after an app, a website, a game, a picture or a style they love (old posters, a film, a decade). THEIR words, quoted word for word: what it is, what they like in it, and anything they do not want from it. Never your own idea of what is good about it'],
   ['style_reading', 'How that style works', 'with inspired_by: how the parts THEY like are done, from the pictures you looked at (shape, depth, line weight, colour use, space, lettering, how busy it is). Plain words. Mention nothing else in it as if they had asked for it'],
   ['made_yours', 'What makes it yours', 'with inspired_by: what is different here, so nobody could mistake it for the original: their own colours, shapes, ornaments, icons and words'],
 ];
@@ -571,7 +571,7 @@ export class DesignProposeImageBriefTool implements Tool {
       'Put the BRIEF for an image or set on the card in the room, before anything is made. FIRST THEIR PICTURE: what they want to see, in their own words. ' +
       'Until they have told you, do not call this: ask them, in one or two plain questions (how it looks, how it should feel, what matters most about it), and wait for their answer. ' +
       '"picture" is quoted word for word from what they said and is checked against it; it is refused if it is yours. ' +
-      'If they named something to take after, fill inspired_by, style_reading, made_yours and inspired_pictures too. ' +
+      'If they named something to take after, a style as much as an app or a game, fill inspired_by, style_reading, made_yours and inspired_pictures too. ' +
       'Then research, and propose YOUR point of view on every other field with your reasoning, all of it serving their picture — never hand the technical questions back to them. ' +
       'They question it, may edit it on the card, and agree it there; design_build_image will not run until they have. Call again with the full brief when the discussion changes it; a changed brief has to be agreed again. You cannot agree it yourself.',
     parameters: {
@@ -708,6 +708,7 @@ const API_HINTS: Array<[RegExp, string]> = [
   [/'NoneType' object has no attribute/, 'ava_find gives None when there is no layer by that name; the report of your last run lists the real names.'],
   [/flatten an image without any visible layer|Nothing is visible in this image/, 'Every layer is hidden there. Check set_visible on your copy; at least one must be on.'],
   [/get_pixel|getv\(\)|get_components/, 'To read a colour, ava_pixel(image, x, y) gives the "#RRGGBB" you would really see. get_pixel reads one layer, in that layer\'s own coordinates and linear colour, which is rarely what you want.'],
+  [/'\w*Layer' object has no attribute 'translate'/, 'Move a layer with layer.set_offsets(x, y), where x, y is its new top left corner.'],
   [/too many values to unpack/, 'Several GIMP calls also return a success flag: ok, x, y = layer.get_offsets(). To set text round a curve, ava_curved_text does the whole job.'],
   [/not enough values to unpack|tuple index out of range|list index out of range/, 'If this was curve or offset maths, there is a helper: ava_curved_text for text round a circle, ava_stem for a tapering line, ava_leaf for a leaf or petal.'],
   [/name '(ava_\w+)' is not defined/, 'There is no helper by that name. design_api_lookup(tool="gimp", query="ava") lists them all, with an example of each.'],

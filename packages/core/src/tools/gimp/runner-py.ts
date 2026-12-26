@@ -207,6 +207,11 @@ def _where(rel):
 
 def _out_name(filename):
     filename = str(filename)
+    parts = filename.replace('\\', '/').split('/')
+    if len(parts) > 1 and all(re.fullmatch(r'[\w-][\w .@-]*', p) for p in parts):
+        # A folder of her own: the file still goes where exports and finals live.
+        result['warnings'].append(f'"{filename}": files go in one folder, so it is called "{parts[-1]}".')
+        filename = parts[-1]
     if not filename or os.path.basename(filename) != filename or filename in ('.', '..'):
         raise ValueError(f'"{filename}" is not a file name. Give the name only, like "icon-64.png".')
     return filename
@@ -1134,6 +1139,14 @@ def _shape_dict(shape):
         for k in ('points', 'polygon'):
             if k in shape:
                 return list(shape[k])
+        if 'rect' not in shape and 'ellipse' not in shape:   # the way other tools say it
+            g = lambda *names: next((shape[n] for n in names if n in shape), None)
+            x, y, w, h, r = g('x'), g('y'), g('w', 'width'), g('h', 'height'), g('r', 'radius')
+            if None not in (x, y, w, h):
+                round_ = str(shape.get('kind') or shape.get('type') or 'rect').lower() in ('ellipse', 'circle', 'oval')
+                return {'ellipse': (x, y, w, h)} if round_ else {'rect': (x, y, w, h), 'radius': r or 0}
+            if None not in (g('cx'), g('cy'), r):
+                return {'ellipse': (g('cx') - r, g('cy') - r, 2 * r, 2 * r)}
     return shape
 
 def _flat_points(shape):
@@ -1601,7 +1614,7 @@ MAX_LOOKS = 4
 _looks = []
 
 def _path(p):
-    full = p if os.path.isabs(p) else (_where(p) or os.path.join(ASSET_DIR, p))
+    full = p if os.path.isabs(p) else (_where(p) or next((f for d in ('exports', 'final', 'references') for f in [_where(f'{d}/{p}')] if f), None) or os.path.join(ASSET_DIR, p))
     if not os.path.exists(full):
         raise ValueError(f'There is no file at {p}. Paths are relative to the work, e.g. exports/name.png or references/art.png.')
     return full
@@ -2418,6 +2431,40 @@ ns = {'__name__': '__main__', '__file__': script_path, 'ASSET_DIR': ASSET_DIR,
       'ava_shape': ava_shape, 'ava_shape_style': ava_shape_style, 'ava_mode': ava_mode, 'ava_group': ava_group,
       'ava_stroke': ava_stroke, 'ava_mask': ava_mask, 'ava_mask_remove': ava_mask_remove,
       'ava_pixel_art': ava_pixel_art, 'ava_sheet': ava_sheet}
+
+def _by_name(helper):
+    """An image can be said by its name wherever a helper takes one."""
+    def call(*args, **more):
+        said = args[0] if args else more.get('image')
+        if isinstance(said, str):
+            plain = lambda s: s.lower().replace('-', '').replace(' ', '')
+            real = next((n for n in [*_open, *ava_images()] if plain(n) == plain(said)), None)
+            if real is None:
+                raise ValueError(f'There is no image called "{said}" here. This work has: {sorted({*_open, *ava_images()})}. ava_image("{said}") starts a new one.')
+            if args:
+                args = (ava_image(real), *args[1:])
+            else:
+                more['image'] = ava_image(real)
+        return helper(*args, **more)
+    call.__name__, call.__doc__ = helper.__name__, helper.__doc__
+    return call
+
+def _only_a_look(helper):
+    """Looking never undoes the work: her fixes were lost three times over to a wrong
+    name in the last line (26 Dec 2026)."""
+    def call(*args, **more):
+        try:
+            return helper(*args, **more)
+        except Exception as e:
+            result['warnings'].append(f'{helper.__name__} could not show that, and everything else went ahead: {str(e)[:300]}')
+    call.__name__, call.__doc__ = helper.__name__, helper.__doc__
+    return call
+
+for _n, _h in list(ns.items()):   # the logo helpers take a name themselves, and start a new image from it
+    if _n.startswith('ava_') and _n not in ('ava_logo', 'ava_logo_set') and _h.__code__.co_argcount and _h.__code__.co_varnames[0] == 'image':
+        ns[_n] = _by_name(_h)
+for _n in ('ava_show', 'ava_proof'):
+    ns[_n] = _only_a_look(ns[_n])
 try:
     with open(script_path, encoding='utf-8') as f:
         source = f.read()

@@ -124,4 +124,62 @@ for i in range(4): ava_show(s, label=f"look {i}")`);
     expect(res.output).toContain('menu: the whole screen, with the edges');   // never dropped by the limit
     expect(res.output).not.toContain('"menu: the whole screen');
   }, 240_000);
+
+  it('borders that would spoil the corners are put right, a glow cut short and a switch off its middle are said (real Ava, 26 Dec 2026)', async () => {
+    const res = await run(`c = ava_image("card", 1110, 510)
+ava_shape(c, dict(rect=(30, 24, 1050, 438), radius=48), fill="#FFFFFF", stroke="#C4D6DE", width=6, name="Body")
+sw = ava_image("switch", 201, 141)
+ava_shape(sw, dict(rect=(24, 24, 153, 93), radius=46), fill="#1D5C74", name="Track")
+ava_ui_set("tide", [dict(name="card", kind="panel", image="card", borders=48), dict(name="switch", kind="control", image="switch", states=("normal", "focused"))], use="app", on="#F5F9FB")
+s = ava_ui_screen("tide", (390, 844), on="#F5F9FB")
+for l in list(s.get_layers()): s.remove_layer(l)
+ava_ui_screen("tide", (390, 844), on="#F5F9FB")
+ava_ui_put(s, "card", 20, 556, w=350, h=64, called="row")
+ava_ui_put(s, "switch", 295, 564, called="alert")
+ava_ui_words(s, "Alerts", 36, 588, width=100, colour="#14323F", called="words")
+print("BOTTOM", s.get_layers()[-1].get_name())`);
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toMatch(/card: borders \(48, 48, 48, 48\) cut into its corners .* were used instead/);
+    expect(res.output).not.toMatch(/card: something between/);
+    const b = JSON.parse(await readFile(join(work, 'final', 'card-borders.json'), 'utf8')).borders_px;
+    expect(Math.min(b.left, b.top, b.right, b.bottom)).toBeGreaterThanOrEqual(23);   // clear space and corner: about 78 / 3
+    expect(res.output).toContain('BOTTOM Background');
+    expect(res.output).toMatch(/"alert" is \d+ px off the middle of "row", up and down\. For the middle, y = 572\.5/);
+    expect(res.output).toContain('tide: the whole screen, with the edges');   // 390 by 844 is a phone
+    expect(res.output).not.toContain('a glow or shade stops dead');
+    const glow = (start: string, name: string) => `s = ava_ui_screen("${name}", (1920, 1080), on="#120F0D")
+g = ava_layer(s, "Floor", mode="screen", opacity=26)
+ava_gradient(g, [(0, 860), (1920, 860), (1920, 1080), (0, 1080)], "${start}", "#FF6A1F", 860, 1080)
+ava_fill(ava_layer(s, "Footer"), dict(rect=(0, 0, 1920, 90)), "#2A2420")
+`;
+    const cut = await run(glow('#5A2A12', 'cut') + glow('#000000', 'soft'));
+    expect(cut.success, cut.output).toBe(true);
+    expect(cut.output).toMatch(/cut: a glow or shade stops dead in a straight line right across at y = 8(5|6)\d/);
+    expect(cut.output).not.toMatch(/soft: a glow or shade/);
+  }, 240_000);
+
+  it('a wrong look never undoes the work, and an image or a shape can be said the everyday way (real Ava, 26 Dec 2026)', async () => {
+    const res = await run(`bun = ava_image("bun", 300, 200)
+ava_shape("bun", dict(kind="rect", x=20, y=20, w=260, h=160, radius=30), fill="#C1502E", name="Block")
+ava_shape("bun", dict(kind="circle", cx=150, cy=100, r=20), fill="#F4E9D8", name="Dot")
+ava_shape_style(ava_find("bun", "Block"), fill="#A83D1E")
+ava_export("bun", "test/bun-check.png")
+ava_show("bun-check.png", label="by its bare name")
+ava_show("not-there.png")
+ava_proof("nor-this")`);
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toContain('it is called "bun-check.png"');
+    expect(res.output).toMatch(/ava_show could not show that, and everything else went ahead: There is no file at not-there\.png/);
+    expect(res.output).toMatch(/ava_proof could not show that/);
+    expect(res.output).toContain('You are looking at, in order: by its bare name');
+    const img = await decodeImage(await readFile(join(work, 'exports', 'bun-check.png')));
+    const at = (x: number, y: number) => [...img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
+    expect(at(60, 100)).toEqual([0xa8, 0x3d, 0x1e, 255]);
+    expect(at(150, 100)).toEqual([0xf4, 0xe9, 0xd8, 255]);
+    expect(at(22, 22)[3]).toBe(0);           // its round corner
+    const no = await run('ava_layer("loaf", "Crust")');
+    expect(no.success).toBe(false);
+    expect(no.output).toContain('There is no image called "loaf" here');
+    expect((await run('ava_export("bun", "../out.png")')).output).toContain('climbs out of the folder');
+  }, 240_000);
 });

@@ -393,11 +393,18 @@ def ava_ui_states(image, name, label=None, states=UI_STATES, accent=None, change
             else:
                 said = []
                 edges = _borders(use, stretch, said.append)
-                if said:
-                    for t in said:
-                        warn(t)
-                else:   # once for all the states it is true of, not once each
-                    worse = [(s, got) for s in states[1:] for got in [[]] if _smears(pics[s], edges, got.append) or got]
+                for t in said:
+                    warn(t)
+                if not said or 'were used instead' in said[0]:   # once for all the states it is true of, not once each
+                    spoils = lambda e: [(s, got) for s in states[1:] for got in [[]] if _smears(pics[s], e, got.append) or got]
+                    worse = spoils(edges)
+                    if worse:   # a ring or a glow reaches further in than the plain one does
+                        try:
+                            suits = _suit_all([edges, *(_borders(pic, None, warn) for pic in pics.values())], W, H)
+                        except ValueError:
+                            suits = None
+                        if suits and suits[0] + suits[2] < W - 2 and suits[1] + suits[3] < H - 2 and not spoils(suits):
+                            edges, worse = suits, []
                     if worse:
                         warn(f'when {", ".join(s for s, _ in worse)}: {worse[0][1][0]}')
             made_json = f'{folder}{name}-borders.json'
@@ -512,7 +519,23 @@ def _borders(img, asked, warn):
         raise ValueError('borders is one number for all four sides, or (left, top, right, bottom), in pixels.')
     if b[0] + b[2] > W - 2 or b[1] + b[3] > H - 2:
         raise ValueError(f'Those borders leave no middle to stretch: the piece is {W}×{H}, and they take {b[0] + b[2]} across and {b[1] + b[3]} down.')
-    _smears(img, b, warn, (data, W, H))
+    said = []
+    _smears(img, b, said.append, (data, W, H))
+    if said:   # a corner is cut: numbers that hold, where the drawing has them, beat hers with a warning
+        try:
+            found = _borders(img, None, warn)
+        except ValueError:
+            found = None
+        for better in ([tuple(max(p) for p in zip(b, found)), found] if found else []):
+            left = []
+            # Past half way it is no corner but an ornament in the middle of a side: held whole, it would sit off the middle.
+            if max(better[0], better[2]) < W / 2 and max(better[1], better[3]) < H / 2:
+                _smears(img, better, left.append, (data, W, H))
+                if not left:
+                    warn(f'borders {tuple(b)} cut into its corners and would have spoiled them, so {better} (left, top, right, bottom) were used instead. Clear space and shadow count as part of the border.')
+                    return better
+        for t in said:
+            warn(t)
     return tuple(b)
 
 def _suit_all(found, W, H):

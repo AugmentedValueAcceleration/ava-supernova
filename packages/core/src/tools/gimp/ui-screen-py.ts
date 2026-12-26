@@ -77,6 +77,8 @@ def ava_ui_screen(name, size='phone', height=None, on=None, scale=None):
         if w >= 1280 and abs(w / h - 16 / 9) < 0.01 and any(s['use'] == 'game' for s in _ui_sets().values()):
             # A television's shape with a game's pieces is a game screen, in numbers.
             size, safe = 'game', (round(h * 0.05), round(w * 0.05)) * 2
+        elif 340 <= w <= 450 and 1.9 <= h / w <= 2.3 and any(s['use'] == 'app' for s in _ui_sets().values()):
+            size, safe, k = 'phone', _SCREENS['phone'][2], 2
     h = int(height or h)
     k = int(scale or k)
     if not (50 <= w * k <= 6000 and 50 <= h * k <= 12000):
@@ -89,7 +91,11 @@ def ava_ui_screen(name, size='phone', height=None, on=None, scale=None):
     if note is None:
         note = {'size': size if isinstance(size, str) else 'own', 'scale': k, 'safe': safe, 'puts': {}}
         ava_layer(image, 'Background', fill=on or '#ffffff')
-    elif (image.get_width(), image.get_height()) != (w * note['scale'], h * note['scale']):
+    elif not any(l.get_name() == 'Background' for l in image.get_layers()):   # she cleared it to lay it out afresh
+        note['puts'] = {n: p for n, p in note['puts'].items() if any(l.get_name() == n for l in image.get_layers())}
+        ava_layer(image, 'Background', fill=on or note.get('on') or '#ffffff')
+        image.lower_item_to_bottom(ava_find(image, 'Background'))
+    if (image.get_width(), image.get_height()) != (w * note['scale'], h * note['scale']):
         image.resize(w * note['scale'], h * note['scale'], 0, 0)
         back = ava_find(image, 'Background')
         back.resize_to_image_size()
@@ -219,13 +225,14 @@ def _over_piece(image, called):
     piece = next((l for l in image.get_layers() if l.get_name() == called), None)
     return max(0, image.get_item_position(piece) - 1) if piece else 0
 
-def ava_ui_words(screen, text, x, y, w=None, size=16, colour='#121218', font=None, align='left', called=None):
+def ava_ui_words(screen, text, x, y, w=None, size=16, colour='#121218', font=None, align='left', called=None, width=None):
     """Real words on a screen, as live text, in real-size pixels: a heading, a
     price, a paragraph. w = the width it wraps in (and that align works in). Put
     it again under the same called= name to change it. Real words only, never
     lorem ipsum: write what this screen would truly say. Returns (x, y, w, h)."""
     image, note = _on_screen(screen)
     k = note['scale']
+    w = w or width
     called = _safe_name(called or str(text)[:30])
     at = _clear_put(image, note, called)
     lay = ava_text(image, str(text), font=font or _kit_font('body', 'ui') or 'Sans-serif', size=float(size) * k, colour=colour, x=round(x * k), y=round(y * k), name=called, align=align, width=w * k if w else None)
@@ -235,6 +242,38 @@ def ava_ui_words(screen, text, x, y, w=None, size=16, colour='#121218', font=Non
     note['puts'][called] = {'words': str(text), 'box': box, 'press': False, 'size': float(size)}
     _keep_screen(image, note)
     return tuple(box)
+
+def _glow_cuts(image, puts):
+    """Where something soft she painted ends in a hard line the whole way across:
+    a step in colour that is even all along, with shading, not flat colour, beside it."""
+    bare = image.duplicate()
+    for l in bare.get_layers():
+        if l.is_text_layer() or l.get_name() in puts:
+            l.set_visible(False)
+    bare.flatten()
+    data, n, m = _bytes(bare, 1024)
+    bare.delete()
+    grey = [data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2] for i in range(n * m)]
+    out = []
+    for way, A, B, one, step in (('y', m, n, n, 1), ('x', n, m, 1, n)):
+        hits = []
+        for a in range(14, A - 14):
+            up = down = soft = count = 0
+            for b in range(4, B, 8):
+                g = lambda d: grey[(a + d) * one + b * step]
+                p0, p1, far0, far1 = g(-1), g(1), g(-9), g(9)
+                s, before, after = p1 - p0, (p0 - far0) / 4, (far1 - p1) / 4
+                count += 1
+                up += s - max(before, after, 0) >= 6
+                down += -s + min(before, after, 0) >= 6
+                soft += abs(far1 - p1) >= 5 or abs(p0 - far0) >= 5
+            if max(up, down) >= 0.95 * count and soft >= 0.5 * count:
+                hits.append((a, up > down))
+        # Up then straight down again is a line she drew, not a glow cut short.
+        hits = [h for h in hits if not any(abs(h[0] - o[0]) <= 10 and h[1] != o[1] for o in hits)]
+        if hits:
+            out.append((way, hits[0][0] * image.get_height() / m if way == 'y' else hits[0][0] * image.get_width() / n))
+    return out
 
 def _check_screen(name, image):
     """What is wrong with a screen, and the picture of it with its covered edges marked."""
@@ -260,6 +299,13 @@ def _check_screen(name, image):
         for b, q in presses[i + 1:]:
             if p[0] < q[0] + q[2] and q[0] < p[0] + p[2] and p[1] < q[1] + q[3] and q[1] < p[1] + p[3]:
                 warn(f'"{a}" and "{b}" lie on top of each other.')
+    for n, p in presses:   # a switch or a button alone in a row of a card
+        for m, q in puts.items():
+            (x, y, w, h), (X, Y, w2, h2) = p, q['box']
+            if m != n and not q.get('press') and X <= x and x + w <= X + w2 and Y <= y and y + h <= Y + h2 and h < h2 <= h * 2.5 and abs((y + h / 2) - (Y + h2 / 2)) > 2:
+                warn(f'"{n}" is {abs(round((y + h / 2) - (Y + h2 / 2)))} px off the middle of "{m}", up and down. For the middle, y = {Y + (h2 - h) / 2:g}.')
+    for way, at in _glow_cuts(image, puts):
+        warn(f'a glow or shade stops dead in a straight line {"right across" if way == "y" else "from top to bottom"} at {way} = {round(at / k)}. Unless an edge is meant there, fade it to nothing: start the gradient in pure black on a screen layer, use ava_mask(fade=...), or make it bigger than the screen.')
     texts = [l for l in _all_layers(image.get_layers()) if l.is_text_layer() and l.get_visible()]
     fake = [l.get_name() for l in texts if re.search(r'\blorem\b|\bipsum\b|\bdolor sit\b', str(l.get_text() or ''), re.I)]
     if fake:

@@ -278,9 +278,11 @@ describe.skipIf(!gimp)('in GIMP', () => {
     expect(existsSync(join(dir, 'gimp', 'stat-icons', 'exports', 'integrity.nope'))).toBe(false);
   }, 120_000);
 
-  it('an export name is a file name, not a path', async () => {
+  it('an export name is a file name, so a folder in it is dropped and said', async () => {
     const res = await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_export(img, "sub/x.png")' });
-    expect(res.output).toContain('is not a file name');
+    expect(res.output).toContain('it is called "x.png"');
+    expect(existsSync(join(dir, 'gimp', 'stat-icons', 'exports', 'x.png'))).toBe(true);
+    expect((await run({ name: 'Stat Icons', script: 'img = ava_image("integrity")\nava_export(img, "C:/x.png")' })).success).toBe(false);
   }, 120_000);
 
   it.each([
