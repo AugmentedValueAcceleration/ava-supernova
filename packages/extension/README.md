@@ -27,7 +27,7 @@
 - **Plans, builds and checks.** She reads your code, agrees a plan with you, and builds it task by task. A built-in check flags any "done" she can't back with evidence.
 - **Remembers you.** Your decisions, your style and your loose ends, in plain files on your computer that you can read and edit.
 - **Your key or your own models.** Nine providers, or Ollama, LM Studio and other local servers.
-- **More than code.** Logos, game art in GIMP and Blender, courses, health plans, and real Word, Excel and PDF files.
+- **More than code.** Logos, buttons and screens, game art in GIMP and Blender, courses, health plans, and real Word, Excel and PDF files.
 - **Private.** Everything she knows about you is saved on your computer. No telemetry.
 
 > **Install, open, go.** Free and open source. Your keys. Your machine. Your work. No account, no sign-in, no subscription.
@@ -193,14 +193,17 @@ Ava ships with a **Creative Studio** that generates real assets and integrates t
 |---|---|
 | **Logo** | Several ideas to pick from, then the whole set, made in GIMP on your computer: every layout, versions for light and dark backgrounds and in one colour, sharp SVGs, and a favicon in every size |
 | **Icon** | One icon or a matched set, made in GIMP: flat icons drawn as vector shapes, rich ones painted with your Qwen or MiniMax key and finished at every size |
+| **Buttons and screens** | A matching set of buttons, panels and controls for a game, an app or a website, made in GIMP: every state (hover, pressed, disabled and more) at three sizes, and panels that stretch without spoiling their corners. A game gets a packed sheet and border numbers for Unity, Unreal, Godot and Android; an app or website gets a design file Ava can build from in code. Then whole screens laid out from the pieces. Checked in Unreal 5.8; not yet tried in the other engines |
 | **Image** | Illustrations, banners, backgrounds, concept art, hero imagery |
 | **Video** | Short clips with synchronised audio |
 | **Voice** | Voiceovers and narration in over 20 languages, with hundreds of voices you can listen to before you pick |
 | **Background removal** | Cut out subjects from existing images |
-| **2D in GIMP** | Icon sets, game UI, pixel art, sprite sheets, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects, groups and masks stay editable, logos and icons can be sharp vector shapes, sprite sheets come with a frame map engines read, and finals can be PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF |
+| **2D in GIMP** | Icon sets, pixel art, sprite sheets, textures and web graphics — made in GIMP on your computer, as layered files you can open yourself. Effects, groups and masks stay editable, logos and icons can be sharp vector shapes, sprite sheets come with a frame map engines read, and finals can be PNG, JPEG, WebP, AVIF, GIF, multi-size ICO, layered PSD, SVG or PDF |
 | **3D in Blender** | Game-ready models built in Blender on your computer, with baked textures, looked at from every side and checked for holes, flipped faces and overlapping textures. Pivots, collision shapes and LODs for games; two to four versions to choose from; your own pictures, textures and models to build with. Props that move (lids, doors, drawers, wheels) as named clips you play in the 3D view and tune by hand, with one Unreal file holding the model, its LODs and every clip. Characters that move: a game skeleton from your own Unreal fitted and skinned, or your own rigged character as it is; walks, runs, jumps, swings, ready-made gestures and moves built pose by pose; animation from Kimodo or motion capture brought in and tuned, hands included; a staff or a sword held in the hand, each finger closed on it; each animation with its own brief and its moments measured after every build, made on Unreal's Quinn or Manny until your character has a body (a work in progress). Saved as .glb, .fbx (smoothing and textures carried inside) and the files Unreal, Unity, Godot or a 3D printer needs. Blender's own manual is inside Ava, searched on your computer, with knowledge packs on rigs, animation, modelling, materials, UVs, Geometry Nodes, shape keys and physics, every fact in them tried in Blender |
 
 **Logos start with your idea.** Ava asks what you want to see, then draws **several really different directions and lets you pick** the one that fits, with real lettering from the 20 fonts that come with her. The finished set can go straight into your brand kit.
+
+**Start from something you love.** Name an app, a game or a whole style, say what you like about it, and Ava makes something in that spirit that is yours, never a copy.
 
 **Brand kits tie it together.** Set your name, palette and fonts once, and every asset Ava makes inherits them.
 

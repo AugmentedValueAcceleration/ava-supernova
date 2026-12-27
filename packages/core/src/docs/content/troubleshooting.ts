@@ -35,7 +35,7 @@ export const TROUBLESHOOTING_PAGES: DocPage[] = [
 
       { type: 'heading', level: 3, text: 'Ava cannot find Blender or GIMP' },
       { type: 'paragraph', text: 'What you see: in the 3D or 2D room, Ava says Blender or GIMP is not installed, or she cannot find it.' },
-      { type: 'paragraph', text: 'Both are free: Blender from blender.org, GIMP from gimp.org. GIMP must be version 3 or newer. Ava looks in the usual install places on her own. If yours is somewhere else, open Settings, General, find "Blender (3D models)" or "GIMP (2D images)", click Choose… and pick blender.exe, or gimp.exe from GIMP\'s bin folder. The setting is shared by the extension and the IDE, and works from the next run with no restart.' },
+      { type: 'paragraph', text: 'Both are free: Blender from blender.org, GIMP from gimp.org. GIMP must be version 3 or newer. The room shows the steps for your computer, with a button to the official download, and looks again by itself when you come back. Ava looks in the usual install places on her own. If yours is somewhere else, open Settings, General, find "Blender (3D models)" or "GIMP (2D images)", click Choose… and pick blender.exe, or gimp.exe from GIMP\'s bin folder. The setting is shared by the extension and the IDE, and works from the next run with no restart.' },
 
       { type: 'heading', level: 3, text: 'Ava will not start building' },
       { type: 'paragraph', text: 'What you see: in the GIMP or Blender room, Ava says nothing was made.' },
