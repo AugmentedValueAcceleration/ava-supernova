@@ -579,7 +579,9 @@ def _write_borders(rel, W, H, b):
             'size': {'w': W, 'h': H}, 'stretches': 'width only' if t + bo >= H - 2 else 'height only' if l + r >= W - 2 else 'both ways', 'smallest': {'w': l + r, 'h': t + bo},
             'borders_px': {'left': l, 'top': t, 'right': r, 'bottom': bo}, **({'borders_px_at': scales} if scales else {}),
             'unity': {'spriteBorder_left_bottom_right_top': [l, bo, r, t], 'meshType': 'Full Rect', 'imageType': 'Sliced'},
-            'unreal': {'drawAs': 'Box', 'margin': {'left': part(l, W), 'top': part(t, H), 'right': part(r, W), 'bottom': part(bo, H)}},
+            'unreal': {'drawAs': 'Box', 'margin': {'left': part(l, W), 'top': part(t, H), 'right': part(r, W), 'bottom': part(bo, H)},
+                       # Seen in 5.8: the default squashes a picture and roughens its glows; these keep it as drawn.
+                       'texture': {'compressionSettings': 'UserInterface2D (RGBA)', 'textureGroup': 'UI', 'mipGenSettings': 'NoMipmaps'}},
             'godot': {'NinePatchRect': {'patch_margin_left': l, 'patch_margin_top': t, 'patch_margin_right': r, 'patch_margin_bottom': bo},
                       'StyleBoxTexture': {'texture_margin_left': l, 'texture_margin_top': t, 'texture_margin_right': r, 'texture_margin_bottom': bo}},
             'css': {'border-style': 'solid', 'border-width': f'{t}px {r}px {bo}px {l}px', 'border-image-slice': f'{t} {r} {bo} {l} fill', 'border-image-repeat': 'stretch'},

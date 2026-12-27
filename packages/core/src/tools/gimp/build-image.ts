@@ -28,7 +28,8 @@ import { imagesDir, modelSlug } from '../blender/paths.js';
 import { putLibraryEntry } from '../../creative/library-index.js';
 import { kitForProject, kitForScripts, kitPieceStates } from '../../brand/brand-kits.js';
 import { briefStore, type BriefRecord } from '../brief-store.js';
-import { notTheirWords, quotesThem } from '../blender/model-brief.js';
+import { notTheirWords, quotesThem, theirWords } from '../blender/model-brief.js';
+import { madeUpFacts } from './made-up-facts.js';
 import { readFoundPictures, type FoundPicture } from '../blender/found-pictures.js';
 import { appendMaking, avaContext, beforeChange, fontLicences, sourcesNow, type MakingAi, libraryOrigin } from '../making-record.js';
 import { fileLinkedWork } from '../../creative/library-folders.js';
@@ -762,7 +763,7 @@ async function upsertLibraryEntry(m: { slug: string; name: string; description?:
 interface RunnerResult {
   ok: boolean; files: string[]; warnings: string[]; error?: string; seconds?: number;
   images: Array<{ name: string; width: number; height: number; layers: number }>;
-  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; beside?: boolean; finalFacts?: FinalFacts[];
+  report?: string[]; looks?: Array<{ file: string; label: string }>; newFinals?: string[]; words?: string[]; beside?: boolean; finalFacts?: FinalFacts[];
   fonts?: Record<string, string[]>;
   /** Fonts she brought, in words they could retype, that this computer doesn't have. */
   ourFonts?: string[]; placed?: string[]; kit_logos?: string[];
@@ -1050,6 +1051,10 @@ export class DesignBuildImageTool implements Tool {
     if (printed) lines.push(`What the script printed:\n${printed}`);
     const measured = imageSizesReport(brief, result.finalFacts);
     if (measured) lines.push(measured);
+    const invented = result.newFinals?.length ? madeUpFacts(result.words ?? [], [...(theirWords(context) ?? []), String(brief.picture ?? '')]).slice(0, 14) : [];
+    if (invented.length) {
+      lines.push(`FACTS THEY NEVER GAVE YOU: the finished work says ${invented.map((f) => `"${f}"`).join(', ')}. When you show it, say plainly and near the top that you made these up and they need the real ones before anyone else sees it; name each one that a customer would act on (a price, an address, a date, opening hours, a review). For numbers that only show how a game or an app looks in use, say once that they are samples.`);
+    }
 
     // What she sees: what she asked for with ava_show or ava_proof, else what
     // this run touched. preview.png stays the sheet for the Library and stage.

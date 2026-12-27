@@ -338,6 +338,11 @@ def _check_screen(name, image):
             # With no space named, GIMP hands back linear light, and every ratio comes out wrong.
             colour = tuple(l.get_color().get_rgba_with_space(None)[:3])
             got = _contrast_of(colour, _mean_on(data, under, (1, 1, 1)))
+            grey = lambda xx, yy: sum(data[(yy * n + xx) * 4 + c] for c in range(3))
+            wide, tall = range(x0, min(n, x1), 3), range(y0, min(m, y1) - 2)
+            crossed = any(sum(abs(grey(xx, yy + 2) - grey(xx, yy)) >= 90 for xx in wide) >= 0.5 * len(wide) for yy in tall) if len(wide) > 3 else False
+            if crossed:
+                warn(f'a line or an edge runs through the words "{l.get_name()}". Move one of them: the words take {round(ink[3] / k)} px, up and down.')
             px = l.get_font_size()[0] / k
             need = 3 if px >= 24 else 4.5
             if got < need and l.get_outline() == Gimp.TextOutline.NONE:

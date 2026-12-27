@@ -285,7 +285,7 @@ export function measuresReport(brief: ModelBrief | null | undefined, got: { tria
 const plain = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
 
 /** Everything they said in this chat, their answers to her questions included. Null when there is no chat. */
-function theirWords(context?: ToolExecutionContext): string[] | null {
+export function theirWords(context?: ToolExecutionContext): string[] | null {
   const shared = context?.sharedState as Record<string, unknown> | undefined;
   if (!Array.isArray(shared?.recallTranscript)) return null;
   const said = (shared.recallTranscript as Message[])

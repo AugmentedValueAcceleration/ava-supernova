@@ -94,6 +94,7 @@ ava_text(b, "Play", font="Sans-serif Bold", size=36, colour="#FFFFFF", x=80, y=2
     expect(j.unity.spriteBorder_left_bottom_right_top).toEqual([left, bottom, right, top]);
     expect(j.unreal.margin.left).toBeCloseTo(left / 240, 4);
     expect(j.unreal.margin.top).toBeCloseTo(top / 100, 4);
+    expect(j.unreal.texture.compressionSettings).toBe('UserInterface2D (RGBA)');
     expect(j.godot.NinePatchRect.patch_margin_bottom).toBe(bottom);
     expect(j.css['border-image-slice']).toBe(`${top} ${right} ${bottom} ${left} fill`);
     const project = await mkdtemp(join(tmpdir(), 'ava-ui-project-'));

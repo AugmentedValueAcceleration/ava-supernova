@@ -182,4 +182,22 @@ ava_proof("nor-this")`);
     expect(no.output).toContain('There is no image called "loaf" here');
     expect((await run('ava_export("bun", "../out.png")')).output).toContain('climbs out of the folder');
   }, 240_000);
+
+  it('facts nobody gave her are named when a piece is finished, and a line through words is said (real Ava, 27 Dec 2026)', async () => {
+    const page = (y: number, name = 'shop') => `s = ava_ui_screen("${name}", (1440, 900), on="#F3E6D2")
+ava_ui_words(s, "Baked since 2016 at 14 Mill Street. A loaf is £6.50, a box is £12.", 96, 100, size=26, colour="#2C2118", called="about")
+ava_ui_words(s, "Order your Saturday box by Friday evening.\\nBread is sold until the oven is empty.", 96, 600, size=26, colour="#2C2118", called="note")
+ava_shape(s, dict(rect=(96, ${y}, 1248, 3)), fill="#2C2118", name="Rule")
+ava_final(s, "shop.png")`;
+    const context = { cwd: '.', sharedState: { recallTranscript: [{ role: 'user', content: 'a box is £12 and we close at 14.00' }] } } as never;
+    const res = await new DesignBuildImageTool().execute({ name: 'Calm', script: page(648), timeout_seconds: 400 }, context);
+    expect(res.success, res.output).toBe(true);
+    expect(res.output).toMatch(/shop: a line or an edge runs through the words "note"/);
+    expect(res.output).toMatch(/FACTS THEY NEVER GAVE YOU: the finished work says .*"since 2016"/);
+    expect(res.output).toMatch(/NEVER GAVE YOU: .*"14 Mill Street"/);
+    expect(res.output).toMatch(/NEVER GAVE YOU: .*"£6\.50"/);
+    expect(res.output).not.toMatch(/NEVER GAVE YOU: .*"£12"/);   // theirs
+    const clear = await run(page(720, 'clear'));
+    expect(clear.output).not.toContain('runs through the words');
+  }, 240_000);
 });

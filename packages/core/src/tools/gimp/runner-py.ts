@@ -2528,6 +2528,7 @@ try:
         with open(_staged('finals.json'), 'w', encoding='utf-8') as fh:
             json.dump(finals, fh, indent=2)
         result['newFinals'] = _new_finals
+        result['words'] = [str(l.get_text() or '')[:400] for img in _open.values() for l in _all_layers(img.get_layers()) if l.is_text_layer() and l.get_visible()][:200]
         # Each new final as it really is, for the brief's exact sizes (plan G3).
         result['finalFacts'] = [_final_facts(r) for r in _new_finals]
     # Preview: the finished files once there are any. Until then, the piece being
