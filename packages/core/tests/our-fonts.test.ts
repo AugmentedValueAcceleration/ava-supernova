@@ -16,11 +16,11 @@ describe('the files', () => {
   it('all twenty are there, each with its licence', () => {
     const dir = ourFontsDir()!;
     expect(OUR_FONTS).toHaveLength(20);
-    const licences = readdirSync(join(dir, 'licenses')).map((f) => f.toLowerCase());
+    const licences = readdirSync(join(dir, 'licenses'));
     for (const f of OUR_FONTS) {
       expect(existsSync(join(dir, f.file)), f.file).toBe(true);
       const stem = f.family.toLowerCase().replace(/ /g, '');
-      const text = licences.find((l) => l.startsWith(stem));
+      const text = licences.find((l) => l.toLowerCase().startsWith(stem));
       expect(text, f.family).toBeTruthy();
       expect(readFileSync(join(dir, 'licenses', text!), 'utf-8')).toContain('SIL OPEN FONT LICENSE');
     }

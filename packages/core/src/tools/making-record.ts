@@ -234,7 +234,8 @@ async function lookUpStem(stem: string): Promise<MakingFont['licence']> {
   const found = await Promise.all(LICENCE_DIRS.map(async ([dir, licence]) => {
     try {
       const res = await fetch(`${GOOGLE_FONTS_RAW}/${dir}/${stem}/METADATA.pb`, { method: 'HEAD', signal: AbortSignal.timeout(6000) });
-      reached++;
+      // Only a yes or a plain "not there" is an answer; a busy reply (429, 5xx) is not.
+      if (res.ok || res.status === 404) reached++;
       return res.ok ? licence : null;
     } catch { return null; }
   }));
