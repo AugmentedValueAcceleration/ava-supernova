@@ -90,6 +90,38 @@ function appLabels(keys, locale) {
 // Add a new entry here for each future release, then re-run the script.
 const RELEASES = [
   {
+    migration: 669,
+    version: '0.156.0',
+    platform: 'extension',
+    labels: ['input.mode.code', 'library.use_in_project'],
+    toolCount: 116,
+    publishedAt: 'SET-AT-RELEASE',
+    title: "Buttons, logos and whole screens, made with Ava",
+    body: "**Buttons, panels and whole screens.** Tell Ava what your game, app or website needs and she makes a matching set in GIMP, on your computer. Every button comes in every state, from hover to disabled, and panels stretch without spoiling their corners. Then she puts the pieces together into whole screens: a game menu, a phone app, a web page.\n\n**Ready to build with.** Everything comes at normal, double and triple size, with a layered file you can open yourself. Games get one sheet with a map, and the border numbers for Unity, Unreal and Godot. Apps and websites get a design file with the colours, sizes and corners, so Ava can build the real thing in Code mode.\n\n**Start from something you love.** Name a game, an app, a website or a style, and tell her what you like about it. She works out why it works and makes something in that spirit that is yours. She never copies its logos, characters or screens.\n\n**Logos and icons have moved to the GIMP room.** The Logo and Icon tabs are gone, because she now does better work there. For a logo she draws three or four ideas, you pick one, and she finishes the whole set: light and dark, one colour, every layout, and a favicon. Icons can be flat, or painted with depth and light using your Qwen or MiniMax key. Everything you made in the old tabs is still in your Library.\n\n**Twenty fonts, nothing to install.** Ava brings her own fonts into GIMP and leaves your GIMP settings alone.\n\n**Keep it all in order.** From any room in the Creative Studio, ask Ava to put work in a Library folder or start a brand kit. A whole logo set or set of buttons goes into a kit in one go.\n\n**Plain words when something goes wrong.** A failed step now gives you a short message instead of a page of error text, and your work stays as it was. If GIMP or Blender is missing, the room shows you how to get it.\n\n**Also fixed.** Fonts Ava installed for you went somewhere GIMP could not see them. They now go where it looks.\n\n**Good to know.** Drawing in GIMP is free, and the chat runs on your own key as always. We tested this on Windows, and checked the pictures and border numbers in Unreal 5.8. Mac and Linux, and the numbers for Unity, Godot and Android, follow the official guides and have not been tried yet. If something looks off, tell us on Discord.",
+    highlights: [
+      "Matching buttons and panels for games, apps and websites, in every state, put together into whole screens.",
+      "Start from a game, app or style you love, and Ava makes something in that spirit that is yours.",
+      "Logos and icons are now made in the GIMP room, with 20 fonts and nothing to install.",
+      "Plain messages when a step fails, and help installing GIMP or Blender if it is missing."
+    ],
+  },
+  {
+    migration: 670,
+    version: '0.101.0',
+    platform: 'ide',
+    labels: ['input.mode.code', 'library.use_in_project'],
+    toolCount: 116,
+    publishedAt: 'SET-AT-RELEASE',
+    title: "Buttons, logos and whole screens, made with Ava",
+    body: "**Buttons, panels and whole screens.** Tell Ava what your game, app or website needs and she makes a matching set in GIMP, on your computer. Every button comes in every state, from hover to disabled, and panels stretch without spoiling their corners. Then she puts the pieces together into whole screens: a game menu, a phone app, a web page.\n\n**Ready to build with.** Everything comes at normal, double and triple size, with a layered file you can open yourself. Games get one sheet with a map, and the border numbers for Unity, Unreal and Godot. Apps and websites get a design file with the colours, sizes and corners, so Ava can build the real thing in Code mode.\n\n**Start from something you love.** Name a game, an app, a website or a style, and tell her what you like about it. She works out why it works and makes something in that spirit that is yours. She never copies its logos, characters or screens.\n\n**Logos and icons have moved to the GIMP room.** The Logo and Icon tabs are gone, because she now does better work there. For a logo she draws three or four ideas, you pick one, and she finishes the whole set: light and dark, one colour, every layout, and a favicon. Icons can be flat, or painted with depth and light using your Qwen or MiniMax key. Everything you made in the old tabs is still in your Library.\n\n**Twenty fonts, nothing to install.** Ava brings her own fonts into GIMP and leaves your GIMP settings alone.\n\n**Keep it all in order.** From any room in the Creative Studio, ask Ava to put work in a Library folder or start a brand kit. A whole logo set or set of buttons goes into a kit in one go.\n\n**Plain words when something goes wrong.** A failed step now gives you a short message instead of a page of error text, and your work stays as it was. If GIMP or Blender is missing, the room shows you how to get it.\n\n**Also fixed.** Fonts Ava installed for you went somewhere GIMP could not see them. They now go where it looks. The Brand Kits and Image rooms open with their own greeting, and pictures follow your brand kit's colours.\n\n**Good to know.** Drawing in GIMP is free, and the chat runs on your own key as always. We tested this on Windows, and checked the pictures and border numbers in Unreal 5.8. Mac and Linux, and the numbers for Unity, Godot and Android, follow the official guides and have not been tried yet. If something looks off, tell us on Discord.",
+    highlights: [
+      "Matching buttons and panels for games, apps and websites, in every state, put together into whole screens.",
+      "Start from a game, app or style you love, and Ava makes something in that spirit that is yours.",
+      "Logos and icons are now made in the GIMP room, with 20 fonts and nothing to install.",
+      "Plain messages when a step fails, and help installing GIMP or Blender if it is missing."
+    ],
+  },
+  {
     migration: 667,
     version: '0.155.0',
     platform: 'extension',
